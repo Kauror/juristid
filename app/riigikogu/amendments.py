@@ -92,6 +92,7 @@ def read_window(*, today: dt.date, budget: client.Budget | None = None) -> Count
         "amendmentsDeadlineEndDate": (today + dt.timedelta(days=AHEAD_DAYS)).isoformat(),
         "sort": "amendmentsDeadline,asc",
     }
+    seen: set[Any] = set()
     for row in client.pages("/api/volumes/drafts", params, budget=budget):
         counts.bills_seen += 1
         try:
@@ -101,9 +102,21 @@ def read_window(*, today: dt.date, budget: client.Budget | None = None) -> Count
             continue
         counts.bills_new += int(result.created)
         counts.bills_changed += int(result.changed and not result.created)
+        seen.add(result.bill.pk)
         state = keep_deadline(result.bill)
         counts.deadlines_new += int(state == "new")
         counts.deadlines_moved += int(state == "moved")
+    # A stored date the search no longer gives was taken away or moved past the window.
+    stored = upcoming(today=today).filter(document__isnull=True).exclude(bill_id__in=seen)
+    for bill in [row.bill for row in stored]:
+        try:
+            fresh, _detail = bills.read(bill.uuid, budget=budget)
+        except client.BudgetExceeded:
+            raise
+        except client.FetchError as error:
+            counts.errors.append({"eelnõu": str(bill.uuid), "viga": str(error)[:200]})
+            continue
+        counts.deadlines_moved += int(keep_deadline(fresh) == "moved")
     return counts
 
 

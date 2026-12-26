@@ -189,6 +189,9 @@ def read_window(
     )
     if not isinstance(answer, list):
         raise client.FetchError("Riigikogu päevakorra vastus on võõra kujuga")
+    if not answer and _expected(start=start, end=end, now=now).exists():
+        # Sittings known to be coming do not all vanish at once: nothing was read.
+        raise client.FetchError("Riigikogu päevakorra vastus on tühi")
     seen: set[uuid_module.UUID] = set()
     for day in answer:
         if not isinstance(day, dict):
@@ -230,18 +233,20 @@ def read_window(
     return counts
 
 
+def _expected(*, start: dt.date, end: dt.date, now: dt.datetime) -> Any:
+    """The stored items still to come in this window."""
+    begin = dt.datetime.combine(start, dt.time.min, tzinfo=TALLINN)
+    finish = dt.datetime.combine(end, dt.time.max, tzinfo=TALLINN)
+    return CommitteeAgendaItem.objects.filter(
+        sitting_at__gte=max(begin, now), sitting_at__lte=finish
+    ).exclude(state=AgendaState.CANCELLED)
+
+
 def _missing(
     *, start: dt.date, end: dt.date, seen: set[Any], now: dt.datetime, counts: Counts
 ) -> None:
     """Items of this window not in this complete reading: counted, cancelled only after a second."""
-    begin = dt.datetime.combine(start, dt.time.min, tzinfo=TALLINN)
-    finish = dt.datetime.combine(end, dt.time.max, tzinfo=TALLINN)
-    absent = (
-        CommitteeAgendaItem.objects.filter(sitting_at__gte=max(begin, now), sitting_at__lte=finish)
-        .exclude(uuid__in=seen)
-        .exclude(state=AgendaState.CANCELLED)
-    )
-    for row in absent:
+    for row in _expected(start=start, end=end, now=now).exclude(uuid__in=seen):
         row.missing_readings += 1
         fields = ["missing_readings", "updated_at"]
         if row.missing_readings >= MISSING_TO_CANCEL:

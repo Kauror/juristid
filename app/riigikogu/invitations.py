@@ -70,6 +70,8 @@ FIRST_WINDOW_DAYS = 30
 #: How long a letter whose file cannot be fetched is asked for again each night,
 #: before it is kept as one that could not be read.
 FILE_RETRY_DAYS = 3
+#: How `ExternalDeadline.doubt` begins on a date a person confirmed.
+CONFIRMED_BY = "kinnitas "
 CANDIDATE_LABEL = "Riigikogu kutsus koda arvamust avaldama"
 
 
@@ -278,13 +280,23 @@ def _same(one: ExternalDeadline, found: deadlines.FoundDate) -> bool:
     )
 
 
+def _confirmed(row: ExternalDeadline | None) -> bool:
+    """The row is a person's (`confirm_date`), not one read from the letter."""
+    return row is not None and row.doubt.startswith(CONFIRMED_BY)
+
+
 def record_dates(
-    document: ParliamentDocument, extraction: deadlines.Extraction, *, text_status: str
+    document: ParliamentDocument,
+    extraction: deadlines.Extraction,
+    *,
+    text_status: str,
+    same_text: bool = False,
 ) -> int:
     """Keep the letter's dates as `ExternalDeadline`s; how many *changed* an earlier one.
 
     A letter that could not be read still gets an opinion-date row saying so, so the
-    invitation is never shown as if it had no deadline at all.
+    invitation is never shown as if it had no deadline at all. With ``same_text`` only
+    the letter's details changed: a date a person confirmed from that text stays.
     """
     changed = 0
     found_dates = list(extraction.dates)
@@ -302,6 +314,8 @@ def record_dates(
     for found in found_dates:
         current = _active(document, found.kind)
         if current is not None and _same(current, found):
+            continue
+        if same_text and _confirmed(current):
             continue
         previous = current
         if previous is None and found.extension:
@@ -325,9 +339,10 @@ def record_dates(
                 changed += 1
         row.save()
     if extraction.cancelled:
-        ExternalDeadline.objects.filter(document=document, state=FactState.ACTIVE).update(
-            state=FactState.CANCELLED, updated_at=timezone.now()
-        )
+        standing = ExternalDeadline.objects.filter(document=document, state=FactState.ACTIVE)
+        if same_text:
+            standing = standing.exclude(doubt__startswith=CONFIRMED_BY)
+        standing.update(state=FactState.CANCELLED, updated_at=timezone.now())
         changed += 1
     return changed
 
@@ -495,7 +510,12 @@ def _one(
             ExtractionStatus.CHECK,
         ):
             counts.extraction_failed += 1
-        moved = record_dates(document, extraction, text_status=text.status)
+        moved = record_dates(
+            document,
+            extraction,
+            text_status=text.status,
+            same_text=not created and not content_changed,
+        )
         if extraction.hearing_on and invitation.hearing_on != extraction.hearing_on:
             invitation.hearing_on = extraction.hearing_on
             invitation.save(update_fields=["hearing_on", "updated_at"])
@@ -710,7 +730,7 @@ def confirm_date(
         due_time=time,
         extraction=ExtractionStatus.FOUND,
         evidence=(current.evidence if current else "")[:2000],
-        doubt=f"kinnitas {getattr(actor, 'get_full_name', lambda: '')() or actor}"[:300],
+        doubt=f"{CONFIRMED_BY}{getattr(actor, 'get_full_name', lambda: '')() or actor}"[:300],
         source_url=current.source_url if current else locked.document.url,
     )
     if current is not None:
