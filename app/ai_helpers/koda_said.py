@@ -345,7 +345,10 @@ def fill_summary(line: OpinionLine) -> bool:
     submission = lock_submission_for_evidence_integrity(line.submission_id)
     if submission.summary.strip():
         return False
-    if submission.status == SubmissionStatus.DRAFT or submission.sent_at is None:
+    if (
+        submission.status in {SubmissionStatus.DRAFT, SubmissionStatus.REGISTERED_IN_ERROR}
+        or submission.sent_at is None
+    ):
         return False
     correct_sent_opinion(
         submission=submission,

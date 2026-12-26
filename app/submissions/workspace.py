@@ -302,6 +302,9 @@ def recipient_options(user: Any) -> QuerySet[Organisation]:
 
     **Addressees only**, from the same collection the filter above applies. An
     organisation that was only copied in used to be offered here, and choosing
-    it listed letters whose `Adressaat` did not name it (ENG-061).
+    it listed letters whose `Adressaat` did not name it (ENG-061). A deleted
+    opinion is on no list, so its addressee is not offered for it either.
     """
-    return addressee_organisations(Submission.objects.visible_to(user)).order_by("name")
+    return addressee_organisations(Submission.objects.visible_to(user).not_deleted()).order_by(
+        "name"
+    )
