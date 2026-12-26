@@ -9,7 +9,8 @@ names koda. Each such letter's file is read and its dates extracted
 * the letter's bill already has a Teema (`WatchTarget`): the invitation waits on
   the Teema's «Registritest» tab and in Monitooring → Riigikogu, and the Teema's
   owner is told once (`RegisterNotice.invitations`);
-* it has none: the bill's «Uued eelnõud» candidate is enriched, or one is made,
+* it has none: the bill's «Uued eelnõud» candidate is enriched (put back on the
+  list if it was dismissed, once per invitation), or one is made,
   and marked «Riigikogu kutsus koda arvamust avaldama» — shown whatever the
   model's verdict and whether the model is on at all — and the department head is
   told (`CandidateNotice.invitations`).
@@ -397,7 +398,14 @@ def _route(invitation: Invitation, *, told: dict[str, Any], quiet: bool = False)
             else:
                 told["head"] += 1
         return
+    first = invitation.candidate_id is None
     invitation.candidate = _candidate_for(invitation, bill)
+    if first and not quiet:
+        # Once per invitation: a changed letter comes here again with its candidate
+        # set, and a draft dismissed after the invitation stays dismissed.
+        from app.register_watch.candidates import reopen_for_an_invitation
+
+        invitation.candidate = reopen_for_an_invitation(invitation.candidate)
     invitation.save(update_fields=["candidate", "updated_at"])
     told["head"] += int(not quiet)
 

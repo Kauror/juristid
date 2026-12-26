@@ -129,7 +129,7 @@ and a terrible one to hear repeated in front of every cell in the column.
     correctly; otherwise it is its word.
   {% endcomment %}
   {% for column in extra_columns %}
-    <th scope="col" class="table__extra" aria-label="{{ column.heading }}"{% if column.sort_query %} aria-sort="{% if column.is_sorted %}other{% else %}none{% endif %}"{% endif %}>
+    <th scope="col" class="table__extra{% if column.key == 'olek' %} table__extra--olek{% endif %}" aria-label="{{ column.heading }}"{% if column.sort_query %} aria-sort="{% if column.is_sorted %}other{% else %}none{% endif %}"{% endif %}>
       {% if column.sort_query %}
         <a class="colhead colhead--sort" href="?{{ column.sort_query }}#tulemused">{{ column.heading }}<span class="visually-hidden"> — järjesta selle veeru järgi</span></a>
       {% else %}

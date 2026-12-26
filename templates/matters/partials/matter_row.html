@@ -341,7 +341,7 @@ second `tbody` of the same table. Two copies of a row are two rows that drift.
     whole text in the tooltip. Empty is an em dash — a column never hides a row.
   {% endcomment %}
   {% for cell in matter.register_cells %}
-    <td class="table__extra" data-label="{{ cell.heading }}">{% if cell.text %}<span class="table__clip" title="{{ cell.text }}">{{ cell.text }}</span>{% else %}<span class="muted">—</span>{% endif %}</td>
+    <td class="table__extra{% if cell.key == 'olek' %} table__extra--olek{% endif %}" data-label="{{ cell.heading }}">{% if cell.text %}<span class="table__clip" title="{{ cell.text }}">{{ cell.text }}</span>{% else %}<span class="muted">—</span>{% endif %}</td>
   {% endfor %}
   {% if register_interactive %}<td class="table__tools"></td>{% endif %}
 </tr>
