@@ -4200,7 +4200,7 @@ def _versions_shown_on_their_record(matter: Matter, *, user: Any, day: date) -> 
     there — ADR 0102's «the row leaves», for a document. `Kõik muudatused`
     keeps both the upload and the removal.
     """
-    from app.documents.links import DocumentLink
+    from app.documents.links import DocumentLink, _removable_target_fields
     from app.documents.models import DocumentVersion
     from app.submissions.models import SubmissionSentFile
 
@@ -4215,9 +4215,16 @@ def _versions_shown_on_their_record(matter: Matter, *, user: Any, day: date) -> 
     further_texts = SubmissionSentFile.objects.filter(
         submission__in=drawn_sends.values("pk")
     ).values("version_id")
-    linked = DocumentLink.objects.filter(document__matter=matter, entry__isnull=True).values(
-        "document_id"
-    )
+    # A record taken off the file draws no row, so its file goes back to reading
+    # on the line that says when it arrived (docs/adr/0102).
+    on_the_file = models.Q()
+    for target in _removable_target_fields():
+        on_the_file &= models.Q(**{f"{target}__isnull": True}) | models.Q(
+            **{f"{target}__removed_at__isnull": True}
+        )
+    linked = DocumentLink.objects.filter(
+        on_the_file, document__matter=matter, entry__isnull=True
+    ).values("document_id")
     return set(
         DocumentVersion.objects.filter(
             models.Q(document_id__in=linked)
@@ -4244,7 +4251,10 @@ def _with_linked_files(page: list[TimelineItem], user: Any) -> list[TimelineItem
     Deduplicated against whatever ``_with_files`` already attached from the
     evidence events: a note's attachment is both an event on the note's
     operation and a link to the note, and printing it twice under one line is
-    the defect that would look like a double upload.
+    the defect that would look like a double upload. The same document under a
+    newer version is one file too: the row then lists its current version, in the
+    old one's place. A sent opinion's own letter is never replaced: that row
+    states the exact bytes that went out.
     """
     from app.documents.links import DocumentLink
     from app.documents.services import LINK_FIELD_BY_MODEL
@@ -4294,10 +4304,15 @@ def _with_linked_files(page: list[TimelineItem], user: Any) -> list[TimelineItem
     linked = {index: found.get((field, key), []) for index, field, key in keyed}
     resolved = []
     for index, item in enumerate(page):
-        extra = [
-            file for file in linked.get(index, []) if file.url not in {f.url for f in item.files}
+        # `info_url` is the document's own page, so it names the document.
+        current = {file.info_url: file for file in linked.get(index, []) if file.info_url}
+        files = [
+            file if file.kind == OPINION_SENT_FILE else current.get(file.info_url, file)
+            for file in item.files
         ]
-        resolved.append(replace(item, files=(*item.files, *extra)) if extra else item)
+        shown = {file.url for file in files}
+        files += [file for file in linked.get(index, []) if file.url not in shown]
+        resolved.append(replace(item, files=tuple(files)) if files else item)
     return resolved
 
 
