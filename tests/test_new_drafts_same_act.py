@@ -29,7 +29,10 @@ def _seen(
     key = f"{source}:{CandidateItem.objects.count()}"
     day = DAY + dt.timedelta(days=after)
     candidates.store(
-        source, [Item(key, title, day, detail=detail)], since=day - dt.timedelta(days=4), marks=set()
+        source,
+        [Item(key, title, day, detail=detail)],
+        since=day - dt.timedelta(days=4),
+        marks=set(),
     )
     return CandidateItem.objects.get(external_id=key).candidate
 
