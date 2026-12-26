@@ -156,9 +156,10 @@ DOORS: dict[str, Door] = {
 
 #: Dokumendid «Registreeri saatmine» is a full-page POST that answers a refusal
 #: by redirecting back to Dokumendid with a message that names the field and says
-#: the field's own sentence (`submissions.views._refusal_detail`). The other five re-render their panel with the field's own sentence.
+#: the field's own sentence (`submissions.views._refusal_detail`). The other five
+#: re-render their panel with that sentence.
 REDIRECTING_DOORS = {
-    "registreeri_saatmine": (f"Saatmise registreerimine ebaõnnestus: Saadetud: {DAY_OUT_OF_RANGE}")
+    "registreeri_saatmine": f"Saatmise registreerimine ebaõnnestus: Saadetud: {DAY_OUT_OF_RANGE}"
 }
 
 
