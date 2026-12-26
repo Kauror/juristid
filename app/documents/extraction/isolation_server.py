@@ -36,8 +36,8 @@ import os
 import shutil
 import signal
 import socket
-import stat
 import sys
+import uuid
 from pathlib import Path
 from typing import Any
 
@@ -91,6 +91,23 @@ def _configure_empty_django() -> None:
         django.setup()
 
 
+def clear_path(path: Path) -> None:
+    """Make room for the socket, whatever is there: an old socket, a file, a directory.
+
+    Moved aside first, which works for a directory whose contents cannot be
+    removed; `Service.sweep` tries again on anything left.
+    """
+    if not os.path.lexists(path):
+        return
+    aside = path.with_name(f"{path.name}.{uuid.uuid4().hex}.old")
+    path.rename(aside)
+    if aside.is_dir() and not aside.is_symlink():
+        shutil.rmtree(aside, ignore_errors=True)
+    else:
+        with contextlib.suppress(OSError):
+            aside.unlink()
+
+
 class Service:
     def __init__(
         self,
@@ -115,9 +132,7 @@ class Service:
         if sys.platform == "win32":  # Unix sockets; mypy checks the rest on Linux
             raise RuntimeError("the parser service needs a POSIX host")
         self.socket_path.parent.mkdir(parents=True, exist_ok=True)
-        with contextlib.suppress(FileNotFoundError):
-            if stat.S_ISSOCK(self.socket_path.lstat().st_mode):
-                self.socket_path.unlink()
+        clear_path(self.socket_path)
         listener = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
         old_umask = os.umask(0o077)
         try:
