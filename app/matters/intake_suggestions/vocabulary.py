@@ -727,6 +727,13 @@ DEADLINE_RESPONSE_CUES: tuple[Signal, ...] = (
 #: Clauses a date belongs to instead. Any of these in the same clause turns
 #: the date into a decoy, whatever else the clause says.
 DEADLINE_DECOY_CUES: tuple[Signal, ...] = (
+    # The day a member state must have transposed a directive by. Only the
+    # wordings that state that day: a letter asking for opinions on «direktiivi
+    # ülevõtmise eelnõu» names a transposition and still sets its own deadline.
+    Signal(r"\bülevõtmise\s+(?:tähtae[gj]|tähtpäev)", 0, "ülevõtmise tähtaeg"),
+    Signal(r"\büle\s+(?:võtma|võtnud|võetud|võetakse)\b", 0, "ülevõtmine"),
+    Signal(r"\btuleb\s+(?:\w+\s+){0,4}üle\s+võtta\b", 0, "ülevõtmine"),
+    Signal(r"\btransponeeri", 0, "ülevõtmine"),
     Signal(r"\bjõustu", 0, "jõustumine"),
     Signal(r"\bkehtib alates|\bkehtima\b|\bkehtestat", 0, "kehtestamine"),
     Signal(r"\ballkirjasta", 0, "allkirjastamine"),
@@ -849,6 +856,11 @@ HEAD_LIST_ENTRY = re.compile(
     re.IGNORECASE,
 )
 
+#: How much of one line or message subject is read for what it names. A heading
+#: is a few dozen words at most; an unbroken line of thousands of characters is
+#: not one, and the word patterns below cost the square of its length.
+HEAD_TEXT_LIMIT = 400
+
 #: How many lines of a document's opening may belong to its title block.
 #:
 #: A letterhead, an addressee, a reference line or two and a heading. Twelve is
@@ -957,15 +969,15 @@ REFERENCE_NUMBER = r"(?P<ref>\d[0-9A-Za-z]*(?:[./-][0-9A-Za-z]+)+)"
 
 #: «Meie 05.09.2026 nr 1-4/26/1234» / «Teie 04.09.2026 nr 7-1/26/321».
 MEIE_TEIE_REFERENCE = re.compile(
-    r"\b(?P<who>meie|teie)\b\s*[:.]?\s*(?:(?P<date>\d{1,2}\.\d{1,2}\.\d{4})\.?\s*)?"
-    r"(?:nr\.?|number|kiri)?\s*[:.]?\s*" + REFERENCE_NUMBER,
+    r"\b(?P<who>meie|teie)\b\s{0,8}[:.]?\s{0,8}(?:(?P<date>\d{1,2}\.\d{1,2}\.\d{4})\.?\s{0,8})?"
+    r"(?:nr\.?|number|kiri)?\s{0,8}[:.]?\s{0,8}" + REFERENCE_NUMBER,
     re.IGNORECASE,
 )
 
 #: «dokumendi nr 1-4/26/1234», «kirja nr …», «reg. nr …», «viide: …».
 LABELLED_REFERENCE = re.compile(
-    r"\b(?P<label>dokumendi nr|kirja nr|reg\.?\s*nr|registreerimisnumber|viide|viitenumber|"
-    r"toimiku? nr|toimik|nr)\b\.?\s*[:.]?\s*" + REFERENCE_NUMBER,
+    r"\b(?P<label>dokumendi nr|kirja nr|reg\.?\s{0,8}nr|registreerimisnumber|viide|viitenumber|"
+    r"toimiku? nr|toimik|nr)\b\.?\s{0,8}[:.]?\s{0,8}" + REFERENCE_NUMBER,
     re.IGNORECASE,
 )
 
@@ -982,7 +994,8 @@ _EIS_FILLER = (
 #: captured is «the token after an EIS label», and a date-shaped token is
 #: refused by the caller (brief §11).
 #:
-#: **Every repetition here is bounded, and that is load-bearing.** The filler
+#: **Every repetition here is bounded, and that is load-bearing** — the spaces
+#: of the two patterns above too. The filler
 #: was once an unbounded `(?:…\w*\s*)*`, whose alternatives could each swallow
 #: the same run of letters in exponentially many ways: a document containing
 #: `numbnumbnumb…` and no digits made the engine explore every split and the
@@ -990,9 +1003,9 @@ _EIS_FILLER = (
 #: filler is a bounded number of bounded words (`tests/test_assisted_intake.py`
 #: holds the whole scan inside a time budget).
 EIS_REFERENCE = re.compile(
-    r"\b(?:EIS(?:-?i[a-z]{0,3})?|eelnõude infosüsteem\w{0,8})\b\s*"
-    r"(?:" + _EIS_FILLER + r"\s+){0,4}"
-    r"[:.]?\s*" + REFERENCE_NUMBER,
+    r"\b(?:EIS(?:-?i[a-z]{0,3})?|eelnõude infosüsteem\w{0,8})\b\s{0,8}"
+    r"(?:" + _EIS_FILLER + r"\s{1,8}){0,4}"
+    r"[:.]?\s{0,8}" + REFERENCE_NUMBER,
     re.IGNORECASE,
 )
 
