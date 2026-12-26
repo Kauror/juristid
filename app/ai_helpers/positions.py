@@ -221,6 +221,7 @@ def followed_uuids(switch: HelperSwitch) -> list[str]:
             bill__uuid__in=uuids, analysis_type=AnalysisType.POSITIONS
         )
         .exclude(status=AnalysisStatus.SUPERSEDED)
+        .order_by("updated_at")  # of a bill's rows the latest check counts
         .values_list("bill__uuid", "updated_at")
     }
     read = {
@@ -489,12 +490,10 @@ def _merged(standing: list[dict[str, Any]], added: list[dict[str, Any]]) -> list
 
 def latest(bill: Bill) -> Analysis | None:
     """The bill's newest analysis of positions; never a simulated one in production."""
-    rows = Analysis.objects.filter(bill=bill, analysis_type=AnalysisType.POSITIONS).exclude(
-        status=AnalysisStatus.SUPERSEDED
-    )
+    rows = Analysis.objects.filter(bill=bill, analysis_type=AnalysisType.POSITIONS)
     if getattr(settings, "APPLICATION_ENVIRONMENT", "") == "production":
         rows = rows.filter(mocked=False)
-    return rows.order_by("-updated_at").first()
+    return analysis.newest(rows)
 
 
 # -- the Teema's «AI» tab -----------------------------------------------------------
