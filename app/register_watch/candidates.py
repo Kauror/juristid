@@ -427,6 +427,7 @@ def _catch_up(record: SweepRun, read: list[WatchSource], today: dt.date, marks: 
             continue
         rest: _Owed | None = owed
         said: list[str] = []
+        why = http.OUT_OF_TIME
         time_left = http.remaining()
         spare = None if time_left is None else time_left - CATCH_UP_LEAVES
         if spare is None or spare > 0:
@@ -439,16 +440,16 @@ def _catch_up(record: SweepRun, read: list[WatchSource], today: dt.date, marks: 
                 record.items_new += new
                 record.candidates_new += listed
                 said = shortfalls(source, answers, since=owed.since)
-            except FetchError:
-                rest = owed
-            except Exception:
+            except FetchError as error:
+                rest, why = owed, _error_text(error)
+            except Exception as error:
                 logger.exception("register sweep: catching up %s", source)
-                rest = owed
+                rest, why = owed, _error_text(error)
         if rest is None and not said:
             continue
         line: dict[str, Any] = {
             "allikas": source.label,
-            "viga": "; ".join(said) or f"{owed.since:%d.%m.%Y}: {http.OUT_OF_TIME}",
+            "viga": "; ".join(said) or f"{owed.since:%d.%m.%Y}: {why}",
             "osaline": True,
         }
         if rest is not None:

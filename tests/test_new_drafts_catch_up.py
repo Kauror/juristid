@@ -238,3 +238,27 @@ def test_the_bell_counts_only_the_recent_drafts_of_an_outage(real_search, monkey
     # A page a day from the second day back, twenty drafts each.
     assert told == [(candidates.BELL_DAYS - 1) * adr.PAGE_SIZE]
     assert run.candidates_new > told[0]
+
+
+def test_a_draft_with_two_recent_papers_rings_once(monkeypatch):
+    told: list[int] = []
+    monkeypatch.setattr(candidate_notices, "notify", told.append)
+    papers = [Item(f"adr:mkm:{n}", "Näidisseaduse eelnõu", _days_ago(n)) for n in (1, 2)]
+    monkeypatch.setattr(
+        adr, "search_all", lambda register, *a, **k: papers if register is adr.MKM else []
+    )
+    candidates.sweep(use_ai=False)
+    assert TopicCandidate.objects.get().items.count() == 2
+    assert told == [1]
+
+
+@pytest.mark.parametrize("fault", [FetchError("vastas 503"), ValueError("vigane rida")])
+def test_a_fault_while_catching_up_is_named_on_the_run(monkeypatch, fault):
+    def _fails(*_args: object) -> None:
+        raise fault
+
+    monkeypatch.setattr(candidates, "_read_owed", _fails)
+    _outage(9)
+    [line] = candidates.sweep(use_ai=False).errors
+    assert str(fault) in line["viga"] and http.OUT_OF_TIME not in line["viga"]
+    assert line["jätkub"]["lehed"]
