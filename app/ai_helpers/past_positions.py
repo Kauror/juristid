@@ -578,9 +578,7 @@ def teema_items(user: Any, matter: Any) -> tuple[PastPositions | None, list[dict
     }
 
     rows: list[tuple[Submission, dict[str, Any], str, bool]] = [
-        (s, by_opinion.get(str(s.pk), {}), linked_fingerprint(s), True)
-        for s in linked
-        if str(s.pk) not in set_aside
+        (s, by_opinion.get(str(s.pk), {}), linked_fingerprint(s), True) for s in linked
     ]
     for item in found_items:
         key = str(item.get("submission"))
@@ -589,9 +587,14 @@ def teema_items(user: Any, matter: Any) -> tuple[PastPositions | None, list[dict
 
     out: list[dict[str, Any]] = []
     for submission, item, fingerprint, is_linked in rows:
+        # A person's no is about the opinion: it holds whether it was linked then or found.
+        if str(submission.pk) in set_aside or _is_set_aside(
+            decided.get(linked_fingerprint(submission))
+        ):
+            continue
         hidden = restricted(submission)
         decision = decided.get(fingerprint)
-        if _is_set_aside(decision) or (not hidden and str(submission.pk) not in visible):
+        if not hidden and str(submission.pk) not in visible:
             continue
         shown: dict[str, Any] = {
             "fingerprint": fingerprint,

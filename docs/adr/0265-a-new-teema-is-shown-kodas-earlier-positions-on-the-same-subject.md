@@ -79,6 +79,7 @@ human needed», and «no additional reading is needed by AI». So:
    is no `FindingDecision` for it and no stored row was rewritten. An earlier finding on the same opinion is shown
    once, as the linked one, with its passage. Take the link away and it is an ordinary suggestion again.
 4. **«Jäta kõrvale» stays**, recorded on the opinion as a person's `FindingDecision`. An opinion set aside as a finding
-   before the Teemad were linked stays away; `_save` keeps such findings through every new answer for that reason.
+   before the Teemad were linked stays away; `_save` keeps such findings through every new answer for that reason. One
+   set aside while linked stays away after the link is removed, also when a search then finds it.
 
 Suggestions from Teemad that are not linked ask as before. No migration.

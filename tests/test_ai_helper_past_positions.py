@@ -501,6 +501,30 @@ def test_an_opinion_set_aside_before_the_link_stays_away_also_after_a_new_search
 
 
 @pytest.mark.django_db
+def test_a_linked_opinion_set_aside_stays_away_after_the_link_is_removed(specialist):
+    current, linked = _pair(specialist)
+    _continues(linked.matter, current)
+    key = _section_items(specialist, current)[0]["fingerprint"]
+    past_positions.decide(specialist, current, key, "jata", {})
+    Matter.objects.filter(pk=linked.matter_id).update(superseded_by=None)
+    # The search now finds the same opinion on its own.
+    _run(_answer(_item(linked)))
+    assert PastPositions.objects.get(matter=current).items
+    assert _section_items(specialist, current) == []
+    assert past_positions.badge(specialist, Matter.objects.get(pk=current.pk))[0] == 0
+
+
+@pytest.mark.django_db
+def test_nothing_is_read_for_the_tab_while_the_helper_is_off(specialist, django_assert_num_queries):
+    current, linked = _pair(specialist)
+    _continues(linked.matter, current)
+    with django_assert_num_queries(0):
+        assert ai_teema.tab_badge(specialist, Matter(pk=current.pk), []) is None
+    with django_assert_num_queries(1):  # which helpers are on
+        assert ai_teema.tab_badge(specialist, Matter(pk=current.pk)) is None
+
+
+@pytest.mark.django_db
 def test_a_linked_restricted_opinion_shows_only_that_data_is_there(client, specialist):
     current, linked = _pair(specialist)
     _summarised(linked, "Koda toetab.")
