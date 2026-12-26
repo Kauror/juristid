@@ -3,7 +3,8 @@
 Every route is the signed-in person's own board: there is no parameter that names a person,
 and a tile that is not theirs is a 404 like one that does not exist. The page itself reads no
 figures. Each tile asks for its own after the page is drawn, one after another, so a slow
-figure never holds up the page or the tiles before it.
+figure never holds up the page or the tiles before it. The tiles of the person's own figures
+are one read, so the first of them brings the rest (`PARAM_TOGETHER`).
 
 A change is a POST that answers 204 to `static/js/stat-board.js` and a redirect to anybody
 else, so the board works without a script as well.
@@ -59,6 +60,9 @@ BOARD = "matters:my_board"
 #: The board with its settings shown: the pen (docs/adr/0281 §16).
 PARAM_EDIT = "muuda"
 
+#: The other tiles a tile's answer brings along.
+PARAM_TOGETHER = "koos"
+
 
 def _editing_url(tile: uuid.UUID | None = None, *, new: bool = False) -> str:
     """Back to the board from a change made on it: its settings stay open."""
@@ -66,6 +70,11 @@ def _editing_url(tile: uuid.UUID | None = None, *, new: bool = False) -> str:
     if new:
         address += f"&uus={tile}"
     return f"{address}#plokk-{tile}" if tile else address
+
+
+def _is_own(tile: BoardTile) -> bool:
+    block = board_blocks.BLOCKS.get(tile.key)
+    return tile.kind != BoardTileKind.QUERY and block is not None and block.is_own
 
 
 def _scripted(request: HttpRequest) -> bool:
@@ -102,6 +111,7 @@ def show(request: HttpRequest) -> HttpResponse:
     settings = board.settings_for(request.user)
     context = ctx.from_params(viewer_for(request), {ctx.PARAM_PERIOD: settings.period}, today=today)
     tiles = board.tiles(request.user)
+    own = [tile.pk for tile in tiles if _is_own(tile)]
     standing = {tile.key for tile in tiles if not tile.recipe and not tile.source}
     offered = board_blocks.offered(context)
     may_suggest = {block.key for block in offered} & set(board_blocks.SUGGESTIONS) - standing
@@ -120,6 +130,8 @@ def show(request: HttpRequest) -> HttpResponse:
                     "label": _label(tile),
                     "title": tile.title or _label(tile),
                     "period": tile_period.menu(tile, request.user, today),
+                    "brings": own[1:] if own[:1] == [tile.pk] else [],
+                    "is_brought": tile.pk in own[1:],
                 }
                 for tile in tiles
             ],
@@ -176,6 +188,12 @@ def tile_body(request: HttpRequest, pk: uuid.UUID) -> HttpResponse:
     tile = board.tile(request.user, pk)
     if tile is None:
         raise Http404("Tundmatu plokk.")
+    asked = set(request.GET.getlist(PARAM_TOGETHER))
+    brought = [
+        each
+        for each in (board.tiles(request.user) if asked and _is_own(tile) else ())
+        if str(each.pk) in asked and each.pk != tile.pk and _is_own(each)
+    ]
     period = board.settings_for(request.user).period
     now = timezone.localtime()
     try:
@@ -184,18 +202,39 @@ def tile_body(request: HttpRequest, pk: uuid.UUID) -> HttpResponse:
             facts_cache.reading_only(),
             bounded_statement_timeout(board_reading.STATEMENT_TIMEOUT_MS),
         ):
-            reading = board_reading.read(tile, viewer_for(request), period, timezone.localdate())
-            return HttpResponse(_draw(request, tile, reading, now))
+            person, today = viewer_for(request), timezone.localdate()
+            own: board_reading.OwnCards = {}
+            drawn = [
+                _draw(
+                    request,
+                    each,
+                    board_reading.read(each, person, period, today, own),
+                    now,
+                    brought=each is not tile,
+                )
+                for each in (tile, *brought)
+            ]
+            return HttpResponse("".join(drawn))
     except OperationalError as error:
         if not timed_out(error):
             raise
+    late = board_reading.Reading(note=board_reading.TIMED_OUT)
     return HttpResponse(
-        _draw(request, tile, board_reading.Reading(note=board_reading.TIMED_OUT), now, slow=True)
+        "".join(
+            _draw(request, each, late, now, slow=True, brought=each is not tile)
+            for each in (tile, *brought)
+        )
     )
 
 
 def _draw(
-    request: HttpRequest, tile: BoardTile, reading: Any, now: Any, *, slow: bool = False
+    request: HttpRequest,
+    tile: BoardTile,
+    reading: Any,
+    now: Any,
+    *,
+    slow: bool = False,
+    brought: bool = False,
 ) -> str:
     heading = f"plokk-{tile.pk}-nimi"
     return render_to_string(
@@ -208,6 +247,7 @@ def _draw(
             "label_id": heading,
             "anchor": f"plokk-{tile.pk}",
             "slow": slow,
+            "brought": brought,
             "now": now,
         },
         request=request,

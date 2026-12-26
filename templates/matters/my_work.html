@@ -537,11 +537,11 @@ The rail holds only what has no honest place on a timeline.
           {% if is_self %}<a href="{% url 'matters:my_board' %}">Minu statistika</a>{% else %}Statistika{% endif %}
         </h2>
         <div class="pw-stats">
-          <p class="pw-stats__grp">{{ work.stats.month_label }}</p>
+          <p class="pw-stats__grp">{% if is_self %}<a href="{% url 'matters:my_statistics' %}?periood=kuu">{{ work.stats.month_label }}</a>{% else %}{{ work.stats.month_label }}{% endif %}</p>
           {% for row in work.stats.month %}
             <span>{{ row.label }} <b>{{ row.value }}</b></span>
           {% endfor %}
-          <p class="pw-stats__grp">{{ work.stats.year_label }}</p>
+          <p class="pw-stats__grp">{% if is_self %}<a href="{% url 'matters:my_statistics' %}?periood=aasta">{{ work.stats.year_label }}</a>{% else %}{{ work.stats.year_label }}{% endif %}</p>
           {% for row in work.stats.year %}
             <span>{{ row.label }} <b>{{ row.value }}</b></span>
           {% endfor %}

@@ -170,3 +170,62 @@ def test_a_tile_nobody_has_is_not_found_and_adds_nothing_twice(client, specialis
         route = reverse("reporting:board_rename", args=[uuid.uuid4()])
         assert client.post(route, {"nimi": "x"}).status_code == 404
     assert _shown(client) == OWN
+
+
+# -- one read for all of them ----------------------------------------------------------
+
+
+def test_the_first_panel_of_ones_own_brings_the_rest_with_one_read(
+    client, specialist, other_specialist, monkeypatch
+):
+    client.force_login(specialist)
+    first, *rest = board.tiles(specialist)
+    page = client.get(reverse(BOARD)).content.decode()
+    assert page.count('hx-trigger="load"') == 1
+    assert page.count('hx-trigger="boardalone"') == len(rest)
+    alone = {
+        tile.pk: client.get(reverse("reporting:board_tile", args=[tile.pk])).content.decode()
+        for tile in rest
+    }
+    reads = []
+    real = my_statistics.my_statistics
+    monkeypatch.setattr(
+        my_statistics, "my_statistics", lambda *a, **k: reads.append(a) or real(*a, **k)
+    )
+    somebody_elses = board.tiles(other_specialist)[1].pk
+    body = client.get(
+        reverse("reporting:board_tile", args=[first.pk]),
+        {"koos": [str(tile.pk) for tile in rest] + [str(somebody_elses), "x"]},
+    ).content.decode()
+    # This year reaches today: the figures of now need no read of their own.
+    assert len(reads) == 1
+    assert body.count("hx-swap-oob") == len(rest)
+    assert str(somebody_elses) not in body
+    for tile in rest:
+        part = body.split(f'hx-swap-oob="innerHTML:#plokk-{tile.pk}-sisu"', 1)[1]
+        value = alone[tile.pk].split('class="metric__value', 1)[1].split("</a>", 1)[0]
+        assert part.split('class="metric__value', 1)[1].split("</a>", 1)[0] == value
+
+
+def test_a_panel_of_the_department_brings_nothing(client, specialist):
+    client.force_login(specialist)
+    client.post(reverse("reporting:board_add"), {"plokk": "ulevaade-kuud"})
+    *own, added = board.tiles(specialist)
+    address = reverse("reporting:board_tile", args=[added.pk])
+    body = client.get(address, {"koos": [str(own[0].pk)]}).content.decode()
+    assert "hx-swap-oob" not in body
+    assert client.get(reverse(BOARD)).content.decode().count('hx-trigger="load"') >= 2
+
+
+# -- the figures' own page, whatever is on the board -----------------------------------
+
+
+def test_minu_asjad_leads_to_the_month_and_the_year_without_a_panel(client, specialist):
+    client.force_login(specialist)
+    for tile in board.tiles(specialist):
+        client.post(reverse("reporting:board_remove", args=[tile.pk]), **SCRIPT)
+    rail = client.get(reverse("matters:my_work")).content.decode().split("pw-stats-title", 1)[1]
+    for kind, words in (("kuu", "SEL KUUL"), ("aasta", "SEL AASTAL")):
+        address = f"{reverse('matters:my_statistics')}?periood={kind}"
+        assert f'<a href="{address}">{words}</a>' in rail
+        assert client.get(address).context["stats"].period.kind == kind

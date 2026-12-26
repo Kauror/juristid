@@ -301,6 +301,14 @@
     if (!tile) return;
     event.stopPropagation();
     var body = tile.querySelector(".board__body");
+    // The tiles it was to bring ask for themselves.
+    if (event.target === body && body.hasAttribute("data-board-brings")) {
+      body.removeAttribute("data-board-brings");
+      body.removeAttribute("hx-vals");
+      board.querySelectorAll('.board__body[hx-trigger="boardalone"]').forEach(function (other) {
+        window.htmx.trigger(other, "boardalone");
+      });
+    }
     var said = document.createElement("p");
     said.className = "statpanel__empty";
     said.setAttribute("role", "status");

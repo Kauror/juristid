@@ -132,3 +132,8 @@ under minu asjad … will become the new minu statistika töölaud». **Additive
     - The eight figures count among the twelve tiles.
     - Places at most 32 pixels apart in height count as one height, and a tile takes the leftmost of them: a tile one
       line shorter than its neighbours no longer draws the next one under itself and leaves a hole in the row.
+    - The tiles of the person's own figures are **one read**: the first of them asks for all and its answer carries the
+      others to their places. Read one after another they took 4.1 s on 4640 Teemad; together they take what the page
+      of ADR 0223 takes (0.5 s). If that answer fails, each of the others asks for itself.
+    - That page can be reached whatever is on the board: on Minu asjad «SEL KUUL» and «SEL AASTAL» open its month and
+      its year.

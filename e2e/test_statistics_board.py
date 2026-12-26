@@ -375,6 +375,7 @@ def test_the_suggestions_figures_come_last_and_only_to_an_open_row(page, base_ur
         with page.expect_navigation():
             page.locator("[data-board-hint]").first.get_by_role("button", name="Lisa").click()
         page.wait_for_load_state("networkidle")
+    # Both are figures of her own, so one answer brings the two.
     asked: list[str] = []
     page.on(
         "request",
@@ -387,7 +388,7 @@ def test_the_suggestions_figures_come_last_and_only_to_an_open_row(page, base_ur
     figure = page.locator("[data-board-hint]").first.locator(".boardhints__number")
     page.goto(f"{base_url}{EDIT}")
     expect(figure).to_be_visible()
-    assert asked == ["plokk", "plokk", "soovitused"]
+    assert asked == ["plokk", "soovitused"]
 
     row = page.locator("#board-hints")
     with page.expect_response(lambda response: response.request.method == "POST"):
@@ -395,11 +396,11 @@ def test_the_suggestions_figures_come_last_and_only_to_an_open_row(page, base_ur
     asked.clear()
     page.reload()
     page.wait_for_load_state("networkidle")
-    assert asked == ["plokk", "plokk"]
+    assert asked == ["plokk"]
     with page.expect_response(lambda response: response.request.method == "POST"):
         open_disclosure(row)
     expect(figure).to_be_visible()
-    assert asked == ["plokk", "plokk", "soovitused"]
+    assert asked == ["plokk", "soovitused"]
     _clear(page, base_url)
 
 

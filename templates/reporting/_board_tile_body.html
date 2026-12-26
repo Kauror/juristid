@@ -2,7 +2,9 @@
 A tile's figures (`board_views.tile_body`): the block's switch and definition, its drawing from the
 same partial its own page uses, and a foot that says whose numbers and when. `reading` is a
 `board_reading.Reading`; its `data` stands in the context under the names the partials read.
+`brought`: another tile's answer carries this one to its place.
 {% endcomment %}
+{% if brought %}<div hx-swap-oob="innerHTML:#plokk-{{ tile.pk }}-sisu">{% endif %}
 <div class="statview" data-statview="toolaud-{{ tile.pk }}" data-statview-saved="{{ tile.view }}" data-statview-endpoint="{% url 'reporting:board_view' tile.pk %}">
   {% if reading.views or reading.legend %}
     <div class="board__tools">
@@ -19,3 +21,4 @@ same partial its own page uses, and a foot that says whose numbers and when. `re
   {% endif %}
   <div class="board__foot"><span>{% if reading.source_url %}<a href="{{ reading.source_url }}">{{ reading.source }}</a> · {% elif tile.kind == "QUERY" %}{{ reading.source }} · {% endif %}{% if reading.period %}{{ reading.period }} · {% endif %}{% for name in reading.filters %}{{ name }} · {% endfor %}Seisuga {{ now|date:"j.m.Y H.i" }}</span>{% if reading.result %}{% include "reporting/_info.html" with result=reading.result definition=reading.result.definition %}{% endif %}</div>
 </div>
+{% if brought %}</div>{% endif %}
