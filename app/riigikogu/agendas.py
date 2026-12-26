@@ -32,12 +32,15 @@ from django.db import transaction
 from django.utils import timezone
 
 from app.riigikogu import bills, client
-from app.riigikogu.enums import AgendaState
-from app.riigikogu.models import Bill, CommitteeAgendaItem
+from app.riigikogu.enums import AgendaState, RunStatus, Stage
+from app.riigikogu.models import Bill, CommitteeAgendaItem, StageRun
 
 TALLINN = ZoneInfo("Europe/Tallinn")
 WINDOW_DAYS = 14
 MISSING_TO_CANCEL = 2
+#: An empty calendar while sittings were expected is believed on this many nights in a row.
+EMPTY_NIGHTS = 3
+EMPTY = "Riigikogu päevakorra vastus on tühi"
 
 _SIGNAL = re.compile(
     r"eelnõu\s+algatami|eelnõu\s+kavandi|kavandi\s+tutvustami|väljatöötamiskavatsus|"
@@ -189,9 +192,13 @@ def read_window(
     )
     if not isinstance(answer, list):
         raise client.FetchError("Riigikogu päevakorra vastus on võõra kujuga")
-    if not answer and _expected(start=start, end=end, now=now).exists():
-        # Sittings known to be coming do not all vanish at once: nothing was read.
-        raise client.FetchError("Riigikogu päevakorra vastus on tühi")
+    expected = _expected(start=start, end=end, now=now)
+    if not answer and expected.exists():
+        # Sittings known to be coming do not all vanish at once: nothing was read. The
+        # same answer night after night is the calendar's own: they were called off.
+        if _empty_before(now) + 1 < EMPTY_NIGHTS:
+            raise client.FetchError(EMPTY)
+        expected.update(missing_readings=MISSING_TO_CANCEL - 1)
     seen: set[uuid_module.UUID] = set()
     for day in answer:
         if not isinstance(day, dict):
@@ -231,6 +238,20 @@ def read_window(
                         counts.linked_to_bill += int(row.bill_id is not None)
     _missing(start=start, end=end, seen=seen, now=now, counts=counts)
     return counts
+
+
+def _empty_before(now: dt.datetime) -> int:
+    """The nights before this one that ended with `EMPTY`, since the calendar was last read."""
+    today = timezone.localdate(now)
+    nights: set[dt.date] = set()
+    for run in StageRun.objects.filter(stage=Stage.AGENDAS, started_at__lt=now).order_by(
+        "-started_at"
+    )[: 4 * EMPTY_NIGHTS]:
+        if run.status == RunStatus.SUCCEEDED:
+            break
+        if any(isinstance(e, dict) and e.get("viga") == EMPTY for e in run.errors or []):
+            nights.add(timezone.localdate(run.started_at))
+    return len(nights - {today})
 
 
 def _expected(*, start: dt.date, end: dt.date, now: dt.datetime) -> Any:

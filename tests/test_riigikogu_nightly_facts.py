@@ -3,14 +3,22 @@
 from __future__ import annotations
 
 import datetime as dt
+import uuid
 
 import pytest
 from django.utils import timezone
 
 from app.register_watch.sources.http import FetchError
-from app.riigikogu import agendas, amendments, invitations, responses
-from app.riigikogu.enums import AgendaState, DeadlineKind, FactState, ResponseCheck
-from app.riigikogu.models import CommitteeAgendaItem, ExternalDeadline, Invitation
+from app.riigikogu import agendas, amendments, cycle, invitations, responses
+from app.riigikogu.enums import (
+    AgendaState,
+    DeadlineKind,
+    FactState,
+    ResponseCheck,
+    RunStatus,
+    Stage,
+)
+from app.riigikogu.models import Bill, CommitteeAgendaItem, ExternalDeadline, Invitation, StageRun
 from tests.test_riigikogu_programme import (
     AGENDA_ITEM,
     BILL,
@@ -57,20 +65,76 @@ def test_an_answer_is_not_doubted_when_the_bill_could_not_be_read(api):  # noqa:
     assert Invitation.objects.get().response != ResponseCheck.NEEDS_CHECK
 
 
-def test_an_empty_calendar_cancels_no_sitting(api):  # noqa: F811
-    now = timezone.make_aware(dt.datetime(2026, 11, 24, 3, 0))
-    window = {"start": TODAY, "end": dt.date(2026, 12, 8), "now": now}
-    api.json["/api/events"] = []
-    agendas.read_window(**window)  # nothing expected: a recess
-    _agenda(api, "2026-11-26T10:00:00")
-    agendas.read_window(**window)
-    api.json["/api/events"] = []
-    for _night in range(2):
-        with pytest.raises(FetchError):
-            agendas.read_window(**window)
+def test_only_so_many_stored_amendment_dates_are_asked_about(api, monkeypatch):  # noqa: F811
+    bills = [
+        Bill.objects.create(
+            uuid=uuid.UUID(int=n),
+            mark=n,
+            type_code="SE",
+            membership=15,
+            title="X",
+            fetched_at=timezone.now() - dt.timedelta(days=n),
+        )
+        for n in range(1, 6)
+    ]
+    far = TODAY + dt.timedelta(days=amendments.AHEAD_DAYS + 1)
+    for bill in bills:
+        due = far if bill.mark == 5 else TODAY + dt.timedelta(days=3)
+        ExternalDeadline.objects.create(
+            bill=bill, kind=DeadlineKind.AMENDMENTS, due_on=due, extraction="STRUCTURED"
+        )
+    asked: list[int] = []
 
-    item = CommitteeAgendaItem.objects.get(uuid=AGENDA_ITEM)
-    assert item.state != AgendaState.CANCELLED
+    def read(key, budget=None):
+        asked.append(uuid.UUID(str(key)).int)
+        raise FetchError("vastas 503")
+
+    monkeypatch.setattr(amendments, "REREAD_MOST", 2)
+    monkeypatch.setattr(amendments.bills, "read", read)
+    api.json["/api/volumes/drafts"] = _search()
+    amendments.read_window(today=TODAY)
+    # The fifth's date is past the window; of the rest, the longest unread first.
+    assert asked == [4, 3]
+
+
+def _agenda_night(day: int) -> StageRun:
+    """The agenda stage as the nightly cycle runs and records it."""
+    now = timezone.make_aware(dt.datetime(2026, 11, day, 3, 0))
+    today = now.date()
+    step = cycle.Step(
+        Stage.AGENDAS,
+        (today, today + dt.timedelta(days=14)),
+        lambda budget: agendas.read_window(
+            start=today, end=today + dt.timedelta(days=14), budget=budget, now=now
+        ),
+    )
+    run = cycle._run_step(uuid.uuid4(), step)
+    StageRun.objects.filter(pk=run.pk).update(started_at=now)
+    return run
+
+
+def test_an_empty_calendar_is_believed_only_night_after_night(api):  # noqa: F811
+    def state():
+        return CommitteeAgendaItem.objects.get(uuid=AGENDA_ITEM).state
+
+    api.json["/api/events"] = []
+    assert _agenda_night(20).status == RunStatus.SUCCEEDED  # nothing expected: a recess
+    _agenda(api, "2026-11-30T10:00:00")
+    _agenda_night(21)
+    api.json["/api/events"] = []
+    # Twice in one night is one night.
+    assert [_agenda_night(day).status for day in (22, 22, 23)] == [RunStatus.FAILED] * 3
+    assert state() != AgendaState.CANCELLED
+
+    assert _agenda_night(24).status == RunStatus.SUCCEEDED
+    assert state() == AgendaState.CANCELLED
+    assert _agenda_night(25).status == RunStatus.SUCCEEDED
+
+    _agenda(api, "2026-11-30T10:00:00")
+    _agenda_night(26)
+    assert state() == AgendaState.SCHEDULED
+    api.json["/api/events"] = []
+    assert _agenda_night(27).status == RunStatus.FAILED  # counted from the start again
 
 
 def test_a_confirmed_date_stands_until_the_letters_text_changes(api, specialist):  # noqa: F811
