@@ -19,7 +19,7 @@ from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.db import OperationalError
 from django.http import Http404, HttpRequest, HttpResponse, HttpResponseBadRequest
-from django.shortcuts import get_object_or_404, redirect, render
+from django.shortcuts import redirect, render
 from django.template.loader import render_to_string
 from django.urls import reverse
 from django.utils import timezone
@@ -36,7 +36,6 @@ from app.reporting import (
     facts_cache,
     tile_period,
     view_choices,
-    views,
 )
 from app.reporting import context as ctx
 from app.reporting.charts import VIEW_LABELS
@@ -54,13 +53,16 @@ ADD_GROUPS = (
 )
 
 
+#: The board's page: «Minu statistika» under Minu asjad (KO 26.12.2026, docs/adr/0281 §17).
+BOARD = "matters:my_board"
+
 #: The board with its settings shown: the pen (docs/adr/0281 §16).
 PARAM_EDIT = "muuda"
 
 
 def _editing_url(tile: uuid.UUID | None = None, *, new: bool = False) -> str:
     """Back to the board from a change made on it: its settings stay open."""
-    address = f"{reverse('reporting:board')}?{PARAM_EDIT}=1"
+    address = f"{reverse(BOARD)}?{PARAM_EDIT}=1"
     if new:
         address += f"&uus={tile}"
     return f"{address}#plokk-{tile}" if tile else address
@@ -79,8 +81,23 @@ def _label(tile: BoardTile) -> str:
 
 @require_safe
 @login_required
+def moved(request: HttpRequest) -> HttpResponse:
+    """The board's first address, on Statistika."""
+    return redirect(_with_query(request, BOARD))
+
+
+def _with_query(request: HttpRequest, route: str) -> str:
+    query = request.GET.urlencode()
+    return reverse(route) + (f"?{query}" if query else "")
+
+
+@require_safe
+@login_required
 @never_cache
 def show(request: HttpRequest) -> HttpResponse:
+    if "periood" in request.GET or "naitaja" in request.GET:
+        # A link kept from when one's own figures stood at this address.
+        return redirect(_with_query(request, "matters:my_statistics"))
     today = timezone.localdate()
     settings = board.settings_for(request.user)
     context = ctx.from_params(viewer_for(request), {ctx.PARAM_PERIOD: settings.period}, today=today)
@@ -93,9 +110,7 @@ def show(request: HttpRequest) -> HttpResponse:
         request,
         "reporting/board.html",
         {
-            "nav_active": "statistika",
-            "active_tab": "toolaud",
-            "tab_links": views.tab_links(views.TABS, "toolaud", context),
+            "nav_active": "minu_asjad",
             "period_bar": _period_bar(context),
             # An empty board has nothing to show but what can be added to it.
             "editing": request.GET.get(PARAM_EDIT) == "1" or not tiles,
@@ -158,7 +173,9 @@ def _period_bar(context: ctx.ReportingContext) -> dict[str, Any]:
 @never_cache
 def tile_body(request: HttpRequest, pk: uuid.UUID) -> HttpResponse:
     """One tile's figures, read now. A read over the limit says so and can be asked again."""
-    tile = get_object_or_404(BoardTile, pk=pk, person=request.user)
+    tile = board.tile(request.user, pk)
+    if tile is None:
+        raise Http404("Tundmatu plokk.")
     period = board.settings_for(request.user).period
     now = timezone.localtime()
     try:
@@ -346,7 +363,7 @@ def set_period(request: HttpRequest) -> HttpResponse:
     except board.Refused:
         return HttpResponseBadRequest("Tundmatu periood.")
     # The one change that can be made without the pen: the page stays as it was.
-    return redirect(_editing_url() if params.get(PARAM_EDIT) else "reporting:board")
+    return redirect(_editing_url() if params.get(PARAM_EDIT) else BOARD)
 
 
 @login_required

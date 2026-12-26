@@ -521,7 +521,7 @@ def test_minu_statistika_is_always_open_and_its_heading_is_the_way_to_the_page(c
     body = client.get(reverse("matters:my_work")).content.decode()
 
     assert 'class="foldout__label">Minu statistika<' not in body
-    assert f'<a href="{reverse("matters:my_statistics")}">Minu statistika</a>' in body
+    assert f'<a href="{reverse("matters:my_board")}">Minu statistika</a>' in body
     assert 'class="pw-stats"' in body
     assert "Saatja järgi loeb" not in body
     assert "Kõik minu statistika" not in body

@@ -22,6 +22,7 @@
   "use strict";
 
   var ROW = 8;
+  var NEAR = Math.round(32 / ROW);
   var BORDERS = 2;
   var HEADERS = { "X-Toolaud": "1" };
 
@@ -188,8 +189,9 @@
           return a - b;
         });
       var found = null;
-      for (var t = 0; t < tops.length && !found; t += 1) {
-        for (var from = 0; from + wide <= count && !found; from += 1) {
+      // Places a line of text apart are one height to the eye: the leftmost of them.
+      for (var t = 0; t < tops.length && !(found && tops[t] > found.first + NEAR); t += 1) {
+        for (var from = 0; from + wide <= (found ? found.column + wide - 1 : count); from += 1) {
           var taken = placed.some(function (item) {
             return (
               sharesColumn(item, from, wide) &&
@@ -197,7 +199,10 @@
               tops[t] < item.top + item.rows
             );
           });
-          if (!taken) found = { tile: tile, column: from, wide: wide, top: tops[t], rows: rows };
+          if (taken) continue;
+          var first = found ? found.first : tops[t];
+          found = { tile: tile, column: from, wide: wide, top: tops[t], rows: rows, first: first };
+          break;
         }
       }
       placed.push(found);

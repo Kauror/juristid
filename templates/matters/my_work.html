@@ -534,7 +534,7 @@ The rail holds only what has no honest place on a timeline.
       {% endcomment %}
       <section class="railblock" aria-label="Statistika">
         <h2 class="railblock__label" id="pw-stats-title">
-          {% if is_self %}<a href="{% url 'matters:my_statistics' %}">Minu statistika</a>{% else %}Statistika{% endif %}
+          {% if is_self %}<a href="{% url 'matters:my_board' %}">Minu statistika</a>{% else %}Statistika{% endif %}
         </h2>
         <div class="pw-stats">
           <p class="pw-stats__grp">{{ work.stats.month_label }}</p>

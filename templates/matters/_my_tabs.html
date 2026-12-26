@@ -10,5 +10,5 @@ the reader is. `my_tab` names the active one ("asjad", "tahtajad",
   <a class="tabs__tab{% if my_tab == 'asjad' %} is-active{% endif %}" href="{% url 'matters:my_work' %}"{% if my_tab == 'asjad' %} aria-current="page"{% endif %}>Minu asjad</a>
   <a class="tabs__tab{% if my_tab == 'tahtajad' %} is-active{% endif %}" href="{% url 'matters:my_deadlines' %}"{% if my_tab == 'tahtajad' %} aria-current="page"{% endif %}>Minu tähtajad</a>
   <a class="tabs__tab{% if my_tab == 'joustumised' %} is-active{% endif %}" href="{% url 'matters:my_effective_dates' %}"{% if my_tab == 'joustumised' %} aria-current="page"{% endif %}>Minu jõustumised</a>
-  <a class="tabs__tab{% if my_tab == 'statistika' %} is-active{% endif %}" href="{% url 'matters:my_statistics' %}"{% if my_tab == 'statistika' %} aria-current="page"{% endif %}>Minu statistika</a>
+  <a class="tabs__tab{% if my_tab == 'statistika' %} is-active{% endif %}" href="{% url 'matters:my_board' %}"{% if my_tab == 'statistika' %} aria-current="page"{% endif %}>Minu statistika</a>
 </nav>

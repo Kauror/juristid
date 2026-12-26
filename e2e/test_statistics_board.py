@@ -16,7 +16,7 @@ from e2e.conftest import SANDRA, close_disclosure, open_disclosure, sign_in
 
 pytestmark = pytest.mark.e2e
 
-BOARD = "/statistika/toolaud/"
+BOARD = "/minu-asjad/statistika/"
 EDIT = f"{BOARD}?muuda=1"
 BLOCKS = (
     "Välja saadetud arvamused kuude lõikes",
@@ -321,7 +321,7 @@ def test_a_page_that_cannot_follow_a_saved_change_is_read_again(board):
 def test_a_figure_of_minu_statistika_goes_to_the_board(page, base_url):
     sign_in(page, base_url, SANDRA)
     _clear(page, base_url)
-    page.goto(f"{base_url}/minu-asjad/statistika/")
+    page.goto(f"{base_url}/minu-asjad/statistika/arvud/")
     page.get_by_role("button", name=re.compile("^Lisa statistika.*Tähtaja ületanud$")).click()
     link = page.get_by_role("link", name=re.compile("^Töölaual.*Tähtaja ületanud$"))
     expect(link).to_be_focused()

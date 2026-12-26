@@ -108,7 +108,7 @@ def test_a_chart_column_opens_its_days_and_clearing_keeps_the_period(
 ) -> None:
     sign_in(page, base_url, MARTIN)
     create_matter(page, base_url, unique_title("Valitud tulp"), owner=MARTIN)
-    page.goto(f"{base_url}/minu-asjad/statistika/?naitaja=uued")
+    page.goto(f"{base_url}/minu-asjad/statistika/arvud/?naitaja=uued")
     column = page.locator("a.mystats__colbtn").first
     expect(column).to_be_visible()
     # A link to assistive technology too, inside a list that still has its items
