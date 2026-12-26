@@ -49,14 +49,49 @@ def test_no_answer_about_updates_still_ends_in_the_advisory_warning(world, tmp_p
     assert any("WARN updates" in line for line in _sent(world)), _sent(world)
 
 
-def test_an_alert_the_notifier_refused_is_sent_again(world):  # noqa: F811
-    first = _run(world, "--tier", "fast", STUB_DOWN="web", STUB_NOTIFY_RC="1")
-    assert first.returncode == 0, first.stderr
-    assert len([line for line in _sent(world) if "CRIT containers" in line]) == 1
+def _refusals(mon: dict) -> list[Path]:
+    return sorted(mon["state"].glob("refused-*"))
+
+
+def _an_hour_later(mon: dict) -> None:
+    for refusal in _refusals(mon):
+        then = time.time() - 61 * 60
+        os.utime(refusal, (then, then))
+
+
+def _said(mon: dict, what: str) -> int:
+    return len([line for line in _sent(mon) if what in line])
+
+
+def test_an_alert_the_notifier_refused_is_sent_again_an_hour_later(world):  # noqa: F811
+    for _turn in range(3):
+        run = _run(world, "--tier", "fast", STUB_DOWN="web", STUB_NOTIFY_RC="1")
+        assert run.returncode == 0, run.stderr
+    assert _said(world, "CRIT containers") == 1
+    _an_hour_later(world)
     _run(world, "--tier", "fast", STUB_DOWN="web")
-    assert len([line for line in _sent(world) if "CRIT containers" in line]) == 2
+    assert _said(world, "CRIT containers") == 2 and not _refusals(world)
     _run(world, "--tier", "fast", STUB_DOWN="web")
-    assert len([line for line in _sent(world) if "CRIT containers" in line]) == 2
+    assert _said(world, "CRIT containers") == 2
+
+
+def test_another_severity_goes_at_once_after_a_refusal(world):  # noqa: F811
+    _run(world, "--tier", "fast", STUB_DOWN="web")
+    for _turn in range(3):
+        _run(world, "--tier", "fast", STUB_NOTIFY_RC="1")
+    assert _said(world, "recovered containers") == 1
+    (world["state"] / "containers").write_text("WARN\n", encoding="utf-8")
+    _run(world, "--tier", "fast", STUB_DOWN="web")
+    assert _said(world, "CRIT containers") == 2
+
+
+def test_a_refused_daily_repeat_waits_an_hour_too(world):  # noqa: F811
+    _run(world, "--tier", "fast", STUB_DOWN="web")
+    yesterday = time.time() - 24 * 3600
+    os.utime(world["state"] / "containers", (yesterday, yesterday))
+    for _turn in range(3):
+        _run(world, "--tier", "fast", STUB_DOWN="web", STUB_NOTIFY_RC="1")
+    assert _said(world, "CRIT containers") == 2
 
 
 @pytest.mark.parametrize(("size", "warned"), [(20, True), (4096, False)])
