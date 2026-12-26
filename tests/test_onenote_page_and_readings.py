@@ -55,6 +55,19 @@ def test_a_file_taken_off_the_teema_reads_as_removed(client, world):  # noqa: F8
     assert REMOVED in html and NOT_SHOWN not in html and "kiri.pdf" not in html
 
 
+def test_a_shared_page_says_it_in_its_table_of_files_too(client, world, people):  # noqa: F811
+    shared = _item("shared:", people["reader"])
+    _decide(shared, people, HoldDecisionKind.ASSOCIATE, link_id=_link_of(shared, world["a"]))
+    remove_document(document=Document.objects.get(matter=world["a"]), actor=people["reader"])
+    client.force_login(people["reader"])
+    page = reverse("legacy_import:source_page", kwargs={"pk": world["a"].source_pages.get().pk})
+
+    html = client.get(page).content.decode()
+
+    assert "dossierreview" in html
+    assert html.count(REMOVED) == 2 and "jagatud.pdf" not in html
+
+
 def _reopen_with(world, capture_id, data):  # noqa: F811
     """A later capture's problems, read without importing it."""
     root = build(

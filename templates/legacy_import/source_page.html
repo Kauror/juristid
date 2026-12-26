@@ -405,6 +405,9 @@
                 {% if file.state == "withheld" %}
                   <td class="casefile__name--withheld">Fail, mida selles kasutajavaates ei kuvata</td>
                   <td></td>
+                {% elif file.state == "removed" %}
+                  <td class="casefile__name--withheld">Dokument on teema dokumentide hulgast eemaldatud.</td>
+                  <td></td>
                 {% else %}
                   <td class="dossierreview__text">{{ file.filename }}</td>
                   <td>
