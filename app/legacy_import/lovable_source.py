@@ -34,6 +34,7 @@ from __future__ import annotations
 
 import base64
 import datetime as dt
+import http.client
 import json
 import logging
 import re
@@ -181,10 +182,11 @@ CONSISTENCY_ATTEMPTS = 3
 #: count that moves between pages, a page that overlaps or skips another, or a
 #: short read is never accepted as the whole table.
 _CONTENT_RANGE = re.compile(r"^(?:(\d+)-(\d+)|\*)/(\d+|\*)$")
-#: Answers a GET retries (a gateway or the service briefly unavailable), at most
-#: `READ_ATTEMPTS` times in all; a GET repeated changes nothing at the source.
+#: Answers a read retries (a gateway or the service briefly unavailable, or a
+#: connection that dropped), at most `READ_ATTEMPTS` times in all; a GET or a
+#: sign-in repeated changes nothing at the source.
 #: Anything else — 401, 403, 500, a refusal — refuses at once.
-RETRY_STATUS = frozenset({"HTTP_502", "HTTP_503", "HTTP_504"})
+RETRY_STATUS = frozenset({"HTTP_502", "HTTP_503", "HTTP_504", "UNREACHABLE"})
 READ_ATTEMPTS = 3
 RETRY_PAUSE_SECONDS = 5.0
 #: The only non-GET request ever sent: the service login's password sign-in.
@@ -440,7 +442,8 @@ class HttpTransport:
                 f"Lovable answered {error.code} on {path.split('?')[0]}.",
                 postgrest_code=_postgrest_code(error),
             ) from None
-        except (urllib.error.URLError, TimeoutError, OSError) as error:
+        except (urllib.error.URLError, http.client.HTTPException, OSError) as error:
+            # `HTTPException`: a connection cut in the middle of an answer.
             raise SourceError(
                 "UNREACHABLE", f"Lovable could not be reached ({type(error).__name__})."
             ) from None
@@ -451,8 +454,30 @@ class HttpTransport:
         except ValueError:
             raise SourceError("RESPONSE_NOT_JSON", "A Lovable response was not JSON.") from None
 
+    def _request_again(
+        self, what: str, method: str, path: str, *, body: dict | None = None, headers: dict
+    ) -> Any:
+        """`_request`, repeated after a pause while the failure is a passing one."""
+        attempt = 1
+        while True:
+            try:
+                return self._request(method, path, body=body, headers=headers)
+            except SourceError as error:
+                if error.code not in RETRY_STATUS or attempt >= READ_ATTEMPTS:
+                    raise
+                logger.warning(
+                    "lovable: %s answered %s; read attempt %s of %s",
+                    what,
+                    error.code,
+                    attempt,
+                    READ_ATTEMPTS,
+                )
+                self.pause(RETRY_PAUSE_SECONDS * attempt)
+                attempt += 1
+
     def sign_in(self) -> None:
-        answer = self._request(
+        answer = self._request_again(
+            "sign-in",
             "POST",
             SIGN_IN_PATH,
             body={"email": self.config.email, "password": self.config.password},
@@ -560,23 +585,7 @@ class HttpTransport:
         if count:
             headers["Prefer"] = "count=exact"
         path = f"/rest/v1/{table}?{urllib.parse.urlencode(query)}"
-        attempt = 1
-        while True:
-            try:
-                page = self._request("GET", path, headers=headers)
-                break
-            except SourceError as error:
-                if error.code not in RETRY_STATUS or attempt >= READ_ATTEMPTS:
-                    raise
-                logger.warning(
-                    "lovable: %s answered %s; read attempt %s of %s",
-                    table,
-                    error.code,
-                    attempt,
-                    READ_ATTEMPTS,
-                )
-                self.pause(RETRY_PAUSE_SECONDS * attempt)
-                attempt += 1
+        page = self._request_again(table, "GET", path, headers=headers)
         if not isinstance(page, list):
             raise SourceError("RESPONSE_SHAPE", f"{table} did not answer with rows.")
         return only_columns(page, columns, table=table)
