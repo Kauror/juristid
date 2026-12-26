@@ -12,6 +12,7 @@ from datetime import date, datetime
 from typing import Any
 
 from django.db import transaction
+from django.db.models import Q
 from django.utils import timezone
 
 from app.audit.enums import ChangeEventType
@@ -314,6 +315,9 @@ def select_final_evidence(
 #: forms print, and the one the services raise (ENG-043).
 SENT_DATE_IN_THE_FUTURE = "Saatmise kuupäev ei saa olla tulevikus."
 
+#: A second send of what has already gone out.
+OPINION_ALREADY_SENT = "Arvamus on juba saadetud."
+
 
 def _refuse_a_future_send(sent_at: date | None) -> None:
     """A send is never in the future. The record says what happened.
@@ -391,7 +395,7 @@ def mark_submission_sent(
     locked = lock_submission_for_evidence_integrity(submission.pk)
 
     if locked.status == SubmissionStatus.SENT:
-        raise DomainError("Arvamus on juba saadetud.")
+        raise DomainError(OPINION_ALREADY_SENT)
     if locked.status != SubmissionStatus.DRAFT:
         raise DomainError("Ainult koostatava arvamuse saab saadetuks märkida.")
     final_version = locked.final_version
@@ -1333,6 +1337,15 @@ def register_sent_opinion_on_open_matter(
     a second registration candidate (R2-01).
     """
     lock_open_matter_for_business_write(document.matter_id)
+    # The page offers only files no opinion stands on, but it read them before
+    # this lock: a second press of the same form waits here for the first and
+    # must then find what the first recorded.
+    if (
+        Submission.objects.filter(matter_id=document.matter_id, status=SubmissionStatus.SENT)
+        .filter(Q(final_version=version) | Q(sent_file_rows__version=version))
+        .exists()
+    ):
+        raise DomainError(OPINION_ALREADY_SENT)
     with composer_operation():
         sent = register_sent_opinion(
             document=document,
