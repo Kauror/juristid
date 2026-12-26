@@ -176,6 +176,10 @@ For a Matter carrying a `CurrentRegisterState`, the responsibility label is the
 register's own `VASTUTAJA` text. Only a Matter with no register row falls back
 to `Matter.owner`, and only a Matter with neither becomes *Määramata*.
 
+Since 2026-12-26 (owner's decision, docs/adr/0021) a Matter a person has handed
+over in Juristid is counted for its owner now instead. The five breakdowns that
+hold register Matters moved to **version 2** with it.
+
 The order is load-bearing rather than tidy. Colleagues the register names have
 no login here, and grouping by the resolved account would file them under
 *Määramata* — discarding the one thing the register is certain about. Inventing

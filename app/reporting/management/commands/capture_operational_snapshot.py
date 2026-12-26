@@ -3,8 +3,9 @@
     python manage.py capture_operational_snapshot
 
 Writes one row per open FULL Matter for one date. Running it twice on the same
-day refreshes those rows rather than duplicating them — the unique constraint on
-``(snapshot_date, matter)`` makes that a property of the schema, so a cron that
+day refreshes those rows rather than duplicating them, and today's row of a
+Teema closed since goes — the unique constraint on
+``(snapshot_date, matter)`` makes the refresh a property of the schema, so a cron that
 fires twice after a restart cannot corrupt a trend.
 
 **It does not backfill.** ``--date`` exists for tests and for a day somebody

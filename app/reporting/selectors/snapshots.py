@@ -272,12 +272,17 @@ def work_state_memberships(on: date) -> tuple[set[Any], set[Any]]:
     return overdue, attention
 
 
+@transaction.atomic
 def capture(*, on: date | None = None, now: datetime | None = None) -> tuple[int, int]:
     """Photograph the operational portfolio for one day. Idempotent.
 
     Returns ``(created, updated)``. Re-running for the same date refreshes the
     rows rather than duplicating them — the unique constraint makes that a
     property of the schema rather than of this function's care.
+
+    A Teema that has left the population since the day's first picture leaves
+    that day's rows too (owner's decision of 2026-12-26). Only today's: a row of
+    any other day is never removed, also when that day is named by hand.
 
     Only ever writes today's or an explicitly named date's picture from the
     *current* state. There is no reconstruction of an earlier day, because the
@@ -303,6 +308,7 @@ def capture(*, on: date | None = None, now: datetime | None = None) -> tuple[int
 
     created = 0
     updated = 0
+    photographed: list[Any] = []
     for matter in snapshot_population().iterator(chunk_size=500):
         action = open_actions.get(matter.pk)
         stage = matter.stage
@@ -326,10 +332,16 @@ def capture(*, on: date | None = None, now: datetime | None = None) -> tuple[int
         _, was_created = OperationalMatterSnapshot.objects.update_or_create(
             snapshot_date=snapshot_date, matter=matter, defaults=defaults
         )
+        photographed.append(matter.pk)
         if was_created:
             created += 1
         else:
             updated += 1
+
+    if snapshot_date == timezone.localdate(now):
+        OperationalMatterSnapshot.objects.filter(snapshot_date=snapshot_date).exclude(
+            matter__in=photographed
+        ).delete()
 
     return created, updated
 

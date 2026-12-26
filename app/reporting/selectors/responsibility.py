@@ -5,13 +5,16 @@ rather than each metric restating how a name is chosen. The rule has four
 steps and the order is load-bearing:
 
 1. **The register's own ``VASTUTAJA`` text**, when the Matter carries a
-   ``CurrentRegisterState``. This is the source fact and it outranks the
-   resolved account on purpose. Colleagues named in the register have no login
+   ``CurrentRegisterState`` and nobody has handed it over in Juristid since
+   (:func:`source_name`; owner's decision of 2026-12-26). This is the
+   source fact and it outranks the resolved account on purpose.
+   Colleagues named in the register have no login
    here, and grouping by ``Matter.owner`` would file them under *Määramata* —
    discarding the one thing the register is certain about. Inventing an account
    to hold them would be worse (Stage-2F owner resolver).
 2. **The canonical ``Matter.owner``**, for genuinely native work that has no
-   register row behind it. Current staff appear under their display name.
+   register row behind it and for a Matter handed over here. Current
+   staff appear under their display name.
 3. **``Matter.former_owner_name``**, a former colleague's name kept on a Matter
    that has neither.
 4. **``Määramata``**, only when none exists. A source that names somebody
@@ -37,8 +40,10 @@ from __future__ import annotations
 from collections import defaultdict
 from typing import Any
 
-from django.db.models import QuerySet
+from django.db.models import Case, CharField, F, QuerySet, Value, When
 
+from app.audit.enums import ChangeEventType
+from app.audit.models import ChangeEvent
 from app.matters.models import Matter
 from app.reporting.metric_types import Matrix, MatrixCell, MatrixRow, Segment
 from app.reporting.selectors.base import grouped_count
@@ -58,6 +63,31 @@ MATRIX_COLUMN_LIMIT = 12
 SOURCE_PATH = "current_register_state__owner_raw"
 OWNER_PATH = "owner__display_name"
 FORMER_PATH = "former_owner_name"
+
+
+def source_name(prefix: str = "") -> Case:
+    """The register's name for a Matter, blank once a person has handed it over.
+
+    ``prefix`` is the path to the Matter (``"matter__"``). A hand-over is a
+    person's own act, read as `app.matters.my_statistics` reads one: a batch
+    names no actor, or names its operation or provenance, and the names it
+    filled in say nothing against the register's.
+    """
+    handed_over = (
+        ChangeEvent.objects.filter(
+            event_type=ChangeEventType.MATTER_ASSIGNED,
+            actor__isnull=False,
+            matter__isnull=False,
+        )
+        .exclude(payload__has_any_keys=["provenance_source", "provenance", "operation"])
+        .order_by()
+        .values("matter_id")
+    )
+    return Case(
+        When(**{f"{prefix}pk__in": handed_over}, then=Value("")),
+        default=F(f"{prefix}{SOURCE_PATH}"),
+        output_field=CharField(),
+    )
 
 
 def label_for(
@@ -108,12 +138,12 @@ def tally(queryset: QuerySet[Matter]) -> dict[str, int]:
     """
     rows = (
         queryset.order_by()
-        .values(SOURCE_PATH, OWNER_PATH, FORMER_PATH)
+        .values(OWNER_PATH, FORMER_PATH, source_name=source_name())
         .annotate(total=grouped_count())
     )
     counts: dict[str, int] = defaultdict(int)
     for row in rows:
-        counts[label_for(row[SOURCE_PATH], row[OWNER_PATH], row[FORMER_PATH])] += row["total"]
+        counts[label_for(row["source_name"], row[OWNER_PATH], row[FORMER_PATH])] += row["total"]
     return dict(counts)
 
 

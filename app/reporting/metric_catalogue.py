@@ -301,11 +301,14 @@ _DEFINITIONS: tuple[MetricDefinition, ...] = (
         "Teemad vastutaja järgi",
         (
             "Portfelli jaotus vastutaja järgi, nii nagu allikas teda nimetab: "
-            "registri VASTUTAJA tekst, selle puudumisel kanooniline vastutaja. "
+            "registri VASTUTAJA tekst; kui teema on Juristidis üle antud või "
+            "registris nime ei ole, praegune vastutaja. "
             "See on inventuur, mitte töökoormus, tulemuslikkus ega juristide "
             "järjestus."
         ),
         population="Nähtavad teemad",
+        # 2: a Teema handed over in Juristid is its new owner's (2026-12-26).
+        version=2,
         coverage_description_et="Teemad, millel on vastutaja nimi teada",
         minimum_coverage=0.0,
         source_era_limitations_et=(
@@ -331,6 +334,8 @@ _DEFINITIONS: tuple[MetricDefinition, ...] = (
             "järjekorras, ja arv on inventuur, mitte tehtud töö maht."
         ),
         population="Nähtavad teemad, millel on registri aruandlusaasta",
+        # 2: a Teema handed over in Juristid is its new owner's (2026-12-26).
+        version=2,
         earliest_reliable_period=REGISTER_FIRST_YEAR,
         source_era_limitations_et=_ERA_ONENOTE_YEAR,
         coverage_description_et="Teemad, mis mahuvad aastatelgele",
@@ -375,6 +380,8 @@ _DEFINITIONS: tuple[MetricDefinition, ...] = (
             "Hetkeseisu inventuur, mitte töökoormus ega tulemuslikkus."
         ),
         population="Avatud teemad (arhiivikirjed välja arvatud)",
+        # 2: a Teema handed over in Juristid is its new owner's (2026-12-26).
+        version=2,
         time_basis=TimeBasis.POINT_IN_TIME,
         eligible_record_modes=(RecordMode.FULL.value,),
         respects_period=False,
@@ -1203,7 +1210,8 @@ _DEFINITIONS: tuple[MetricDefinition, ...] = (
     ),
     MetricDefinition(
         key=OPINION_ARCHIVE_LINKED_BY_RESPONSIBILITY,
-        version=1,
+        # 2: a Teema handed over in Juristid is its new owner's (2026-12-26).
+        version=2,
         label_et="Arhiivi failid vastutaja järgi",
         description_et=(
             "Erinevad arhiivi failid, millel on seos selle vastutaja teemaga. "
@@ -1217,8 +1225,9 @@ _DEFINITIONS: tuple[MetricDefinition, ...] = (
         minimum_coverage=0.0,
         respects_period=False,
         source_era_limitations_et=(
-            "Vastutaja on registri VASTUTAJA tekst, selle puudumisel kanooniline "
-            "vastutaja. Ajaloolist nime ei asendata praeguse töötajaga."
+            "Vastutaja on registri VASTUTAJA tekst; kui teema on Juristidis üle "
+            "antud või registris nime ei ole, praegune vastutaja. Ajaloolist nime "
+            "ei asendata praeguse töötajaga."
         ),
         notes_et=(
             "Arhiivi inventuur, mitte juristide võrdlus ega tulemuslikkus. "
@@ -1229,7 +1238,8 @@ _DEFINITIONS: tuple[MetricDefinition, ...] = (
     ),
     MetricDefinition(
         key=OPINION_ARCHIVE_LINKED_BY_MONTH_RESPONSIBILITY,
-        version=1,
+        # 2: a Teema handed over in Juristid is its new owner's (2026-12-26).
+        version=2,
         label_et="Arhiivi failid kuude ja vastutaja kaupa",
         description_et=(
             "Teemaga seotud arhiivi failid kuu ja vastutaja kaupa, arhiivi "

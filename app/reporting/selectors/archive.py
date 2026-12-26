@@ -440,7 +440,7 @@ def opinion_archive_linked_by_responsibility(context: ReportingContext) -> Metri
     archive_shas = set(OpinionArchiveItem.objects.values_list("sha256", flat=True))
     rows = _linked_rows(context).values_list(
         "binary__sha256",
-        f"matter__{responsibility.SOURCE_PATH}",
+        responsibility.source_name("matter__"),
         f"matter__{responsibility.OWNER_PATH}",
         f"matter__{responsibility.FORMER_PATH}",
     )
@@ -516,7 +516,7 @@ def opinion_archive_linked_by_month_and_responsibility(context: ReportingContext
     dates = dict(_distinct_dates())
     rows = _linked_rows(context).values_list(
         "binary__sha256",
-        f"matter__{responsibility.SOURCE_PATH}",
+        responsibility.source_name("matter__"),
         f"matter__{responsibility.OWNER_PATH}",
         f"matter__{responsibility.FORMER_PATH}",
     )
