@@ -580,8 +580,11 @@ missing.
 **Nightly maintenance (audit A-05, 10.12.2026).** The cycle's `maintenance` step runs
 `manage.py nightly_maintenance --outcome-json` in `juristid-main-web` (its own lane, budget 8 min,
 log `$APPDATA/maintenance.log`): it deletes MCP call-log rows older than 90 days (docs/adr/0252)
-and Django sessions whose expiry has passed; a live session is never touched. Nothing is fetched.
-Either part failing makes the step FAILED (exit 1) and the other part still runs; a night with
+and Django sessions whose expiry has passed; a live session is never touched. It also deletes what
+has been out of use for 90 days: an AI client's one-time links and codes, the tokens of a
+connection that has ended, one-time sign-in links, and counters of failed attempts and writes. The
+grants, the access events and a lockout still in force stay. Nothing is fetched.
+A part failing makes the step FAILED (exit 1) and the other parts still run; a night with
 nothing past its time reads «SUCCEEDED_NO_NEW».
 
 **Kit prerequisite:** the release that carries this step installs this release's

@@ -31,7 +31,7 @@ from typing import Any
 
 from django.conf import settings
 from django.db import transaction
-from django.db.models import Count, Max, Q
+from django.db.models import Count, Max, OuterRef, Q, Subquery
 from django.urls import reverse
 from django.utils import timezone
 
@@ -626,13 +626,29 @@ def grant_rows() -> list[GrantRow]:
             ),
             last_issue=Max("tokens__issued_at"),
             last_refresh=Max("tokens__last_used_at"),
+            # The events outlive the tokens (`app.mcp_access.cleanup`).
+            last_event=Subquery(
+                McpAccessEvent.objects.filter(
+                    grant=OuterRef("pk"),
+                    event_type__in=(
+                        McpAccessEventType.TOKEN_ISSUED,
+                        McpAccessEventType.TOKEN_REFRESHED,
+                    ),
+                )
+                .order_by("-created_at")
+                .values("created_at")[:1]
+            ),
             enrolled=Count("authenticator"),
         )
         .order_by("-created_at")
     )
     result = []
     for grant in rows:
-        stamps = [stamp for stamp in (grant.last_issue, grant.last_refresh) if stamp is not None]
+        stamps = [
+            stamp
+            for stamp in (grant.last_issue, grant.last_refresh, grant.last_event)
+            if stamp is not None
+        ]
         result.append(
             GrantRow(
                 upn=grant.user.upn,
@@ -1131,8 +1147,13 @@ def _held_throttle(key: str, *, now: datetime) -> McpAuthorizeThrottle:
 
     The two-step shape of `app.accounts.shared_gate._locked_throttle`, for the
     reasons given there: `get_or_create` so two first attempts cannot lose each
-    other, then the locking read.
+    other, then the locking read — and once more if the nightly clean-up deleted
+    a long-unused row between the two.
     """
+    McpAuthorizeThrottle.objects.get_or_create(key=key, defaults={"window_started_at": now})
+    row = McpAuthorizeThrottle.objects.select_for_update().filter(key=key).first()
+    if row is not None:
+        return row
     McpAuthorizeThrottle.objects.get_or_create(key=key, defaults={"window_started_at": now})
     return McpAuthorizeThrottle.objects.select_for_update().get(key=key)
 

@@ -405,6 +405,21 @@ def note_refusal(
     return occurrence, occurrence <= events_per_window() + 1
 
 
+# -- retention ------------------------------------------------------------------------
+
+#: Counters of windows long past go in the nightly ``maintenance`` step; the events stay.
+RETENTION_DAYS = 90
+
+
+def purge_expired(*, now: datetime | None = None, dry_run: bool = False) -> int:
+    """Delete the counters nothing has counted in since the retention; how many went."""
+    from app.mcp_writes.models import McpWriteCounter
+
+    cutoff = (now or timezone.now()) - timedelta(days=RETENTION_DAYS)
+    old = McpWriteCounter.objects.filter(period_start__lt=cutoff, last_at__lt=cutoff)
+    return old.count() if dry_run else int(old.delete()[0])
+
+
 # -- diagnostics ----------------------------------------------------------------------
 
 
