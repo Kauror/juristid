@@ -2,10 +2,13 @@
 
 from __future__ import annotations
 
+import io
 from email.message import EmailMessage
 
 import pytest
+from django.core.management import call_command
 
+from app.documents.derivatives import EmailAttachmentLink
 from app.documents.enums import ExtractionState
 from app.documents.extraction import isolation
 from app.documents.extraction.base import DerivativePayload, Fragment, ParseResult, SourceFile
@@ -16,8 +19,10 @@ from app.documents.extraction.orchestrator import (
     extract_document_version,
 )
 from app.documents.models import Document
+from app.documents.services import remove_signature_image
 from app.documents.signature_scan import parent_html
 from tests.test_left_out_attachments import EML, stored
+from tests.test_signature_images import _email_image
 
 PNG = b"\x89PNG\r\n\x1a\n" + b"0" * 200
 
@@ -83,3 +88,24 @@ def test_no_answer_puts_the_message_back_in_the_queue(
     version.refresh_from_db()
     assert version.extraction_state == ExtractionState.PENDING
     assert Document.objects.filter(matter=normal_matter).count() == 1
+
+
+@pytest.mark.django_db
+def test_removing_stored_pictures_changes_nothing_without_an_answer(
+    normal_matter, specialist, monkeypatch
+) -> None:
+    """The list is made again before a removal, and both need the reader's answer."""
+    logo = _email_image(normal_matter, "logo.png")
+    EmailAttachmentLink.objects.update(content_id="logo@x")
+
+    def reader(parser, source, **kwargs):
+        raise isolation.ParserUnavailable("no reader")
+
+    monkeypatch.setattr(isolation, "parse_isolated", reader)
+
+    with pytest.raises(isolation.ParserUnavailable):
+        call_command("remove_signature_images", stdout=io.StringIO())
+    with pytest.raises(isolation.ParserUnavailable):
+        remove_signature_image(document=logo, actor=specialist)
+    logo.refresh_from_db()
+    assert not logo.is_removed

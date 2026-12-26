@@ -196,3 +196,17 @@ def test_a_day_that_is_refused_says_why(normal_matter, specialist, ministry, cli
     (said,) = _messages(response)
     assert "täida" not in said
     assert "Saadetud: " in said
+
+
+def test_a_recipient_set_that_did_not_change_is_not_recorded(normal_matter, specialist, ministry):
+    empty = create_submission(matter=normal_matter, title="Arvamus", actor=specialist)
+    named = create_submission(
+        matter=normal_matter, title="Teine", actor=specialist, recipients=[ministry]
+    )
+
+    set_recipients(submission=empty, addressees=[], actor=specialist)
+    set_recipients(submission=named, addressees=[ministry], actor=specialist)
+
+    assert not ChangeEvent.objects.filter(
+        event_type=ChangeEventType.SUBMISSION_RECIPIENTS_CHANGED
+    ).exists()
