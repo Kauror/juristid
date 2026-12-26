@@ -306,6 +306,19 @@ def _issue_link(grant: McpAccessGrant, *, provenance: str) -> IssuedEnrolment:
     return IssuedEnrolment(grant=grant, url=enrolment_url(link.token), expires_at=expires_at)
 
 
+def _hold_grant_of(rows: Any) -> McpAccessGrant | None:
+    """The grant these rows belong to, locked, before any of the rows is.
+
+    Every writer takes the grant first and then its links, codes and tokens, the order
+    `_end_grant` takes them in: two that took them the other way round would each wait
+    for the other. A row's grant never changes, so it may be read before the lock.
+    """
+    grant_id = rows.values_list("grant_id", flat=True).first()
+    if grant_id is None:
+        return None
+    return McpAccessGrant.objects.select_for_update().filter(pk=grant_id).first()
+
+
 def _revoke_tokens(queryset: Any, *, reason: str, now: datetime) -> int:
     return int(
         queryset.filter(revoked_at__isnull=True).update(
@@ -684,14 +697,15 @@ def confirm_enrolment(
     # The account first, then the grant, then the link: the order every writer
     # here takes them in.
     locked = User.objects.select_for_update().filter(pk=user.pk).first()
+    grant = _hold_grant_of(McpEnrolmentLink.objects.filter(selector=selector))
     link = McpEnrolmentLink.objects.select_for_update().filter(selector=selector).first()
     if (
         locked is None
+        or grant is None
         or link is None
         or not credentials.same(link.verifier_digest, verifier_digest)
     ):
         return False
-    grant = McpAccessGrant.objects.select_for_update().get(pk=link.grant_id)
     now = timezone.now()
     refusal = ""
     if grant.user_id != locked.pk:
@@ -1363,7 +1377,6 @@ def _issue_pair(
     raw_pair: tuple[str, str] | None = None,
 ) -> tuple[IssuedTokens, McpToken]:
     access_raw, refresh_raw = raw_pair or (credentials.new_opaque(), credentials.new_opaque())
-    access_seconds = int(settings.MCP_ACCESS_TOKEN_SECONDS)
     common = {
         "family_id": family_id,
         "grant": grant,
@@ -1378,10 +1391,11 @@ def _issue_pair(
     }
     # Never past the family's absolute end (MCPSEC-08).
     family_ends = family_started_at + timedelta(seconds=family_max_seconds())
+    access_ends = min(now + timedelta(seconds=int(settings.MCP_ACCESS_TOKEN_SECONDS)), family_ends)
     McpToken.objects.create(
         kind=TokenKind.ACCESS,
         digest=credentials.digest(access_raw),
-        expires_at=now + timedelta(seconds=access_seconds),
+        expires_at=access_ends,
         **common,
     )
     refresh = McpToken.objects.create(
@@ -1395,7 +1409,7 @@ def _issue_pair(
     issued = IssuedTokens(
         access_token=access_raw,
         refresh_token=refresh_raw,
-        expires_in=access_seconds,
+        expires_in=max(1, int((access_ends - now).total_seconds())),
         scope=scopes,
         family_id=family_id,
     )
@@ -1451,8 +1465,9 @@ def _exchange_code(
     code_digest = credentials.opaque_digest(code)
     if code_digest is None:
         return invalid
+    grant = _hold_grant_of(McpAuthorizationCode.objects.filter(digest=code_digest))
     record_row = McpAuthorizationCode.objects.select_for_update().filter(digest=code_digest).first()
-    if record_row is None:
+    if grant is None or record_row is None:
         return invalid
     now = timezone.now()
 
@@ -1495,7 +1510,6 @@ def _exchange_code(
         return refuse("resource_mismatch")
     if not config.resource_is_allowed(record_row.resource):
         return refuse("resource_not_allowed")
-    grant = McpAccessGrant.objects.select_for_update().get(pk=record_row.grant_id)
     user = _still_may_connect(grant, record_row.user_id, record_row.user_epoch)
     if user is None:
         return refuse("account_not_eligible")
@@ -1567,12 +1581,10 @@ def _refresh(
     token_digest = credentials.opaque_digest(refresh_token)
     if token_digest is None:
         return invalid
-    token = (
-        McpToken.objects.select_for_update()
-        .filter(digest=token_digest, kind=TokenKind.REFRESH)
-        .first()
-    )
-    if token is None:
+    presented = McpToken.objects.filter(digest=token_digest, kind=TokenKind.REFRESH)
+    grant = _hold_grant_of(presented)
+    token = presented.select_for_update().first()
+    if grant is None or token is None:
         return invalid
     now = timezone.now()
 
@@ -1648,7 +1660,6 @@ def _refresh(
     requested = frozenset(part for part in (scope or "").split() if part)
     if requested and not requested <= token.scope_set:
         return refuse("scope_widened", error=OAuthError("invalid_scope", "Scope not granted."))
-    grant = McpAccessGrant.objects.select_for_update().get(pk=token.grant_id)
     user = _still_may_connect(grant, token.user_id, token.user_epoch)
     if user is None:
         _revoke_tokens(
@@ -1752,6 +1763,7 @@ def revoke_token(*, client_id: str, token: str, ip_address: str | None) -> bool:
     token_digest = credentials.opaque_digest(token)
     if token_digest is None:
         return False
+    _hold_grant_of(McpToken.objects.filter(digest=token_digest))
     row = McpToken.objects.select_for_update().filter(digest=token_digest).first()
     if row is None or not credentials.same(row.client_id, client_id or ""):
         return False
