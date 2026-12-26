@@ -45,6 +45,7 @@ from app.documents.uploads import UploadRejected
 from app.matters.enums import ResponseDeadlineOutcome
 from app.matters.models import MatterResponseDeadline
 from app.matters.response_deadlines import deadline_revision, request_response_deadline
+from app.matters.timeline import matter_timeline
 from app.matters.workspace import SENT_OPINION_NEEDS_A_FILE, add_matter_koda_opinion
 from app.submissions.models import Submission, SubmissionSentFile
 from app.submissions.opinions import opinion_rail, unregistered_opinion_documents
@@ -271,6 +272,12 @@ def test_the_chronology_keeps_one_row_with_every_sent_file(
     kaik = body[body.index('id="ajajoon"') :]
     assert kaik.count("Arvamus välja") == 1
     assert "koda_opinion.asice" in kaik and "Selgitus.pdf" in kaik
+    (row,) = [
+        item
+        for item in matter_timeline(matter=matter, user=specialist)[0]
+        if item.submission is not None
+    ]
+    assert [file.label for file in row.files] == ["koda_opinion.asice", "Selgitus.pdf"]
 
 
 def test_the_panel_posts_several_files_as_one_opinion(signed_in, matter, organisation):

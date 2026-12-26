@@ -3853,6 +3853,19 @@ def _with_files(page: list[TimelineItem], user: Any) -> list[TimelineItem]:
     and no line, exactly as its evidence event contributes no clause.
     """
     from app.documents.models import Document, DocumentVersion
+    from app.submissions.models import SubmissionSentFile
+
+    # The letter and every further file that went out with it, in the order they
+    # were sent (`SubmissionSentFile`, docs/adr/0144 §5).
+    further: dict[Any, list[Any]] = {}
+    sent = [item.submission.pk for item in page if item.submission is not None]
+    if sent:
+        for submission_id, version_id in (
+            SubmissionSentFile.objects.filter(submission__in=sent)
+            .order_by("submission", "position")
+            .values_list("submission_id", "version_id")
+        ):
+            further.setdefault(submission_id, []).append(version_id)
 
     def versions_of(item: TimelineItem) -> list[Any]:
         # **The exact bytes a sent opinion went out as**, for a row projected
@@ -3866,7 +3879,8 @@ def _with_files(page: list[TimelineItem], user: Any) -> list[TimelineItem]:
         # no link and no filename.
         submission = item.submission
         if submission is not None:
-            return [submission.final_version_id] if submission.final_version_id else []
+            letter = [submission.final_version_id] if submission.final_version_id else []
+            return [*letter, *further.get(submission.pk, ())]
         return [
             event.object_id
             for event in (*item.events, *item.closure_evidence)
@@ -4188,16 +4202,19 @@ def _versions_shown_on_their_record(matter: Matter, *, user: Any, day: date) -> 
     """
     from app.documents.links import DocumentLink
     from app.documents.models import DocumentVersion
+    from app.submissions.models import SubmissionSentFile
 
-    final_texts = (
+    drawn_sends = (
         Submission.objects.filter(matter=matter)
         .visible_to(user)
         .historically_sent()
-        .filter(
-            sent_at__lt=start_of_local_day(day + timedelta(days=1)), final_version__isnull=False
-        )
-        .values("final_version_id")
+        .filter(sent_at__lt=start_of_local_day(day + timedelta(days=1)))
     )
+    final_texts = drawn_sends.filter(final_version__isnull=False).values("final_version_id")
+    # The further files of the same sends read on the same row (docs/adr/0144 §5).
+    further_texts = SubmissionSentFile.objects.filter(
+        submission__in=drawn_sends.values("pk")
+    ).values("version_id")
     linked = DocumentLink.objects.filter(document__matter=matter, entry__isnull=True).values(
         "document_id"
     )
@@ -4205,6 +4222,7 @@ def _versions_shown_on_their_record(matter: Matter, *, user: Any, day: date) -> 
         DocumentVersion.objects.filter(
             models.Q(document_id__in=linked)
             | models.Q(pk__in=final_texts)
+            | models.Q(pk__in=further_texts)
             | models.Q(document__matter=matter, document__removed_at__isnull=False)
         ).values_list("id", flat=True)
     )
