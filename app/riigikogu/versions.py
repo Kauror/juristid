@@ -100,6 +100,9 @@ def compare(old: str, new: str) -> Comparison:
 
 #: Two provisions with this share of their words in common are one, reworded.
 _ALIKE = 0.6
+#: Words compared at most (about two seconds): past it the numbers alone pair what is
+#: not word for word the same.
+_MOST_WORK = 60_000_000
 
 
 def _pairs(before: list[tuple[str, str]], after: list[tuple[str, str]]) -> dict[int, int]:
@@ -114,24 +117,28 @@ def _pairs(before: list[tuple[str, str]], after: list[tuple[str, str]]) -> dict[
         new_left.remove(new)
         old_left.remove(old)
 
+    old_bare = [_bare(body) for _, body in before]
+    new_bare = [_bare(body) for _, body in after]
     # The same number and the same wording, before the same wording elsewhere.
     for same_number in (True, False):
         for new in list(new_left):
-            label, body = after[new]
             for old in old_left:
-                if _bare(before[old][1]) == _bare(body) and (
-                    not same_number or before[old][0] == label
+                if old_bare[old] == new_bare[new] and (
+                    not same_number or before[old][0] == after[new][0]
                 ):
                     take(new, old)
                     break
-    old_words = [Counter(body.casefold().split()) for _, body in before]
-    new_words = [Counter(body.casefold().split()) for _, body in after]
+    old_words = {old: _word_set(before[old][1]) for old in old_left}
+    new_words = {new: _word_set(after[new][1]) for new in new_left}
     likeness = []
-    for new in new_left:
+    work = sum(map(len, old_words.values())) * len(new_left)
+    for new in new_left if work <= _MOST_WORK else ():
         for old in old_left:
             one, other = old_words[old], new_words[new]
-            total = one.total() + other.total()
-            share = 2 * (one & other).total() / total if total else 0.0
+            total = len(one) + len(other)
+            if not total or 2 * min(len(one), len(other)) < _ALIKE * total:
+                continue
+            share = 2 * len(one & other) / total
             if share >= _ALIKE:
                 likeness.append((-share, before[old][0] != after[new][0], abs(new - old), new, old))
     for *_rank, new, old in sorted(likeness):
@@ -142,6 +149,16 @@ def _pairs(before: list[tuple[str, str]], after: list[tuple[str, str]]) -> dict[
         if same is not None:
             take(new, same)
     return pairs
+
+
+def _word_set(body: str) -> frozenset[tuple[str, int]]:
+    """The words, a repeated one with its turn, so that two texts' common words count up."""
+    seen: Counter[str] = Counter()
+    words = []
+    for word in body.casefold().split():
+        words.append((word, seen[word]))
+        seen[word] += 1
+    return frozenset(words)
 
 
 def _bare(body: str) -> str:

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import time
+
 import pytest
 
 from app.riigikogu import outcomes, versions
@@ -63,3 +65,29 @@ def test_kodas_name_is_one_proposer(monkeypatch, proposer, level):
     )
     monkeypatch.setattr(outcomes.evidence, "koda_entries", lambda text: [entry])
     assert outcomes.official("", stage="II")[0]["evidence_level"] == level
+
+
+def test_very_long_texts_are_paired_by_number(monkeypatch):
+    old = "\n".join(f"§ {n}. Säte {n} kehtib ettevõtjale alates aastast" for n in range(1, 6))
+    new = old.replace("ettevõtjale", "igale")
+    assert {c.kind for c in versions.compare(old, new).changes} == {"changed"}
+    shifted = "§ 1. Uus säte\n" + "\n".join(
+        f"§ {n + 1}. Säte {n} kehtib igale alates aastast" for n in range(1, 6)
+    )
+    kinds = [c.kind for c in versions.compare(old, shifted).changes]
+    assert kinds == ["added"] + ["changed"] * 5
+    monkeypatch.setattr(versions, "_MOST_WORK", 0)
+    kinds = [c.kind for c in versions.compare(old, shifted).changes]
+    assert kinds == ["changed"] * 5 + ["added"]
+
+
+def test_three_hundred_long_sections_are_compared_quickly():
+    def text(word: str) -> str:
+        return "\n".join(
+            f"§ {n}. " + " ".join(f"sõna{(n * 31 + k * k) % 997}" for k in range(150)) + f" {word}"
+            for n in range(1, 301)
+        )
+
+    began = time.perf_counter()
+    assert len(versions.compare(text("enne"), text("pärast")).changes) == 300
+    assert time.perf_counter() - began < 10
