@@ -1180,7 +1180,11 @@ def register_population(
     population: QuerySet[Matter] | None = None,
     shared_items: list[Any] | None = None,
 ) -> QuerySet[Matter]:
-    """The exact rows ``matters:matter_list?<params>`` would page through.
+    """The rows ``matters:matter_list?<params>`` holds for these structured filters.
+
+    The filters only: ``?q=`` and the status a commencement view defaults to are
+    not read here. A caller holding a reader's whole address — an export, a
+    selection acted on — reads it through `app.matters.register_selection`.
 
     De-duplicated exactly as the register paginates it — ``.distinct()``
     whenever a join can repeat a row (`distinct_if_fans_out`, AUD-001) — because

@@ -18,7 +18,9 @@ its own fact (one transaction per Teema).
 
 **Nothing a reader may not open is ever accepted.** The ticked ids are resolved
 again through `visible_to`; «Vali kõik N» (`koik`) sends no ids at all, and the
-whole narrowing is read again from the register address (`register_population`).
+whole narrowing — the search word, the status default and every filter — is read
+again from the register address by the pipeline the page itself counted with
+(`app.matters.register_selection`).
 """
 
 from __future__ import annotations
@@ -34,12 +36,12 @@ from django.urls import reverse
 from django.views.decorators.http import require_http_methods
 
 from app.accounts.selectors import assignable_business_users
-from app.core.authorization import may_assign_work
+from app.core.authorization import distinct_if_fans_out, may_assign_work
 from app.core.decorators import business_write_required
 from app.core.errors import DomainError
 from app.matters.assignment_services import assign_matter
 from app.matters.models import Matter
-from app.matters.register_filters import register_population
+from app.matters.register_selection import selection_from
 from app.matters.source_ownership import SourceOwnedRefusal
 
 #: How many Teemad one hand-over lists and accepts. A person's whole desk fits
@@ -97,7 +99,9 @@ def _selection(request: HttpRequest, back_query: str) -> tuple[list[Matter], int
     """The ticked Teemad (or «Vali kõik»'s whole narrowing), through `visible_to`."""
     population = Matter.objects.visible_to(request.user)
     if request.POST.get("koik"):
-        population = register_population(request.user, _narrowing(QueryDict(back_query)))
+        selection = selection_from(request.user, _narrowing(QueryDict(back_query)))
+        population, _echo = selection.filtered(selection.searched(population))
+        population = distinct_if_fans_out(population)
     else:
         chosen = request.POST.getlist("teemad")[:HANDOVER_LIMIT]
         population = population.filter(pk__in=[value for value in chosen if _is_uuid(value)])
