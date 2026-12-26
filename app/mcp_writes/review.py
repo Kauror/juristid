@@ -15,7 +15,9 @@ arguments, the state and the preview *afresh*. Then:
   proposal does not say what it was prepared to say (``mismatch`` — a row that
   was tampered with, or an operation that no longer resolves the same way);
 * the fresh state must equal the stored state, or the record moved on
-  (``stale``);
+  (``stale``). This is asked first: when a colleague has finished the step a
+  change was about, the target resolves differently *because* the record moved
+  on, and the person is told that. Neither can be approved;
 * a refusal from ``prepare`` now is ``stale`` too: the change can no longer be
   made as prepared.
 
@@ -128,6 +130,8 @@ def derive(proposal: McpWriteProposal, user: Any) -> Reviewed:
     canonical = jsonable(prepared.canonical)
     state = jsonable(prepared.state)
     preview = preview_json(prepared.preview)
+    if state != proposal.state:
+        return Reviewed(problem="stale", reason="state_changed")
     if canonical != proposal.canonical_arguments:
         return Reviewed(problem="mismatch", reason="canonical_arguments")
     if (
@@ -136,8 +140,6 @@ def derive(proposal: McpWriteProposal, user: Any) -> Reviewed:
         or (prepared.target_record_id or "")[:100] != proposal.target_record_id
     ):
         return Reviewed(problem="mismatch", reason="target")
-    if state != proposal.state:
-        return Reviewed(problem="stale", reason="state_changed")
     return Reviewed(
         problem="",
         canonical=canonical,
