@@ -75,6 +75,8 @@ class PhaseActs:
     #: ``(date, what, row key)``: the key makes the dot a link to its own row
     #: in `Tegevused` (``?kirje=<key>#kaik-<key>-rida``, owner 2026-12-16).
     dots: tuple[tuple[str, str, str], ...]
+    #: The bounded read did not reach every act of these periods: «+».
+    partial: bool = False
 
 
 def acts_by_phase(timeline: EpisodeTimeline | None, pattern: Any) -> dict[str, PhaseActs]:
@@ -84,6 +86,7 @@ def acts_by_phase(timeline: EpisodeTimeline | None, pattern: Any) -> dict[str, P
     now = timezone.now()
     gathered: dict[str, list[tuple[Any, str, str]]] = {}
     anchors: dict[str, str] = {}
+    unread: set[str] = set()
     for group in timeline.groups:
         episode = group.episode
         stage = getattr(episode, "stage", None)
@@ -94,6 +97,8 @@ def acts_by_phase(timeline: EpisodeTimeline | None, pattern: Any) -> dict[str, P
             continue
         # Groups come newest first: the first seen is the latest period.
         anchors.setdefault(phase, group.dom_id)
+        if group.partial:
+            unread.add(phase)
         for item in group.items:
             if is_period_boundary(item) or _is_expectation(item):
                 continue
@@ -110,7 +115,9 @@ def acts_by_phase(timeline: EpisodeTimeline | None, pattern: Any) -> dict[str, P
             (format_estonian_date(timezone.localtime(when).date()) if when else "", what, key)
             for when, what, key in acts[-MAX_DOTS:]
         )
-        result[phase] = PhaseActs(anchor=anchors[phase], count=len(acts), dots=dots)
+        result[phase] = PhaseActs(
+            anchor=anchors[phase], count=len(acts), dots=dots, partial=phase in unread
+        )
     return result
 
 
@@ -128,6 +135,7 @@ def with_acts_and_years(steps: list[RailStep], acts: dict[str, PhaseActs]) -> li
         if phase is not None:
             changes["acts_anchor"] = phase.anchor
             changes["acts_count"] = phase.count
+            changes["acts_partial"] = phase.partial
             changes["acts"] = phase.dots
             if drawn and step.sort_on is not None and step.sort_on > today:
                 # A phase dated ahead (`Jõustumine 1.1.2027`) whose acts already

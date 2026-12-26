@@ -427,7 +427,8 @@ NEXT
 deployment_plan "$JURISTID_PROJECT" "$JURISTID_COMPOSE_FILE" "$REPO" "$TARGET" \
   "$(mcp_container_state "$JURISTID_PROJECT")" \
   "$(mcp_container_state "$JURISTID_PROJECT" juristid-main-mcp-writer)" \
-  "$migrate_state"
+  "$migrate_state" \
+  "$(mcp_container_state "$JURISTID_PROJECT" juristid-main-file-scanner)"
 
 cat <<'NEXT'
 

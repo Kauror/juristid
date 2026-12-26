@@ -606,7 +606,11 @@ def _mark_on_rename(fields: tuple[str, ...], reason: str) -> Any:
         if instance.pk is None:
             return
         update_fields = kwargs.get("update_fields")
-        if update_fields is not None and not set(update_fields) & set(fields):
+        # A foreign key may be named with or without its `_id`.
+        named = {name.removesuffix("_id") for name in fields}
+        if update_fields is not None and not (
+            {str(name).removesuffix("_id") for name in update_fields} & named
+        ):
             return
         stored = sender._default_manager.filter(pk=instance.pk).values(*fields).first()
         if stored is None:
@@ -689,7 +693,8 @@ def _mark_alias_change(reason: str) -> Any:
 # caught, because the failure is indistinguishable from the defect this module
 # was written to fix.
 pre_save.connect(
-    _mark_on_rename(("name",), SearchRebuildReason.ORGANISATION_RENAMED),
+    # The predecessor as well: each of the two is indexed under the other's name.
+    _mark_on_rename(("name", "predecessor_id"), SearchRebuildReason.ORGANISATION_RENAMED),
     sender=Organisation,
     dispatch_uid="search_debt_org_rename",
     weak=False,

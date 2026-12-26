@@ -48,6 +48,7 @@ from app.matters.matter_page_support import (
     _render_overview,
     _website_overview_link_form,
     _workspace_refusal,
+    unsaved_content,
 )
 from app.matters.models import (
     WEBSITE_OVERVIEW_TITLE_MAX_LENGTH,
@@ -150,7 +151,15 @@ def _website_overview_refusal(
     # `Avalda` to explain why a cancellation failed would answer a refusal by
     # offering a different operation. Its sentence goes under the list instead,
     # which is where the strip prints a refusal no row owns.
-    context["website_overview_error"] = error
+    drawn = {row.pk for row, _form in context["planned_website_overviews"]}
+    if overview is None or overview.pk in drawn:
+        context["website_overview_error"] = error
+    else:
+        # The row went while this page was open, and its sentence with it: said at
+        # the top of the column, with what was typed beside it.
+        context["website_overview_open"] = ""
+        context["composer_error"] = error
+        context["unsaved_content"] = unsaved_content(form)
     body = render_to_string("matters/partials/overview.html", context, request=request)
     return HttpResponse(body, status=status)
 

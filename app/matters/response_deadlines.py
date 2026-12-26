@@ -315,7 +315,11 @@ def change_response_deadline(
     locked = lock_matter_for_write(matter.pk)
     _check_revision(locked, expected_revision)
     current = locked.response_deadline
-    if deadline == current:
+    if deadline == current and (
+        current is None or change != ResponseDeadlineChange.REPLACED or provenance is not None
+    ):
+        # Nothing changed — unless the person said this is a *new request*, which
+        # may well fall due on the same day as the one it replaces.
         return matter
     if deadline is not None and provenance is None and actor is not None and not locked.is_open:
         # **A closed Teema takes no new or moved `Arvamuse tähtaeg` from a

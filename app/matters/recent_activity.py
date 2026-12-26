@@ -84,7 +84,7 @@ from dataclasses import dataclass, field, replace
 from datetime import date, datetime, time, timedelta
 from typing import Any
 
-from django.db.models import BooleanField, Case, F, Q, Value, When
+from django.db.models import BooleanField, Case, F, Q, QuerySet, Value, When
 from django.db.models.functions import Coalesce, Greatest, TruncDate
 from django.utils import timezone
 
@@ -206,8 +206,10 @@ class ActivityRow:
 @dataclass
 class RecentActivity:
     rows: list[ActivityRow] = field(default_factory=list)
-    #: Whether the read hit :data:`FEED_LIMIT`, so the page says it shows the
-    #: latest N rather than implying it holds everything.
+    #: Whether older acts were left out — by the list's own length, or by a
+    #: source that was read only down to its limit before its records were
+    #: grouped into acts — so the page says it shows the latest N rather than
+    #: implying it holds everything.
     at_cap: bool = False
 
     @property
@@ -224,7 +226,8 @@ class RecentActivity:
 
     @property
     def limit(self) -> int:
-        return FEED_LIMIT
+        """How many acts the list holds when it is cut."""
+        return len(self.rows)
 
 
 def _end_of_day(day: date) -> datetime:
@@ -338,8 +341,11 @@ def _facts(
     limit: int = FEED_LIMIT,
     department: bool = False,
     narrow: Narrowing | None = None,
+    cut: list[bool] | None = None,
 ) -> list[_Fact]:
     """Every source, each capped and newest first. One query per source.
+
+    ``cut`` receives a ``True`` for each source that had more than ``limit``.
 
     ``matter`` reads one Teema's facts instead of a desk's — the same sources,
     the same scoping and the same rules, narrowed to that file (the preview
@@ -368,9 +374,15 @@ def _facts(
     tomorrow = start_of_local_day(today + timedelta(days=1))
     facts: list[_Fact] = []
 
+    def newest(records: QuerySet[Any]) -> list[Any]:
+        read = list(records[: limit + 1])
+        if cut is not None and len(read) > limit:
+            cut.append(True)
+        return read[:limit]
+
     # Entries: on the subject's Matters, or written by the subject on anybody's
     # Matter this reader may open. One query, so one entry is one fact.
-    entries = (
+    entries = newest(
         sources.entries.filter(own_entries, occurred_at__lt=tomorrow)
         .filter(
             narrow.moment_range("occurred_at"),
@@ -378,7 +390,7 @@ def _facts(
             narrow.only(ActivityBasis.ENTRY),
         )
         .select_related("matter", "author")
-        .order_by("-occurred_at", "-pk")[:limit]
+        .order_by("-occurred_at", "-pk")
     )
     for entry in entries:
         local = _local(entry.occurred_at)
@@ -408,7 +420,7 @@ def _facts(
                 )
             )
 
-    for submission in (
+    for submission in newest(
         sources.submissions.filter(matter__in=owned, sent_at__lt=tomorrow)
         .filter(
             narrow.moment_range("sent_at"),
@@ -416,7 +428,7 @@ def _facts(
             narrow.only(ActivityBasis.SUBMISSION),
         )
         .select_related("matter", "sent_by")
-        .order_by("-sent_at", "-pk")[:limit]
+        .order_by("-sent_at", "-pk")
     ):
         facts.append(
             _moment_fact(
@@ -447,7 +459,7 @@ def _facts(
         & narrow.moment_range("ended_at")
         & narrow.by("ended_by")
     )
-    actions = (
+    actions = newest(
         (sources.actions_set | sources.actions_ended)
         .filter(matter__in=owned)
         .filter(set_counts | end_counts)
@@ -457,7 +469,7 @@ def _facts(
             counted_end=Case(When(end_counts, then=F("ended_at")), default=None),
         )
         .select_related("matter", "created_by", "ended_by")
-        .order_by(Greatest("counted_set", "counted_end").desc(nulls_last=True), "-pk")[:limit]
+        .order_by(Greatest("counted_set", "counted_end").desc(nulls_last=True), "-pk")
     )
     for action in actions:
         if action.counted_set is not None:
@@ -492,7 +504,7 @@ def _facts(
     # The three records that may be dated to a period, each on its own
     # business date at its own precision (docs/adr/0079, 0121, 0122). The
     # actor is the person who recorded it.
-    for engagement in (
+    for engagement in newest(
         sources.engagements.filter(matter__in=owned)
         .filter(
             narrow.day_range("occurred_on"),
@@ -500,7 +512,7 @@ def _facts(
             narrow.only(ActivityBasis.ENGAGEMENT),
         )
         .select_related("matter", "created_by")
-        .order_by("-occurred_on", "-created_at")[:limit]
+        .order_by("-occurred_on", "-created_at")
     ):
         facts.append(
             _dated_fact(
@@ -513,7 +525,7 @@ def _facts(
                 object_id=engagement.pk,
             )
         )
-    for development in (
+    for development in newest(
         sources.developments.filter(matter__in=owned)
         .filter(
             narrow.day_range("occurred_on"),
@@ -521,7 +533,7 @@ def _facts(
             narrow.only(ActivityBasis.DEVELOPMENT),
         )
         .select_related("matter", "created_by")
-        .order_by("-occurred_on", "-created_at")[:limit]
+        .order_by("-occurred_on", "-created_at")
     ):
         facts.append(
             _dated_fact(
@@ -534,7 +546,7 @@ def _facts(
                 object_id=development.pk,
             )
         )
-    for position in (
+    for position in newest(
         sources.positions.filter(matter__in=owned)
         .filter(
             narrow.day_range("stated_on"),
@@ -542,7 +554,7 @@ def _facts(
             narrow.only(ActivityBasis.EXTERNAL_POSITION),
         )
         .select_related("matter", "created_by")
-        .order_by("-stated_on", "-created_at")[:limit]
+        .order_by("-stated_on", "-created_at")
     ):
         facts.append(
             _dated_fact(
@@ -555,7 +567,7 @@ def _facts(
                 object_id=position.pk,
             )
         )
-    for overview in (
+    for overview in newest(
         sources.overviews.filter(matter__in=owned)
         .filter(
             narrow.day_range("published_on"),
@@ -563,7 +575,7 @@ def _facts(
             narrow.only(ActivityBasis.WEBSITE_OVERVIEW),
         )
         .select_related("matter", "published_by")
-        .order_by("-published_on", "-created_at")[:limit]
+        .order_by("-published_on", "-created_at")
     ):
         facts.append(
             _dated_fact(
@@ -610,7 +622,7 @@ def _facts(
             facts.append(
                 _dated_fact(matter, matter.received_date, BASIS_LABELS[ActivityBasis.RECEIVED])
             )
-    own_facts = (
+    own_facts = newest(
         Matter.objects.none()
         if matter is not None
         else (visible if department else visible.filter(owner=subject))
@@ -620,9 +632,7 @@ def _facts(
             counted_received=Case(When(received, then=F("received_date")), default=None),
         )
         .select_related("closed_by", "owner")
-        .order_by(Greatest("counted_closed", "counted_received").desc(nulls_last=True), "-pk")[
-            :limit
-        ]
+        .order_by(Greatest("counted_closed", "counted_received").desc(nulls_last=True), "-pk")
     )
     for own in own_facts:
         if own.counted_closed is not None and own.closed_at is not None:
@@ -642,7 +652,7 @@ def _facts(
     # Archived OneNote pages: source metadata, never a person. A page's
     # modification is the later and better fact; its creation is a fact of its
     # own only on a different day.
-    pages = (
+    pages = newest(
         sources.pages.filter(matter__in=owned)
         .filter(Q(pk__in=[]) if narrow.actor_ids is not None else Q())
         .filter(
@@ -658,7 +668,7 @@ def _facts(
                 nulls_last=True
             ),
             "-pk",
-        )[:limit]
+        )
     )
     for link in pages:
         page = link.source_page
@@ -764,14 +774,17 @@ def build_recent_activity(
     passes neither.
     """
     today = today or timezone.localdate()
+    cut: list[bool] = []
     facts = (
-        _facts(user, subject, today, department=department)
+        _facts(user, subject, today, department=department, cut=cut)
         if limit is None
-        else _facts(user, subject, today, limit=limit, department=department, narrow=narrow)
+        else _facts(
+            user, subject, today, limit=limit, department=department, narrow=narrow, cut=cut
+        )
     )
     rows = _rows(facts, subject=None if department else subject, today=today)
     shown = FEED_LIMIT if limit is None else limit
-    return RecentActivity(rows=rows[:shown], at_cap=len(rows) >= shown)
+    return RecentActivity(rows=rows[:shown], at_cap=len(rows) > shown or bool(cut))
 
 
 def matter_recent_activity(

@@ -328,7 +328,7 @@ def gate(request: HttpRequest) -> HttpResponse:
         # the one that arms the lockout is counted (ENG-070).
         outcome = shared_gate.attempt(request, request.POST.get("password", ""))
         if not outcome.passed:
-            return _gate_refused(request, context, reason=outcome.reason, wait=outcome.wait)
+            return _gate_refused(request, context, outcome)
 
         shared_gate.open_gate(request)
         record_security_event(
@@ -358,16 +358,18 @@ def _after_gate(request: HttpRequest) -> HttpResponse:
 
 
 def _gate_refused(
-    request: HttpRequest, context: dict[str, Any], *, reason: str, wait: int
+    request: HttpRequest, context: dict[str, Any], outcome: shared_gate.AttemptOutcome
 ) -> HttpResponse:
-    record_security_event(
-        event_type=SecurityEventType.AUTHENTICATION_FAILED,
-        succeeded=False,
-        ip_address=client_ip(request),
-        user_agent=request.META.get("HTTP_USER_AGENT", ""),
-        # The reason is recorded for an operator reading the log, and not shown.
-        detail=shared_gate.audit_detail(request, path="shared_gate", reason=reason),
-    )
+    wait = outcome.wait
+    if shared_gate.deserves_a_row(request, outcome):
+        record_security_event(
+            event_type=SecurityEventType.AUTHENTICATION_FAILED,
+            succeeded=False,
+            ip_address=client_ip(request),
+            user_agent=request.META.get("HTTP_USER_AGENT", ""),
+            # The reason is recorded for an operator reading the log, and not shown.
+            detail=shared_gate.audit_detail(request, path="shared_gate", reason=outcome.reason),
+        )
     message = "Vale parool."
     if wait:
         minutes = max(1, round(wait / 60))

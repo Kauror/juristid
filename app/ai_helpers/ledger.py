@@ -151,7 +151,41 @@ def restore(proposal: KodaProposal, *, actor: Any) -> KodaProposal:
     held.merged_into = None
     held.save(update_fields=["status", "merged_into", "updated_at"])
     _log(held, ProposalAction.RESTORE, actor, before, {"status": ProposalStatus.ACCEPTED})
+    _take_back(held, actor=actor)
     return held
+
+
+def _take_back(restored: KodaProposal, *, actor: Any) -> None:
+    """What the proposals ``restored`` was merged into took from it (`merge`) leaves them.
+
+    Its mark is known by who gave it and when, its source by the row chosen. One that loses
+    the mark takes the first of those still merged into it, as it would have at the merge."""
+    others = (
+        KodaProposal.objects.select_for_update(of=("self",))
+        .filter(matter_id=restored.matter_id)
+        .exclude(pk=restored.pk)
+        .exclude(merged_into=restored)
+        .order_by("pk")
+    )
+    if restored.verdict and restored.marked_at is not None:
+        for one in others.filter(
+            verdict=restored.verdict,
+            marked_by_id=restored.marked_by_id,
+            marked_at=restored.marked_at,
+        ):
+            before = {"verdict": one.verdict, "note": one.note}
+            left = KodaProposal.objects.filter(merged_into=one).exclude(verdict="")
+            still = min(left.select_related("submission"), key=_order, default=None)
+            one.verdict = still.verdict if still else ""
+            one.marked_by_id = still.marked_by_id if still else None
+            one.marked_at = still.marked_at if still else None
+            if one.note == restored.note:
+                one.note = still.note if still else ""
+            one.save(update_fields=["verdict", "marked_by", "marked_at", "note", "updated_at"])
+            after = {"verdict": one.verdict, "note": one.note}
+            _log(one, ProposalAction.RESTORE, actor, before, after)
+    if restored.chosen_outcome_id is not None:
+        others.filter(chosen_outcome_id=restored.chosen_outcome_id).update(chosen_outcome=None)
 
 
 def _order(proposal: KodaProposal) -> tuple[Any, ...]:

@@ -283,12 +283,17 @@ def view_from(value: str | None) -> str:
     return value if value in keys else VIEW_ALL
 
 
+def _wants_attention(item: wi.WorkItem) -> bool:
+    """Late, or a review that has come round."""
+    return item.is_overdue or item.is_review_ripe
+
+
 @dataclass(frozen=True)
 class PortfolioRow:
     """One open Matter on this desk: where it stands, what is next, when it moved."""
 
     matter: Matter
-    #: The earliest open dated action, if there is one.
+    #: The earliest dated step, one that needs attention first (`_earliest_actions`).
     action: wi.WorkItem | None
     #: An open action with no date at all, when that is all there is.
     undated: wi.WorkItem | None
@@ -330,7 +335,7 @@ class PortfolioRow:
     @property
     def needs_attention(self) -> bool:
         """Late, or a review that has come round. Never a future WAIT."""
-        return self.action is not None and (self.action.is_overdue or self.action.is_review_ripe)
+        return self.action is not None and _wants_attention(self.action)
 
     @property
     def changed_recently(self) -> bool:
@@ -397,9 +402,13 @@ class Portfolio:
 
 
 def _earliest_actions(items: list[wi.WorkItem]) -> dict[Any, wi.WorkItem]:
-    """The earliest open dated action per Matter, from a list in `sort_items` order.
+    """The earliest dated step per Matter, from a list in `sort_items` order.
 
     `items` is oldest first, so the first one seen for a Matter is the earliest.
+    **A step that is late or ripe for review outranks an earlier one that is
+    not**: a planned step whose day has passed is not late until it becomes the
+    current one (docs/adr/0143), and it stood in front of the overdue current
+    step, so the Matter was missing from «Vajab sekkumist».
     `build_portfolio` hands it every open dated step on the person's Matters,
     whoever carries it, because a portfolio row states the *Matter's* next
     step — the one its own page shows (docs/adr/0121 §2).
@@ -408,7 +417,9 @@ def _earliest_actions(items: list[wi.WorkItem]) -> dict[Any, wi.WorkItem]:
     for item in items:
         if not item.is_action:
             continue
-        earliest.setdefault(item.matter_id, item)
+        chosen = earliest.setdefault(item.matter_id, item)
+        if _wants_attention(item) and not _wants_attention(chosen):
+            earliest[item.matter_id] = item
     return earliest
 
 

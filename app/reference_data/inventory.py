@@ -16,7 +16,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from dataclasses import dataclass
 
-from django.db.models import Count, QuerySet
+from django.db.models import Count, Q, QuerySet
 
 #: The sentence a controlled vocabulary shows instead of a form.
 REVIEWED_CHANGE_ONLY = (
@@ -41,18 +41,21 @@ class Vocabulary:
     url_name: str = ""
 
 
+def _live_matters() -> Count:
+    """How many Teemad that are not deleted carry a value."""
+    return Count("matters", filter=Q(matters__deleted_at__isnull=True), distinct=True)
+
+
 def _policy_areas() -> QuerySet:
     from app.taxonomy.models import PolicyArea
 
-    return PolicyArea.objects.annotate(usage=Count("matters", distinct=True)).order_by(
-        "sort_order", "name_et"
-    )
+    return PolicyArea.objects.annotate(usage=_live_matters()).order_by("sort_order", "name_et")
 
 
 def _legal_instruments() -> QuerySet:
     from app.taxonomy.models import LegalInstrumentType
 
-    return LegalInstrumentType.objects.annotate(usage=Count("matters", distinct=True)).order_by(
+    return LegalInstrumentType.objects.annotate(usage=_live_matters()).order_by(
         "sort_order", "label_et"
     )
 
@@ -60,7 +63,7 @@ def _legal_instruments() -> QuerySet:
 def _stages() -> QuerySet:
     from app.workflow.models import StageVocabulary
 
-    return StageVocabulary.objects.annotate(usage=Count("matters", distinct=True)).order_by(
+    return StageVocabulary.objects.annotate(usage=_live_matters()).order_by(
         "sort_order", "label_et"
     )
 

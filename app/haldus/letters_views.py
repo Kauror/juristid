@@ -24,6 +24,7 @@ from django.views.decorators.http import require_http_methods
 
 from app.core.decorators import business_write_required
 from app.core.errors import DomainError
+from app.core.request_params import digits_or_none
 from app.core.text import folded_contains
 from app.haldus.views import _context, _require
 from app.legacy_import import postipoiss
@@ -46,14 +47,14 @@ STATE_LABELS = (
 def _filters(source: Any) -> dict[str, str]:
     state = str(source.get("olek", "") or "ootel")
     tier = str(source.get("kindlus", "") or "")
-    year = str(source.get("aasta", "") or "")
-    page = str(source.get("lk", "") or "1")
+    year = digits_or_none(source.get("aasta"), minimum=1, maximum=9999)
+    page = digits_or_none(source.get("lk"), minimum=1)
     return {
         "olek": state if state in STATES or state == "koik" else "ootel",
         "kindlus": tier if tier in PairingTier.values else "",
-        "aasta": year if year.isdigit() else "",
+        "aasta": str(year) if year else "",
         "q": str(source.get("q", "") or "").strip()[:100],
-        "lk": page if page.isdigit() and int(page) > 0 else "1",
+        "lk": str(page) if page else "1",
     }
 
 
@@ -77,7 +78,9 @@ def _filtered(request: HttpRequest, chosen: dict[str, str]) -> Any:
 
 def _query(chosen: dict[str, str], **override: str) -> str:
     merged = {**chosen, **override}
-    return urlencode({key: value for key, value in merged.items() if value and value != "1"})
+    return urlencode(
+        {key: value for key, value in merged.items() if value and (key, value) != ("lk", "1")}
+    )
 
 
 @never_cache
@@ -118,6 +121,8 @@ def letters(request: HttpRequest) -> HttpResponse:
                     "files": list(pairing.letter.files.all()),
                     "suggested": _seen(pairing.suggested_matter, seen),
                     "chosen": _seen(pairing.matter, seen),
+                    "may_decide": pairing.state != PairingState.APPLIED
+                    or postipoiss.opinion_deleted(pairing),
                 }
                 for pairing in shown
             ],

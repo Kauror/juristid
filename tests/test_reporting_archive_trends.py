@@ -516,3 +516,22 @@ def test_the_unassigned_label_is_shared_with_the_matter_metrics(
 ):
     """One string, so a reader does not meet two spellings of the same bucket."""
     assert responsibility.UNASSIGNED_LABEL == "Määramata"
+
+
+def test_a_former_colleagues_letters_stand_under_their_name_and_no_name_is_a_link(
+    world, archive_world, reporting_context
+):
+    from app.matters.models import Matter
+
+    Matter.objects.filter(owner=world.martin).update(owner=None, former_owner_name="Endine Ene")
+    context = reporting_context(world.sandra)
+    result = compute(keys.OPINION_ARCHIVE_LINKED_BY_RESPONSIBILITY, context)
+    assert {segment.label: segment.value for segment in result.segments} == {
+        "Endine Ene": 1,
+        "Sandra Testjurist": 3,
+    }
+    assert not any(segment.url for segment in result.segments)
+    matrix = compute(keys.OPINION_ARCHIVE_LINKED_BY_MONTH_RESPONSIBILITY, context).matrix
+    assert matrix is not None
+    assert "Endine Ene" in matrix.columns
+    assert not any(cell.url for row in matrix.rows for cell in row.cells)

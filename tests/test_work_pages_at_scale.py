@@ -139,7 +139,9 @@ STATISTIKA_BUDGET = 41  # L-158 +1
 #: same at 36 and 72 rows, never per row.
 #: +1 for the scheduled steps the «Järgmiseks» cell names (22.12.2026, P3-022): one
 #: prefetch for the page, never per row.
-TEEMAD_BUDGET = 31
+#: +1 for whether Lovable alone may set the owner of the page's ownerless rows
+#: (26.12.2026): one read, only when the page shows such a row, never per row.
+TEEMAD_BUDGET = 32
 
 
 def _days_ago(days: int) -> datetime.datetime:

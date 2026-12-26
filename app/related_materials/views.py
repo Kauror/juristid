@@ -90,7 +90,8 @@ def _target_matter(viewer: Any, value: Any) -> Matter:
 
 def _target_submission(viewer: Any, value: Any) -> Submission:
     return get_object_or_404(
-        Submission.objects.visible_to(viewer).select_related("matter"), pk=_uuid(value)
+        Submission.objects.visible_to(viewer).not_deleted().select_related("matter"),
+        pk=_uuid(value),
     )
 
 

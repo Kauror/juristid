@@ -240,7 +240,7 @@ def add_background_submission(
     # counts as a reason to refuse deleting that Matter (ENG-042), and the
     # count must not be taken while this row is on its way in (ENG-073).
     matter, _source = _lock_pair(matter, submission.matter_id, gone=BACKGROUND_SOURCE_GONE)
-    if not Submission.objects.filter(pk=submission.pk).exists():
+    if not Submission.objects.filter(pk=submission.pk).not_deleted().exists():
         raise DomainError(BACKGROUND_SOURCE_GONE)
     row, created = MatterBackgroundMaterial.objects.get_or_create(
         matter=matter,

@@ -5,8 +5,12 @@ lühikokkuvõte, Õigusakt and senders, and proposes areas from the offered
 vocabulary and a Menetlusliik other than `Koja algatus`. Anything outside those
 lists is dropped; an answer with nothing left is REJECTED and never offered.
 Nothing reaches the Teema until a person confirms: `accept` adds the areas
-through `set_policy_areas` and sets the Menetlusliik through `change_track`
-only where the Teema still has none, each audited as that person.
+through `set_policy_areas` and sets the Menetlusliik through `change_track`,
+each only where the Teema still has none, audited as that person.
+
+A proposal waits only while the Teema lacks something it proposes (`waiting`; owner,
+26.12.2026). That is read from the Teema each time and never stored: a field filled in
+by hand ends the question, a field emptied later asks it again.
 """
 
 from __future__ import annotations
@@ -18,7 +22,7 @@ from operator import itemgetter
 from typing import Any
 
 from django.db import transaction
-from django.db.models import Count, Q, QuerySet
+from django.db.models import Count, Exists, OuterRef, Q, QuerySet
 from django.utils import timezone
 
 from app.ai_helpers import runner, switches
@@ -87,6 +91,40 @@ def eligible(switch: HelperSwitch) -> QuerySet[Matter]:
         .exclude(pk__in=asked)
     )
     return switches.scoped_matters(switch, matters).order_by("-received_date", "-created_at")
+
+
+def waiting(rows: QuerySet[ValdkondProposal]) -> QuerySet[ValdkondProposal]:
+    """The proposals a person has yet to decide: undecided, for a field the Teema still lacks.
+
+    Each row carries ``has_areas``, which `missing` reads."""
+    areas = Matter.policy_areas.through.objects.filter(matter_id=OuterRef("matter_id"))
+    return (
+        rows.filter(status=ProposalStatus.PENDING)
+        .annotate(has_areas=Exists(areas))
+        .filter(Q(has_areas=False) & ~Q(policy_area_keys=[]) | Q(matter__track="") & ~Q(track=""))
+        .select_related("matter")
+    )
+
+
+def missing(
+    proposal: ValdkondProposal, matter: Matter, *, has_areas: bool
+) -> tuple[list[str], str]:
+    """The proposed area keys and Menetlusliik for the fields the Teema still lacks."""
+    return (
+        [] if has_areas else list(proposal.policy_area_keys),
+        "" if matter.track else proposal.track,
+    )
+
+
+def row_for(proposal: Any, areas: dict[str, str]) -> dict[str, Any]:
+    """One of `waiting`'s proposals as Haldus and the Teema's «AI» tab draw it."""
+    keys, track = missing(proposal, proposal.matter, has_areas=proposal.has_areas)
+    return {
+        "proposal": proposal,
+        "areas": [areas.get(key, key) for key in keys],
+        "track": Track(track).label if track in Track.values else "",
+        "confidence": CONFIDENCE.get(proposal.confidence, proposal.confidence),
+    }
 
 
 def _topic(matter: Matter) -> str:
@@ -203,24 +241,20 @@ def run(switch: HelperSwitch, limit: int, dry_run: bool, client: Any = None) -> 
 
 @transaction.atomic
 def accept(proposal: ValdkondProposal, *, actor: Any) -> ValdkondProposal:
-    """Add the proposed areas and set the Menetlusliik where none is set, as ``actor``."""
+    """Add the proposed areas and set the Menetlusliik, each where none is set, as ``actor``."""
     locked = ValdkondProposal.objects.select_for_update().get(pk=proposal.pk)
     if locked.status != ProposalStatus.PENDING:
         raise DomainError(ALREADY)
     matter = Matter.objects.select_for_update().get(pk=locked.matter_id)
     by_key = {area.key: area for area in selectable_policy_areas()}
-    chosen = [by_key[key] for key in locked.policy_area_keys if key in by_key]
-    track = locked.track if locked.track in OFFERED_TRACKS and not matter.track else ""
+    keys, track = missing(locked, matter, has_areas=matter.policy_areas.exists())
+    chosen = [by_key[key] for key in keys if key in by_key]
+    if track not in OFFERED_TRACKS:
+        track = ""
     if not chosen and not track:
         raise DomainError(NOTHING)
     if chosen:
-        current = list(matter.policy_areas.all())
-        held = {area.pk for area in current}
-        set_policy_areas(
-            matter=matter,
-            policy_areas=[*current, *(a for a in chosen if a.pk not in held)],
-            actor=actor,
-        )
+        set_policy_areas(matter=matter, policy_areas=chosen, actor=actor)
     if track:
         change_track(matter=matter, track=track, actor=actor)
     locked.status = ProposalStatus.ACCEPTED
@@ -246,23 +280,13 @@ def dismiss(proposal: ValdkondProposal, *, actor: Any) -> ValdkondProposal:
 def panel() -> dict[str, Any]:
     """What the Haldus page shows: the pending proposals, and counts of the decided."""
     areas = {a.key: a.name_et for a in selectable_policy_areas()}
-    pending = list(
-        ValdkondProposal.objects.filter(status=ProposalStatus.PENDING).select_related("matter")[:50]
-    )
+    pending = waiting(ValdkondProposal.objects.all())
     counts = dict(ValdkondProposal.objects.values_list("status").annotate(n=Count("pk")).order_by())
     return {
         "template": "haldus/_ai_helper_valdkond.html",
-        "rows": [
-            {
-                "proposal": p,
-                "areas": [areas.get(k, k) for k in p.policy_area_keys],
-                "track": Track(p.track).label if p.track in Track.values else "",
-                "confidence": CONFIDENCE.get(p.confidence, p.confidence),
-            }
-            for p in pending
-        ],
+        "rows": [row_for(p, areas) for p in pending[:50]],
         "counts": {
-            "pending": counts.get(ProposalStatus.PENDING, 0),
+            "pending": pending.count(),
             "accepted": counts.get(ProposalStatus.ACCEPTED, 0),
             "dismissed": counts.get(ProposalStatus.DISMISSED, 0),
             "rejected": counts.get(ProposalStatus.REJECTED, 0),

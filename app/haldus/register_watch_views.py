@@ -229,6 +229,16 @@ def run(request: HttpRequest, pk: Any) -> HttpResponse:
     window = Q(created_at__gte=record.started_at)
     if record.finished_at is not None:
         window &= Q(created_at__lte=record.finished_at)
+    else:
+        # A run that never ended owns nothing the next one found.
+        following = (
+            WatchRun.objects.filter(started_at__gt=record.started_at)
+            .order_by("started_at")
+            .values_list("started_at", flat=True)
+            .first()
+        )
+        if following is not None:
+            window &= Q(created_at__lt=following)
     found = WatchFinding.objects.filter(window, matter__in=_visible(request))
     references = set(
         _visible(request)

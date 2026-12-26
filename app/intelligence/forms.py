@@ -211,7 +211,10 @@ class PeriodForm(forms.Form):
                 half=self._int("half"),
             )
         except InvalidPeriod as error:
-            self.add_error(field_for_precision.get(precision, "precision"), str(error))
+            name = field_for_precision.get(precision, "precision")
+            # A box that was refused already says why; it is not missing as well.
+            if name not in self.errors:
+                self.add_error(name, str(error))
             return None, None, precision
         return start, end, precision
 

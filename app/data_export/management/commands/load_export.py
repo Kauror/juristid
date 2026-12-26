@@ -6,6 +6,7 @@ For a new installation, or to prove that an export holds everything
 (docs/data-export.md). The database must be migrated and hold no Teema, no file
 and no account, so it cannot be aimed at a register in use. Accounts come back
 as names, switched off and without a password. Exit 1 when anything differs from the export.
+A file the export itself lacks, or that has no place in the store, is named.
 """
 
 from __future__ import annotations
@@ -37,6 +38,12 @@ class Command(BaseCommand):
                 self.stderr.write(problem)
             raise CommandError(f"{len(result.problems)} difference(s) from the export.")
         self.stdout.write(self.style.SUCCESS("Everything is as in the export."))
+        if result.absent:
+            self.stdout.write(
+                f"{len(result.absent)} file(s) the export lists are not in this Juristid:"
+            )
+            for line in result.absent:
+                self.stdout.write(f"  {line}")
         self.stdout.write(
             "Next: `rebuild_search_index`, `rebuild_document_derivatives`, "
             "and an administrator account (docs/data-export.md)."

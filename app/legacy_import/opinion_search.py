@@ -55,6 +55,7 @@ from app.legacy_import.opinion_search_models import (
     ARCHIVE_INDEX_VERSION,
     OpinionArchiveSearchDocument,
 )
+from app.legacy_import.postipoiss_models import PostipoissPairing
 
 #: The same bound the global search enforces. Stated here rather than imported
 #: so the archive query cannot be widened by a change made for another reason,
@@ -703,7 +704,28 @@ def search_archive(*, user: Any, filters: ArchiveFilters) -> QuerySet[OpinionArc
     elif filters.body == "ei":
         rows = rows.filter(has_body_text=False)
 
-    return rows.select_related("binary")
+    # A letter with no date comes after the dated ones, not before the newest.
+    return (
+        rows.select_related("binary")
+        .annotate(is_opinion=_is_opinion())
+        .order_by(F("document_date").desc(nulls_last=True), "-created_at", "pk")
+    )
+
+
+def _is_opinion() -> Q:
+    """Whether a canonical opinion on some Teema is this letter: imported from the
+    archive, or the one its Postipoiss letter stands as. Read where the figure is
+    shown, so an opinion deleted on its Teema is not counted here either."""
+    from app.submissions.models import Submission
+
+    return Q(has_submission=True) | Q(
+        Exists(
+            PostipoissPairing.objects.filter(
+                letter__files__binary=OuterRef("binary_id"),
+                submission__in=Submission.objects.historically_sent(),
+            )
+        )
+    )
 
 
 def _matches(term: str) -> Q:
@@ -730,7 +752,7 @@ def archive_counts(user: Any) -> dict[str, int]:
         "total": rows.count(),
         "with_body": rows.filter(has_body_text=True).count(),
         "linked": rows.filter(is_linked=True).count(),
-        "with_submission": rows.filter(has_submission=True).count(),
+        "with_submission": rows.filter(_is_opinion()).count(),
     }
 
 

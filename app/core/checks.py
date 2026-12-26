@@ -6,6 +6,7 @@ running with a development shortcut enabled.
 
 from __future__ import annotations
 
+import os
 from typing import Any
 from urllib.parse import urlsplit
 
@@ -25,6 +26,10 @@ KNOWN_PROCESS_ROLES = frozenset({"", "web", "worker", "mcp", "mcp_writer", "migr
 
 #: The two processes that answer bearer tokens and serve no browser.
 MCP_PROCESS_ROLES = frozenset({"mcp", "mcp_writer"})
+
+
+#: Set to `deployed` on every service of a deployed stack (also config/test_safety.py).
+RUNTIME_MARKER = "JURISTID_RUNTIME"
 
 
 def _process_role() -> str:
@@ -1375,6 +1380,41 @@ def check_instance_role_is_named(app_configs: Any = None, **kwargs: Any) -> list
             "JURISTID_INSTANCE_ROLE is not set, and this instance holds real data.",
             hint="Set JURISTID_INSTANCE_ROLE=live (or test) in the environment file.",
             id="juristid.E063",
+        )
+    ]
+
+
+@register(deploy=True)
+def check_deployed_runtime(app_configs: Any = None, **kwargs: Any) -> list[Error]:
+    """juristid.E067: a deployed stack does not serve with a developer's settings.
+
+    Every deployed service carries `JURISTID_RUNTIME=deployed` (deploy/unraid-main/compose.yml).
+    Asked by `check --deploy`, which `web` runs before it serves (scripts/serve-after-checks.sh).
+    """
+    if os.environ.get(RUNTIME_MARKER, "").strip().lower() != "deployed":
+        return []
+    from app.accounts import shared_gate
+    from app.accounts.enums import AuthMode
+
+    wrong = [
+        named
+        for named, is_wrong in (
+            ("DJANGO_DEBUG is on", settings.DEBUG),
+            ("DEV_LOGIN_ENABLED is on", settings.DEV_LOGIN_ENABLED),
+            ("AUTH_MODE is not set", shared_gate.current_mode() == AuthMode.NONE),
+        )
+        if is_wrong
+    ]
+    if not wrong:
+        return []
+    return [
+        Error(
+            f"A deployed stack has a developer's settings: {', '.join(wrong)}.",
+            hint=(
+                "Start the environment file from deploy/unraid-main/.env.example, not from the "
+                ".env.example in the repository's root."
+            ),
+            id="juristid.E067",
         )
     ]
 

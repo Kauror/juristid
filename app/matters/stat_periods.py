@@ -182,6 +182,9 @@ class Period:
     def comparison(self) -> Span:
         """The previous equal period, to the same point as this one has run."""
         before = self.previous
+        if not self.running:
+            # A finished February is set against all of January, not its first 28 days.
+            return Span(before.start, before.end)
         elapsed = self.until - self.start
         return Span(before.start, min(before.end, before.start + elapsed))
 

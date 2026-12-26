@@ -114,14 +114,47 @@ def mentions_in(text: str) -> list[tuple[str, bool, int]]:
     return found
 
 
+def _starts(text: str, item: CommitteeAgendaItem) -> list[int]:
+    """Where the protocol names the item: by its bill's number, else by its title."""
+    label = item.bill_mark or (item.bill.label if item.bill is not None else "")
+    if label:
+        pattern = r"\b" + r"\s?".join(re.escape(part) for part in label.split()) + r"\b"
+        found = [match.start() for match in re.finditer(pattern, text)]
+        if found:
+            return found
+    words = item.title.split()
+    if not words:
+        return []
+    pattern = r"\s+".join(re.escape(word) for word in words)
+    return [match.start() for match in re.finditer(pattern, text, re.IGNORECASE)]
+
+
+def item_at(text: str, offset: int, items: list[CommitteeAgendaItem]) -> CommitteeAgendaItem | None:
+    """The agenda item under which ``offset`` stands, or ``None`` when the text does not say.
+
+    The agenda at the head of a protocol lists every item before the first one is
+    minuted, so an item named more than once starts at its second naming.
+    """
+    starts = []
+    for item in items:
+        named = _starts(text, item)
+        starts += [(start, item) for start in (named[1:] if len(named) > 1 else named)]
+    before = [(start, item) for start, item in starts if start <= offset]
+    return max(before, key=lambda pair: pair[0])[1] if before else None
+
+
 def read_protocol(
     protocol_uuid: uuid_module.UUID,
     *,
     agenda: CommitteeAgendaItem | None,
+    items: list[CommitteeAgendaItem] | None = None,
     budget: client.Budget | None,
     counts: Counts,
 ) -> None:
+    """Read one protocol. ``agenda`` is the sitting's first bill item; ``items`` all of
+    its items: when they are about several bills, each mention goes to its own."""
     now = timezone.now()
+    several = len({item.bill_id for item in items or [] if item.bill_id}) > 1
     detail = _get(
         lambda: client.get_json(f"/api/documents/{protocol_uuid}", budget=budget),
         protocol_uuid,
@@ -181,6 +214,9 @@ def read_protocol(
         document.koda_role = KodaRole.MENTIONED
         document.save(update_fields=["koda_role", "updated_at"])
     for passage, inside, offset in found:
+        # Several bills and no telling which: the sitting is named, not a wrong item.
+        about = item_at(text.text, offset, items or []) if several else agenda
+        bill = about.bill if about is not None else agenda.bill if agenda is not None else None
         _row, new = StenogramMention.objects.get_or_create(
             key=f"protocol:{protocol_uuid}:{offset}"[:200],
             defaults={
@@ -189,15 +225,15 @@ def read_protocol(
                 "sitting_on": (agenda.sitting_at.date() if agenda else document.registered_on)
                 or now.date(),
                 "sitting_title": f"{agenda.committee} istung" if agenda else document.title[:300],
-                "agenda_title": agenda.title if agenda else "",
-                "agenda_uuid": agenda.uuid if agenda else None,
+                "agenda_title": about.title if about else "",
+                "agenda_uuid": about.uuid if about else None,
                 "quote": passage,
                 "context": passage,
                 "url": client.file_url(chosen["uuid"]) if chosen else document.url,
                 "category": MentionCategory.LEGISLATIVE
-                if (agenda and agenda.bill_id)
+                if bill is not None
                 else MentionCategory.OTHER,
-                "bill": agenda.bill if agenda else None,
+                "bill": bill,
             },
         )
         if new:
@@ -237,16 +273,19 @@ def read_recent(*, today: dt.date, budget: client.Budget | None = None) -> Count
             for sitting in (group or {}).get("sittings") or []:
                 counts.sittings += 1
                 items = [i for i in (sitting or {}).get("agendaItems") or [] if isinstance(i, dict)]
-                first = None
+                stored: list[CommitteeAgendaItem] = []
                 for item in items:
                     try:
-                        first = CommitteeAgendaItem.objects.filter(
-                            uuid=uuid_module.UUID(str(item.get("uuid")))
-                        ).first()
+                        one = (
+                            CommitteeAgendaItem.objects.select_related("bill")
+                            .filter(uuid=uuid_module.UUID(str(item.get("uuid"))))
+                            .first()
+                        )
                     except ValueError:
-                        first = None
-                    if first is not None and first.bill_id:
-                        break
+                        one = None
+                    if one is not None:
+                        stored.append(one)
+                first = next((one for one in stored if one.bill_id), stored[-1] if stored else None)
                 for protocol in (sitting or {}).get("protocolDocuments") or []:
                     try:
                         key = uuid_module.UUID(str((protocol or {}).get("uuid")))
@@ -257,7 +296,7 @@ def read_recent(*, today: dt.date, budget: client.Budget | None = None) -> Count
                     known.add(key)
                     counts.protocols_asked += 1
                     try:
-                        read_protocol(key, agenda=first, budget=budget, counts=counts)
+                        read_protocol(key, agenda=first, items=stored, budget=budget, counts=counts)
                     except client.BudgetExceeded:
                         raise
                     except Refused as refused:

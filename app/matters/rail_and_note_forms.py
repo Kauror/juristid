@@ -12,6 +12,7 @@ from datetime import date
 from typing import Any, cast
 
 from django import forms
+from django.core import signing
 from django.utils import timezone
 
 from app.core.dates import format_estonian_date
@@ -187,6 +188,10 @@ class _AnchorField(forms.ChoiceField):
         return isinstance(value, str) and len(value) <= 80
 
 
+#: Signs what `Muuda kulgu` held when it was opened (`TimelineStepsForm.merged_post`).
+STEPS_BASE_SALT = "matters.timeline_steps.base"
+
+
 class TimelineStepsForm(forms.Form):
     """`Muuda kulgu` — which phases this file's rail shows, and when.
 
@@ -223,6 +228,8 @@ class TimelineStepsForm(forms.Form):
     #: rather than posted over somebody else's (`timeline_steps_revision_token`).
     #: `required=False` for the reason every other revision field here gives.
     revision = forms.CharField(required=False, widget=forms.HiddenInput())
+    #: What every control held when the panel was opened, signed (`merge`).
+    base = forms.CharField(required=False, widget=forms.HiddenInput())
 
     #: The prefix of `+ Lisa samm`'s own fields.
     NEW_PREFIX = "uus"
@@ -310,6 +317,101 @@ class TimelineStepsForm(forms.Form):
                 widget=EstonianDateInput(),
                 initial=row.occurs_on if row is not None else None,
             )
+        #: The answers changed both here and by somebody else (`merge`).
+        self.both_changed: frozenset[str] = frozenset()
+        self.initial["base"] = signing.dumps(self._held(), salt=STEPS_BASE_SALT, compress=True)
+
+    def _held(self) -> dict[str, str]:
+        """Every control's stored value, spelled as an untouched page posts it."""
+        held: dict[str, str] = {}
+        for name, field in self.fields.items():
+            if name in ("revision", "base") or field.disabled:
+                continue
+            value = self.get_initial_for_field(field, name)
+            if isinstance(field, forms.BooleanField):
+                held[name] = "on" if value else ""
+            elif isinstance(field, EstonianDateField):
+                widget: Any = field.widget
+                held[name] = str(widget.format_value(value) or "")
+            else:
+                held[name] = str(value or "")
+        return held
+
+    def merged_post(self, post: Any) -> tuple[Any, frozenset[str]]:
+        """``post`` with everybody else's changes taken over, and what both changed.
+
+        Called on an unbound panel read from the rail as it is now. An answer
+        this person left as it was opened takes the present value; one they
+        changed stays as typed, and is named when somebody else changed it too,
+        so the panel can show the other value beside it. A page without a
+        readable `base` keeps everything it posted.
+        """
+        merged = post.copy()
+        merged["base"] = self.initial["base"]
+        try:
+            base = signing.loads(post.get("base") or "", salt=STEPS_BASE_SALT)
+        except signing.BadSignature:
+            return merged, frozenset()
+        both: set[str] = set()
+        held = self._held()
+        for names in self._answers(held):
+            now = [held[name] for name in names]
+            was = [base.get(name) for name in names]
+            posted = [str(post.get(name) or "").strip() for name in names]
+            if now == was or posted == now:
+                continue
+            if None in was or posted == was:
+                for name, value in zip(names, now, strict=True):
+                    merged[name] = value
+                    if not value:
+                        del merged[name]
+            else:
+                both.update(names)
+        # A step somebody else has just renamed or dated is not removed unseen:
+        # it comes back with their answer beside it, to be removed again or kept.
+        for row in self.added:
+            prefix = self._prefix_for(row)
+            seen = [name for name in held if name in (f"{prefix}__title", *self._period_of(prefix))]
+            if merged.get(f"{prefix}__remove") and any(
+                name in base and base[name] != held[name] for name in seen
+            ):
+                del merged[f"{prefix}__remove"]
+                both.update(name for name in seen if base.get(name) != held[name])
+        return merged, frozenset(both)
+
+    @staticmethod
+    def _period_of(prefix: str) -> tuple[str, ...]:
+        return tuple(
+            f"{prefix}_{part}" for part in ("precision", "date", "month", "quarter", "year")
+        )
+
+    def _their_answers(self, row: Any) -> list[str]:
+        """What a step holds now, for each answer somebody else changed too.
+
+        In the words the controls and the phases' own note already use.
+        """
+        prefix = self._prefix_for(row)
+        notes: list[str] = []
+        if f"{prefix}__title" in self.both_changed:
+            notes.append(f"{self.fields[f'{prefix}__title'].label}: {row.title}")
+        if self.both_changed.intersection(self._period_of(prefix)):
+            notes.append(f"Eeldatav: {row.display_date if row.occurs_on else '—'}")
+        if f"{prefix}__after" in self.both_changed:
+            place = self.fields[f"{prefix}__after"]
+            drawn = dict(self._position_choices())
+            where = drawn.get(self.placed_after.get(row.rail_key, row.after_key), "—")
+            notes.append(f"{place.label}: {where}")
+        return notes
+
+    def _answers(self, held: dict[str, str]) -> list[list[str]]:
+        """The controls by answer: the five boxes of one `Täpsus` are one date."""
+        groups: dict[str, list[str]] = {}
+        for name in held:
+            prefix, _, part = name.rpartition("_")
+            period = part in ("precision", "date", "month", "quarter", "year")
+            whole = period and f"{prefix}_precision" in held
+            groups.setdefault(f"{prefix}_period" if whole else name, []).append(name)
+        return list(groups.values())
 
     def _position_choices(self, *, without: str = "") -> list[tuple[str, str]]:
         """`Asukoht`'s options: the start, then «pärast» every drawn item."""
@@ -389,8 +491,10 @@ class TimelineStepsForm(forms.Form):
                     "title_field": self[f"{prefix}__title"],
                     "after_field": self[f"{prefix}__after"],
                     "remove_field": self[f"{prefix}__remove"],
+                    "their_answers": self._their_answers(row),
                     "has_errors": any(
-                        name.startswith(prefix) for name in (self.errors if self.is_bound else {})
+                        name.startswith(prefix)
+                        for name in (*(self.errors if self.is_bound else ()), *self.both_changed)
                     ),
                 }
             )
@@ -403,7 +507,11 @@ class TimelineStepsForm(forms.Form):
         return self._composer(new) | {
             "title_field": self[f"{new}__title"],
             "after_field": self[f"{new}__after"],
-            "open": self.is_bound and any(name.startswith(new) for name in self.errors),
+            "open": self.is_bound
+            and (
+                bool((self[f"{new}__title"].value() or "").strip())
+                or any(name.startswith(new) for name in self.errors)
+            ),
         }
 
     def _composer(self, prefix: str) -> dict[str, Any]:
@@ -633,10 +741,16 @@ class TimelineStepsForm(forms.Form):
         return answers
 
     def _period_note(self, key: str) -> str:
-        """*II kvartal 2027* for a phase stored as a period; ``""`` for a day."""
+        """*II kvartal 2027* for a phase stored as a period; ``""`` for a day.
+
+        A date somebody else changed while this panel was open is stated
+        whatever its precision: the box holds this person's own.
+        """
         from app.workflow.dates import is_approximate
 
         row = self._stored_rows.get(key)
+        if f"{key}__date" in self.both_changed:
+            return row.display_date if row is not None and row.occurs_on else "—"
         if row is None or row.occurs_on is None or not is_approximate(row.occurs_on_precision):
             return ""
         return row.display_date

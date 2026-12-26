@@ -333,7 +333,7 @@ def test_no_failure_puts_the_password_in_the_outcome_line_the_log_or_the_stored_
     secret, monkeypatch, caplog, failure
 ):
     _engagement()
-    monkeypatch.setattr("urllib.request.urlopen", lambda request, timeout=None: failure(request))
+    monkeypatch.setattr(limesurvey._OPENER, "open", lambda request, timeout=None: failure(request))
     out = io.StringIO()
     with caplog.at_level("DEBUG"):
         call_command("fetch_survey_stats", "--pause", "0", "--outcome-json", stdout=out)

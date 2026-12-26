@@ -293,7 +293,14 @@ def _assignment_items(user: Any, notices: list[Any]) -> list[InboxItem]:
 
 def _personal_items(rows: list[Any], day: date) -> list[InboxItem]:
     return [
-        inbox.personal_item(row, day, state=STATE_READ, can_unread=row.remind_on <= day)
+        inbox.personal_item(
+            row,
+            day,
+            state=STATE_READ,
+            # As `personal.due_unread` would show it again: an own reminder on a closed
+            # Teema waits for nobody.
+            can_unread=row.remind_on <= day and (row.matter.is_open or bool(row.event)),
+        )
         for row in rows
     ]
 

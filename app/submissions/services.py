@@ -12,6 +12,7 @@ from datetime import date, datetime
 from typing import Any
 
 from django.db import transaction
+from django.db.models import Q
 from django.utils import timezone
 
 from app.audit.enums import ChangeEventType
@@ -314,6 +315,9 @@ def select_final_evidence(
 #: forms print, and the one the services raise (ENG-043).
 SENT_DATE_IN_THE_FUTURE = "Saatmise kuupäev ei saa olla tulevikus."
 
+#: A second send of what has already gone out.
+OPINION_ALREADY_SENT = "Arvamus on juba saadetud."
+
 
 def _refuse_a_future_send(sent_at: date | None) -> None:
     """A send is never in the future. The record says what happened.
@@ -391,7 +395,7 @@ def mark_submission_sent(
     locked = lock_submission_for_evidence_integrity(submission.pk)
 
     if locked.status == SubmissionStatus.SENT:
-        raise DomainError("Arvamus on juba saadetud.")
+        raise DomainError(OPINION_ALREADY_SENT)
     if locked.status != SubmissionStatus.DRAFT:
         raise DomainError("Ainult koostatava arvamuse saab saadetuks märkida.")
     final_version = locked.final_version
@@ -545,7 +549,10 @@ def correct_sent_opinion(
     lock_matter_for_evidence_integrity(submission.matter_id)
     locked = lock_submission_for_evidence_integrity(submission.pk)
 
-    if locked.status == SubmissionStatus.DRAFT or locked.sent_at is None:
+    if (
+        locked.status in {SubmissionStatus.DRAFT, SubmissionStatus.REGISTERED_IN_ERROR}
+        or locked.sent_at is None
+    ):
         raise DomainError(NOT_A_RECORDED_SEND)
     if expected_revision is not None and sent_opinion_revision(locked) != expected_revision:
         raise SentOpinionConflict(locked)
@@ -900,7 +907,6 @@ def set_recipients(
     if leaving:
         SubmissionRecipient.objects.filter(pk__in=leaving).delete()
     SubmissionRecipient.objects.bulk_create(arriving)
-    rows = list(wanted)
     # `bulk_create` sends no `post_save`, so the search handler that keeps
     # recipient names in the index never fires for the write that adds them —
     # while the `delete()` above does fire, and reindexes the submission with no
@@ -915,7 +921,7 @@ def set_recipients(
 
     reworded = follow_recipient_correction(submission=submission)
 
-    if audit and rows:
+    if audit:
         payload: dict[str, Any] = {
             "addressees": [organisation.name for organisation in addressees],
             "for_information": [organisation.name for organisation in for_information],
@@ -1333,6 +1339,15 @@ def register_sent_opinion_on_open_matter(
     a second registration candidate (R2-01).
     """
     lock_open_matter_for_business_write(document.matter_id)
+    # The page offers only files no opinion stands on, but it read them before
+    # this lock: a second press of the same form waits here for the first and
+    # must then find what the first recorded.
+    if (
+        Submission.objects.filter(matter_id=document.matter_id, status=SubmissionStatus.SENT)
+        .filter(Q(final_version=version) | Q(sent_file_rows__version=version))
+        .exists()
+    ):
+        raise DomainError(OPINION_ALREADY_SENT)
     with composer_operation():
         sent = register_sent_opinion(
             document=document,
@@ -1409,6 +1424,18 @@ def answer_initiative_deadline_of(submission: Submission, *, actor: Any = None) 
 INACTIVE_TAG_REFUSED = "Märksõna „{name}“ ei ole enam kasutusel. Vali kehtiv märksõna."
 
 
+def _lock_for_metadata(submission: Submission) -> None:
+    """Two people saving one opinion's metadata take turns, in the one lock order.
+
+    What each writes is the difference from what is stored, so it has to be read
+    after the other has finished. A deleted opinion takes no more metadata.
+    """
+    lock_matter_for_evidence_integrity(submission.matter_id)
+    locked = lock_submission_for_evidence_integrity(submission.pk)
+    if locked.status == SubmissionStatus.REGISTERED_IN_ERROR:
+        raise DomainError(NOT_A_RECORDED_SEND)
+
+
 @transaction.atomic
 def set_submission_tags(
     *,
@@ -1444,6 +1471,7 @@ def set_submission_tags(
     creates no row and records no event: an audit trail in which "somebody opened
     this" reads the same as "somebody changed this" answers neither question.
     """
+    _lock_for_metadata(submission)
     existing = {
         assignment.tag_id: assignment
         for assignment in SubmissionTagAssignment.objects.filter(
@@ -1550,6 +1578,7 @@ def set_submission_website_overviews(
     """
     from app.matters.models import MatterWebsiteOverview
 
+    _lock_for_metadata(submission)
     chosen: dict[Any, Any] = {}
     for overview in overviews:
         if overview is None:

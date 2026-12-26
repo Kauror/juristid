@@ -188,13 +188,14 @@ if [ -z "$RUNNER_FD" ]; then
   flock -n 9 || { say "SKIP another synchronisation is running"; exit 0; }
 fi
 
-# The release lock, taken (not only looked at): a release cannot start under a run.
-if ! mkdir "$HOST_LOCK" 2>/dev/null; then
-  say "SKIP a release holds $HOST_LOCK ($(cat "$HOST_LOCK/owner" 2>/dev/null))"
+# The release lock, taken (not only looked at): a release cannot start under a run. What a
+# killed backup, sync or clean-up left behind is taken over (lib.sh, take_host_lock).
+JURISTID_HOST_LOCK=$HOST_LOCK
+if ! take_host_lock lovable-sync; then
+  say "SKIP a release holds $HOST_LOCK ($(cat "$HOST_LOCK/owner" 2>/dev/null || true))"
   exit 0
 fi
 HOST_LOCKED=1
-echo "owner=lovable-sync pid=$$ $(date -u +%FT%TZ)" > "$HOST_LOCK/owner"
 
 # The image the site is SERVING (its id), never whatever its tag points at now.
 IMAGE="$(docker inspect -f '{{.Image}}' juristid-main-web 2>/dev/null)" || IMAGE=""

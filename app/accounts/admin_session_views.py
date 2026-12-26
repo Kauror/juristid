@@ -213,6 +213,6 @@ def reauthenticate(request: HttpRequest) -> HttpResponse | HttpResponseBase:
 @require_http_methods(["POST"])
 def sign_out(request: HttpRequest) -> HttpResponse | HttpResponseBase:
     """End the administrator session only. The gate and the persona stay as they were."""
-    admin_session.end(request, reason="signed_out")
+    admin_session.end(request, reason=admin_session.SIGNED_OUT)
     messages.info(request, "Halduri seanss on lõpetatud.")
     return redirect("core:home")

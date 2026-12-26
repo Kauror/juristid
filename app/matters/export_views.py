@@ -47,10 +47,19 @@ def table_filters() -> frozenset[str]:
 
 
 def _conditions(params: Any, request: HttpRequest) -> list[str]:
-    """The applied search and filters, in the chip words the page shows."""
-    from app.matters.register_views import _active_filters
+    """The applied search, status and filters, in the words the page shows.
+
+    The status is a segment on the page and not a chip, and it narrows even when
+    the address names none: a bare register is «Avatud». The retired
+    `?olek=arhiiv` has a chip of its own among the filters.
+    """
+    from app.matters.register_selection import selection_from
+    from app.matters.register_views import STATUS_SEGMENTS, _active_filters
 
     words = []
+    status = selection_from(request.user, params).status
+    if status and status != "koik" and status in dict(STATUS_SEGMENTS):
+        words.append(f"Olek: {dict(STATUS_SEGMENTS)[status]}")
     query = (params.get("q") or "").strip()
     if query:
         words.append(f"Otsing: {query}")

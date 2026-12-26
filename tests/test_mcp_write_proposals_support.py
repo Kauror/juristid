@@ -210,11 +210,9 @@ class AccessStandIns:
 
 def install_access(monkeypatch: Any) -> AccessStandIns:
     stand_ins = AccessStandIns()
-    monkeypatch.setattr(verification, "writer_for", stand_ins.writer_for, raising=False)
-    monkeypatch.setattr(access_services, "may_write", stand_ins.may_write, raising=False)
-    monkeypatch.setattr(
-        access_services, "confirm_write_code", stand_ins.confirm_write_code, raising=False
-    )
+    monkeypatch.setattr(verification, "writer_for", stand_ins.writer_for)
+    monkeypatch.setattr(access_services, "may_write", stand_ins.may_write)
+    monkeypatch.setattr(access_services, "confirm_write_code", stand_ins.confirm_write_code)
     return stand_ins
 
 

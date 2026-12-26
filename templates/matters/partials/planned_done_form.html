@@ -24,9 +24,6 @@ stay as they are, and nothing is promoted.
     <span class="cx-f__lab">{% field_label form.attachments %}</span>
     {% include "matters/partials/add_files.html" with field=form.attachments %}
   </div>
-  {% if form.attachments.errors %}
-    <p class="field__error" id="{{ form.attachments.auto_id }}_error">{{ form.attachments.errors|first }}</p>
-  {% endif %}
   <div class="addform__actions">
     <button class="button button--primary" type="submit">Salvesta</button>
   </div>

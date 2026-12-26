@@ -24,7 +24,10 @@ never written as an addressee.
 superseded sends still went out) the reader may see, as a real date. With no
 such Submission it is the register's own mark, written as **text** — «ei
 saatnud» stays «ei saatnud», and a register date is printed as text so it can
-never be mistaken for a recorded send. Member counts are only the imported
+never be mistaken for a recorded send. Where the workbook says nothing, the
+imported statement of what became of the opinion (`LovableOpinionOutcome`)
+answers in the same words, unless the Teema has a sent opinion this reader may
+not see: the statement may be about that one. Member counts are only the imported
 values; a blank is not a zero.
 
 **Authorization is the population.** ``Matter.objects.visible_to(user)
@@ -36,8 +39,8 @@ leak its date or its addressee to a reader who may not see it.
 
 Query count is constant in the number of rows: the Matters with their
 one-to-one and foreign-key rows in one query, the legal instruments, the sends
-with their addressees, the open steps and the fallback source rows each in one
-more. Nothing is fetched per row.
+with their addressees, the open steps, the fallback source rows and the
+imported statements each in one more. Nothing is fetched per row.
 """
 
 from __future__ import annotations
@@ -55,6 +58,7 @@ from app.core.xlsx_safety import Column, SheetWriter, info_sheet, new_workbook
 from app.legacy_import.contracts import EraContract, contract_for_year
 from app.legacy_import.current_state import CurrentRegisterState
 from app.legacy_import.dates import parse_date
+from app.legacy_import.lovable_sync_models import OpinionOutcome, current_opinion_outcomes
 from app.legacy_import.models import ConflictState, MatterSourceReference
 from app.legacy_import.register_semantics import OpinionSentState, parse_member_count
 from app.legacy_import.source_cells import contracts_by_sheet, source_cell
@@ -95,6 +99,8 @@ _WIDTHS = {
 _WRAPPED = {"B", "C", "G", "K", "L"}
 
 _REGISTER_DATE_TEXT = "%d.%m.%Y"
+#: The register's own words for a request Koda did not answer.
+NOT_SENT_TEXT = "ei saatnud"
 
 
 def layout_contract() -> EraContract:
@@ -240,6 +246,28 @@ def _fallback_references(
     return chosen
 
 
+def _imported_marks(user: object | None, population: QuerySet[Matter]) -> dict[Any, str]:
+    """`VÄLJA` as text from the imported statement, per Matter that has one.
+
+    The statement has no visibility of its own and does not say which opinion it
+    is about. A Matter with a sent opinion ``user`` may not see is left out.
+    """
+    unseen = (
+        Submission.objects.historically_sent()
+        .filter(matter__in=population.values("pk"))
+        .exclude(pk__in=Submission.objects.visible_to(user).values("pk"))
+    )
+    marks: dict[Any, str] = {}
+    for matter_id, outcome in current_opinion_outcomes(
+        population.exclude(pk__in=unseen.values("matter_id")).values("pk"), fields=("sent_on",)
+    ).items():
+        if outcome.outcome == OpinionOutcome.SENT and outcome.sent_on is not None:
+            marks[matter_id] = _register_date_text(outcome.sent_on)
+        elif outcome.outcome == OpinionOutcome.NOT_SENT:
+            marks[matter_id] = NOT_SENT_TEXT
+    return marks
+
+
 # ---------------------------------------------------------------------------
 # Cells
 # ---------------------------------------------------------------------------
@@ -293,7 +321,7 @@ def _from_state(state: CurrentRegisterState, contracts: dict[str, EraContract]) 
         sent = raw_sent.strip()
     elif state.opinion_sent_state == OpinionSentState.NOT_SENT:
         # The derived state's own reading, when the raw cell is unreadable here.
-        sent = "ei saatnud"
+        sent = NOT_SENT_TEXT
     else:
         sent = ""
 
@@ -349,8 +377,11 @@ def _row(
     send: _Send | None,
     step: str,
     register: _RegisterRow,
+    imported: str,
 ) -> list[Any]:
-    sent: date | str | None = send.sent_on if send is not None else (register.sent_text or None)
+    sent: date | str | None = (
+        send.sent_on if send is not None else (register.sent_text or imported or None)
+    )
     return [
         matter.display_reference or None,  # A NR — text
         matter.title,  # B TEEMA
@@ -461,6 +492,7 @@ def legacy_register_workbook(
     sends = _earliest_sends(user, population)
     steps = _open_steps(user, population)
     fallbacks = _fallback_references(population, contracts)
+    marks = _imported_marks(user, population)
 
     by_year: dict[int, list[list[Any]]] = defaultdict(list)
     unknown: list[list[Any]] = []
@@ -473,7 +505,11 @@ def legacy_register_workbook(
         else:
             register = _RegisterRow()
         row = _row(
-            matter, send=sends.get(matter.pk), step=steps.get(matter.pk, ""), register=register
+            matter,
+            send=sends.get(matter.pk),
+            step=steps.get(matter.pk, ""),
+            register=register,
+            imported=marks.get(matter.pk, ""),
         )
         year = matter.register_year  # type: ignore[attr-defined]
         if year is None:

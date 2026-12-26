@@ -52,6 +52,7 @@ that hides the neglected ones.
 from __future__ import annotations
 
 import re
+import unicodedata
 from collections.abc import Collection, Iterator
 from contextlib import contextmanager
 from contextvars import ContextVar
@@ -82,7 +83,11 @@ from django.db.models import (
 from django.db.models.expressions import Expression
 from django.db.models.functions import Coalesce, Collate, Greatest, Lower, RowNumber, TruncDate
 
-from app.core.authorization import projected_visibility_q, scope_for_user
+from app.core.authorization import (
+    projected_visibility_q,
+    restricted_is_left_out,
+    scope_for_user,
+)
 from app.core.derived_visibility import projected_derivation_q
 from app.core.text import normalize_for_matching
 from app.documents.inline import FileLink, file_link
@@ -94,6 +99,7 @@ from app.search.models import (
     SearchDocument,
     SearchSourceKind,
 )
+from app.search.read_scope import normal_rows_q
 
 
 class WordSimilarity(Func):
@@ -432,6 +438,12 @@ _LITERAL_ONLY = re.compile(r"(?=.*[+=*<>^~|&])[\W\d_]+")
 #: ``'maks' <-> 'tulu'``), so `_excluded` drops quoted segments first.
 _EXCLUDED_WORD = re.compile(r"(?:^|\s)-(\w+)")
 _QUOTED = re.compile(r'"[^"]*"?')
+#: Nothing but one closed quoted phrase.
+_ONLY_QUOTED = re.compile(r'\s*"[^"]*\w[^"]*"\s*')
+#: „…“, “…” and «…» quote a phrase as "…" does; `websearch_to_tsquery` knows only
+#: the last. Read by the word tiers alone: a title written with such quotes is
+#: still compared as typed.
+_QUOTE_MARKS = str.maketrans(dict.fromkeys("„“”‟«»", '"'))
 
 #: The longest query this module will act on.
 #:
@@ -457,13 +469,14 @@ def clean_query(query: str | None) -> str:
     """The term this module will act on, or ``""`` for one it refuses.
 
     Every public entry point goes through here, so there is no path by which a
-    hand-built query string reaches PostgreSQL unexamined. It does three things
+    hand-built query string reaches PostgreSQL unexamined. It does four things
     and nothing else: strips characters that cannot be part of a word, collapses
-    whitespace so ``2026   184`` and ``2026 184`` are the same lookup, and
-    refuses anything longer than :data:`MAX_QUERY_CHARACTERS`.
+    whitespace so ``2026   184`` and ``2026 184`` are the same lookup, composes
+    letters pasted as a base letter and separate dots (NFC, as titles and texts
+    are stored), and refuses anything longer than :data:`MAX_QUERY_CHARACTERS`.
     """
     term = _CONTROL_CHARACTERS.sub(" ", query or "")
-    term = " ".join(term.split())
+    term = unicodedata.normalize("NFC", " ".join(term.split()))
     if len(term) > MAX_QUERY_CHARACTERS:
         return ""
     return term
@@ -713,7 +726,11 @@ def visible_documents(user: Any) -> QuerySet[SearchDocument]:
     # live row for the same reason.
     from app.submissions.enums import SubmissionStatus
 
-    return documents.exclude(submission__status=SubmissionStatus.REGISTERED_IN_ERROR).filter(
+    documents = documents.exclude(submission__status=SubmissionStatus.REGISTERED_IN_ERROR)
+    if scope.is_authenticated and restricted_is_left_out():
+        # The same rows as the condition below gives this scope, without its joins.
+        return documents.filter(normal_rows_q())
+    return documents.filter(
         projected_visibility_q(
             scope,
             kind_field="source_kind",
@@ -831,6 +848,12 @@ def _reference_condition(term: str) -> Q | None:
     return Matter.reference_q(term, prefix="matter__")
 
 
+def _straight_quotes(term: str) -> str:
+    """Closed „…“, “…” and «…» as "…"; a mark with no pair is left as typed, a non-word."""
+    straight = term.translate(_QUOTE_MARKS)
+    return term if straight.count('"') % 2 else straight
+
+
 def _plain_words(term: str) -> tuple[str, ...]:
     """The query's words, when it is plain words, for the recall tiers.
 
@@ -838,7 +861,7 @@ def _plain_words(term: str) -> tuple[str, ...]:
     ``or``): that query says exactly what it means, and the exact tiers answer
     it as written.
     """
-    if _WEBSEARCH_SYNTAX.search(term):
+    if _WEBSEARCH_SYNTAX.search(_straight_quotes(term)):
         return ()
     return tuple(_WORD.findall(term))
 
@@ -846,6 +869,9 @@ def _plain_words(term: str) -> tuple[str, ...]:
 #: ``-"maks"``: one quoted word excluded as written, whole, never as a prefix
 #: (the escape when ``-maks`` would also take «maksimaalne»).
 _EXCLUDED_QUOTED_WORD = re.compile(r'(?:^|\s)-"(\w+)"')
+
+#: ``-"töölepingu seadus"``: several quoted words excluded as the phrase they are.
+_EXCLUDED_PHRASE = re.compile(r'(?:^|\s)-"([^"]*\w[^"\w]+\w[^"]*)"')
 
 #: Case endings stripped from an excluded word before it is matched as a
 #: prefix, longest first, so «-maksude» excludes «maks» and «maksud» too.
@@ -886,12 +912,14 @@ def _excluded(term: str) -> Q | None:
     Teema whose title holds the word is excluded with it: grouped under its
     Teema, that row would bring back the very title the reader excluded.
     """
+    term = _straight_quotes(term)
+    phrases = _excluded_phrases(term)
     unquoted = _QUOTED.sub(" ", term)
     loose = tuple(dict.fromkeys(_EXCLUDED_WORD.findall(unquoted)))
     exact = tuple(dict.fromkeys(word.casefold() for word in _EXCLUDED_QUOTED_WORD.findall(term)))
     words = loose + exact
     if not words:
-        return None
+        return phrases
     roots = tuple(dict.fromkeys(_excluded_root(word) for word in loose))
     # A word under four letters is matched whole, never as a prefix: «-tee»
     # must not take «teenus» with it. A quoted word is always matched whole.
@@ -905,7 +933,21 @@ def _excluded(term: str) -> Q | None:
         source_kind=SearchSourceKind.MATTER,
         search_title=tsquery_of(prefixes, config="estonian"),
     ).values("matter_id")
-    return in_row | Q(matter_id__in=excluded_teemad)
+    excluded = in_row | Q(matter_id__in=excluded_teemad)
+    return excluded if phrases is None else excluded | phrases
+
+
+def _excluded_phrases(term: str) -> Q | None:
+    """Rows, and Teemad by title, that hold a phrase the query excludes."""
+    found: Q | None = None
+    for text in dict.fromkeys(_EXCLUDED_PHRASE.findall(term)):
+        phrase = SearchQuery(text, config="estonian", search_type="phrase")
+        teemad = SearchDocument.objects.filter(
+            source_kind=SearchSourceKind.MATTER, search_title=phrase
+        ).values("matter_id")
+        one = Q(search_estonian=phrase) | Q(matter_id__in=teemad)
+        found = one if found is None else found | one
+    return found
 
 
 def _tsquery_text(words: tuple[str, ...], *, prefix: bool = False) -> str:
@@ -962,8 +1004,9 @@ def _build(term: str) -> tuple[Q, Expression, Expression]:
     if _LITERAL_ONLY.fullmatch(term):
         return _literal_build(term)
     normalized = normalize_for_matching(term)
-    estonian = SearchQuery(term, config="estonian", search_type="websearch")
-    simple = SearchQuery(term, config="simple", search_type="websearch")
+    asked = _straight_quotes(term)
+    estonian = SearchQuery(asked, config="estonian", search_type="websearch")
+    simple = SearchQuery(asked, config="simple", search_type="websearch")
     phrase = SearchQuery(term, config="estonian", search_type="phrase")
 
     reference = _reference_condition(term)
@@ -1066,6 +1109,11 @@ def _build(term: str) -> tuple[Q, Expression, Expression]:
         & (Q(title__trigram_word_similar=term) | Q(identifiers__trigram_word_similar=term))
         & Q(title_similarity__gte=TRIGRAM_THRESHOLD)
     )
+    if _ONLY_QUOTED.fullmatch(asked):
+        # Nothing but a quoted phrase is asked for as written; near spellings do
+        # not see the quotes and brought back titles with the words in another
+        # order. A title pasted with quotes in it, or with a stray one, keeps them.
+        fuzzy = Q(pk__in=[])
 
     matched = (
         title_phrase
@@ -1719,7 +1767,7 @@ def _snippets_for(
     if not with_body and not teemad:
         return {}
 
-    highlight: Any = SearchQuery(term, config="estonian", search_type="websearch")
+    highlight: Any = SearchQuery(_straight_quotes(term), config="estonian", search_type="websearch")
     words = _plain_words(term)
     if words:
         # A word matched by its beginning is marked as well: the stem-prefix

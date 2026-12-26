@@ -54,6 +54,7 @@ from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field
 from typing import Any, cast
 
+from django.apps import apps
 from django.core.exceptions import PermissionDenied
 from django.db import models, transaction
 from django.utils import timezone
@@ -1123,6 +1124,11 @@ def delete_matter(
             # error the reader can act on differently, so it reads as done —
             # and nothing is written twice.
             return DeletionPlan(matter_id=locked.pk)
+
+        # Then the Teema's Lovable state, before anything is read of what it owns: the
+        # synchronisation records its run holding that row, and what it writes
+        # there belongs to the plan below.
+        list(apps.get_model(LOVABLE_SYNC_STATE).objects.select_for_update().filter(matter=locked))
 
         plan = plan_matter_deletion(locked)
         if plan.is_blocked:

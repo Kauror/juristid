@@ -52,13 +52,16 @@ class Command(BaseCommand):
             MatterEngagement.objects.live()
             .filter(matter__deleted_at__isnull=True)
             .exclude(alchemer_url="")
-            .order_by("pk")
+            # Newest first: past the limit it is the oldest rounds that wait.
+            .order_by("-pk")
         )
         for engagement in rows:
             ref = limesurvey.survey_ref(engagement.alchemer_url)
             if ref is not None:
                 wanted.setdefault(ref, []).append(engagement)
         refs = list(wanted)[:MAX_SURVEYS]
+        if len(wanted) > len(refs):
+            logger.warning("survey-stats: %d questionnaires not read", len(wanted) - len(refs))
         if options["dry_run"]:
             for host, survey_id in refs:
                 self.stdout.write(
@@ -132,9 +135,13 @@ class Command(BaseCommand):
             stat, _ = EngagementSurveyStat.objects.get_or_create(
                 engagement=engagement, defaults={"survey_id": survey_id}
             )
+            fields = ["survey_id", "error", "updated_at"]
+            if stat.survey_id != survey_id:
+                # The counts were the previous questionnaire's.
+                stat.completed = stat.incomplete = stat.read_at = None
+                fields += ["completed", "incomplete", "read_at"]
             stat.survey_id = survey_id
             stat.error = error[:200]
-            fields = ["survey_id", "error", "updated_at"]
             if counts is not None:
                 stat.completed, stat.incomplete = counts.completed, counts.incomplete
                 stat.read_at = timezone.now()

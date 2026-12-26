@@ -1,4 +1,4 @@
-{% comment %}
+{% load counts %}{% comment %}
   Lovable → Ülevaatust ootavad muudatused: `lovable_observability.review_queue()`.
   Pilot fields whose newest Lovable value differs from the last applied one and
   is not settled, oldest first. The suggested step is advice in words; nothing
@@ -30,7 +30,7 @@
             <td>
               {{ item.first_observed_at|date:"j.n.Y"|default:"—" }}
               {% if item.last_observed_at and item.last_observed_at != item.first_observed_at %}<span class="lovnight__why">viimati {{ item.last_observed_at|date:"j.n.Y" }}</span>{% endif %}
-              <span class="lovnight__why">{% if item.age_days is not None %}{{ item.age_days }} päeva · {% endif %}{{ item.nights_pending }} öö{{ item.nights_pending|pluralize:",d" }}</span>
+              <span class="lovnight__why">{% if item.age_days is not None %}{{ item.age_days|counted:"päev,päeva" }} · {% endif %}{{ item.nights_pending }} öö{{ item.nights_pending|pluralize:",d" }}</span>
             </td>
             <td>
               {% if item.matter_url %}<a href="{{ item.matter_url }}">{{ item.reference }}</a>{% else %}{{ item.reference }}{% endif %}

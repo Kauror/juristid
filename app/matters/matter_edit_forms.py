@@ -872,6 +872,7 @@ class MatterFieldForm(forms.Form):
 
     def __init__(self, *args: Any, matter: Matter | None = None, **kwargs: Any) -> None:
         super().__init__(*args, **kwargs)
+        self.matter = matter
         # `matter` is what makes the inline owner control survive a Matter whose
         # owner is no longer a department worker: the current workers plus that
         # one person, so re-submitting the value already on the record is a
@@ -894,6 +895,11 @@ class MatterFieldForm(forms.Form):
 
     def clean_sender_name(self) -> str:
         return clean_typed_organisation_name(self.cleaned_data.get("sender_name"))
+
+    def clean(self) -> dict[str, Any]:
+        cleaned = super().clean() or self.cleaned_data
+        clean_date_sanity(self, cleaned, matter=self.matter)
+        return cleaned
 
 
 class BriefSummaryForm(forms.Form):
@@ -1138,9 +1144,19 @@ class ResponseDeadlineForm(forms.Form):
     )
     previous_answered_on = EstonianDateField(required=False)
 
-    def __init__(self, *args: Any, submissions: Any = (), **kwargs: Any) -> None:
+    def __init__(
+        self, *args: Any, matter: Matter | None = None, submissions: Any = (), **kwargs: Any
+    ) -> None:
         super().__init__(*args, **kwargs)
+        self.matter = matter
         from app.submissions.models import Submission
 
         field = cast(forms.ModelChoiceField, self.fields["previous_submission"])
         field.queryset = Submission.objects.filter(pk__in=[item.pk for item in submissions])
+
+    def clean(self) -> dict[str, Any]:
+        cleaned = super().clean() or self.cleaned_data
+        # Only a date being saved is judged; `lopeta` saves none.
+        if cleaned.get("tegevus") == "muuda":
+            clean_date_sanity(self, cleaned, matter=self.matter)
+        return cleaned

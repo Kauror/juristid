@@ -25,7 +25,7 @@
 {% endcomment %}
 
 {% block workspace_context %}
-  {{ counts.total }} kirja · {{ counts.linked }} teemaga seotud ·
+  {{ counts.total|counted:"kiri,kirja" }} · {{ counts.linked }} teemaga seotud ·
   {{ counts.with_submission }} kanoonilise arvamusena
 {% endblock %}
 
@@ -114,7 +114,7 @@
                   {{ row.title|default:"Pealkirjata kiri"|truncatechars:110 }}
                 </a>
                 {% if row.occurrence_count > 1 %}
-                  <span class="badge">{{ row.occurrence_count }} esinemist</span>
+                  <span class="badge">{{ row.occurrence_count|counted:"esinemine,esinemist" }}</span>
                 {% endif %}
               </td>
               <td>{{ row.recipient|default:"—"|truncatechars:60 }}</td>

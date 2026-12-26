@@ -202,7 +202,7 @@ def _read_period(params: Any, today: date) -> Period | None:
         return rolling_period(key, today)
     if key in QUICK_LABELS:
         return quick_period(key, today)
-    if key.isdigit() and len(key) == 4:
+    if key.isascii() and key.isdigit() and len(key) == 4:
         # A year as the other Statistika tabs write it (`?periood=2025`).
         if FIRST_YEAR <= int(key) <= today.year:
             return year_period(int(key), today)
@@ -524,13 +524,21 @@ def by_group(
     for matter in [*(fact.matter for fact in now), *arrived]:
         for key, label in of(matter):
             labels.setdefault(key, label)
-    sent: Counter[str] = Counter(key for fact in now for key, _ in of(fact.matter))
-    top = max(sent.values(), default=0)
+    # Each opinion and Teema is put in its groups once, not once per group.
+    facts_of: dict[str, list[OpinionFact]] = {}
+    for fact in now:
+        for key in {key for key, _ in of(fact.matter)}:
+            facts_of.setdefault(key, []).append(fact)
+    arrived_of: dict[str, list[MatterFacts]] = {}
+    for matter in arrived:
+        for key in {key for key, _ in of(matter)}:
+            arrived_of.setdefault(key, []).append(matter)
+    top = max((len(own) for own in facts_of.values()), default=0)
     rows = []
     for key, label in labels.items():
-        own = [fact for fact in now if key in {k for k, _ in of(fact.matter)}]
+        own = facts_of.get(key, [])
         dated = [fact for fact in own if fact.on_time is not None]
-        own_arrived = [m for m in arrived if key in {k for k, _ in of(m)}]
+        own_arrived = arrived_of.get(key, [])
         days = _days_given(own_arrived, deadlines)
         rows.append(
             InstrumentRow(

@@ -200,9 +200,9 @@ def archive(request: HttpRequest) -> HttpResponse:
             "unlinked_count": counts["total"] - counts["linked"],
             "years": _archive_years(viewer),
             # Whether the corpus can be searched by what the letters *say*.
-            # Every held text is BLOCKED in production by the Secure Pilot Gate,
-            # so the page says so instead of offering a body search that would
-            # return nothing and read as "Koda never wrote that".
+            # Where no letter's text has been read the page says so instead of
+            # offering a body search that would return nothing and read as
+            # "Koda never wrote that".
             "body_search_available": counts["with_body"] > 0,
         },
     )

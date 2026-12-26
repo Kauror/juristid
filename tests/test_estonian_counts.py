@@ -13,6 +13,9 @@ filter and the tests of the surfaces only check that each one asks it.
 
 from __future__ import annotations
 
+import pathlib
+import re
+
 import pytest
 from django.template import Context, Template
 from django.urls import reverse
@@ -124,3 +127,18 @@ def test_the_chronology_says_one_kirje(signed_in, specialist):
 
     assert "1 kirje<" in body
     assert "1 kirjet" not in body
+
+
+def test_the_search_and_the_opinion_archive_count_one_in_the_singular():
+    """A count and its noun come from `counted`, never a bare plural."""
+    root = pathlib.Path(__file__).resolve().parents[1] / "templates"
+    bare = re.compile(r"\{\{ [^}]*(?:count|total|length|files) \}\} (?:kirja|faili|lehte|viidet)\b")
+    # Sentences («Analüüsiti 3 faili 5-st …»), not a number beside its noun.
+    sentences = {"matters/partials/intake_panel.html"}
+    found = {
+        path.relative_to(root).as_posix()
+        for path in root.rglob("*.html")
+        if bare.search(path.read_text(encoding="utf-8"))
+    }
+    assert found - sentences == set()
+    assert "{{ result_count|counted:" in (root / "search/results.html").read_text(encoding="utf-8")

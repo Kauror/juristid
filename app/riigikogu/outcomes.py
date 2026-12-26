@@ -20,7 +20,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from app.riigikogu import analysis, evidence
+from app.riigikogu import analysis, evidence, organisation
 from app.riigikogu.enums import AnalysisType
 from app.riigikogu.models import Bill
 
@@ -36,7 +36,7 @@ def official(amendment_list: str, *, stage: str) -> list[dict[str, Any]]:
     """Rows from the official list alone: koda's proposals and the committee's decision."""
     rows = []
     for entry in evidence.koda_entries(amendment_list):
-        others = [p.strip() for p in entry.proposer.replace(" ja ", ",").split(",") if p.strip()]
+        others = organisation.proposers(entry.proposer)
         rows.append(
             {
                 "proposal": entry.text.split("\n")[0][:300] or f"Ettepanek {entry.number}",

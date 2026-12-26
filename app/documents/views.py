@@ -163,7 +163,7 @@ def _open_evidence(request: HttpRequest, version: DocumentVersion, *, dispositio
 
 
 #: Said on the document's page in place of the file buttons.
-LOCKED_FILE = "Faili ei saa avada: viirusekontroll leidis sellest ohu. Haldur vaatab selle üle."
+LOCKED_FILE = file_scan.LOCKED_FILE
 
 
 def _locked(request: HttpRequest, version: DocumentVersion) -> HttpResponse:
@@ -393,6 +393,7 @@ def add_version(request: HttpRequest, pk: Any) -> HttpResponse:
         return _back_to_manage(document, "versioon")
 
     try:
+        once_token = posted_once_token(request)
         upload = read_upload(request.FILES.get("upload"))
         add_version_on_open_matter(
             document=document,
@@ -400,8 +401,11 @@ def add_version(request: HttpRequest, pk: Any) -> HttpResponse:
             original_filename=upload.filename,
             mime_type=upload.mime_type,
             uploaded_by=request.user,
+            once_token=once_token,
         )
         messages.success(request, "Uus versioon on salvestatud.")
+    except DocumentFormAlreadySaved as replay:
+        messages.info(request, str(replay))
     except DomainError as error:
         messages.error(request, str(error))
         return _back_to_manage(document, "versioon")
@@ -716,6 +720,8 @@ def document_detail(request: HttpRequest, pk: Any) -> HttpResponse:
             "can_correct": can_correct,
             "role_choices": offered_document_roles(document.role) if can_correct else [],
             "role_refusal": role_change_refusal(document, statuses) if can_correct else "",
+            # «Lisa uus versioon» saves once per drawn form (`spend_document_form`).
+            "version_once_token": uuid.uuid4() if can_correct else "",
             "version_refusal": new_version_refusal(document, statuses) if can_correct else "",
             "removal_refusal": removal_refusal(document, statuses) if can_correct else "",
             # Which form of «Muuda dokumenti» to open on arrival — a refused

@@ -14,7 +14,7 @@ from django.views.decorators.http import require_http_methods, require_safe
 
 from app.core.decorators import business_write_required
 from app.core.errors import DomainError
-from app.core.request_params import uuid_or_none
+from app.core.request_params import digits_or_none, uuid_or_none
 from app.organisations.models import Organisation
 from app.reporting import classification
 from app.reporting.classification import CONFIDENCE_LABELS
@@ -34,7 +34,7 @@ def _filters(source: Any) -> dict[str, str]:
     year = str(source.get("aasta", "") or "")
     confidence = str(source.get("kindlus", "") or "")
     return {
-        "aasta": year if year.isdigit() else "",
+        "aasta": "" if digits_or_none(year) is None else year.strip(),
         "kindlus": confidence if confidence in CONFIDENCE_LABELS else "",
     }
 

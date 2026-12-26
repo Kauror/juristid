@@ -33,6 +33,7 @@ NETWORK_MODULES = (
     "httpx",
     "httpx2",
     "imaplib",
+    "jwt.PyJWKClient",
     "openai",
     "paramiko",
     "poplib",
@@ -65,6 +66,8 @@ NOT_A_WAY_OUT = {
     "app/documents/extraction/isolation_server.py": "Unix socket of the sealed parser",
     "app/documents/processing_health.py": "Unix socket to the sealed parser",
     "app/documents/scanner_backends.py": "the virus scanner, on a network that ends at the host",
+    "app/mcp_access/oauth.py": "sign-in: the ChatGPT client's public keys; refused with the "
+    "connector on a test instance (juristid.E062)",
     "app/mcp_access/services.py": "this machine's own name, for the audit line; connects nowhere",
     "app/mcp_server/management/commands/check_mcp_server.py": "this container's own port",
     "app/mcp_server/write_client.py": "the write gateway on the stack's own network",
@@ -85,6 +88,9 @@ def _network_imports(source: str) -> set[str]:
             called = getattr(node.func, "attr", getattr(node.func, "id", ""))
             if called in ("import_module", "__import__"):
                 named.add(str(node.args[0].value))
+        elif isinstance(node, ast.Attribute) and node.attr == "PyJWKClient":
+            # `jwt` is imported whole and connects only through this one of its names.
+            named.add("jwt.PyJWKClient")
     return {
         module
         for module in NETWORK_MODULES

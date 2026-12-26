@@ -39,7 +39,7 @@ def test_on_demand_passes_every_gate_before_it_asks():
     ask = _at(text, LOVABLE_POLL)
     for gate in (
         "flock -n 9",
-        'mkdir "$HOST_LOCK"',
+        "take_host_lock lovable-sync",
         '"$HEALTH" != healthy',
         '-e "$SYNC_DIR/PAUSED"',
         '"0 600"',
@@ -86,7 +86,7 @@ def _onenote_container(text: str) -> str:
 def test_the_onenote_lane_imports_with_a_verified_set_and_no_lovable_credentials():
     text = _text()
     ask = _at(text, ONENOTE_POLL)
-    for gate in ("flock -n 9", 'mkdir "$HOST_LOCK"', '"$HEALTH" != healthy'):
+    for gate in ("flock -n 9", "take_host_lock lovable-sync", '"$HEALTH" != healthy'):
         assert _at(text, gate) < ask, gate
     run = _at(text, 'docker run --rm --name "juristid-main-onenote-import-$$"')
     assert ask < _at(text[ask:], "take_backup") + ask < run

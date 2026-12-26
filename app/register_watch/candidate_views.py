@@ -134,7 +134,9 @@ def section_counts(user: Any) -> dict[str, int]:
     return {
         "eelnoud": candidates.worth_telling().count(),
         "valitsus": (
-            AgendaItem.objects.filter(agenda_id=newest, strength__in=agenda.SHOWN).count()
+            AgendaItem.objects.filter(
+                agenda_id=newest, strength__in=agenda.SHOWN, source_removed_at__isnull=True
+            ).count()
             if newest
             else 0
         ),

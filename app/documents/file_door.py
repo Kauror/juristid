@@ -22,6 +22,7 @@ searches bytes. It opens no document.
 from __future__ import annotations
 
 import io
+import lzma
 import posixpath
 import zipfile
 import zlib
@@ -92,8 +93,16 @@ ZIP_EXTRA_EXTENSIONS = frozenset(
 #: What an operating system leaves in a ZIP by itself.
 _ZIP_LITTER = frozenset({".ds_store", "thumbs.db", "desktop.ini"})
 
+_APPLE_DOUBLE = b"\x00\x05\x16\x07"
+
 #: A ZIP in a ZIP is looked into; one more level is refused.
 MAX_ZIP_DEPTH = 2
+
+#: How much of a member is unpacked at a time (`_read_member`).
+_PIECE = 64 * 1024
+#: The packing methods `zipfile` can unpack a piece at a time. The others it
+#: unpacks a whole block of packed data at once, however much that grows to.
+_PIECEWISE_METHODS = frozenset({zipfile.ZIP_STORED, zipfile.ZIP_DEFLATED})
 
 _ZIP = b"PK\x03\x04"
 #: The storage every legacy Office file with macros has, as its directory spells it.
@@ -127,6 +136,19 @@ def _contains(chunks: Iterator[bytes], needle: bytes) -> bool:
     return False
 
 
+def _named_as_litter(name: str, path: str) -> bool:
+    """Whether a member is named as what a computer adds by itself."""
+    # macOS keeps a file's own attributes in a twin named «._…».
+    return name.lower() in _ZIP_LITTER or (path.startswith("__MACOSX/") and name.startswith("._"))
+
+
+def _is_litter(name: str, head: bytes) -> bool:
+    """Whether a member named as litter is it, by its first bytes."""
+    if name.lower() in _ZIP_LITTER:
+        return not is_program(head)
+    return len(head) < 4 or head.startswith(_APPLE_DOUBLE)
+
+
 def is_text_office(head: bytes) -> bool:
     """Whether a file named `.doc` or `.xls` is the RTF, HTML or XML such names also carry."""
     return head.lstrip(b"\xef\xbb\xbf \t\r\n").lower().startswith(_TEXT_OFFICE_STARTS)
@@ -158,7 +180,10 @@ def look_inside(mime_type: str, body: UploadBody) -> Refusal | None:
             with body.open() as handle:
                 return Refusal(RefusalReason.MACROS) if _ooxml_has_macros(handle) else None
         except (ExtractionFailed, zipfile.BadZipFile, OSError, ValueError):
-            return None
+            # Not read as a package, so its parts' names are looked for as they stand in it.
+            named = (chunk.lower() for chunk in body.chunks())
+            marked = _contains(named, _VBA_PART.encode())
+            return Refusal(RefusalReason.MACROS) if marked else None
     if mime_type == ZIP_MIME_TYPE:
         with body.open() as handle:
             return _ZipCheck().check(handle, depth=1)
@@ -195,6 +220,7 @@ class _ZipCheck:
             ExtractionFailed,
             zipfile.BadZipFile,
             zlib.error,
+            lzma.LZMAError,
             NotImplementedError,
             RuntimeError,
             EOFError,
@@ -211,29 +237,47 @@ class _ZipCheck:
         from app.documents.uploads import EXTENSION_MIME_TYPES
 
         name = posixpath.basename(info.filename.replace("\\", "/"))
-        if name.lower() in _ZIP_LITTER or info.filename.startswith("__MACOSX/"):
-            return None
         if info.flag_bits & 0x1:
             return Refusal(RefusalReason.ZIP_LOCKED)
+        if _named_as_litter(name, info.filename):
+            if info.compress_type not in _PIECEWISE_METHODS:
+                return Refusal(RefusalReason.ZIP_UNREADABLE)
+            with archive.open(info) as member:
+                if _is_litter(name, member.read(64)):
+                    return None
         refused = Refusal(RefusalReason.ZIP_MEMBER, member=name)
         extension = posixpath.splitext(name.lower())[1]
         mime_type = EXTENSION_MIME_TYPES.get(extension)
         if mime_type is None and extension not in ZIP_EXTRA_EXTENSIONS:
             return refused
-        if info.file_size > settings.MAX_EVIDENCE_UPLOAD_BYTES:
+        if (
+            info.file_size > settings.MAX_EVIDENCE_UPLOAD_BYTES
+            or info.compress_type not in _PIECEWISE_METHODS
+        ):
             return Refusal(RefusalReason.ZIP_UNREADABLE)
         if info.file_size == 0:
             return None
         if mime_type is None:
             with archive.open(info) as member:
                 return refused if is_program(member.read(64)) else None
-        content = archive.read(info)
+        content = _read_member(archive, info)
         if mime_type == ZIP_MIME_TYPE:
             return self.check(io.BytesIO(content), depth=depth + 1)
         found = true_type(mime_type, content)
         if found is None or look_inside(found, BytesBody(content)) is not None:
             return refused
         return None
+
+
+def _read_member(archive: zipfile.ZipFile, info: zipfile.ZipInfo) -> bytes:
+    """The member's bytes, unpacked a piece at a time.
+
+    The size a header states is only a claim, and one ``read()`` of the whole
+    member unpacks everything there is before `zipfile` cuts it to that size. In
+    pieces, memory stays with what the header stated.
+    """
+    with archive.open(info) as member:
+        return b"".join(iter(lambda: member.read(_PIECE), b""))
 
 
 def true_type(mime_type: str, content: bytes) -> str | None:

@@ -125,7 +125,8 @@ def _sendable(submission: Any) -> str:
 
 
 def changed(switch: HelperSwitch) -> list[Any]:
-    """Listed opinions that gave no proposal and whose text is no longer the one read.
+    """Listed opinions that gave no proposal, and those whose listing failed `MAX_ATTEMPTS`
+    times, whose text is no longer the one read.
 
     Only an opinion with nothing in the ledger: one with an accepted or a set-aside
     proposal is never read again, so nothing a person has seen or decided moves.
@@ -136,7 +137,9 @@ def changed(switch: HelperSwitch) -> list[Any]:
         status__in=(ProposalStatus.ACCEPTED, ProposalStatus.DISMISSED)
     ).values("submission_id")
     read = dict(
-        OpinionListing.objects.filter(state=ListingState.DONE)
+        OpinionListing.objects.filter(
+            Q(state=ListingState.DONE) | Q(state=ListingState.FAILED, attempts__gte=MAX_ATTEMPTS)
+        )
         .exclude(submission_id__in=kept)
         .exclude(digest="")
         .values_list("submission_id", "digest")
@@ -225,7 +228,7 @@ def _failed(submission: Any, *, digest: str, model: str, error: str, mocked: boo
     if listing.state == ListingState.DONE and listing.digest == digest:
         return  # another run listed this text meanwhile
     listing.state = ListingState.FAILED
-    listing.attempts += 1
+    listing.attempts = listing.attempts + 1 if listing.digest == digest else 1
     listing.digest = digest
     listing.error = (error or "Error")[:300]
     listing.model = model[:80]

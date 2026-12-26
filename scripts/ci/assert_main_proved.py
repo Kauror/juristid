@@ -41,6 +41,7 @@ import sys
 import time
 import urllib.error
 import urllib.request
+import zipfile
 from collections.abc import Callable, Sequence
 from pathlib import Path
 
@@ -164,6 +165,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         ValueError,
         KeyError,
         IndexError,
+        zipfile.BadZipFile,
     ) as error:
         verdict = gate.Verdict(False, f"could not establish the proof: {error}")
 

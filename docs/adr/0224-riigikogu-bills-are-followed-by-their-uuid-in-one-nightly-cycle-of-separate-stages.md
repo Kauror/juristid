@@ -121,3 +121,13 @@ ROLLBACK-AFTER-ACTIVATION.md).
 - New tables in a new app (`riigikogu`, migration 0001); `register_watch` 0009 adds the
   tie's who/when and the notices' invitation counts; `intelligence` 0006 adds three
   date kinds (ADR 0225). All additive.
+
+## Amendment 2026-12-26 — what a repeated or late answer means
+
+- An empty agenda answer while sittings were expected stays an error for two nights. On the
+  third night with the same answer (`agendas.EMPTY_NIGHTS`), and no reading between them, it
+  is believed: the sittings were called off. A sitting that comes back is on the list again.
+- Amendment dates the search left out are read again one by one, at most 15 bills a night
+  (`amendments.REREAD_MOST`), within the stage's own request budget.
+- A letter registered before the night's window and first readable tonight gets its row, but
+  rings only while its opinion date is still ahead.

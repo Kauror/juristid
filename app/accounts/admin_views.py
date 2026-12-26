@@ -454,7 +454,11 @@ def _account_form(actor: VerifiedActor, person: User, data: Any = None) -> Accou
     read.
     """
     authority = _authority(actor, person)
-    initial: dict[str, Any] = {"display_name": person.display_name, "role": person.role}
+    initial: dict[str, Any] = {
+        "display_name": person.display_name,
+        "role": person.role,
+        "revision": administration.account_revision(person),
+    }
     # What the account grants while active, so a pending account's page shows
     # the role's defaults it will receive rather than a row of empty boxes.
     held = account_capabilities(person)
@@ -526,7 +530,12 @@ def user_detail(request: HttpRequest, pk: Any) -> HttpResponse | HttpResponseBas
             request,
             reverse("account_admin:detail", kwargs={"pk": person.pk}),
             message="Kinnita enne muutmist uuesti oma isik.",
-            keep=["display_name", "role", *map(field_name, capabilities.ALL_CAPABILITIES)],
+            keep=[
+                "display_name",
+                "role",
+                "revision",
+                *map(field_name, capabilities.ALL_CAPABILITIES),
+            ],
         )
     actor = _actor(request)
     form = _account_form(actor, person, request.POST)
@@ -541,6 +550,7 @@ def user_detail(request: HttpRequest, pk: Any) -> HttpResponse | HttpResponseBas
             display_name=form.cleaned_data["display_name"],
             role=form.cleaned_data["role"],
             wanted=form.wanted(),
+            expected_revision=form.cleaned_data["revision"],
         )
     except administration.AdministrationRefused as error:
         _refused(request, error)

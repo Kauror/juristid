@@ -132,18 +132,41 @@ def system_prompt(today: str) -> str:
     return INSTRUCTIONS + RULES + f"\nToday is {today} (Europe/Tallinn).\n"
 
 
-def _make_client(timeout: float, recorder: Any) -> Any:
+def _ends_with_the_question(left: float) -> Callable[[Any], None]:
+    """A request hook: every attempt, the client's own retry too, ends within ``left`` seconds."""
+    ends = time.monotonic() + left
+
+    def bound(request: Any) -> None:
+        remaining = ends - time.monotonic()
+        if remaining <= 1:
+            raise TimeoutError(OUT_OF_TIME)
+        limits = request.extensions.get("timeout") or {}
+        request.extensions["timeout"] = {
+            phase: remaining if limit is None else min(limit, remaining)
+            for phase, limit in limits.items()
+        }
+
+    return bound
+
+
+def _make_client(left: float, recorder: Any) -> Any:
+    """The client for one request of a question that has ``left`` seconds."""
     outbound.require_open("model")
     import anthropic  # imported here: nothing loads it while the module is off
 
     hooked = getattr(anthropic, "DefaultHttpxClient", None)
     key = access.model_key()
+    timeout = min(REQUEST_TIMEOUT, left)
     if hooked is None:
+        # Nothing can bound a second attempt here, so there is none.
         recorder.hooked = False
-        return anthropic.Anthropic(api_key=key, timeout=timeout, max_retries=1)
+        return anthropic.Anthropic(api_key=key, timeout=timeout, max_retries=0)
     http_client = hooked(
         timeout=timeout,
-        event_hooks={"request": [recorder.on_request], "response": [recorder.on_response]},
+        event_hooks={
+            "request": [_ends_with_the_question(left), recorder.on_request],
+            "response": [recorder.on_response],
+        },
     )
     recorder.hooked = True
     return anthropic.Anthropic(api_key=key, timeout=timeout, max_retries=1, http_client=http_client)
@@ -226,7 +249,7 @@ def ask(
             if last:
                 request["tool_choice"] = {"type": "none"}
             try:
-                client = factory(min(REQUEST_TIMEOUT, left), rec)
+                client = factory(left, rec)
                 response = client.beta.messages.create(**request)
             except BaseException as error:
                 if not isinstance(error, Exception):

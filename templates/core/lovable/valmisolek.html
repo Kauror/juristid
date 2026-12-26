@@ -1,4 +1,4 @@
-{% comment %}
+{% load counts %}{% comment %}
   Lovable → Valmisolek: `lovable_observability.readiness()`, an assessment of
   what stands between today and a live synchronisation. It plans what the
   existing pilot rules would do with the newest reading; it writes nothing,
@@ -88,7 +88,7 @@
 
 <section class="lovsection" aria-labelledby="lov-simulatsioon">
   <h2 class="lovsection__title" id="lov-simulatsioon">Simulatsioon</h2>
-  <p class="lovnight__note">Mida olemasolevad reeglid viimase võrreldava piloodi lugemisega teeksid, välja kaupa.{% if readiness.conflicts %} Lahendamata vastuolusid {{ readiness.conflicts }}{% if readiness.oldest_conflict_days is not None %}, vanim {{ readiness.oldest_conflict_days }} päeva{% endif %}.{% endif %}</p>
+  <p class="lovnight__note">Mida olemasolevad reeglid viimase võrreldava piloodi lugemisega teeksid, välja kaupa.{% if readiness.conflicts %} Lahendamata vastuolusid {{ readiness.conflicts }}{% if readiness.oldest_conflict_days is not None %}, vanim {{ readiness.oldest_conflict_days|counted:"päev,päeva" }}{% endif %}.{% endif %}</p>
   {% if ready.simulation %}
     <ul class="lovlist">{% for label, count in ready.simulation %}<li>{{ label }}: {{ count }}</li>{% endfor %}</ul>
   {% else %}

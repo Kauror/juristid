@@ -28,6 +28,22 @@
         </li>
       {% endif %}
     </ul>
+    {% if waiting_victories %}
+      <ul class="factlist factlist--compact">
+        {% for record in waiting_victories %}
+          <li class="factrow">
+            <span class="factrow__body">
+              <span class="factrow__title">{{ record.title }}</span>
+              <a class="muted" href="{% url 'matters:matter_detail' pk=record.matter_id %}">{{ record.matter.title }}</a>
+            </span>
+            <span class="factrow__actions">
+              <a class="button button--tiny" href="{% url 'intelligence:confirm_work_victory' matter_id=record.matter_id pk=record.pk %}">Kinnita töövõiduks</a>
+              <a class="button button--quiet button--tiny" href="{% url 'intelligence:reject_work_victory' matter_id=record.matter_id pk=record.pk %}">Ei realiseerunud</a>
+            </span>
+          </li>
+        {% endfor %}
+      </ul>
+    {% endif %}
   </section>
 
   {% if monitooring_everyone is not None %}

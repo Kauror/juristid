@@ -6,7 +6,8 @@ in a CSV: openpyxl itself stores any string that begins with ``=`` as a formula
 a live formula before Excel ever sees it. Every text cell here is therefore
 written with an explicit string type, and a formula-looking one also carries
 Excel's own «quote prefix» style, so the cell shows exactly what was typed and
-is never evaluated. Nothing is dropped or truncated.
+is never evaluated. Only a text over Excel's own cell limit is cut, and it ends
+with «…» so the cut shows.
 
 Dates are written as real dates (``dd.mm.yyyy``) only when they *are* exact days;
 an approximate or unknown date is the caller's text (`format_at_precision`), so
@@ -22,6 +23,7 @@ and saved to an in-memory buffer.
 from __future__ import annotations
 
 import io
+import re
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from datetime import date, datetime
@@ -42,12 +44,15 @@ from app.core.http import content_disposition
 
 XLSX_CONTENT_TYPE = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 
-#: Excel's own limit; a longer string corrupts the file rather than truncating.
+#: Excel's own limit; a longer string corrupts the file, so it is cut and marked.
 CELL_LIMIT = 32_767
 
 #: Excel refuses sheet titles longer than this or containing these characters.
 SHEET_TITLE_LIMIT = 31
 _SHEET_FORBIDDEN = set("[]:*?/\\")
+
+#: What XML cannot hold beyond `ILLEGAL_CHARACTERS_RE`: lone surrogates, U+FFFE, U+FFFF.
+_NOT_XML = re.compile("[\ud800-\udfff\ufffe\uffff]")
 
 DATE_FORMAT = "dd.mm.yyyy"
 
@@ -132,14 +137,17 @@ def xml_safe(text: str) -> str:
     A vertical tab or form feed pasted from Word or a PDF is ordinary in a
     title or a summary, and openpyxl refuses it with an exception — one such
     character anywhere in a population would otherwise fail the whole export.
-    Tab and newline are kept.
+    Tab and newline are kept. The two noncharacters U+FFFE and U+FFFF, which
+    text copied from a PDF can carry, are outside XML as well and are not in
+    openpyxl's own list.
     """
-    return ILLEGAL_CHARACTERS_RE.sub(" ", text)
+    return _NOT_XML.sub(" ", ILLEGAL_CHARACTERS_RE.sub(" ", text))
 
 
 def _set_text(cell: Any, text: str) -> None:
     text = xml_safe(text)
-    text = text[:CELL_LIMIT] if len(text) > CELL_LIMIT else text
+    if len(text) > CELL_LIMIT:
+        text = text[: CELL_LIMIT - 1] + "…"
     cell.value = text
     # Set after the value: openpyxl infers "f" for a leading "=", and this
     # overrides it. The quote prefix makes Excel keep it as text on edit too.

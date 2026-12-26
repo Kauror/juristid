@@ -192,6 +192,7 @@ def _supervised(found: StepOutcome, rc: int) -> StepOutcome:
 def _lovable(since: dt.datetime, rc: int, *, manual: bool = False) -> StepOutcome:
     from django.utils import timezone
 
+    from app.core import outbound
     from app.legacy_import import lovable_sync
     from app.legacy_import.lovable_sync_models import (
         LovableSyncRun,
@@ -212,6 +213,9 @@ def _lovable(since: dt.datetime, rc: int, *, manual: bool = False) -> StepOutcom
         .first()
     )
     if run is None:
+        if outbound.is_closed():
+            # The host's script ends at once there, without a record (docs/adr/0271 §8).
+            return StepOutcome(step, SKIPPED_DELIBERATE, "not the live instance")
         ctl = lovable_sync.control()
         if ctl.cut_over:
             return StepOutcome(step, SKIPPED_DELIBERATE, "cut over: the nightly sync has ended")
@@ -565,12 +569,16 @@ def _maintenance(rc: int, reported: dict[str, Any] | None) -> StepOutcome:
     if reported is None:
         return StepOutcome(step, FAILED, f"exit {rc} with no outcome line")
     counts = {k: int(reported.get(k) or 0) for k in RETENTION_COUNTS}
+    # Whether the Lovable comparison was made: kept, and never a deletion.
+    parity = {k: int(reported[k] or 0) for k in ("lovable_parity_recorded",) if k in reported}
+    deleted = any(counts.values())
+    counts |= parity
     failed = [str(name)[:20] for name in reported.get("failed") or []]
     if failed or reported.get("status") != "ok":
         return StepOutcome(step, FAILED, "failed: " + (", ".join(failed) or "unknown"), counts)
     if rc != 0:
         return StepOutcome(step, FAILED, f"exit {rc}", counts)
-    if not any(counts.values()):
+    if not deleted:
         return StepOutcome(step, SUCCEEDED_NO_NEW, "nothing past its time", counts)
     return StepOutcome(step, SUCCEEDED, "", counts)
 

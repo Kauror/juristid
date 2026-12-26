@@ -147,20 +147,25 @@ def _load_for(user: Any, params: Any, valdkond: str = "") -> Loaded:
     """The reader's facts, narrowed to one person — by owner key, never by first name —
     and, for the MCP tool only, to the Teemad of one Valdkond (its key)."""
     known = opinions.matter_facts(user)
-    owners = opinions.owner_choices(known.values())
-    former_owners = opinions.former_owner_keys(known.values())
-    jurist, label, notice = opinions.resolve_jurist(
-        str(params.get("jurist", "") or ""), known.values()
-    )
-    if jurist:
-        known = {key: matter for key, matter in known.items() if matter.owner_key == jurist}
+    facts = opinions.opinion_facts(user, known)
+    # Somebody an opinion is credited to may own no Teema (docs/adr/0259): the
+    # figures count for them, so the picker and the links know them too.
+    people = [*known.values(), *(fact.matter for fact in facts if fact.credited_to)]
+    owners = opinions.owner_choices(people)
+    former_owners = opinions.former_owner_keys(people)
+    jurist, label, notice = opinions.resolve_jurist(str(params.get("jurist", "") or ""), people)
     if valdkond:
         known = {
             key: matter
             for key, matter in known.items()
             if any(area_key == valdkond for area_key, _ in matter.areas)
         }
-    facts = opinions.opinion_facts(user, known)
+        facts = [fact for fact in facts if fact.matter.matter_id in known]
+    if jurist:
+        # An opinion is the person's it is counted for, whoever owns the Teema
+        # today; the Teemad themselves are their owner's.
+        facts = [fact for fact in facts if fact.matter.owner_key == jurist]
+        known = {key: matter for key, matter in known.items() if matter.owner_key == jurist}
     return Loaded(
         facts=facts,
         known=known,
@@ -623,20 +628,24 @@ def opinion_rows(request: HttpRequest) -> HttpResponse:
     today = timezone.localdate()
     period = stats.parse_period(request.GET, today)
     loaded = _load(request)
-    facts, _known, jurist = loaded.facts, loaded.known, loaded.jurist
-    kinds = {m.instrument_key: m.instrument for m in _known.values() if m.instrument_key}
+    facts, jurist = loaded.facts, loaded.jurist
+    # The Teemad of the opinions too: one credited to this person may stand on
+    # a Teema somebody else owns.
+    matters = [*loaded.known.values(), *(fact.matter for fact in facts)]
+    kinds = {m.instrument_key: m.instrument for m in matters if m.instrument_key}
     liik = str(request.GET.get("liik", "") or "")
     liik = liik if liik in kinds else ""
-    areas = {key: name for m in _known.values() for key, name in m.areas}
+    areas = {key: name for m in matters for key, name in m.areas}
     valdkond = str(request.GET.get("valdkond", "") or "")
     valdkond = valdkond if valdkond in areas else ""
-    senders = {key: name for m in _known.values() for key, name in m.senders}
+    senders = {key: name for m in matters for key, name in m.senders}
     saatja = str(request.GET.get("saatja", "") or "")
     saatja = saatja if saatja in senders else ""
     # The Teema's current owner by id (Seis's owner chip, docs/adr/0214 §6):
     # exact where «jurist» is a name label.
     vastutaja = str(request.GET.get("vastutaja", "") or "")
-    vastutaja = vastutaja if vastutaja in {str(m.owner_id) for m in _known.values()} else ""
+    owner_names = {str(m.owner_id): m.owner for m in matters if m.owner_id is not None}
+    vastutaja = vastutaja if vastutaja in owner_names else ""
     rows = sorted(
         (
             fact
@@ -692,7 +701,17 @@ def opinion_rows(request: HttpRequest) -> HttpResponse:
             "jurist": jurist,
             "jurist_label": loaded.jurist_label,
             "jurist_notice": loaded.jurist_notice,
-            "liik": kinds.get(liik, "") or areas.get(valdkond, "") or senders.get(saatja, ""),
+            # Every filter that narrowed the list, by name.
+            "liik": " · ".join(
+                name
+                for name in (
+                    kinds.get(liik, ""),
+                    areas.get(valdkond, ""),
+                    senders.get(saatja, ""),
+                    owner_names.get(vastutaja, ""),
+                )
+                if name
+            ),
             "rows": rows,
             # How many the list holds: what every count that links here counted.
             "total": len(rows),

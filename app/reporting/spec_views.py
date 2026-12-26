@@ -26,6 +26,7 @@ from dataclasses import dataclass, field, replace
 
 from app.reporting import chart_spec, charts
 from app.reporting.metric_types import Matrix, MatrixCell, MatrixRow, Segment
+from app.reporting.rounding import whole
 
 #: The URL behind one cell: (category index, series index) → href, or "".
 CellUrl = Callable[[int, int], str]
@@ -80,7 +81,7 @@ def _no_url(_category: int, _series: int) -> str:
 def _whole(value: chart_spec.Value) -> int | None:
     if value is None:
         return None
-    return round(value)
+    return whole(value)
 
 
 def _matrix(

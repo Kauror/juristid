@@ -34,7 +34,7 @@ from app.documents.extraction.email_common import (
 from app.documents.extraction.errors import ExtractionFailed
 from app.documents.extraction.limits import CharacterBudget, Limits, current_limits
 from app.documents.extraction.text import decode_text
-from app.documents.signature_images import body_resource_reason
+from app.documents.signature_images import body_resource_reason, referenced_by_body
 
 
 def parse_bounded_message(content: bytes, limits: Limits) -> EmailMessage:
@@ -71,7 +71,8 @@ def parse_bounded_message(content: bytes, limits: Limits) -> EmailMessage:
 
 class EmlParser:
     name = "eml"
-    version = "1"
+    # 2: files inside nested containers are taken out.
+    version = "2"
     mime_types = frozenset({"message/rfc822"})
 
     def parse(self, source: SourceFile) -> ParseResult:
@@ -228,7 +229,11 @@ def _walk(
     listed = list(message.iter_attachments())
     # Appended after the attachments, never between them, so a message parsed
     # again keeps every ordinal it had (the intake skips ordinals it has stored).
-    for part in [*listed, *_related_resources(message, listed)]:
+    parts = [*listed, *_related_resources(message, listed)]
+    nested = _nested_files(message, parts)
+    # A picture found further in may be drawn by an HTML part that is not the body.
+    drawn_by = _every_html(message) if nested else html
+    for position, part in enumerate([*parts, *nested]):
         content_type = part.get_content_type()
         filename = decode_mime_header(part.get_filename()) or _fallback_name(
             content_type, len(found)
@@ -257,11 +262,15 @@ def _walk(
             mime_type=content_type,
             size=len(payload),
             content_id=content_id,
-            html=html,
+            html=html if position < len(parts) else drawn_by,
             marked_inline=disposition == "inline",
             explicit_attachment=disposition == "attachment",
             nested_message=content_type == "message/rfc822",
         )
+        if position >= len(parts) and content_type.startswith("image/"):
+            # Never listed before, so one the message draws stays unlisted whatever
+            # its name: a signature's picture must not start arriving as a file.
+            reason = reason or ("drawn" if referenced_by_body(content_id, drawn_by) else "")
         found.append(
             ParsedAttachment(
                 content=bytes(payload),
@@ -296,6 +305,55 @@ def _related_resources(message: EmailMessage, listed: list[Any]) -> list[Any]:
 
     if message.is_multipart() and message.get_content_type() != "multipart/related":
         visit(message)
+    return found
+
+
+def _every_html(message: EmailMessage) -> str:
+    """Every HTML part of this message, joined; read only for `cid:` references."""
+    found: list[str] = []
+    waiting: list[Any] = [message]
+    while waiting:
+        part = waiting.pop()
+        if part.get_content_maintype() == "multipart":
+            waiting.extend(part.iter_parts())
+        elif part.get_content_type() == "text/html":
+            found.append(_content(part))
+    return "\n".join(found)
+
+
+def _nested_files(message: EmailMessage, seen_parts: list[Any]) -> list[Any]:
+    """Files in containers `iter_attachments` does not look into.
+
+    Apple Mail puts a PDF beside the HTML *inside* `multipart/alternative`; a
+    mailing list wraps the whole message in another `multipart/mixed` to add its
+    footer; a signed message wraps it in `multipart/signed`. In each the file
+    sits one level further in than the standard library reads. What counts as a
+    file: any part that is not text, and text sent as an attachment or under a
+    name of its own, unless it is the body or another form of it. Nested messages
+    are not entered: they are preserved whole.
+    """
+    seen = {id(part) for part in seen_parts}
+    for preference in ("plain", "html"):
+        try:
+            seen.add(id(message.get_body(preferencelist=(preference,))))
+        except Exception:  # noqa: S112 - `_body` met the same part and went on without it
+            continue
+    found: list[Any] = []
+    if not message.is_multipart() or message.get_content_type() == "message/rfc822":
+        return found
+    waiting: list[tuple[Any, Any]] = [(message, part) for part in message.iter_parts()][::-1]
+    while waiting:
+        container, part = waiting.pop()
+        if part.get_content_maintype() == "multipart":
+            waiting.extend([(part, inner) for inner in part.iter_parts()][::-1])
+            continue
+        if id(part) in seen:
+            continue
+        attached = part.get_content_disposition() == "attachment"
+        if part.get_content_maintype() == "text" and not attached:
+            if not part.get_filename() or container.get_content_type() == "multipart/alternative":
+                continue
+        found.append(part)
     return found
 
 

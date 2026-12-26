@@ -463,7 +463,8 @@ def ask_one(
         return _save(
             matter,
             current,
-            asked=True,
+            # A failed «Käivita kohe» is not one of the night's tries.
+            asked=viewer is None,
             status=ListingState.FAILED,
             candidates=sent,
             model=usage.model,

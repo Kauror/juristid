@@ -733,7 +733,12 @@ def commencement_window(
         bounds[edge] = parsed
     if not asked:
         return None, echo
-    return (bounds.get("start"), bounds.get("end")), echo
+    start, end = bounds.get("start"), bounds.get("end")
+    if start and end and start > end:
+        # The same answer the other ranges give (`_window`): empty, and why.
+        echo["vahemik_viga"] = RANGE_ERROR
+        return (None, None), echo
+    return (start, end), echo
 
 
 def filter_by_commencement(
@@ -1180,7 +1185,11 @@ def register_population(
     population: QuerySet[Matter] | None = None,
     shared_items: list[Any] | None = None,
 ) -> QuerySet[Matter]:
-    """The exact rows ``matters:matter_list?<params>`` would page through.
+    """The rows ``matters:matter_list?<params>`` holds for these structured filters.
+
+    The filters only: ``?q=`` and the status a commencement view defaults to are
+    not read here. A caller holding a reader's whole address — an export, a
+    selection acted on — reads it through `app.matters.register_selection`.
 
     De-duplicated exactly as the register paginates it — ``.distinct()``
     whenever a join can repeat a row (`distinct_if_fans_out`, AUD-001) — because
@@ -1308,7 +1317,9 @@ def _current_view_params(params: Any) -> dict[str, tuple[str, ...]]:
     """
     current = _comparable(params)
     current.pop("leht", None)
-    current.setdefault("olek", ("avatud",))
+    if "olek" not in current:
+        # A blank `olek` is a choice, «every state», and not an absent one.
+        current["olek"] = ("koik",) if "olek" in as_text(params) else ("avatud",)
     return current
 
 

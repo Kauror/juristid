@@ -23,10 +23,10 @@ are the two places it is visible at all, which is why the strip leads with it
         common way work starts, so it is a button rather than something hidden
         behind a disclosure on another tab.
       {% endcomment %}
-      <a class="button button--primary" href="{% url 'matters:intake' %}">
-        + Lisa saabunud materjal
-      </a>
       {% if can_write_business_content %}
+        <a class="button button--primary" href="{% url 'matters:intake' %}">
+          + Lisa saabunud materjal
+        </a>
         <a class="button button--quiet" href="{% url 'matters:matter_create' %}">+ Uus teema</a>
       {% endif %}
     </span>

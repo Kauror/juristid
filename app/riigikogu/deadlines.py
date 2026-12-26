@@ -107,6 +107,19 @@ _CANCELLED = re.compile(
     r"tühista|jääb\s+ära|ära\s+jäetud|ei\s+toimu|edasi\s+lükatud|palume\s+(seda\s+)?mitte\s+arvestada",
     re.IGNORECASE,
 )
+#: What a bill would do («eelnõuga pikendatakse …», «seadusega tühistatakse …»), told
+#: in the letter: it neither moves nor cancels what the letter asks for.
+_BILL_DOES = re.compile(
+    r"\b(eelnõuga|seadusega|muudatusega|muudatustega|määrusega|eelnõu\s+(kohaselt|järgi))\b",
+    re.IGNORECASE,
+)
+#: The letter moving its own date: «pikendame», «uus tähtaeg on», «varasemat tähtaega».
+_WE_EXTEND = re.compile(
+    r"pikendame|pikendasime|pikendanud|muudame|uus\s+tähtaeg|tähtaeg\s+on\s+nüüd|varasema|"
+    r"^\W*tähtae",
+    re.IGNORECASE,
+)
+_INVITED = re.compile(r"kutse|kaasami", re.IGNORECASE)
 #: Clauses within a sentence: «…, istung toimub 26.11», «… ja saata arvamus 24.11».
 _CLAUSE = re.compile(r"\s*(?:;|,|\s+ning\s+|\s+ja\s+(?=\w+\s))\s*")
 _SENTENCE = re.compile(r"(?<=[.!?])\s+(?=[A-ZÕÄÖÜŠŽ«„])")
@@ -211,6 +224,15 @@ def _resolve(mention: _Mention, letter_date: dt.date | None) -> tuple[dt.date | 
     return None, "aasta puudub ja kirja kuupäevast ei selgu, mis aastat mõeldakse"
 
 
+def _extends_own(sentence: str) -> bool:
+    """The sentence moves the date this letter asks for, not one the bill would move."""
+    return (
+        bool(_EXTENSION.search(sentence))
+        and not _BILL_DOES.search(sentence)
+        and bool(_WE_EXTEND.search(sentence) or _OPINION.search(sentence))
+    )
+
+
 def _kind_of(clause: str, sentence: str) -> str | None:
     """The action the clause asks a date for; the sentence's when the clause names none."""
     # «… palun esitage need komisjonile samaaegselt muudatusettepanekute esitamise
@@ -242,7 +264,7 @@ def _kind_of(clause: str, sentence: str) -> str | None:
         return DeadlineKind.OPINION_REQUEST
     # «Pikendame varasemat tähtaega 28. novembrini»: in an invitation the deadline
     # that is extended is the one the letter asked for — the opinion's.
-    if _EXTENSION.search(sentence) and re.search(r"tähtaeg", sentence, re.IGNORECASE):
+    if _extends_own(sentence) and re.search(r"tähtaeg", sentence, re.IGNORECASE):
         return DeadlineKind.OPINION_REQUEST
     return None
 
@@ -265,13 +287,18 @@ def extract(text: str, *, letter_date: dt.date | None) -> Extraction:
     candidates: list[FoundDate] = []
     hearing: tuple[dt.date, str] | None = None
     cancelled = False
+    #: An opinion is still asked for by a date nothing takes back.
+    still_asked = False
     for sentence in _sentences(text):
-        if _CANCELLED.search(sentence) and re.search(
+        called_off = bool(_CANCELLED.search(sentence)) and not _BILL_DOES.search(sentence)
+        if called_off and re.search(
             r"kutse|kaasami|arvamus|istung|arutelu", sentence, re.IGNORECASE
         ):
             cancelled = cancelled or not _EXTENSION.search(sentence)
-        extension = bool(_EXTENSION.search(sentence))
+        extension = _extends_own(sentence)
         for clause in _CLAUSE.split(sentence):
+            if _EXTENSION.search(clause) and _BILL_DOES.search(sentence):
+                continue
             mentions = _mentions(clause)
             weekday = _WEEKDAY.search(clause)
             if not mentions and weekday and _LIMIT.search(clause):
@@ -332,6 +359,14 @@ def extract(text: str, *, letter_date: dt.date | None) -> Extraction:
                         ExtractionStatus.CHECK,
                         f"tähtaeg on üle {MAX_AHEAD_DAYS} päeva kirjast hiljem",
                     )
+                if (
+                    kind == DeadlineKind.OPINION_REQUEST
+                    and status == ExtractionStatus.FOUND
+                    and not (
+                        called_off and (_INVITED.search(sentence) or _CANCELLED.search(clause))
+                    )
+                ):
+                    still_asked = True
                 candidates.append(
                     FoundDate(
                         kind=kind,
@@ -363,7 +398,7 @@ def extract(text: str, *, letter_date: dt.date | None) -> Extraction:
         status=overall,
         hearing_on=hearing[0] if hearing else None,
         hearing_evidence=hearing[1] if hearing else "",
-        cancelled=cancelled,
+        cancelled=cancelled and not still_asked,
         candidates=tuple(candidates),
     )
 

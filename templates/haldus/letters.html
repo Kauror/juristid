@@ -53,7 +53,7 @@ see is never named on a row (the view passes it through visible_matter).
             {% endif %}
             {% if p.state == 'BACKGROUND' %}<span class="classify__meta">Taustaks{% if p.decided_by %} · {{ p.decided_by }}{% endif %}{% if p.note %} · {{ p.note }}{% endif %}</span>{% endif %}
           </div>
-          {% if can_write_business_content and p.state != 'APPLIED' %}
+          {% if can_write_business_content and row.may_decide %}
             <form class="classify__form" method="post" action="{% url 'haldus:letters_decide' pk=p.pk %}">
               {% csrf_token %}
               <input type="hidden" name="olek" value="{{ filters.olek }}">

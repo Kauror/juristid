@@ -18,10 +18,11 @@ from __future__ import annotations
 from datetime import datetime, time
 from typing import Any
 
+from django import forms
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.db import transaction
-from django.http import HttpRequest, HttpResponse
+from django.http import Http404, HttpRequest, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
@@ -156,6 +157,10 @@ def mark_sent(request: HttpRequest, pk: Any) -> HttpResponse:
     if form.has_error("recipients") and not form.has_error("recipients", "required"):
         messages.error(request, "Valitud adressaati ei leitud. Laadi leht uuesti ja vali uuesti.")
         return _back(submission)
+    refused = _refused_values(form, "channel", "reference")
+    if refused:
+        messages.error(request, " ".join(refused))
+        return _back(submission)
 
     try:
         mark_submission_sent_on_open_matter(
@@ -274,12 +279,30 @@ def _refusal_detail(form: RegisterSentOpinionForm) -> str:
     that architecture allows; it is the difference between a reader who fixes
     the form and one who tries the same thing again (§19).
     """
-    labels = [str(form.fields[name].label or name) for name in form.fields if name in form.errors]
-    if not labels:
+    refused = _refused_values(form, "sent_on")
+    labels = [
+        str(form.fields[name].label or name)
+        for name in form.fields
+        if name in form.errors and not (name == "sent_on" and refused)
+    ]
+    if not labels and not refused:
         # A non-field error, or a `document` the browser invented. Nothing to
         # point at, so say so rather than printing an empty list.
         return "kontrolli välju."
-    return "täida " + ", ".join(labels) + "."
+    missing = ["täida " + ", ".join(labels) + "."] if labels else []
+    return " ".join([*missing, *refused])
+
+
+def _refused_values(form: forms.Form, *names: str) -> list[str]:
+    """«Saadetud: …» for each of these fields that was filled in but not accepted.
+
+    An empty box is not one of them: that is a field to fill in, not a value to correct.
+    """
+    return [
+        f"{form.fields[name].label}: {form.errors[name][0]}"
+        for name in names
+        if name in form.errors and not form.has_error(name, "required")
+    ]
 
 
 def as_midnight(value: Any) -> Any:
@@ -389,7 +412,9 @@ def metadata(request: HttpRequest, pk: Any) -> HttpResponse:
     written and their links not.
     """
     submission = _visible_submission(request, pk)
-
+    if submission.status == SubmissionStatus.REGISTERED_IN_ERROR:
+        # «Kustuta» took it off every page that links here.
+        raise Http404
     if request.method == "GET":
         form = SubmissionMetadataForm(
             submission=submission,

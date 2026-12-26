@@ -49,6 +49,7 @@ from __future__ import annotations
 
 import datetime as dt
 import re
+from bisect import bisect_right
 from dataclasses import dataclass, field
 
 from app.workflow.dates import bounds_for, period_bounds
@@ -724,11 +725,16 @@ def _scan_dates(text: str, *, yearless_year: int | None = None) -> DateScan:
     # written once, not two candidates, so the longer span absorbs the shorter.
     # Without this the required example would be rejected as ambiguous.
     mentions.sort(key=lambda mention: (mention.start, -(mention.end - mention.start)))
+    # Sorted by start, so every kept one starts no later: the furthest end alone
+    # says whether a mention lies inside another.
     kept: list[DateMention] = []
+    furthest = -1
     for mention in mentions:
-        if any(other.start <= mention.start and mention.end <= other.end for other in kept):
+        if mention.end <= furthest:
             continue
         kept.append(mention)
+        furthest = mention.end
+    kept_starts = [mention.start for mention in kept]
 
     # An unreadable period may have produced a spurious bare-year mention from
     # the same phrase ("5. kvartal 2027" carries no "aasta", so normally none —
@@ -753,7 +759,8 @@ def _scan_dates(text: str, *, yearless_year: int | None = None) -> DateScan:
     resolved: list[DateMention] = []
     for pattern in (_BARE_DAY_MONTH, _BARE_MONTH):
         for match in pattern.finditer(text):
-            if any(other.start <= match.start() and match.end() <= other.end for other in kept):
+            before = bisect_right(kept_starts, match.start())
+            if before and match.end() <= kept[before - 1].end:
                 continue
             if pattern is _BARE_DAY_MONTH:
                 day, month = int(match.group("day")), int(match.group("month"))

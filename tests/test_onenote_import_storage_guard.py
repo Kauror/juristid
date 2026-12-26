@@ -24,10 +24,10 @@ import os
 from pathlib import Path
 
 import pytest
-from django.core.files.storage import FileSystemStorage
 from django.core.management import call_command
 from django.urls import reverse
 
+from app.documents import upload_body
 from app.documents.models import Document, DocumentVersion
 from app.legacy_import import import_storage, sync_admin
 from app.legacy_import import onenote_capture as oc
@@ -129,20 +129,22 @@ def nothing_written(settings) -> None:
 
 
 def drop_evidence_bytes(monkeypatch, settings, *, replace_with: bytes | None = None) -> None:
-    """The store accepts the write and loses it (or keeps other bytes): silent loss."""
-    real_save = FileSystemStorage._save
+    """The store accepts the write and loses it (or keeps other bytes): silent loss.
+
+    After the flush: a loss the flush itself meets fails that save at once.
+    """
+    real_flush = upload_body._flush_to_disk
     evidence = _posix(settings.EVIDENCE_ROOT)
 
-    def lossy(self, name, content):
-        saved = real_save(self, name, content)
-        if _posix(self.location) == evidence:
+    def lossy(storage, key):
+        real_flush(storage, key)
+        if _posix(storage.location) == evidence:
             if replace_with is None:
-                os.remove(self.path(saved))
+                os.remove(storage.path(key))
             else:
-                Path(self.path(saved)).write_bytes(replace_with)
-        return saved
+                Path(storage.path(key)).write_bytes(replace_with)
 
-    monkeypatch.setattr(FileSystemStorage, "_save", lossy)
+    monkeypatch.setattr(upload_body, "_flush_to_disk", lossy)
 
 
 # -- the mount table --------------------------------------------------------------------

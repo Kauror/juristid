@@ -147,19 +147,21 @@ TEXT_SIZES = (
 )
 
 
-def _candidate_victories(user: Any) -> int | None:
-    """How many Töövõit candidates wait for review, for somebody who may review them."""
+def _waiting_victories(user: Any) -> Any:
+    """The Töövõit candidates waiting for review; ``None`` for somebody who may not review."""
     if not may_review_work_victory(user):
         return None
     from app.intelligence.enums import WorkVictoryStatus
     from app.intelligence.models import MatterWorkVictory
 
-    return (
-        MatterWorkVictory.objects.visible_to(user)
-        .active()
-        .filter(status=WorkVictoryStatus.CANDIDATE)
-        .count()
-    )
+    # Its own vocabulary: a work victory is a candidate, confirmed or not realised, and
+    # never «active» as a date is.
+    return MatterWorkVictory.objects.visible_to(user).filter(status=WorkVictoryStatus.CANDIDATE)
+
+
+def _candidate_victories(user: Any) -> int | None:
+    waiting = _waiting_victories(user)
+    return None if waiting is None else waiting.count()
 
 
 @never_cache
@@ -184,11 +186,17 @@ def osakond(request: HttpRequest) -> HttpResponse:
             "osakond",
             colleagues=list(department_workers()) if may_view_department_management(user) else [],
             candidate_victories=_candidate_victories(user),
+            waiting_victories=_shown_victories(user),
             # «Monitooring» for everyone or the head only (docs/adr/0219; moved here
             # from the Monitooring pages, owner 2026-11-22). The head's to set.
             monitooring_everyone=_monitooring_everyone(user),
         ),
     )
+
+
+def _shown_victories(user: Any) -> list[Any]:
+    waiting = _waiting_victories(user)
+    return [] if waiting is None else list(waiting.select_related("matter")[:50])
 
 
 def _monitooring_everyone(user: Any) -> bool | None:
@@ -501,12 +509,8 @@ def lovable_check(request: HttpRequest) -> HttpResponse:
 
     Report-only. It reads no source and writes no Teema; it records one run in
     the ledger, so what it found is what the page then shows."""
-    from app.legacy_import.lovable_sync import SyncRefused, run_sync
-    from app.legacy_import.lovable_sync_models import SyncTrigger
+    from app.haldus.data_sync_views import request_check
 
     _require(request, "lovable")
-    try:
-        run_sync(trigger=SyncTrigger.CHECK)
-    except SyncRefused:
-        pass  # the page shows the control state and the newest run as they are
+    request_check(request)
     return redirect("haldus:lovable")

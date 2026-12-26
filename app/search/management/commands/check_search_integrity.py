@@ -412,7 +412,14 @@ def build_report(*, sample: int = DRIFT_SAMPLE, full: bool = False) -> Integrity
         )
 
     unvectored = (
-        projection().filter(Q(search_estonian__isnull=True) | Q(search_simple__isnull=True)).count()
+        projection()
+        .filter(
+            Q(search_estonian__isnull=True)
+            | Q(search_simple__isnull=True)
+            | Q(search_title__isnull=True)
+            | Q(search_folded__isnull=True)
+        )
+        .count()
     )
     if unvectored:
         # A row with no vector is a row that exists, counts as indexed and can

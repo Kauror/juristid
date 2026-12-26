@@ -446,7 +446,10 @@ def _sweep(now: dt.datetime) -> Source:
         success.finished_at if success else None,
         last_completed=completed.finished_at if completed else None,
     )
-    if not getattr(settings, "REGISTER_SWEEP", False):
+    # Both switches, as the night asks (`nightly_outcome._sweep`).
+    if not getattr(settings, "REGISTER_SWEEP", False) or not getattr(
+        settings, "REGISTER_WATCH_FETCH", False
+    ):
         source.state, source.line = DISABLED, "Välja lülitatud"
         return source
     source.state, source.line = _daily(source.last_success, now)
@@ -468,6 +471,7 @@ def _sweep(now: dt.datetime) -> Source:
 
 
 def _agenda(now: dt.datetime) -> Source:
+    from app.register_watch import agenda
     from app.register_watch.models import (
         AgendaCheckState,
         AgendaItem,
@@ -498,6 +502,9 @@ def _agenda(now: dt.datetime) -> Source:
         observed.session_date.isoformat() if observed and observed.session_date else "",
         stored.session_date.isoformat() if stored else "",
     )
+    if not agenda.enabled():
+        source.state, source.line = DISABLED, "Välja lülitatud"
+        return source
     explained: dict[str, str] = {
         AgendaCheckState.NOT_FOUND: EXPECTED,
         AgendaCheckState.NOT_PUBLISHED: EXPECTED,

@@ -41,6 +41,7 @@ from app.matters import work_items as wi
 from app.matters.matter_create_services import create_matter
 from app.matters.models import Matter
 from app.matters.my_work import build_my_work
+from app.matters.next_step import planned_step_prefetch
 from app.matters.register_dates import RESPONSE_DEADLINE_LABEL, register_date
 from app.matters.register_views import NEXT_ACTION_LABELS
 from app.workflow.enums import ActionKind, DatePrecision, DateSemantics
@@ -124,10 +125,10 @@ def work_meanings(body: str) -> list[str]:
 
 
 def with_prefetch(user, matter_pk) -> Matter:
-    """One Matter carrying the prefetch `register_date` insists on."""
+    """One Matter carrying the prefetches `register_date` insists on."""
     return (
         Matter.objects.visible_to(user)
-        .prefetch_related(selectors.open_action_prefetch(user))
+        .prefetch_related(selectors.open_action_prefetch(user), planned_step_prefetch(user))
         .get(pk=matter_pk)
     )
 

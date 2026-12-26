@@ -71,6 +71,7 @@ from app.legacy_import.opinion_binary import OpinionArchiveMatterLink
 from app.legacy_import.opinion_enums import OpinionCandidateState
 from app.legacy_import.opinion_search import visible_archive
 from app.legacy_import.opinion_search_models import OpinionArchiveSearchDocument
+from app.legacy_import.postipoiss_models import PostipoissPairing
 from app.matters.continuations import confirmed_continuation_ids
 from app.matters.enums import MatterDataClass
 from app.matters.models import Matter
@@ -1059,11 +1060,22 @@ def _archive_rows(profile: SubjectProfile, viewer: Any) -> QuerySet[OpinionArchi
             )
         )
     )
-    return rows.exclude(
+    rows = rows.exclude(
         Exists(
             OpinionSubmissionImport.objects.filter(
                 item__binary_id=OuterRef("binary_id"),
                 submission__in=Submission.objects.visible_to(viewer).values("pk"),
+            )
+        )
+    )
+    # The same for a letter that became its opinion through Postipoiss.
+    return rows.exclude(
+        Exists(
+            PostipoissPairing.objects.filter(
+                letter__files__binary_id=OuterRef("binary_id"),
+                submission__in=Submission.objects.visible_to(viewer)
+                .historically_sent()
+                .values("pk"),
             )
         )
     )
@@ -1187,6 +1199,7 @@ def hidden_candidates(
         materials.extend(
             _submission_suggestion(submission, score=0.0, reasons=(), dismissed=True)
             for submission in Submission.objects.visible_to(viewer)
+            .not_deleted()
             .filter(pk__in=list(profile.dismissed_submission_ids))
             .select_related("matter")
             .prefetch_related("recipients")
@@ -1216,6 +1229,7 @@ def hidden_count(profile: SubjectProfile, viewer: Any) -> int:
     if profile.dismissed_submission_ids:
         total += (
             Submission.objects.visible_to(viewer)
+            .not_deleted()
             .filter(pk__in=list(profile.dismissed_submission_ids))
             .count()
         )

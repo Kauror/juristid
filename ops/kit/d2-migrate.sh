@@ -72,10 +72,13 @@ while [ "$#" -gt 0 ]; do
   # shellcheck disable=SC2086 # an empty app/name means «everything», no argument at all
   kit_compose "${SERVICE[@]}" python manage.py migrate $app $name --no-input > "$log" 2>&1 < /dev/null || rc=$?
   sed 's/^/  | /' "$log"
-  grep -qE '^  Applying ' "$log" && MIGRATED=1
+  # In the journal at once: a later pair that fails must not leave it saying nothing was applied.
+  # A migration that prints has its «OK» on another line, so a run that ended well needs no «OK».
+  if [ "$MIGRATED" = 0 ] && { grep -qE '^  Applying .* OK$' "$log" || { [ "$rc" = 0 ] && grep -qE '^  Applying ' "$log"; }; }; then
+    MIGRATED=1; kit_state_mark d2-migrated
+  fi
   [ "$rc" = 0 ] || stop "migrate ${app:-(all)} ${name} failed rc=$rc ($log)"
 done
-[ "$MIGRATED" = 1 ] && kit_state_mark d2-migrated
 if [ "$MIGRATED" = 1 ]; then echo "PASS migrate: applied"; else echo "PASS migrate: nothing to apply"; fi
 
 if [ "$KIT_DB_ROLE_STAGE" = split ]; then

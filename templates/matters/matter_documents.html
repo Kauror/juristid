@@ -87,8 +87,10 @@ finds again (§23.5).
         {% comment %}
           No `Roll — kõik` filter (owner's round, 2026-10-07): the list no
           longer shows a role. `?roll=` still narrows it — the opinion rail's
-          link uses it — and every stored role is untouched.
+          link uses it — and every stored role is untouched. A search typed
+          there stays inside it.
         {% endcomment %}
+        {% if document_filters.roll %}<input type="hidden" name="roll" value="{{ document_filters.roll }}">{% endif %}
         <label class="field field--inline">
           <span class="visually-hidden">Aasta</span>
           <select class="field__input field__input--compact" name="aasta" data-autosubmit>
@@ -637,7 +639,7 @@ finds again (§23.5).
             <h2 class="accordion__title">SharePointi viited</h2>
             <span class="accordion__summary">
               {% if working_documents %}
-                {{ working_documents|length }} viidet · SharePointi failid
+                {{ working_documents|length|counted:"viide,viidet" }} · SharePointi failid
               {% else %}
                 Viiteid ei ole
               {% endif %}
@@ -746,7 +748,7 @@ finds again (§23.5).
           <div class="docsection__head">
             <h2 class="docsection__title" id="ajalooline-heading">Ajalooline OneNote</h2>
             <span class="docsection__count">
-              {{ historical.page_count }} lehte · {{ historical.file_count }} faili
+              {{ historical.page_count|counted:"leht,lehte" }} · {{ historical.file_count|counted:"fail,faili" }}
             </span>
           </div>
           <ul class="filelist">
@@ -757,7 +759,7 @@ finds again (§23.5).
                 </a>
                 <span class="filelist__meta">
                   {{ link.source_page.source_section }}
-                  · {{ link.import_status.files }} faili
+                  · {{ link.import_status.files|counted:"fail,faili" }}
                   · {{ link.get_match_method_display }}
                 </span>
                 {% comment %}
@@ -792,7 +794,7 @@ finds again (§23.5).
         <section class="docsection" aria-labelledby="eelnevad-heading">
           <div class="docsection__head">
             <h2 class="docsection__title" id="eelnevad-heading">Eelnevate etappide ajalooline materjal</h2>
-            <span class="docsection__count">{{ historical.predecessor_pages|length }} lehte</span>
+            <span class="docsection__count">{{ historical.predecessor_pages|length|counted:"leht,lehte" }}</span>
           </div>
           <p class="cardnote">Varasema viitega teema OneNote'i lehed. Need ei ole selle teema dokumendid.</p>
           <ul class="filelist">
@@ -804,7 +806,7 @@ finds again (§23.5).
                 <span class="filelist__meta">
                   {% for stage in row.stages %}{{ stage.display_reference|default:stage.title|truncatechars:40 }}{% if not forloop.last %}, {% endif %}{% endfor %}
                   · {{ row.page.source_section }}
-                  · {{ row.page.file_count }} faili
+                  · {{ row.page.file_count|counted:"fail,faili" }}
                 </span>
                 <span class="statechip{% if row.import_status.tone %} statechip--{{ row.import_status.tone }}{% endif %}">{{ row.import_status.label }}</span>
               </li>

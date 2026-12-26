@@ -242,9 +242,13 @@ After the copy, treat that directory as read-only source material. It is mounted
 
 ```bash
 install -d -m 700 /mnt/user/appdata/juristid-main/config
-cp .env.example /mnt/user/appdata/juristid-main/config/juristid.env
+cp deploy/unraid-main/.env.example /mnt/user/appdata/juristid-main/config/juristid.env
 chmod 600 /mnt/user/appdata/juristid-main/config/juristid.env
 ```
+
+The template is the one in `deploy/unraid-main/`. The `.env.example` in the
+repository's root is for a developer's computer; `web` refuses to start on it
+(juristid.E067).
 
 Fill in `DJANGO_SECRET_KEY`, `POSTGRES_PASSWORD`,
 `JURISTID_SHARED_GATE_PASSWORD` and the hostname. Keep
@@ -387,13 +391,13 @@ docker compose -p juristid-main -f deploy/unraid-main/compose.yml run --rm \
 ```
 
 **What waits for it, and how you see it.** A canonical document version waits
-in `PENDING` («Järjekorras» on Statistika) until this command reaches it. That
+in `PENDING` («Järjekorras» on Statistika) until the night or this command reaches it. That
 includes imported material, files attached through `Saabunud` and the Teema
 panels, and — while intake suggestions are switched off (ADR 0088) — files read
 on `Uus teema`. Those are promoted `PENDING` rather than as already read,
 because nothing they yielded went onto the form (docs/adr/0072, amendment of
-2026-10-10). Nothing deployed drains the queue: this is a deliberate operator
-run. `deployment_readiness` prints the backlog as a warning on every run —
+2026-10-10). The nightly `documents` step reads the queue, oldest first and at
+most 400 a night; this command is for not waiting for it. `deployment_readiness` prints the backlog as a warning on every run —
 how many versions wait and when the oldest was filed — so it is never silent,
 and it does not fail a release. A file that keeps killing the worker is settled
 `FAILED` after `EXTRACTION_MAX_ATTEMPTS` (3) claims, with its reason on the
@@ -594,7 +598,7 @@ night with `touch $APPDATA/nightly/PAUSED-maintenance`; count without deleting w
 **Nightly reading of new files.** The cycle's `documents` step runs
 `manage.py nightly_read_documents --outcome-json` in `juristid-main-web` (its own lane, budget
 30 min, log `$APPDATA/documents.log`): it reads the files added since the last night (uploads and
-imports, `extraction_state` PENDING) into search, oldest first, through the same claim and publish
+imports, `extraction_state` PENDING) into search, the smallest first, through the same claim and publish
 as `run_extraction_worker`. At most 400 a night (`JURISTID_NIGHTLY_DOCUMENTS_LIMIT` in
 `config/juristid.env`); no new file is started within 3 minutes of the soft deadline, so a large
 import finishes over several nights. An unreadable file is counted (`failed_files`) and never

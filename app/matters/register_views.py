@@ -80,6 +80,7 @@ from app.matters.matter_edit_services import MatterFieldConflict, guard_matter_f
 from app.matters.models import (
     Matter,
 )
+from app.matters.source_ownership import ownership_by_matter
 from app.matters.view_support import (
     PAGE_SIZE_ALL,
     PAGE_SIZE_CHOICES,
@@ -1381,6 +1382,7 @@ def matter_list(request: HttpRequest) -> HttpResponse:
         cells = register_columns.row_cells(rows, column_keys, facts)
         for matter in rows:
             matter.register_cells = cells[matter.pk]
+    _mark_source_held_owners(page.object_list)
     workers = list(assignable_business_users())
     context: dict[str, Any] = {
         "page": page,
@@ -1510,6 +1512,20 @@ def matter_list(request: HttpRequest) -> HttpResponse:
             and value
             and not _is_control_param(name)
         ],
+        # In the fragment too: the rows' «Määra ▾» and the selection bar's
+        # «Anna üle…» and «Saada vastutajale» are inside the results region.
+        # Who a row may be handed to, current reader first. The same population
+        # the Matter header's own control offers, so the two cannot disagree
+        # about who work may be given to (app/accounts/selectors.py, ADR 0036).
+        "assignable_people": _assignable_first(request.user, workers),
+        # The same people, in the order `department_workers` reads them, as the
+        # `colleagues` a first name is told apart among — the context
+        # processor's lazy list, already read here (2026-10-28 audit, D-04).
+        "colleagues": workers,
+        # The row control is an assignment. Drawn by the `work.assign`
+        # capability — both lawyer roles by default — and enforced by the route
+        # and by `assign_matter` beneath it (docs/adr/0145 §3).
+        "can_assign_owner": may_assign_work(request.user),
         "sort_notice": sort_notice,
         # Jõustumised as a presentation of this same filtered register, never
         # a page of its own (docs/adr/0158). Inside the fragment, because the
@@ -1599,18 +1615,6 @@ def matter_list(request: HttpRequest) -> HttpResponse:
         # by (docs/adr/0071).
         "organisation_choosers": _organisation_choosers(params),
         **_panel_context(params, chips, date_echo),
-        # Who a row may be handed to, current reader first. The same population
-        # the Matter header's own control offers, so the two cannot disagree
-        # about who work may be given to (app/accounts/selectors.py, ADR 0036).
-        "assignable_people": _assignable_first(request.user, workers),
-        # The same people, in the order `department_workers` reads them, as the
-        # `colleagues` a first name is told apart among — the context
-        # processor's lazy list, already read here (2026-10-28 audit, D-04).
-        "colleagues": workers,
-        # The row control is an assignment. Drawn by the `work.assign`
-        # capability — both lawyer roles by default — and enforced by the route
-        # and by `assign_matter` beneath it (docs/adr/0145 §3).
-        "can_assign_owner": may_assign_work(request.user),
     }
 
     # Arvamused, as this page's second section. Built after the fragment branch
@@ -1625,6 +1629,21 @@ def matter_list(request: HttpRequest) -> HttpResponse:
     context |= opinions.embedded_context(request)
 
     return render(request, "matters/matter_list.html", context)
+
+
+def _mark_source_held_owners(rows: Any) -> None:
+    """Mark the ownerless rows whose «Vastutaja» only Lovable may set.
+
+    `assign_matter` refuses a person's choice on them, so the row must not offer
+    one. One bounded read, and only when an ownerless row is on the page.
+    """
+    unowned = [matter for matter in rows if matter.owner_id is None]
+    if not unowned:
+        return
+    held = ownership_by_matter(unowned)
+    for matter in unowned:
+        ownership = held.get(matter.pk)
+        matter.owner_set_by_source = ownership is not None and ownership.locks("owner")
 
 
 def _assignable_first(reader: Any, people: list[User] | None = None) -> list[User]:

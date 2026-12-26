@@ -1,4 +1,5 @@
 {% extends "haldus/base.html" %}
+{% load counts %}
 {% block title %}Võimalikud topeltkirjed · Organisatsioonid — {{ application_name|lower }}{% endblock %}
 
 {% comment %}
@@ -27,7 +28,7 @@
       <h2 class="acctsection__title">Sama nimi</h2>
       <ul>
         {% for item in collision.organisations %}
-          <li><a href="{% url 'reference_data:organisation' item.pk %}">{{ item.name }}</a>{% if shows_usage %} · {{ item.reference_total }} viidet{% endif %}</li>
+          <li><a href="{% url 'reference_data:organisation' item.pk %}">{{ item.name }}</a>{% if shows_usage %} · {{ item.reference_total|counted:"viide,viidet" }}{% endif %}</li>
         {% endfor %}
       </ul>
     </section>
@@ -37,7 +38,7 @@
       <h2 class="acctsection__title">Sama nimekuju</h2>
       <ul>
         {% for item in collision.organisations %}
-          <li><a href="{% url 'reference_data:organisation' item.pk %}">{{ item.name }}</a>{% if shows_usage %} · {{ item.reference_total }} viidet{% endif %}</li>
+          <li><a href="{% url 'reference_data:organisation' item.pk %}">{{ item.name }}</a>{% if shows_usage %} · {{ item.reference_total|counted:"viide,viidet" }}{% endif %}</li>
         {% endfor %}
       </ul>
     </section>

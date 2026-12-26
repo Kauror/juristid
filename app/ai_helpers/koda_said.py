@@ -43,6 +43,8 @@ LINE_MAX = 240
 #: One opinion per request, cut here: a long opinion's first pages carry its point.
 TEXT_MAX = 40_000
 MAX_TOKENS = 1500
+#: A shorter passage supports no sentence: the model is asked for at least a dozen words.
+QUOTE_WORDS = 6
 ALREADY = "See rida on juba otsustatud."
 EMPTY_LINE = "Rida ei saa olla tühi."
 TOO_LONG = f"Rida võib olla kuni {LINE_MAX} märki."
@@ -51,11 +53,16 @@ AI_MARK = "(kokkuvõtte koostas AI)"
 #: After the Kokkuvõte box's example while the helper is on (owner, 16.12.2026).
 AI_WILL_WRITE = "(tühjaks jättes koostab kokkuvõtte AI)"
 
-_EMAIL = re.compile(r"[\w.+-]+@[\w-]+(\.[\w-]+)+")
-#: A phone number: one after «+372» or «tel», or 7–8 digits in a row starting 5–7. Not a
-#: spaced sum («500 000»), a year or an act's number.
+#: Tried only from a word's beginning, so a long unbroken word is read once.
+_EMAIL = re.compile(r"(?<![\w.+-])[\w.+-]+@[\w-]+(\.[\w-]+)+")
+#: A phone number: one after «+372», «tel» or «mob», 7–8 digits in a row starting 5–7, or
+#: a mobile number written 4 + 4. Not a spaced sum («500 000»), a year or an act's number.
 _PHONE = re.compile(
-    r"(?:\+372|\btel\.?|\btelefon)\s*:?\s*\d[\d\s-]{5,11}\d|(?<![\d.,])[5-7]\d{6,7}(?!\d|[.,]\d)",
+    r"(?:(?:\btel\.?|\btelefon|\bmob\.?|\bmobiil|\bmobiiltelefon)\s{0,9}:?\s{0,9})?"
+    r"\(?\+372\)?\s{0,9}:?\s{0,9}\d[\d\s-]{5,11}\d"
+    r"|(?:\btel\.?|\btelefon|\bmob\.?|\bmobiil|\bmobiiltelefon)\s{0,9}:?\s{0,9}\d[\d\s-]{5,11}\d"
+    r"|(?<![\d.,])[5-7]\d{6,7}(?!\d|[.,]\d)"
+    r"|(?<![\d.,])(?<!\d\s)5\d{3}[ \u00a0]\d{4}(?!\d|[.,]\d|\s\d)",
     re.IGNORECASE,
 )
 
@@ -132,8 +139,11 @@ def scrub(text: str) -> str:
 CONTAINER_DEPTH = 2
 
 
-def _own_text(version: Any) -> str:
-    """The version's active text: extracted text, else OCR; "" when it has none."""
+def _own_text(version: Any, *, addressing: bool = False) -> str:
+    """The version's active text: extracted text, else OCR; "" when it has none.
+
+    ``addressing``: an e-mail's header is read as `_addressed_header` leaves it.
+    """
     from app.documents.derivatives import DocumentDerivative, DocumentTextFragment
     from app.documents.enums import DerivativeKind, DerivativeStatus
 
@@ -150,10 +160,43 @@ def _own_text(version: Any) -> str:
     if held is None:
         return ""
     fragments = DocumentTextFragment.objects.filter(derivative=held).order_by("ordinal")
-    return "\n".join(f.text for f in fragments)
+    if not addressing:
+        return "\n".join(f.text for f in fragments)
+    texts = [
+        _addressed_header(version, f.text) if (f.locator or {}).get("part") == "headers" else f.text
+        for f in fragments
+    ]
+    return "\n".join(text for text in texts if text)
 
 
-def _texts(version: Any, seen: set[Any], depth: int = 0) -> list[str]:
+def _addressed_header(version: Any, header: str) -> str:
+    """An e-mail's header for reading its addressee: never the copy line, and
+    nothing at all unless the message went to exactly one recipient.
+
+    Among several the header does not say which one the letter is addressed to.
+    """
+    from app.documents.derivatives import DocumentDerivative
+    from app.documents.enums import DerivativeKind, DerivativeStatus
+
+    record = (
+        DocumentDerivative.objects.filter(
+            version=version, kind=DerivativeKind.EMAIL_METADATA, status=DerivativeStatus.ACTIVE
+        )
+        .order_by("-built_at")
+        .values_list("metadata", flat=True)
+        .first()
+    ) or {}
+    to, copies = record.get("to") or [], record.get("cc") or []
+    # Text read before the .msg reader knew the recipient list may hold several in one entry.
+    if len(to) != 1 or ";" in to[0] or to[0].count("@") > 1:
+        return ""
+    if not copies:
+        return header
+    without = header.removesuffix(f"\nKoopia: {', '.join(copies)}")
+    return without if without != header else ""
+
+
+def _texts(version: Any, seen: set[Any], depth: int = 0, *, addressing: bool = False) -> list[str]:
     """What was sent as ``version``, as text.
 
     A signed container (`.asice`, `.bdoc`) is read through to the files inside it,
@@ -170,7 +213,7 @@ def _texts(version: Any, seen: set[Any], depth: int = 0) -> list[str]:
         return []
     seen.add(version.pk)
     if not is_signed_container_version(version):
-        return [_own_text(version)]
+        return [_own_text(version, addressing=addressing)]
     if depth >= CONTAINER_DEPTH:
         return []
     parts: list[str] = []
@@ -182,14 +225,15 @@ def _texts(version: Any, seen: set[Any], depth: int = 0) -> list[str]:
         inside = link.attachment_version
         if inside.document.visibility_override == Visibility.RESTRICTED:
             continue
-        parts.extend(_texts(inside, seen, depth + 1))
+        parts.extend(_texts(inside, seen, depth + 1, addressing=addressing))
     return parts
 
 
-def opinion_text(submission: Submission) -> str:
+def opinion_text(submission: Submission, *, addressing: bool = False) -> str:
     """The sent files' extracted text, in send order, as one string; "" when none is read.
 
     A file is read once, whether it was sent on its own, inside a signed container or both.
+    ``addressing``: for reading who the letter is addressed to (`_addressed_header`).
     """
     versions = [submission.final_version] + [
         row.version
@@ -201,7 +245,7 @@ def opinion_text(submission: Submission) -> str:
     seen: set[Any] = set()
     parts: list[str] = []
     for version in versions:
-        for text in _texts(version, seen):
+        for text in _texts(version, seen, addressing=addressing):
             if text.strip() and text not in parts:
                 parts.append(text)
     return "\n\n".join(parts)
@@ -267,7 +311,7 @@ def ask(
             continue
         line = ai_call.clean_line(row.get("line"))[:LINE_MAX]
         quote = str(row.get("quote") or "").strip()
-        ok = bool(line) and _quote_found(quote, text)
+        ok = bool(line) and len(quote.split()) >= QUOTE_WORDS and _quote_found(quote, text)
         created, new = OpinionLine.objects.get_or_create(
             submission=submission,
             defaults={
@@ -345,7 +389,10 @@ def fill_summary(line: OpinionLine) -> bool:
     submission = lock_submission_for_evidence_integrity(line.submission_id)
     if submission.summary.strip():
         return False
-    if submission.status == SubmissionStatus.DRAFT or submission.sent_at is None:
+    if (
+        submission.status in {SubmissionStatus.DRAFT, SubmissionStatus.REGISTERED_IN_ERROR}
+        or submission.sent_at is None
+    ):
         return False
     correct_sent_opinion(
         submission=submission,

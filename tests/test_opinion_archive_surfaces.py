@@ -431,10 +431,11 @@ def test_the_submission_metrics_declare_a_new_version(context, specialist, norma
     for key in (
         keys.SUBMISSIONS_BY_RECIPIENT,
         keys.SUBMISSIONS_BY_KIND,
-        keys.MATTERS_BY_SUBMISSION_COUNT,
-        keys.MATTERS_WITH_MULTIPLE_SUBMISSIONS,
     ):
         assert compute(key, context(specialist)).definition.version == 2
+    # Version 3 since an official «no comments» answer is not counted here either.
+    for key in (keys.MATTERS_BY_SUBMISSION_COUNT, keys.MATTERS_WITH_MULTIPLE_SUBMISSIONS):
+        assert compute(key, context(specialist)).definition.version == 3
 
 
 def test_the_era_note_names_the_real_coverage_rather_than_denying_measurement(

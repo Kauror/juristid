@@ -300,7 +300,10 @@ def test_a_silent_scanner_and_old_signatures_are_problems(switched_on, add) -> N
     long_ago = timezone.now() - dt.timedelta(days=5)
     FileScannerControl.objects.update(signatures_at=long_ago)
     assert "signatures" in _row().detail and not _row().ok
-    FileScannerControl.objects.update(signatures_at=timezone.now(), last_answer_at=long_ago)
+    # Silent since long after the last switching on, not only since the last answer.
+    FileScannerControl.objects.update(
+        signatures_at=timezone.now(), last_answer_at=long_ago, switched_on_at=long_ago
+    )
     assert "does not answer" in _row().detail and not _row().ok
 
 

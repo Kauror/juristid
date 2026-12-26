@@ -61,6 +61,7 @@ from app.core.errors import DomainError
 from app.core.ids import uuid7
 from app.documents import pending
 from app.documents.enums import ExtractionState
+from app.documents.processing_health import failure_kind
 from app.documents.upload_body import StoredBody, store_body
 from app.documents.uploads import AcceptedUpload
 from app.matters.intake import MAX_INTAKE_FILES, file_incoming, role_for
@@ -476,7 +477,8 @@ def live_files(session: MatterIntakeSession) -> list[MatterIntakeFile]:
 
 @dataclass(frozen=True)
 class StagingResult:
-    session: MatterIntakeSession
+    #: ``None`` when the form's staging was swept while this request ran.
+    session: MatterIntakeSession | None
     staged: tuple[MatterIntakeFile, ...]
     #: The first refusal, in words meant for the person who chose the file.
     #: Every file is read, so one bad choice among four names itself
@@ -522,7 +524,15 @@ def stage_uploads(
     """
     _lock_staging_quotas()
     session = session or MatterIntakeSession.objects.create(owner=owner, expires_at=_expiry())
-    MatterIntakeSession.objects.select_for_update(no_key=True).filter(pk=session.pk).exists()
+    held = MatterIntakeSession.objects.select_for_update(no_key=True).filter(pk=session.pk)
+    if not list(held.values_list("pk", flat=True)):
+        # Swept between the page's request and this lock. Nothing is written for
+        # a form that is gone; the person is told to choose the files again.
+        return StagingResult(
+            session=None,
+            staged=(),
+            refusal=lost_files_message([u.filename for u in uploads], refused_save=False),
+        )
 
     existing = session.files.count()
     next_ordinal = (session.files.aggregate(top=Max("ordinal"))["top"] or 0) + 1
@@ -637,7 +647,13 @@ PROMOTED_EXTRACTION_STATE: dict[str, str] = {
 }
 
 
-def promoted_extraction_state(staged_state: str, *, suggestions_offered: bool | None = None) -> str:
+#: Failures of the form's own short budget (`isolation.INTAKE`), not of the file.
+_FORM_BUDGET_FAILURES = frozenset({"timeout", "cpu_limit"})
+
+
+def promoted_extraction_state(
+    staged_state: str, *, suggestions_offered: bool | None = None, note: str = ""
+) -> str:
     """The canonical version's extraction state, from the staged file's.
 
     **``INTAKE_READ`` only when the reading reached the form.** That state says
@@ -656,8 +672,12 @@ def promoted_extraction_state(staged_state: str, *, suggestions_offered: bool | 
     asks the same predicate the create form asks
     (`create_form_suggestions_offered`), at promotion time. ``FAILED`` and
     ``NOT_APPLICABLE`` are verdicts about the bytes rather than about the form,
-    and carry across either way.
+    and carry across either way — except a ``FAILED`` whose ``note`` says only
+    that the form's time ran out: nobody has read that file yet, so it is owed
+    to the night's reader, which gives a long scan the time it needs.
     """
+    if staged_state == ExtractionState.FAILED and failure_kind(note) in _FORM_BUDGET_FAILURES:
+        return ExtractionState.PENDING
     promoted = PROMOTED_EXTRACTION_STATE.get(staged_state, ExtractionState.PENDING)
     if promoted == ExtractionState.INTAKE_READ:
         if suggestions_offered is None:
@@ -676,7 +696,8 @@ def promoted_extraction_note(staged: MatterIntakeFile) -> str:
     The other states need no reason carried: ``INTAKE_READ`` and ``PENDING``
     are not failures, and ``NOT_APPLICABLE`` is the format's, not this file's.
     """
-    if promoted_extraction_state(staged.extraction_state) != ExtractionState.FAILED:
+    state = promoted_extraction_state(staged.extraction_state, note=staged.extraction_note)
+    if state != ExtractionState.FAILED:
         return ""
     return staged.extraction_note
 
@@ -736,7 +757,8 @@ def promote_intake_files(
                                               reading** (otherwise ``PENDING``)
     ``NOT_APPLICABLE``  ``NOT_APPLICABLE``    no parser opens this format, ever
     ``FAILED``          ``FAILED``            a parser opened these exact bytes and
-                                              could not read them
+                                              could not read them (``PENDING``
+                                              when only the form's time ran out)
     ``PENDING`` /       ``PENDING``           nothing has read it — promoted before
     ``PROCESSING``                            the reader reached it
     ==================  ====================  =======================================
@@ -802,7 +824,9 @@ def promote_intake_files(
             mime_type=staged.mime_type,
             actor=actor,
             extraction_state=promoted_extraction_state(
-                staged.extraction_state, suggestions_offered=offered
+                staged.extraction_state,
+                suggestions_offered=offered,
+                note=staged.extraction_note,
             ),
             extraction_note=promoted_extraction_note(staged),
             title=(titles or {}).get(str(staged.pk), ""),

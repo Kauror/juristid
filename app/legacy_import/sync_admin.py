@@ -2382,15 +2382,17 @@ def unpin_owner_name(actor: Any, *, alias_id: Any, client: dict[str, Any] | None
             if alias_id
             else None
         )
-        if alias is None:
-            raise _refuse(actor, "OWNER_ALIAS", "NOT_FOUND", ALIAS_NOT_FOUND, client)
-        name, user_id = alias.name, str(alias.user_id)
-        alias.delete()
-        _audit(
-            actor=actor,
-            action="LOVABLE_OWNER_ALIAS_REMOVED",
-            client=client,
-            name=name,
-            previous_user=user_id,
-        )
+        if alias is not None:
+            name, user_id = alias.name, str(alias.user_id)
+            alias.delete()
+            _audit(
+                actor=actor,
+                action="LOVABLE_OWNER_ALIAS_REMOVED",
+                client=client,
+                name=name,
+                previous_user=user_id,
+            )
+    if alias is None:
+        # Outside the transaction, so the log row of the refusal stays.
+        raise _refuse(actor, "OWNER_ALIAS", "NOT_FOUND", ALIAS_NOT_FOUND, client)
     return name

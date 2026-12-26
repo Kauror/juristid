@@ -140,7 +140,10 @@ def _counts() -> dict[str, int]:
 #: 200 since docs/adr/0241 (amended 2026-11-30): `create_matter` reads the one
 #: `LovableSyncControl` row to choose the namespace (YYYY_N or J-YYYY-NNN); the
 #: door's own read went with the r100 creation guard.
-FULL_SAVE_QUERIES = 200
+#: 203 since 2026-12-26: a first private note is written with `get_or_create`, so two
+#: tabs saving it at once cannot overwrite each other; that is one more read and a
+#: savepoint with its release.
+FULL_SAVE_QUERIES = 203
 
 
 def test_a_full_save_writes_this_trail_in_this_order(specialist, evidence_root):

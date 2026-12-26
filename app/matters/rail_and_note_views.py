@@ -54,6 +54,7 @@ from app.matters.models import (
     MatterProceduralDevelopment,
 )
 from app.matters.procedural_development_services import (
+    TIMELINE_STEPS_CONFLICT,
     ProceduralDevelopmentConflict,
     TimelineStepsConflict,
     correct_procedural_development,
@@ -428,6 +429,26 @@ def _timeline_steps_refusal(
     return response
 
 
+def _timeline_steps_conflict(request: HttpRequest, matter: Matter) -> HttpResponse:
+    """The panel again, after somebody else changed the rail while it was open.
+
+    Refused rather than overwritten, and holding what this person typed: a
+    conflict somebody cannot see their own side of is one they cannot resolve.
+    What they did not touch takes the value it has now, and a date both changed
+    is stated beside its box, so the second `Salvesta` puts back nothing they
+    have not seen (docs/adr/0104 §2). 409 rather than 400, because nothing about
+    what they submitted was wrong.
+    """
+    # Read before the rows, so a save in between is refused once more.
+    revision = timeline_steps_revision_token(matter)
+    retry, both_changed = _timeline_steps_form(request, matter).merged_post(request.POST)
+    retry["revision"] = revision
+    form = _timeline_steps_form(request, matter, retry)
+    form.both_changed = both_changed
+    form.is_valid()
+    return _timeline_steps_refusal(request, matter, form, status=409, error=TIMELINE_STEPS_CONFLICT)
+
+
 def _rail_removals(request: HttpRequest, matter: Matter) -> dict[str, Any]:
     """The expected commencements `Muuda` lists, each with its removal (UX-001).
 
@@ -476,7 +497,11 @@ def _rail_step(request: HttpRequest, matter: Matter, key: str) -> tuple[str, Any
     """
     phases = legal_process.phase_context(matter=matter)
     rows, added = legal_process.timeline_step_rows(matter=matter, user=request.user)
-    if not matter.is_open or key not in _rail_datable_keys(phases, (rows, added)):
+    # A closed file opens no panel; a save from a page opened before the closure
+    # goes on to the service, which refuses it with the sentence that says so.
+    if not matter.is_open and request.method == "GET":
+        raise Http404
+    if key not in _rail_datable_keys(phases, (rows, added)):
         raise Http404
     # A phase a recorded fact dates — `Jõustumine` with its commencement — is
     # dated by that record and draws no button (`legal_process.html`).
@@ -613,6 +638,12 @@ def timeline_steps_view(request: HttpRequest, pk: Any) -> HttpResponse:
                 **_rail_removals(request, matter),
             },
         )
+    # Before the answers are judged: a panel opened before somebody else added a
+    # step holds no boxes for it, and those would read as emptied ones. The
+    # service compares again, under the lock.
+    opened_on = request.POST.get("revision")
+    if matter.is_open and opened_on and opened_on != timeline_steps_revision_token(matter):
+        return _timeline_steps_conflict(request, matter)
     form = _timeline_steps_form(request, matter, request.POST)
     if not form.is_valid():
         return _timeline_steps_refusal(request, matter, form, status=400)
@@ -628,20 +659,8 @@ def timeline_steps_view(request: HttpRequest, pk: Any) -> HttpResponse:
             # (QA-004, `timeline_steps_revision_token`).
             expected_revision=form.cleaned_data.get("revision") or None,
         )
-    except TimelineStepsConflict as conflict:
-        # Refused rather than overwritten, and the panel comes back holding
-        # what this person typed: a conflict somebody cannot see their own side
-        # of is a conflict they cannot resolve. 409 rather than 400 — the shape
-        # `matter_edit` uses for the same situation — because nothing about
-        # what they submitted was wrong.
-        #
-        # Caught before `DomainError`, which it subclasses, so neither the
-        # status nor the place is lost to the generic handler below.
-        retry = request.POST.copy()
-        retry["revision"] = timeline_steps_revision_token(matter)
-        form = _timeline_steps_form(request, matter, retry)
-        form.is_valid()
-        return _timeline_steps_refusal(request, matter, form, status=409, error=str(conflict))
+    except TimelineStepsConflict:
+        return _timeline_steps_conflict(request, matter)
     except DomainError as error:
         return _timeline_steps_refusal(request, matter, form, status=400, error=str(error))
     return _render_overview(request, matter)

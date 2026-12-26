@@ -64,7 +64,7 @@ release ([`OPERATOR.md`](OPERATOR.md)), and released on every exit.
 Stage 0 is an ordinary release that carries this change. It changes nothing on the host's database or credentials:
 
 - **Process roles.** Compose marks every application service in its own `environment:` (which no env file overrides):
-  `JURISTID_PROCESS_ROLE=web` on `web`, `worker` on `intake-reader`, `searchindex`, `intake-sweeper`, `notifications`,
+  `JURISTID_PROCESS_ROLE=web` on `web`, `worker` on `intake-reader`, `searchindex`, `intake-sweeper`, `notifications`, `file-scanner`,
   `migrate` on the `migrate` service only. The preflight fails a `juristid.env` that names `JURISTID_PROCESS_ROLE`,
   `POSTGRES_ASSUME_ROLE` or `JURISTID_DB_BOOTSTRAP_PASSWORD`.
 - **Identity states** ([`db_roles.role_state`](../../app/core/db_roles.py), P2-01). Each process judges its own connection:
@@ -169,7 +169,8 @@ If a check fails: **R1** below.
 
 1. `cp -p $CFG/juristid.env $CFG/juristid.env.bak-w059-<date>`. In `juristid.env` set `POSTGRES_USER=juristid_app` and its
    `POSTGRES_PASSWORD` (from `$STAGE/cutover-app.env`, with an editor or `sed` reading stdin; mode stays 600).
-2. `$C up -d --no-build --no-deps web intake-reader searchindex intake-sweeper notifications`. `db`, `tunnel` and the
+2. `$C up -d --no-build --no-deps web intake-reader searchindex intake-sweeper notifications`, and `file-scanner` where the
+   virus check runs. `db`, `tunnel` and the
    parsers (no database environment) are untouched; `mcp`/`mcp-writer` have their own env files and stay as they are.
 3. **Checks:** `/healthz` 200 with the release revision; `web`'s start-up log has **no** W059 line any more;
    `pg_stat_activity` shows `juristid_app` sessions and no `juristid` sessions other than your psql; for each of the five

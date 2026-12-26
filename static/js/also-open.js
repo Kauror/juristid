@@ -48,7 +48,10 @@
       method: "POST",
       body: body(false),
       credentials: "same-origin",
-      redirect: "error",
+      /* Signed out answers with a redirect. "manual" lets it arrive as an answer
+       * that is not ok, which stops the asking; "error" made it look like a lost
+       * connection, which does not. */
+      redirect: "manual",
       headers: { Accept: "application/json" },
     })
       .then(function (answer) {

@@ -123,6 +123,8 @@ class Rec:
     matter: Matter | None
     day: date | None
     what: str = ""
+    #: How the day reads when it stands for a period («IV kvartal 2026»); else empty.
+    period: str = ""
     note: str = ""
     actor: str = ""
     url: str = ""
@@ -338,20 +340,26 @@ def _change_note(row: NextAction, kind: str) -> str:
 
 
 def outstanding_recs(ctx: Ctx, items: list[wi.WorkItem]) -> list[Rec]:
-    """DO deadlines that are late or fall due by Sunday. A review date is never one."""
+    """DO deadlines that are late or fall due by Sunday. A review date is never one.
+
+    A period falls due on its last day: «IV kvartal 2026» is not owed in the week
+    its first day happens to be behind (docs/adr/0079).
+    """
     out = []
     for item in items:
         if not item.is_action or item.when is None:
             continue
         if item.action_kind != ActionKind.DO or item.date_semantics != DateSemantics.DEADLINE:
             continue
-        if item.is_overdue or item.when <= ctx.week.end:
+        due = item.period_end or item.when
+        if item.is_overdue or due <= ctx.week.end:
             out.append(
                 Rec(
                     key=f"action:{item.object_id}",
                     matter=item.matter,
-                    day=item.when,
+                    day=due,
                     what=item.text,
+                    period=item.display_date if item.is_approximate else "",
                     note="Üle tähtaja" if item.is_overdue else "",
                     url=item.matter_url,
                     owner=_name(item.matter.owner) if ctx.scope == DEPARTMENT else "",

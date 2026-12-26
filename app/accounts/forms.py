@@ -201,6 +201,8 @@ class AccountForm(forms.Form):
         widget=forms.TextInput(attrs={"class": "field__input", "autocomplete": "off"}),
     )
     role = forms.ChoiceField(label="Roll", widget=forms.Select(attrs={"class": "field__input"}))
+    #: The account as this page showed it (`administration.account_revision`).
+    revision = forms.CharField(required=False, max_length=64, widget=forms.HiddenInput())
 
     def __init__(
         self, *args: Any, include_technical: bool = False, current_role: str = "", **kwargs: Any

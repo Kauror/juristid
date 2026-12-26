@@ -691,6 +691,10 @@ STORAGES = {
 # Transport-level upload guardrails. Business rules for evidence capture live
 # in app/documents.
 DATA_UPLOAD_MAX_MEMORY_SIZE = env_int("DJANGO_DATA_UPLOAD_MAX_MEMORY_SIZE", 10 * 1024 * 1024)
+# «Teemad» shows up to 2000 rows at once and posts one field for each ticked one
+# (app/matters/register_views.py PAGE_SIZE_ALL_BOUND); Django's default of 1000
+# refused such a form before any view could answer it.
+DATA_UPLOAD_MAX_NUMBER_FIELDS = 2100
 # Django keeps a request's files in memory only when the *whole request* is at
 # most this; anything larger goes to temporary files on disk, so this is also
 # the most file bytes one request can hold in a worker's memory.
@@ -1541,7 +1545,10 @@ LOGGING = {
     "version": 1,
     "disable_existing_loggers": False,
     "formatters": {
-        "standard": {"format": "%(asctime)s %(levelname)s %(name)s %(message)s"},
+        "standard": {
+            "()": "app.core.log_format.WithoutRowsFormatter",
+            "format": "%(asctime)s %(levelname)s %(name)s %(message)s",
+        },
     },
     "handlers": {
         "console": {"class": "logging.StreamHandler", "formatter": "standard"},

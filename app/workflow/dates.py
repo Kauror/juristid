@@ -211,6 +211,17 @@ def bounds_for(
     raise InvalidPeriod(f"Tundmatu täpsus {precision!r}.")
 
 
+def _bounds_or_day(value: date, precision: str) -> tuple[date, date]:
+    """`period_bounds`, or the stored day itself for a year no form accepts.
+
+    The answer `app.workflow.lateness` gives: a list must not fail over one row.
+    """
+    try:
+        return period_bounds(value, precision)
+    except InvalidPeriod:
+        return exact_bounds(value)
+
+
 def period_starts_after(value: date | None, precision: str, *, day: date) -> bool:
     """Does the **whole** period ``value`` anchors lie after ``day``?
 
@@ -235,8 +246,7 @@ def period_starts_after(value: date | None, precision: str, *, day: date) -> boo
     """
     if value is None:
         return False
-    start, _end = period_bounds(value, precision)
-    return start > day
+    return _bounds_or_day(value, precision)[0] > day
 
 
 def period_in_window(
@@ -281,7 +291,7 @@ def period_in_window(
         return start <= value and (end is None or value <= end)
     if end is not None:
         return False
-    _first, last = period_bounds(value, precision)
+    _first, last = _bounds_or_day(value, precision)
     return last >= min(start, today)
 
 

@@ -51,7 +51,7 @@ from app.ai_helpers.bill_changes import (
     _source,
     texts_of,
 )
-from app.ai_helpers.enums import ProposalStage
+from app.ai_helpers.enums import EvidenceLevel, ProposalStage
 from app.ai_helpers.models import HelperSwitch, KodaProposal, ProposalOutcome
 from app.core import failures
 from app.register_watch.sources.items import parse_day
@@ -362,6 +362,9 @@ def _reading(
             result.failed += 1
         else:
             entries = [e for e in evidence.koda_entries(source.text) if kodas(e)]
+            # Answered under koda's name alone: not asked again of the shared entries, which
+            # would replace that answer, and be replaced by it, at every check.
+            alone: set[Any] = set()
             for together in (False, True):
                 group = [e for e in entries if shared(e) is together]
                 if not group:
@@ -378,7 +381,7 @@ def _reading(
                     url=client.file_url(listed.file_uuid),
                 )
                 done = outcomes.judge(
-                    proposals=proposals,
+                    proposals=[p for p in proposals if p.pk not in alone],
                     evidence=[shown],
                     stage=ProposalStage.READING,
                     stage_label=_reading_label(listed.reading),
@@ -391,6 +394,12 @@ def _reading(
                 if done.stopped:
                     return True
                 settled |= {row.proposal_id for row in done.outcomes if row.official}
+                if not together:
+                    alone = {
+                        row.proposal_id
+                        for row in done.outcomes
+                        if row.official and row.evidence_level == EvidenceLevel.DIRECT
+                    }
     left = [p for p in proposals if p.pk not in settled]
     # A proposal made after the bill was initiated is compared only with a text published
     # after it was sent; one made before, with any later text.

@@ -109,6 +109,10 @@ class DeadlineExceeded(FetchError):
     """
 
 
+class TooLarge(FetchError):
+    """A file or answer over the size this door reads: asking again gives the same."""
+
+
 def _retry_after(error: urllib.error.HTTPError) -> float | None:
     value = error.headers.get("Retry-After") if error.headers is not None else None
     try:
@@ -564,5 +568,5 @@ def get_bytes(
     request = urllib.request.Request(f"https://{host}{path}", headers={"User-Agent": USER_AGENT})
     raw = _fetch(_OPENER, request, host, max_bytes + 1, deadline)
     if len(raw) > max_bytes:
-        raise FetchError(f"{host} fail on liiga suur")
+        raise TooLarge(f"{host} fail on liiga suur")
     return raw
