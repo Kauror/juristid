@@ -19,6 +19,7 @@ from django.db.models import QuerySet
 from django.utils import timezone
 
 from app.core.errors import DomainError
+from app.matters.locks import lock_matter_for_write
 from app.matters.matter_edit_services import set_organisations, set_policy_areas
 from app.matters.models import Matter
 from app.organisations.models import Organisation
@@ -175,10 +176,12 @@ def accept(
     proposal's sender, and ``None`` means "no sender". Both are *added* to what
     the Teema already holds: a value somebody set by hand is never removed here.
     """
+    # The Teema first (`app/matters/locks.py`): its Valdkonnad and senders are read
+    # below and written back whole, so nobody else may change them in between.
+    matter = lock_matter_for_write(suggestion.matter_id)
     locked = ClassificationSuggestion.objects.select_for_update().get(pk=suggestion.pk)
     if locked.status != SuggestionStatus.PENDING:
         raise DomainError("See ettepanek on juba otsustatud.")
-    matter = locked.matter
     if areas is None:
         by_key = {area.key: area for area in selectable_policy_areas()}
         areas = [by_key[key] for key in locked.policy_area_keys if key in by_key]
