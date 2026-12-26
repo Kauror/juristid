@@ -418,6 +418,13 @@ def not_sent_words(valja: Any) -> str:
     return words
 
 
+#: A day and nothing else but its time: «2026-03-12», «2026-03-12T09:00:00+00:00», «12.3.2026».
+SENT_DAY_ALONE = re.compile(
+    r"\d{4}-\d\d-\d\d([T ]\d\d:\d\d[\d:.,]*\s*(Z|[+-]\d\d(:?\d\d)?)?)?"
+    r"|\d{1,2}\.\d{1,2}\.\d{4}\.?"
+)
+
+
 def sent_statement(
     valja: Any, valja_kuupaev: Any, *, today: dt.date | None = None
 ) -> tuple[str, str | None] | None:
@@ -442,6 +449,8 @@ def sent_statement(
             in_valja = written if _real_day(written) else None
     if stated and in_valja and stated != in_valja:
         return ("HELD", None)
+    if in_valja and stated is None and not SENT_DAY_ALONE.fullmatch(_text(valja)):
+        return ("HELD", None)  # words after the day say something the day alone does not
     day = stated or in_valja
     if day:
         if today is not None and dt.date.fromisoformat(day) > today:

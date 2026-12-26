@@ -3037,13 +3037,21 @@ def _step_decisions_authoritative(
     return both(SyncOutcome.ELIGIBLE, restored, target=desired)
 
 
+#: `valja` as a day and nothing else: «2026-03-12», with a time of day, or «12.3.2026».
+SENT_DAY_ALONE = re.compile(
+    r"\d{4}-\d{2}-\d{2}(?:[T ]\d{2}:\d{2}[\d:.,]*\s*(?:Z|[+-]\d{2}(?::?\d{2})?)?)?"
+    r"|\d{1,2}\.\d{1,2}\.\d{4}\.?"
+)
+
+
 def desired_outcome(src: dict[str, Any], *, today: dt.date) -> tuple[dict[str, Any] | None, str]:
     """`valja` / `valja_kuupaev` → Lovable's opinion outcome, or a hold.
 
     * «ei saatnud» → NOT_SENT; with a sent day beside it → contradictory.
     * a day in `valja_kuupaev`, or `valja` itself a day → SENT on it; two
       different days → contradictory; a day after today → an invalid read.
-    * any other wording in `valja` → unrepresentable (no day, no «ei saatnud»).
+    * a day with more words after it, or any other wording in `valja` →
+      unrepresentable (no day alone, no «ei saatnud»).
     * both blank → nothing sent (``None``): blank is never sent, and a passed
       deadline is never sent."""
     from app.legacy_import.lovable_reading import NOT_SENT, _wording
@@ -3053,6 +3061,9 @@ def desired_outcome(src: dict[str, Any], *, today: dt.date) -> tuple[dict[str, A
     valja_day = (
         day_value(valja) if valja and re.fullmatch(r"\d{4}-\d{2}-\d{2}", valja[:10]) else None
     )
+    if valja_day and valja_day.startswith("?"):
+        # A day the calendar does not have is no day, as «31.2.2026» below.
+        valja_day = None
     if not valja_day and valja:
         found = re.fullmatch(r"(\d{1,2})\.(\d{1,2})\.(\d{4})\.?", valja)
         if found:
@@ -3071,6 +3082,9 @@ def desired_outcome(src: dict[str, Any], *, today: dt.date) -> tuple[dict[str, A
             return None, DATE_UNREADABLE
         if day and valja_day and day != valja_day:
             return None, SENT_CONTRADICTORY
+        if not day and not SENT_DAY_ALONE.fullmatch(valja):
+            # Words after the day say something the day alone does not.
+            return None, SENT_UNREADABLE
         when = day or valja_day
         if dt.date.fromisoformat(str(when)) > today:
             return None, SENT_FUTURE
@@ -3108,7 +3122,8 @@ def _outcome_decisions(
             # Only the import's hold is lifted; nothing else needs a baseline here
             # (no person writes a `LovableOpinionOutcome`).
             decision.settle = bool(_entry(applied, decision.field).get("import_held"))
-        return quiet, desired
+        # A settled value the rule does not read leaves what Juristid holds standing.
+        return quiet, b_out if hold else desired
     if hold:
         return each(SyncOutcome.REVIEW_REQUIRED, hold), None
     if desired is None:
