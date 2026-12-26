@@ -493,7 +493,8 @@ def store(
         key = match_key(item.title)
         candidate = _candidate_for(source, item, key)
         if candidate is None:
-            noise = administrative(item.title)
+            # A bill or a decision before the Riigikogu is never one place's act.
+            noise = source != WatchSource.RIIGIKOGU and administrative(item.title)
             candidate = TopicCandidate.objects.create(
                 title=item.title[:500] or "(pealkirjata)",
                 match_key=key,
