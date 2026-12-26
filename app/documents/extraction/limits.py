@@ -363,7 +363,7 @@ def unless_damaged(unread: list[str], part: str, read: Callable[..., str], *args
     """
     try:
         return read(*args)
-    except ExtractionFailed:
+    except (ExtractionFailed, MemoryError):
         raise
     except Exception:
         if part not in unread:

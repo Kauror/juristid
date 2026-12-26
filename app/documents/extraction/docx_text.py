@@ -124,6 +124,8 @@ class NoteTexts:
                     continue
                 try:
                     self._add(kind, related.target_part)
+                except MemoryError:
+                    raise
                 except Exception:
                     unread.append(f"{kind}s")
 
