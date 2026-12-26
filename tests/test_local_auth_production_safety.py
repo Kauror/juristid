@@ -51,6 +51,7 @@ ADMIN_ROUTES = [
     ("account_admin:create", False),
     ("account_admin:detail", True),
     ("account_admin:send_link", True),
+    ("account_admin:approve_and_activate", True),
     ("account_admin:cancel_invitation", True),
     ("account_admin:deactivate", True),
     ("account_admin:reactivate", True),

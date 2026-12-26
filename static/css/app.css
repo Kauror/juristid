@@ -1283,6 +1283,19 @@ p.formnote {
   width: 150px;
 }
 
+/* «Arhiiv, suletud 28.12.2020» whole: the day is its last word. */
+.table--register .table__extra--olek {
+  width: 176px;
+}
+
+:root[data-text-size="suur"] .table--register .table__extra--olek {
+  width: 200px;
+}
+
+:root[data-text-size="vaga-suur"] .table--register .table__extra--olek {
+  width: 222px;
+}
+
 .table--register.table--extended {
   --extra-columns: 0;
   min-width: calc(66rem + var(--extra-columns) * 150px);
@@ -17375,14 +17388,12 @@ a.jcal__daynum {
 
 /* Wide tables read as tables and scroll inside their wrapper on a phone. */
 .lovevents,
-.lovqueue,
-.lovready {
+.lovqueue {
   min-width: 44rem;
 }
 
 .lovevents td,
-.lovqueue td,
-.lovready td {
+.lovqueue td {
   vertical-align: top;
   overflow-wrap: anywhere;
 }

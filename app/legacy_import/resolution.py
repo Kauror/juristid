@@ -116,8 +116,8 @@ def _normalised_section(
     return {fold(str(k)): str(v) for k, v in section.items()}
 
 
-#: How an owner lookup succeeded. Recorded on every assignment the backfill
-#: makes, so a reviewer can tell an attested mapping from an inference the code
+#: How an owner lookup succeeded. Recorded on every assignment the owner
+#: backfill made, so a reviewer can tell an attested mapping from an inference the code
 #: drew for itself.
 METHOD_MAPPING = "mapping"
 METHOD_EXACT = "exact"
@@ -131,11 +131,6 @@ METHOD_BLANK = "blank"
 METHOD_UNRESOLVED = "unresolved"
 METHOD_AMBIGUOUS = "ambiguous"
 METHOD_MULTI_PERSON = "multi_person"
-
-#: Owner methods that mean a person was identified beyond doubt.
-DETERMINISTIC_OWNER_METHODS: frozenset[str] = frozenset(
-    {METHOD_MAPPING, METHOD_EXACT, METHOD_GIVEN_NAME}
-)
 
 
 @dataclass(frozen=True)
@@ -344,11 +339,6 @@ class StatusResolution:
     @property
     def resolved(self) -> bool:
         return self.stage is not None or bool(self.disposition)
-
-    @property
-    def is_closure(self) -> bool:
-        """The label says Koda stopped, not where the process stands."""
-        return bool(self.disposition)
 
 
 def resolve_status(raw_label: str, era: str) -> StatusResolution:

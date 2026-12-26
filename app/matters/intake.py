@@ -31,7 +31,7 @@ from typing import Any
 from django.db import transaction
 from django.utils import timezone
 
-from app.audit.operations import composer_operation
+from app.audit.operations import composer_operation, current_operation_id
 from app.core.enums import Visibility
 from app.core.errors import DomainError
 from app.documents.enums import DocumentRole, ExtractionState
@@ -282,6 +282,12 @@ def file_new_matter(
         chosen=source_organisations, typed_name=sender_name or ""
     )
 
+    # Chosen before the Teema exists, so that «Teema loodud» can name the
+    # operation its files are filed in below without standing inside it.
+    files_operation_id = None
+    if attach_files is not None:
+        files_operation_id = current_operation_id() or uuid.uuid4()
+
     matter = create_matter(
         title=title,
         actor=actor,
@@ -306,6 +312,7 @@ def file_new_matter(
         visibility=visibility,
         data_class=data_class,
         brief_summary=(brief_summary or "").strip(),
+        files_operation_id=files_operation_id,
     )
 
     # «Märkmed vastutajale» — what the person filing this wants whoever picks it
@@ -326,7 +333,7 @@ def file_new_matter(
     # keeps its own `DOCUMENT_CREATED` and `EVIDENCE_VERSION_ADDED`; the
     # grouping is the chronology's reading, never a merged record.
     if attach_files is not None:
-        with composer_operation():
+        with composer_operation(files_operation_id):
             attach_files(matter)
 
     if after_files is not None:

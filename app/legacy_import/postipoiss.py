@@ -1258,11 +1258,12 @@ def opinion_deleted(pairing: PostipoissPairing) -> bool:
     return submission is not None and submission.status == SubmissionStatus.REGISTERED_IN_ERROR
 
 
-def remove_letter_links(letter: PostipoissLetter, matter: Any) -> None:
+def remove_letter_links(letter: PostipoissLetter, matter: Any) -> set[Any]:
     """The archive's links between this letter's files and a Teema it leaves.
 
     Whatever the link's own note says. Kept where another letter with the same
-    file, or an opinion imported from it, still stands on that Teema."""
+    file, or an opinion imported from it, still stands on that Teema. Answers the
+    files whose links were taken off."""
     from app.legacy_import.opinion_archive import OpinionSubmissionImport
 
     binaries = set(letter.files.values_list("binary_id", flat=True))
@@ -1281,6 +1282,7 @@ def remove_letter_links(letter: PostipoissLetter, matter: Any) -> None:
         ).values_list("item__binary_id", flat=True)
     )
     OpinionArchiveMatterLink.objects.filter(matter=matter, binary__in=binaries).delete()
+    return binaries
 
 
 def _lock(pairing: PostipoissPairing) -> PostipoissPairing:
@@ -1324,10 +1326,24 @@ def reopen(pairing: PostipoissPairing, *, actor: Any) -> None:
     """Background back to waiting. An applied pairing is not reopened here while
     its opinion stands: taking that back is the Teema page's own act. Once the
     opinion has been deleted there, the letter leaves that Teema and waits again,
-    so it can be tied to the right one; a file under Dokumendid stays."""
+    so it can be tied to the right one. The file the import put under Dokumendid
+    leaves too, unless something else on that Teema uses it (owner, 26.12.2026)."""
+    from app.documents.services import remove_files_of_letter_taken_back
+    from app.matters.locks import lock_matter_for_evidence_integrity
+
     locked = _lock(pairing)
     if locked.state == PairingState.APPLIED and opinion_deleted(locked):
-        remove_letter_links(locked.letter, locked.matter)
+        matter = lock_matter_for_evidence_integrity(locked.matter_id)
+        left = remove_letter_links(locked.letter, matter)
+        remove_files_of_letter_taken_back(
+            submission=locked.submission,
+            matter=matter,
+            sha256s=set(
+                OpinionArchiveBinary.objects.filter(pk__in=left).values_list("sha256", flat=True)
+            ),
+            imported_as=f"{SOURCE_PREFIX}:",
+            actor=actor,
+        )
         locked.matter = None
         locked.submission = None
         locked.joined_existing = False

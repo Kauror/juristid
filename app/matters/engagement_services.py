@@ -137,10 +137,10 @@ def record_engagement(
 
     A thin use case over :func:`add_engagement`, and it exists for one reason:
     the leaf below has a second, legitimate writer that must *not* be held to
-    this rule. `app.legacy_import.register_outreach` files consultations onto
-    imported Matters, and most of those are closed — the register is full of
-    finished work, and refusing to record what was already done to it would
-    break the import rather than protect anything.
+    this rule. An importer (`app.legacy_import.evidence_pilot`) files past
+    consultations onto Matters that may already be closed, and refusing to
+    record what was already done would break the import rather than protect
+    anything.
 
     So the closed-Matter rule is stated where a *person* writes, not where the
     row is created (R2-02). The Teema overview's `Kaasamine` form posts here;
@@ -187,7 +187,6 @@ def add_engagement(
     feedback_received: str = "",
     response_count: Any = None,
     lifecycle_tracked: bool = True,
-    from_historical_register: bool = False,
     actor: Any = None,
 ) -> MatterEngagement:
     """Record one act of asking members or stakeholders for input.
@@ -226,18 +225,12 @@ def add_engagement(
     `app/matters/work_items.py`, which is why closing it is one column on this
     table rather than a state machine somewhere else (docs/adr/0086 §3).
 
-    ``lifecycle_tracked`` is `False` for two importers only: the register
-    outreach importer, which files past consultations as history and must not
-    turn a decade of them into open work (`MatterEngagement.lifecycle_tracked`),
-    and the evidence pilot, for a round its package reconstructs from an earlier
-    year (docs/adr/0173 §3).
+    ``lifecycle_tracked`` is `False` for rounds filed as history, which must not
+    become open work (`MatterEngagement.lifecycle_tracked`): the ones the
+    register import left, and the evidence pilot's, for a round its package
+    reconstructs from an earlier year (docs/adr/0173 §3).
     A deadline given alongside it still starts the lifecycle, because a reply-by
     date on a round nobody is waiting for is not a statement anybody can make.
-
-    ``from_historical_register`` is `True` for that same caller and no other: it
-    is what lets an address carrying a user name or a password through, because
-    the register recorded it and nobody here can re-issue it. Every person's
-    door refuses one (`normalize_engagement_url`, owner decision D10).
 
     ``feedback_received`` is `Saadud tagasiside / arvamused`, and it is
     independent of the deadline: a round recorded after the fact may arrive
@@ -274,9 +267,9 @@ def add_engagement(
         matter=matter,
         kind=_engagement_kind(kind),
         title=clean_title[:500],
-        url=normalize_engagement_url(url, historical=from_historical_register),
-        smaily_url=normalize_engagement_url(smaily_url, historical=from_historical_register),
-        alchemer_url=normalize_engagement_url(alchemer_url, historical=from_historical_register),
+        url=normalize_engagement_url(url),
+        smaily_url=normalize_engagement_url(smaily_url),
+        alchemer_url=normalize_engagement_url(alchemer_url),
         note=note.strip(),
         occurred_on=occurred_on,
         occurred_on_precision=precision,
@@ -376,7 +369,6 @@ def update_engagement(
     response_count: Any = _UNSET,
     actor: Any = None,
     expected_revision: str | None = None,
-    from_historical_register: bool = False,
 ) -> MatterEngagement:
     """Correct an engagement, and say nothing when nothing changed.
 
@@ -386,8 +378,7 @@ def update_engagement(
     the notes themselves (brief 26).
 
     **`_UNSET` is what protects `feedback_deadline` and `response_count`.**
-    Every caller that existed before a column did — the register enrichment, the
-    opinion mapping refresh, the importer — names the fields it is correcting
+    A caller that existed before a column did names the fields it is correcting
     and no others, so a correction to a title or a date cannot quietly clear a
     reply-by date or a response count somebody typed. An explicit ``None`` still
     clears it, which is how a wrong value is removed rather than only
@@ -412,22 +403,20 @@ def update_engagement(
     knows which version its form was filled from says so in
     ``expected_revision``, and a save whose token is not the stored one raises
     :class:`EngagementEditConflict` and **writes nothing**. ``None`` means «no
-    opinion» and is what every non-interactive caller passes — the importer,
-    the register enrichment, a data fix, a test — none of which is holding an
-    earlier version of anything. The token is compared *before* the no-op
-    check: a stale form carrying the values somebody else already saved has
-    still been overtaken, and answering it with a silent success would teach
-    the person that their copy was current when it was not.
+    opinion» and is what every non-interactive caller passes — an importer, a
+    data fix, a test — none of which is holding an earlier version of anything.
+    The token is compared *before* the no-op check: a stale form carrying the
+    values somebody else already saved has still been overtaken, and answering
+    it with a silent success would teach the person that their copy was current
+    when it was not.
 
     ``engagement`` is kept consistent with what was written, so a caller that
-    goes on reading the instance it passed — `app.legacy_import.register_outreach`
-    compares its own fields before and after — sees the stored values.
+    goes on reading the instance it passed sees the stored values.
 
     **A link carrying a user name or a password is refused unless it is the one
     the row already holds** (owner decision D10, 2026-10-17). The comparison is
     against the *locked* row, so a correction of the title of a historical round
     whose link nobody touched still saves, and a newly typed credential does not.
-    ``from_historical_register`` is the importer's, as on :func:`add_engagement`.
     """
     locked = MatterEngagement.objects.select_for_update(no_key=True).get(pk=engagement.pk)
     if expected_revision is not None and engagement_revision_token(locked) != expected_revision:
@@ -443,19 +432,16 @@ def update_engagement(
         if not clean_title:
             raise DomainError("Kaasamisel peab olema pealkiri.")
         proposed["title"] = clean_title[:500]
-    historical = from_historical_register
     if url is not _UNSET:
-        proposed["url"] = normalize_engagement_url(url, stored=locked.url, historical=historical)
+        proposed["url"] = normalize_engagement_url(url, stored=locked.url)
     # `_UNSET`, not `""`. A caller that does not mention a provider link leaves
-    # it exactly as it was: the importer names only `url`, so a mapping refresh
-    # cannot silently erase a Smaily address somebody typed on the Teema page.
+    # it exactly as it was, so a correction that names only `url` cannot
+    # silently erase a Smaily address somebody typed on the Teema page.
     if smaily_url is not _UNSET:
-        proposed["smaily_url"] = normalize_engagement_url(
-            smaily_url, stored=locked.smaily_url, historical=historical
-        )
+        proposed["smaily_url"] = normalize_engagement_url(smaily_url, stored=locked.smaily_url)
     if alchemer_url is not _UNSET:
         proposed["alchemer_url"] = normalize_engagement_url(
-            alchemer_url, stored=locked.alchemer_url, historical=historical
+            alchemer_url, stored=locked.alchemer_url
         )
     if note is not _UNSET:
         proposed["note"] = (note or "").strip()
@@ -562,10 +548,8 @@ def update_engagement(
 
     for field in changed:
         setattr(locked, field, proposed[field])
-        # The caller's own instance, kept in step with the row. `register_outreach`
-        # reads its fields back after this returns to decide whether the refresh
-        # changed anything, and an instance left holding pre-write values would
-        # report every corrected row as untouched.
+        # The caller's own instance, kept in step with the row: one left
+        # holding pre-write values would report a corrected row as untouched.
         setattr(engagement, field, proposed[field])
     locked.save(update_fields=[*changed, "updated_at"])
     record_change_event(
@@ -600,11 +584,8 @@ def correct_engagement(
     """`Muuda` on a `Kaasamine`, by a person, on a Matter that is open.
 
     The correction sibling of :func:`record_engagement`, and it exists for the
-    same reason: :func:`update_engagement` has a second, legitimate writer that
-    must **not** be held to the open-Matter rule.
-    `app.legacy_import.register_outreach` refreshes consultations on imported
-    Matters and most of those are closed, so a guard in the leaf would break
-    the import rather than protect anything. The rule is therefore stated where
+    same reason: the leaf, :func:`update_engagement`, stays free of the
+    open-Matter rule for a writer that is not a person. The rule is stated where
     a *person* writes (R2-02).
 
     **Correcting a consultation is normal interactive business work, and a

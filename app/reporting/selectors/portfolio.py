@@ -266,9 +266,9 @@ def matters_by_year_and_responsibility(context: ReportingContext) -> MetricResul
         dated.order_by()
         .values(
             "reporting_year",
-            responsibility.SOURCE_PATH,
             responsibility.OWNER_PATH,
             responsibility.FORMER_PATH,
+            source_name=responsibility.source_name(),
         )
         .annotate(total=grouped_count())
     )
@@ -276,7 +276,7 @@ def matters_by_year_and_responsibility(context: ReportingContext) -> MetricResul
     counts: dict[object, dict[str, int]] = {}
     for row in rows:
         label = responsibility.label_for(
-            row[responsibility.SOURCE_PATH],
+            row["source_name"],
             row[responsibility.OWNER_PATH],
             row[responsibility.FORMER_PATH],
         )
@@ -477,9 +477,9 @@ def new_native_matters_by_responsibility_month(context: ReportingContext) -> Met
         .values(
             "received_date__year",
             "received_date__month",
-            responsibility.SOURCE_PATH,
             responsibility.OWNER_PATH,
             responsibility.FORMER_PATH,
+            source_name=responsibility.source_name(),
         )
         .annotate(total=grouped_count())
     )
@@ -488,7 +488,7 @@ def new_native_matters_by_responsibility_month(context: ReportingContext) -> Met
     for row in rows:
         key = (row["received_date__year"], row["received_date__month"])
         label = responsibility.label_for(
-            row[responsibility.SOURCE_PATH],
+            row["source_name"],
             row[responsibility.OWNER_PATH],
             row[responsibility.FORMER_PATH],
         )

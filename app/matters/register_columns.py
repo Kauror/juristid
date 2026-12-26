@@ -435,12 +435,13 @@ def _source(matter: Matter, facts: Facts) -> str:
 
 
 def _state(matter: Matter, facts: Facts) -> str:
-    if matter.record_mode == RecordMode.ARCHIVE:
-        return "Arhiiv"
+    archive = matter.record_mode == RecordMode.ARCHIVE
     if matter.is_open:
-        return "Avatud"
+        return "Arhiiv, avatud" if archive else "Avatud"
+    word = "Arhiiv, suletud" if archive else "Suletud"
+    # An archive record closed in the register carries no closing day (ADR 0020).
     closed = timezone.localtime(matter.closed_at).date() if matter.closed_at else None
-    return f"Suletud {format_estonian_date(closed)}" if closed else "Suletud"
+    return f"{word} {format_estonian_date(closed)}" if closed else word
 
 
 # ---------------------------------------------------------------------------
@@ -539,7 +540,7 @@ CATALOGUE: tuple[Column, ...] = (
         help_text="Millal kirjet viimati salvestati — mitte viimane tegevus.",
     ),
     Column("allikas", "Allikas", False, False, (Cell("Allikas", _source, 26, True),)),
-    Column("olek", "Olek", False, False, (Cell("Olek", _state, 16),)),
+    Column("olek", "Olek", False, False, (Cell("Olek", _state, 26),)),
 )
 
 BY_KEY: dict[str, Column] = {column.key: column for column in CATALOGUE}

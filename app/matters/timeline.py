@@ -647,6 +647,10 @@ class TimelineItem:
     #: Those files, in page order, as the expanded row lists them — on a
     #: `HISTORICAL_IMPORT_ITEM` row and no other (`historical_notes.HistoricalFile`).
     historical_files: tuple[Any, ...] = ()
+    #: The row's moment is the source's own (a file's OneNote day), not the
+    #: moment an import stored it: which period it reads in follows it
+    #: (`app.matters.episode_timeline`).
+    source_dated: bool = False
     #: The note a `HISTORICAL_NOTE_ITEM` row stands for
     #: (`historical_notes.HistoricalNoteRow`); ``None`` on every other row.
     historical_note: Any = None
@@ -1653,6 +1657,7 @@ def _historical_import_row(
         ),
         imported_documents=count,
         historical_files=files,
+        source_dated=dated,
     )
 
 
@@ -1882,9 +1887,9 @@ def engagement_milestone(engagement: MatterEngagement) -> ChronologyMilestone:
     # **`Veebileht` first**: the round's public page, the one a reader outside
     # the mailing would follow, then the two tools (docs/adr/0127 §2). An
     # imported `Kirjade voor` stored its mailing's preview in the same column
-    # (`app/legacy_import/register_outreach.py`), and that is not a web page
-    # about the round, so on that stored channel the link is the generic
-    # `Link` docs/adr/0027 always called it.
+    # (`RegisterEngagementImport`), and that is not a web page about the round,
+    # so on that stored channel the link is the generic `Link` docs/adr/0027
+    # always called it.
     links = tuple(
         ChronologyLink(label=label, url=url)
         for label, url in (

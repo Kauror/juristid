@@ -131,3 +131,18 @@ the canonical outbound record and `SENT` requires both a timestamp and an
 immutable final evidence document. Creating one from a bare date would
 manufacture a sent opinion with no evidence, breaking a Stage-1 invariant. The
 value is preserved raw and the modelling gap is recorded as an open decision.
+
+## Amendment 2026-12-26 — the layers that planned and wrote are gone
+
+The register was loaded and switched over in September 2026 and will not be
+loaded again. Its commands were removed on 2026-12-23. By the owner's decision
+the modules only those commands reached are removed too: extraction, references,
+the planner and the apply service, and the later passes over the same workbook
+(owner backfill, promotion of the current year, the historical cutover, the
+refresh, `Järgmiseks` and the register outreach). The code is at the Git tag
+`excel-register-import-last`.
+
+What this decision says about the data stands. The imported Matters and their
+source references, the row ledger and the database triggers that protect both,
+the era contracts and their check, the workbook reader and the exact-match
+lookups all stay.

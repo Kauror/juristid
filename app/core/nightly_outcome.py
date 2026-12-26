@@ -560,7 +560,13 @@ def _ecb_fx(rc: int, reported: dict[str, Any] | None) -> StepOutcome:
 
 
 #: What the maintenance step counts as deleted.
-RETENTION_COUNTS = ("mcp_calls_deleted", "sessions_deleted", "failures_deleted")
+RETENTION_COUNTS = (
+    "mcp_calls_deleted",
+    "sessions_deleted",
+    "failures_deleted",
+    "connections_deleted",
+    "sign_ins_deleted",
+)
 
 
 def _maintenance(rc: int, reported: dict[str, Any] | None) -> StepOutcome:

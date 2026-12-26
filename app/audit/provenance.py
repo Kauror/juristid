@@ -62,8 +62,8 @@ _current_correlation: ContextVar[uuid.UUID | None] = ContextVar(
 
 #: An approved MCP write being executed in this context (docs/adr/0189): the
 #: principal the bearer token was issued to and the proposal's correlation id.
-#: Set only by `mcp_write_context`, which the write gateway's commit wraps the
-#: canonical service call in.
+#: Set only by `mcp_write_context`, which the approval page's save
+#: (`app.mcp_writes.approval`) wraps the canonical service call in.
 _current_mcp_write: ContextVar[tuple[Any, uuid.UUID] | None] = ContextVar(
     "audit_current_mcp_write", default=None
 )

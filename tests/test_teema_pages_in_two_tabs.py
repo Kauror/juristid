@@ -30,7 +30,11 @@ from app.matters.matter_edit_services import (
 )
 from app.matters.matter_page_support import unsaved_content
 from app.matters.models import Matter, MatterPersonalNote, MatterProceduralDevelopment
-from app.matters.procedural_link_services import correct_procedural_link, record_procedural_link
+from app.matters.procedural_link_services import (
+    PROCEDURAL_LINK_CONFLICT,
+    correct_procedural_link,
+    record_procedural_link,
+)
 from app.matters.process_phases import PHASE_EESTI_SEISUKOHT, PHASE_ELI_MENETLUS
 from app.matters.website_overview_services import plan_website_overview, publish_website_overview
 from app.matters.workspace import add_procedural_development
@@ -86,7 +90,17 @@ def test_a_link_both_changed_is_shown_and_can_then_be_saved(signed_in, matter, s
     page["menetlus-url"] = LINK + "3"
     refused = signed_in.post(_edit(matter), page)
     assert refused.status_code == 409
-    assert LINK + "2" in refused.content.decode()
+    body = refused.content.decode()
+    # Under the address box, in these words.
+    under_the_box = body.split('id="id_menetlus-url_error">', 1)[1].split("</span>", 1)[0]
+    assert under_the_box.strip() == (
+        "Kolleeg muutis vahepeal menetluse linki. "
+        "Mõlemad aadressid on näha; salvestades jääb kehtima sinu oma."
+    )
+    assert PROCEDURAL_LINK_CONFLICT not in body
+    # Both addresses as text on the page, and this person's own still in the box.
+    assert f"praegu salvestatud <em>{LINK}2</em>" in body
+    assert f"sinu lehel <em>{LINK}3</em>" in body
     assert _from_body(refused, "menetlus-url") == LINK + "3"
 
     for name in ("menetlus-revision", "base"):

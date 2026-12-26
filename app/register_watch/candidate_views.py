@@ -238,7 +238,11 @@ def candidate_list(request: HttpRequest) -> HttpResponse:
         raise Http404(NOT_HERE)
     from app.matters.models import Matter
 
-    rows = list(candidates.waiting().prefetch_related("items").select_related("related_matter"))
+    rows = list(
+        candidates.waiting()
+        .prefetch_related("items", "invitations")
+        .select_related("related_matter")
+    )
     visible = set(
         Matter.objects.visible_to(request.user)
         .filter(pk__in=[row.related_matter_id for row in rows if row.related_matter_id])
@@ -255,6 +259,7 @@ def candidate_list(request: HttpRequest) -> HttpResponse:
             row.related_matter if row.related_matter_id in visible else None
         )
         cast(Any, row).judging_exhausted = candidates.judging_exhausted(row)
+        cast(Any, row).invited_back = candidates.returned_for_an_invitation(row)
         if not row.match_key:
             nameless.append(row)
         elif row.strength in candidates.FOLDED:

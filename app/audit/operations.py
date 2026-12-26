@@ -100,6 +100,12 @@ def stage_episode_scope() -> Iterator[None]:
         _stage_episode_pins.reset(token)
 
 
+#: Where «Teema loodud» names the operation the Teema's own files were filed in.
+#: Not «operation»: that key marks a batch's write, which no count of people's
+#: own work includes (`app.matters.my_statistics`).
+FILES_OPERATION = "files_operation_id"
+
+
 @contextmanager
 def composer_operation(operation_id: uuid.UUID | None = None) -> Iterator[uuid.UUID]:
     """Mark everything written inside as one professional action.

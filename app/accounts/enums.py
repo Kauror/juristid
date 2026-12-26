@@ -114,7 +114,9 @@ class ProvisioningState(models.TextChoices):
     administrator has just created is PENDING; approving it and sending the
     invitation makes it INVITED; only the person themselves, setting their own
     password through the one-time link, makes it ACTIVATED — and that is the
-    only step that turns ``is_active`` on.
+    step that turns ``is_active`` on. One exception, while the shared password
+    is the way in: an administrator may approve and switch on in one step an
+    account without administrative power (the amendment of 26.12.2026).
 
     A database constraint holds the half that matters most: a PENDING or
     INVITED account is never ``is_active``. Every authentication mode reads

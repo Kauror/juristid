@@ -8,6 +8,8 @@ said «Dokument lisatud OneNote'i» and «OneNote'i dokument — lisamise kuupä
 teadmata», which is what the importer did) — «<file> · 10.06.2019» and
 «<file> · kuupäev teadmata» — and never a «lisas dokumendi» row dated the
 import (docs/adr/0092 §6, amendment of 2026-10-20).
+The dated row stands in the period of its own day (owner, 26.12.2026), which on
+this Teema is the closed «Varasem tegevus»; the undated one stays with the import.
 Opening each row reaches its file.
 """
 
@@ -23,7 +25,7 @@ from app.core.management.commands.seed_e2e_data import (
     HISTORICAL_INLINE_FILENAME,
     OPEN_TITLE,
 )
-from e2e.conftest import KAIK_ROW, MARTIN, sign_in
+from e2e.conftest import KAIK_ROW, MARTIN, open_disclosure, sign_in
 
 pytestmark = pytest.mark.e2e
 
@@ -44,6 +46,10 @@ def test_each_file_reads_on_its_onenote_day_and_opens_onto_it(page, base_url, wi
     dated = rows.filter(has_text=DATED)
     expect(dated).to_have_count(1)
     expect(dated).to_contain_text("10.06.2019")
+    earlier = page.locator("#ajalugu-loend details.kaikstage--unplaced")
+    expect(earlier).to_contain_text("Varasem tegevus")
+    open_disclosure(earlier)
+    expect(earlier.locator("article.uxtl__item")).to_have_count(1)
     # A historical row is a native disclosure (`<details>`): its summary opens it.
     dated.locator("summary").first.click()
     # The «N fail · OneNote: …» source line left the row on 2026-12-16 (owner:

@@ -284,7 +284,8 @@ The Excel register import and cutover commands (`inspect_legacy_register`,
 `refresh_current_register`, `final_register_cutover`, `historical_import` and
 the rest) were removed on 2026-12-23: the register was loaded and switched over
 in September 2026 and will not be loaded again. Their code is at the Git tag
-`excel-register-import-last`. The imported data stays, and so does the check of
+`excel-register-import-last`. The modules that only those commands used went on
+2026-12-26. The imported data stays, and so does the check of
 the era contracts:
 
 ```bash

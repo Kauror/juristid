@@ -132,7 +132,9 @@ def approve_and_save(
         if checked.problem:
             settle(checked)
             return checked
-        if reviewed is None or not hmac.compare_digest(str(binding), reviewed.binding):
+        if reviewed is None or not hmac.compare_digest(
+            str(binding).encode(), reviewed.binding.encode()
+        ):
             record(
                 McpWriteEventType.APPROVAL_REFUSED,
                 succeeded=False,

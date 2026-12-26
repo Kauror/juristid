@@ -595,9 +595,8 @@ def test_an_impossible_count_is_refused_and_changes_nothing(
 def test_a_caller_that_names_no_count_leaves_the_stored_one_alone(counted, specialist):
     """§13.F. `_UNSET`, proved rather than trusted.
 
-    `app.legacy_import.register_outreach` corrects a title, a url, a note and a
-    date on imported rows and names nothing else. If omission meant «clear»,
-    every register refresh would quietly forget how many people answered.
+    A caller may correct one field and name nothing else. If omission meant
+    «clear», it would quietly forget how many people answered.
     """
     correct_engagement(engagement=counted, title="Näidisliidu liikmed 2026", actor=specialist)
 

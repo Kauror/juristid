@@ -80,7 +80,8 @@ workflows; only what is new is listed. Asked on 2026-11-21, the owner chose:
    «no pre-fill» only for this).
 5. **A dismissed draft comes back once**: when it reaches the Riigikogu
    (a Riigikogu bill joins its candidate), it returns to the list marked
-   «Tagasi nimekirjas». Nothing else brings it back.
+   «Tagasi nimekirjas». Nothing else brings it back, except an invitation to
+   koda (amendment of 2026-12-26 below).
 6. **The page is the head's.** It is open to whoever holds
    `department.view_management` (the department head by default). The head can
    open it to every business reader and close it again (`CandidateAudience`,
@@ -161,3 +162,14 @@ one. A register that could not be read is read back to its last read night, at m
 spare; what one night does not reach is written on the run (`jätkub`) and the next night goes on
 from there. The bell counts only drafts whose newest paper is at most 14 days old
 (`BELL_DAYS`); older ones stand on the list without ringing.
+
+## Amendment 2026-12-26 — an invitation to koda brings a dismissed draft back (owner's decision)
+
+§5 let only the draft's arrival in the Riigikogu bring a dismissed row back, while ADR 0225 §6
+calls a draft koda is invited to comment on always worth telling. Now a new Riigikogu invitation
+to koda also puts a dismissed row back on the list and has it judged again, without §5's
+«Tagasi nimekirjas» mark, whose words give the other reason. Once per invitation: dismissed
+again, the same letter does not bring it back, not even when its deadline
+changes; another letter does. A letter from before the night's window whose opinion date has
+passed brings nothing back (it tells nobody either). A draft that became a Teema or joined one
+is not touched. No schema change: the invitation already keeps the row it was put on.

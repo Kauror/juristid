@@ -1,8 +1,7 @@
-"""The MCP server: eighteen read-only tools over Juristid, and the ASGI application around them.
+"""The MCP server: read-only tools over Juristid, and the ASGI application around them.
 
 `build_server()` is the `MCPServer` (the official SDK, `mcp` 2.x) with the
-eight tools of docs/adr/0185 §2, the five Lovable synchronisation tools of docs/adr/0201 §9
-and nothing else — no resources, prompts or
+read tools `tool_specs()` lists and nothing else — no resources, prompts or
 subscriptions. With MCP_WRITES_ENABLED it also lists the write tools of
 `app.mcp_server.write_tools` (docs/adr/0189): they only *prepare* proposals
 and fetch the receipt of ones the person approved with «Kinnita» on Juristid's own
@@ -939,15 +938,35 @@ class JuristidTool(Tool):
     drops the value: the caller's own text is not ours to echo into a transcript.
     """
 
+    #: Whether the call log holds this tool's calls: the read tools' only. A write tool's
+    #: arguments are what the person wants saved, and the gateway keeps its own events.
+    in_call_log: bool = False
+    #: Whether this is the no-sign-in endpoint's tool, for the call log's row.
+    anonymous: bool = False
+
     async def run(
         self, arguments: dict[str, Any], context: Any, convert_result: bool = False
     ) -> Any:
+        started = time.monotonic()
         try:
             return await super().run(arguments, context, convert_result=convert_result)
         except ToolError as exc:
             cause = exc.__cause__
             if not isinstance(cause, ValidationError):
                 raise
+            if self.in_call_log:
+                # The handler, which logs every other call, was never reached.
+                request = _request_of(context)
+                _record_call(
+                    request,
+                    None if self.anonymous else verified_access(request),
+                    self.name,
+                    "invalid_argument",
+                    round((time.monotonic() - started) * 1000),
+                    None,
+                    arguments,
+                    self.anonymous,
+                )
             problems = sorted({_named_problem(error) for error in cause.errors()})
             raise ToolError(
                 f"Invalid arguments for {self.name}: {'; '.join(problems)}. "
@@ -976,6 +995,8 @@ def _make_tool(
         context_kwarg="ctx",
         annotations=tool_annotations(spec.title),
         meta=tool_meta(spec, anonymous=anonymous),
+        in_call_log=True,
+        anonymous=anonymous,
     )
 
 

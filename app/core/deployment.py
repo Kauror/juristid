@@ -495,7 +495,7 @@ REBUILDABLE_MODELS = frozenset(
         "documents.DocumentTextFragment",
         # One interpretation of the final approved register snapshot, rebuilt
         # from the immutable `MatterSourceReference` rows by
-        # `refresh_current_register`; its own module calls it derived data "in
+        # `final_cutover.rebuild_current_state`; its own module calls it derived data "in
         # exactly the sense SearchDocument is" (app/legacy_import/current_state.py).
         "legacy_import.CurrentRegisterState",
     }
@@ -536,6 +536,9 @@ OPERATIONAL_MODELS = frozenset(
         # Both move with every sign-in; neither is part of the register.
         "accounts.AuthenticationThrottle",
         "accounts.TrustedSignInSource",
+        # One-time activation and reset links, deleted by the nightly maintenance
+        # 90 days after their use or expiry. The accounts stay canonical.
+        "accounts.AccountCredentialToken",
         # An unfinished Uus teema form and the files staged on it.
         "matters.MatterIntakeSession",
         "matters.MatterIntakeFile",
@@ -552,6 +555,8 @@ OPERATIONAL_MODELS = frozenset(
         # Wrong-code counters per gate session and client address on the
         # consent page: a lockout clock, like the shared gate's own.
         "mcp_access.McpAuthorizeThrottle",
+        # The write gateway's counters, deleted 90 days after their window.
+        "mcp_writes.McpWriteCounter",
         # The MCP call log (docs/adr/0252): one row per tool call, written by the
         # gateway on every call, purged after 90 days. It grows while a release is
         # swapped and while a backup is verified, so it is restored and reported

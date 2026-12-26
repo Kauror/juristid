@@ -3367,10 +3367,11 @@ class MatterProceduralLink(VisibilityInheritingModel, RemovableRecord):
             # Matter and not to `(matter, kind)`: one address filed as `EIS` and
             # again as `Muu menetluslink` is one address, and the kind is
             # corrected rather than duplicated (docs/adr/0089 §6).
-            # One row per address, removed or not: adding a removed address
-            # again brings that row back (`record_procedural_link`, 2026-11-22).
+            # Live rows only (owner, 2026-12-26): a link taken off the Teema no
+            # longer holds its address, so another may be corrected onto it.
             models.UniqueConstraint(
                 fields=["matter", "url"],
+                condition=models.Q(removed_at__isnull=True),
                 name="matters_procedural_link_one_row_per_address",
             ),
             models.CheckConstraint(

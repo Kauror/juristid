@@ -100,3 +100,12 @@ Teemad carry neither, and Postipoiss letters are not named that way.
   but never become sent opinions on their own.
 - A future native upload of a letter for the same Teema and week joins the
   historical one rather than duplicating it.
+
+## Amended 2026-12-26: a letter taken back takes its file with it
+
+Owner's decision. When the opinion a letter stood as has been deleted, «Võta
+tagasi» frees the letter, and the file the import stored for it leaves
+Dokumendid on that Teema as well. The file stays while something else there uses
+it: another opinion or letter, a link to another record, a message that carried
+it, or a later version. The removal is the ordinary one (0120): the row leaves
+the lists, the versions, bytes and events stay.

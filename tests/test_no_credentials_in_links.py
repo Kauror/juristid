@@ -2,9 +2,9 @@
 
 The owner decided on 2026-10-17 (DC-G2): **every paste-now link field refuses
 userinfo**, on creation and on correction, with the one Estonian sentence
-`Link ei tohi sisaldada kasutajanime ega parooli.`; the historical-register
-importer keeps accepting it, and rows already stored are not rewritten
-(docs/adr/0085 §2, amendment of 2026-10-17).
+`Link ei tohi sisaldada kasutajanime ega parooli.`; rows already stored, the
+historical register's among them, are not rewritten
+(docs/adr/0085 §2, amendments of 2026-10-17 and 2026-12-26).
 
 `Muu`, `Ülevaade / uudis` and `Menetluse link` already refused it and have their
 own tests. This module covers the doors that tolerated it:
@@ -17,7 +17,7 @@ own tests. This module covers the doors that tolerated it:
 
 And the two halves of «not rewritten»: a correction that leaves a stored
 historical credential-bearing link untouched still saves and keeps it, while a
-changed one is refused; and the register importer still writes one.
+changed one is refused.
 """
 
 from __future__ import annotations
@@ -206,19 +206,6 @@ def test_kaasamine_services_refuse_it_below_the_form(normal_matter, specialist, 
         engagement=engagement, actor=specialist, title="Uus", **{column: CREDENTIALED}
     )
     assert getattr(kept, column) == CREDENTIALED
-
-
-def test_the_historical_register_door_still_accepts_it(normal_matter, specialist):
-    engagement = add_engagement(
-        matter=normal_matter,
-        kind=EngagementKind.EMAIL_CAMPAIGN,
-        title="Registri kampaania",
-        url=CREDENTIALED,
-        lifecycle_tracked=False,
-        from_historical_register=True,
-        actor=specialist,
-    )
-    assert engagement.url == CREDENTIALED
 
 
 # -- Lisa tagasiside and Muuda on a position ------------------------------------

@@ -546,3 +546,15 @@ Only for `+ Ülevaade / uudis`, and only before the save: the server reads the *
 - a 4 s timeout and a 512 KiB cap.
 
 **What does not change.** Nothing is stored from the page except the title the person saves, and they may edit it. No date is read, nothing is polled, and every other address — `Menetluse link` included — is still never contacted.
+
+## Amendment of 2026-12-26 — a removed link no longer holds its address (§6)
+
+Owner's decision, 2026-12-26: a `Menetluse link` may be corrected to an address
+that was removed earlier from the same Teema. Until now the correction was
+refused, naming a link nobody could see any more.
+
+`matters_procedural_link_one_row_per_address` counts live rows only
+(`removed_at IS NULL`, migration matters 0058). One **live** row per address
+stays the rule. Adding a removed address again still brings its row back
+(docs/adr/0102, amendment of 2026-11-22), unless a live link already holds it.
+The corrected link and the removed row are two rows, each with its own history.

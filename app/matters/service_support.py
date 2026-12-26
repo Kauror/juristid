@@ -80,15 +80,12 @@ def normalize_source_organisations(value: Any) -> list[Any]:
     return list(seen.values())
 
 
-def normalize_engagement_url(
-    value: str | None, *, stored: str | None = None, historical: bool = False
-) -> str:
+def normalize_engagement_url(value: str | None, *, stored: str | None = None) -> str:
     """Trim it, allow it to be empty, refuse anything not http(s), bound it.
 
     The one door every writer of the three engagement link columns passes
-    through — `add_engagement`, `update_engagement`, the composer, the
-    correction form, and `app.legacy_import.register_outreach` — so it is where
-    the column's own width has to be enforced.
+    through — `add_engagement`, `update_engagement`, the composer and the
+    correction form — so it is where the column's own width has to be enforced.
 
     **Refused, never truncated** (red-team finding F-1). A link cut off at a
     thousand characters is a link that no longer resolves, and storing one
@@ -108,17 +105,15 @@ def normalize_engagement_url(
     `Smaily link` and `Alchemer link` are pasted *now*, from a page somebody has
     open, so a credential there is one more credential in an audit payload, a
     rendered `href` and a browser history, with no history to accommodate.
-    ``historical`` is the importer's door and nobody else's —
-    `app.legacy_import.register_outreach` records addresses out of a register
-    this department did not choose and cannot re-issue, and keeps accepting
-    them as they stand. ``stored`` is the value a correction found on the row:
-    an unchanged historical address is kept, a newly typed one is refused
-    (docs/adr/0085 §2, amendment of 2026-10-17).
+    ``stored`` is the value a correction found on the row: an address the
+    register import once stored with one is kept while it is unchanged, a newly
+    typed one is refused (docs/adr/0085 §2, amendments of 2026-10-17 and
+    2026-12-26).
     """
     return normalize_web_address(
         value,
         max_length=ENGAGEMENT_URL_MAX_LENGTH,
-        reject_credentials=not historical,
+        reject_credentials=True,
         stored=stored,
     )
 

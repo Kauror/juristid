@@ -19,7 +19,7 @@
     <div class="formerror" role="alert"><p>{{ error }}</p></div>
   {% endif %}
   {% if done %}
-    <p class="message message--success" role="status">{{ done }}</p>
+    <p class="message {% if saved %}message--success{% else %}message--warning{% endif %}" role="status">{{ done }}</p>
   {% endif %}
   {% if notice %}
     <div class="notice notice--warning" role="status"><p>{{ notice }}</p></div>

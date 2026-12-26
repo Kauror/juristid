@@ -1042,5 +1042,8 @@ def test_a_stale_correction_through_the_browser_answers_409(signed_in, normal_ma
     )
 
     assert response.status_code == 409
+    # This card's own sentence; `Muuda teemat` has another.
+    assert "Seda menetluse linki on vahepeal mujal muudetud." in response.content.decode()
+    assert "salvestades jääb kehtima sinu oma" not in response.content.decode()
     link.refresh_from_db()
     assert link.label == "Mujal muudetud"

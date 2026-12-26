@@ -66,6 +66,16 @@ ANON_DESCRIPTION = (
 )
 
 
+#: The answer to a question about «my» work: nobody is signed in, so it is not zero but unknown.
+NO_PERSONAL_DESK_TEXT = (
+    "This connection has no personal account, so it cannot know who is asking or which matters "
+    "are theirs. This does not mean that nothing happened. Ask the user for their name, then call "
+    "get_recent_activity with scope department and actor set to that name (what they did), or "
+    "list_matters with responsible (the matters they are responsible for). For everybody's "
+    "activity use scope department without actor."
+)
+
+
 class AnonymousConfigError(ValueError):
     """The switch is on but the configuration is not safe to serve."""
 
@@ -190,6 +200,11 @@ async def call_tool(
         if over is not None:
             outcome = "rate_limited"
             return core._error(refusal_text(over), meta=refusal_meta(over))
+        if spec.name == "get_recent_activity" and arguments.get("scope") in (None, "mine"):
+            # A personal desk read by the shared account is empty, and «nothing happened»
+            # would be the wrong answer to «what happened on my topics?».
+            outcome = "invalid_argument"
+            return core._error(NO_PERSONAL_DESK_TEXT)
         outcome, count, result = await core.run_reader(
             spec,
             runtime,

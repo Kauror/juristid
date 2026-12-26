@@ -9,6 +9,7 @@ from __future__ import annotations
 from typing import Any
 
 from django.db import IntegrityError, transaction
+from django.db.models import F
 
 from app.audit.enums import ChangeEventType
 from app.audit.services import record_change_event
@@ -49,6 +50,13 @@ PROCEDURAL_LINK_DUPLICATE = (
 PROCEDURAL_LINK_CONFLICT = (
     "Seda menetluse linki on vahepeal mujal muudetud. "
     "Värskenda lehte ja vaata, mis seal nüüd kirjas on."
+)
+
+#: `Muuda teemat` alone says this: it shows both addresses, and its next save
+#: goes through (owner, 2026-12-26). `Paranda` keeps the sentence above.
+PROCEDURAL_LINK_CONFLICT_BOTH_SHOWN = (
+    "Kolleeg muutis vahepeal menetluse linki. "
+    "Mõlemad aadressid on näha; salvestades jääb kehtima sinu oma."
 )
 
 
@@ -223,7 +231,9 @@ def record_procedural_link(
     correction control (docs/adr/0089 §6).
 
     The database's `matters_procedural_link_one_row_per_address` stands behind
-    both branches, for a write that did not come through here.
+    both branches, for a write that did not come through here. It counts live
+    rows only, so beside the live row there may be removed ones holding the same
+    address (owner, 2026-12-26): the live one answers first.
     """
     clean_url = normalize_procedural_link_url(url)
     clean_kind = normalize_procedural_link_kind(kind)
@@ -243,16 +253,27 @@ def record_procedural_link(
     existing = (
         MatterProceduralLink.objects.select_for_update(no_key=True)
         .filter(matter=matter, url=clean_url)
+        # The live row, else the one removed last.
+        .order_by(F("removed_at").desc(nulls_first=True), "-created_at", "pk")
         .first()
     )
     if existing is not None and existing.removed_at is not None:
         # A removed link added again (owner, 2026-11-22): the same row comes
-        # back, as the person names it now, so the address stays one row.
+        # back, as the person names it now.
         existing.removed_at = None
         existing.removed_by = None
         existing.kind = clean_kind
         existing.label = clean_label
-        existing.save(update_fields=["removed_at", "removed_by", "kind", "label", "updated_at"])
+        try:
+            with transaction.atomic():
+                existing.save(
+                    update_fields=["removed_at", "removed_by", "kind", "label", "updated_at"]
+                )
+        except IntegrityError:
+            # Another link was corrected onto this address meanwhile.
+            return _answer_for(
+                MatterProceduralLink.objects.live().get(matter=matter, url=clean_url)
+            )
         record_change_event(
             event_type=ChangeEventType.PROCEDURAL_LINK_RECORDED,
             matter=matter,
@@ -287,7 +308,7 @@ def record_procedural_link(
                 created_by=actor,
             )
     except IntegrityError:
-        return _answer_for(MatterProceduralLink.objects.get(matter=matter, url=clean_url))
+        return _answer_for(MatterProceduralLink.objects.live().get(matter=matter, url=clean_url))
     record_change_event(
         event_type=ChangeEventType.PROCEDURAL_LINK_RECORDED,
         matter=matter,
@@ -337,9 +358,10 @@ def correct_procedural_link(
     values the other writer saved has still been overtaken, and answering it
     with a silent success would teach the person that their copy was current.
 
-    A correction onto an address another row on this Matter already holds is
-    refused by name rather than by an `IntegrityError`, for the reason
-    :func:`record_procedural_link` refuses one.
+    A correction onto an address another live row on this Matter already holds
+    is refused by name rather than by an `IntegrityError`, for the reason
+    :func:`record_procedural_link` refuses one. An address whose row was removed
+    is free again (owner, 2026-12-26); the removed row stays as it is.
     """
     locked = _locked_procedural_link(link, expected_revision)
     clean_url = normalize_procedural_link_url(url)
@@ -351,7 +373,8 @@ def correct_procedural_link(
 
     if (
         clean_url != locked.url
-        and MatterProceduralLink.objects.filter(matter_id=locked.matter_id, url=clean_url)
+        and MatterProceduralLink.objects.live()
+        .filter(matter_id=locked.matter_id, url=clean_url)
         .exclude(pk=locked.pk)
         .exists()
     ):
@@ -374,7 +397,12 @@ def correct_procedural_link(
     locked.kind = clean_kind
     locked.url = clean_url
     locked.label = clean_label
-    locked.save(update_fields=["kind", "url", "label", "updated_at"])
+    try:
+        with transaction.atomic():
+            locked.save(update_fields=["kind", "url", "label", "updated_at"])
+    except IntegrityError:
+        # The address was added or brought back between the question and the save.
+        raise DomainError(PROCEDURAL_LINK_DUPLICATE) from None
     record_change_event(
         event_type=ChangeEventType.PROCEDURAL_LINK_CORRECTED,
         matter=locked.matter,

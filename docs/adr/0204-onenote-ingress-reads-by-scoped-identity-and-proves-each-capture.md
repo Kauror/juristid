@@ -278,3 +278,12 @@ Phase 1 established (details in the design note on PR #595,
 The record adds no table. 0205's import added rows, not schema (migration
 `legacy_import/0022` changes choices only); its own record says how it is
 reversed. The prototype is not on main.
+
+## Amended 2026-12-26: the text inside a table is read
+
+Owner's decision. The reader kept a table as one block without text. Its text is
+now its cells', one line per row and a tab between cells; the table stays one
+block, so no other block moves and a cell is neither a file's comment nor a dated
+note. A page captured before gets one new reading (`CHANGED_TEXT`) the next time it
+is captured, only if one of its tables holds text; the first reading stays. Search
+finds a page by its first reading's text and by the tables of its latest one.

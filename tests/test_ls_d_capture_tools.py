@@ -35,7 +35,13 @@ KIRI = b"%PDF synthetic letter"
 LOUEND = b"%PDF synthetic canvas"
 
 
-def page_xml(page_id: str, *, text_modified: str, text: str = "30.08.2021 Kiri saadeti") -> str:
+def page_xml(
+    page_id: str,
+    *,
+    text_modified: str,
+    text: str = "30.08.2021 Kiri saadeti",
+    table: str = "",
+) -> str:
     return f"""<?xml version="1.0"?>
 <one:Page xmlns:one="{NS}" ID="{page_id}" name="Näidisleht" lastModifiedTime="{TOUCH}">
  <one:Outline><one:OEChildren>
@@ -43,7 +49,7 @@ def page_xml(page_id: str, *, text_modified: str, text: str = "30.08.2021 Kiri s
   <one:OE objectID="{{F1}}" creationTime="{CREATED}" lastModifiedTime="{CREATED}">
    <one:InsertedFile pathCache="C:\\\\x\\\\a.pdf" preferredName="kiri.pdf"/>
    <one:OEChildren><one:OE objectID="{{N1}}" creationTime="{CREATED}" lastModifiedTime="{CREATED}"><one:T><![CDATA[Ministeeriumi kiri]]></one:T></one:OE></one:OEChildren>
-  </one:OE>
+  </one:OE>{table}
  </one:OEChildren></one:Outline>
  <one:InsertedFile objectID="{{FL}}" pathCache="C:\\\\x\\\\b.pdf" preferredName="lõuend.pdf" lastModifiedTime="2025-10-15T12:51:18.000Z"/>
 </one:Page>
@@ -98,7 +104,12 @@ def receipt(page_id: str, *, unresolved: int = 0, status: str = "CAPTURED") -> d
 
 
 def build_run(
-    root: Path, *, unresolved: int = 0, status: str = "CAPTURED", post_text: str | None = None
+    root: Path,
+    *,
+    unresolved: int = 0,
+    status: str = "CAPTURED",
+    post_text: str | None = None,
+    table: str = "",
 ) -> Path:
     root.mkdir(parents=True)
     (root / "hierarchy-before.xml").write_text(hierarchy_xml(), encoding="utf-8")
@@ -111,9 +122,14 @@ def build_run(
         base = root / tag
         (base / "files").mkdir(parents=True)
         (base / "pre.xml").write_text(
-            page_xml(page_id, text_modified=TEXT_CREATED), encoding="utf-8"
+            page_xml(page_id, text_modified=TEXT_CREATED, table=table), encoding="utf-8"
         )
-        post = page_xml(page_id, text_modified=TOUCH, **({"text": post_text} if post_text else {}))
+        post = page_xml(
+            page_id,
+            text_modified=TOUCH,
+            table=table,
+            **({"text": post_text} if post_text else {}),
+        )
         (base / "post.xml").write_text(post, encoding="utf-8")
         (base / "receipt.json").write_text(
             json.dumps(receipt(page_id, unresolved=unresolved, status=status)), encoding="utf-8"
@@ -261,3 +277,124 @@ def test_a_sealed_run_imports_through_the_gated_path(tmp_path, settings, onenote
     assert Document.objects.filter(matter=teema).count() == 2
     # The page the register does not name was inventoried, not written.
     assert report.pages_created == 1
+
+
+# -- text inside a table --------------------------------------------------------------------
+
+
+def _oe(key: str, inner: str) -> str:
+    return (
+        f'<one:OE objectID="{{{key}}}" creationTime="{TEXT_CREATED}" '
+        f'lastModifiedTime="{TEXT_CREATED}">{inner}</one:OE>'
+    )
+
+
+def _t(text: str) -> str:
+    return f"<one:T><![CDATA[{text}]]></one:T>"
+
+
+def _table(key: str, rows: list[list[str]]) -> str:
+    """One table; each cell is given as its own outline elements."""
+    body = "".join(
+        "<one:Row>"
+        + "".join(f"<one:Cell><one:OEChildren>{c}</one:OEChildren></one:Cell>" for c in row)
+        + "</one:Row>"
+        for row in rows
+    )
+    return _oe(key, f"<one:Table>{body}</one:Table>")
+
+
+INNER = _table("TI", [[_oe("I1", _t("Sisemine lahter"))]])
+TABLE = _table(
+    "TB",
+    [
+        [_oe("C1", _t("Liige")), _oe("C2", _t("<span style='x'>Seisu</span>koht"))],
+        [
+            _oe("C3", _t("Näidisliige OÜ")),
+            _oe("C4", _t("12.09.2021 toetab"))
+            + _oe("C5", _t("teine lõik") + f"<one:OEChildren>{INNER}</one:OEChildren>"),
+        ],
+        [_oe("C6", _t(" ")), _oe("C7", _t(""))],
+    ],
+)
+EMPTY_TABLE = _table("TB", [[_oe("C1", _t("")), _oe("C2", _t(" "))]])
+
+
+def _blocks_of(table: str):
+    from tools.onenote_capture.context import blocks_from_desktop_xml
+
+    return blocks_from_desktop_xml(page_xml(PAGE_ID, text_modified=TOUCH, table=table))
+
+
+def test_a_table_is_one_block_with_its_cells_text():
+    from tools.onenote_capture.context import context_for
+
+    blocks = _blocks_of(TABLE)
+    assert [b.kind.name for b in blocks] == ["TEXT", "FILE", "TEXT", "TABLE", "FILE"]
+    assert blocks[3].text == (
+        "Liige\tSeisukoht\nNäidisliige OÜ\t12.09.2021 toetab teine lõik Sisemine lahter"
+    )
+    # Nothing else on the page moves, and a file's comment is what it was.
+    empty = _blocks_of(EMPTY_TABLE)
+    assert empty[3].text == ""
+    assert [(b.ordinal, b.kind, b.parent, b.text) for b in blocks if b.kind.name != "TABLE"] == [
+        (b.ordinal, b.kind, b.parent, b.text) for b in empty if b.kind.name != "TABLE"
+    ]
+    assert context_for(blocks, 1, capture_id="c") == context_for(empty, 1, capture_id="c")
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(("table", "changed"), [(TABLE, True), (EMPTY_TABLE, False), ("", False)])
+def test_a_later_capture_brings_a_tables_text_and_search_finds_it(
+    tmp_path, settings, onenote_backup_set, monkeypatch, table, changed
+):
+    """A page first captured without its table text gets one new reading; a page
+    with an empty table or none gets nothing."""
+    from io import StringIO
+
+    from django.core.management import call_command
+
+    from app.documents.models import Document
+    from app.legacy_import.historical_notes import matter_notes
+    from app.legacy_import.onenote_coverage_models import OneNotePageRevision
+    from app.legacy_import.source_pages import LegacySourcePage
+    from app.search.indexing import rebuild_all
+    from app.search.services import search
+    from tests.factories import UserFactory
+    from tests.test_onenote_capture_changes import run
+    from tests.test_onenote_capture_import import register_teema, stored_link
+    from tools.onenote_capture import context
+
+    settings.ONENOTE_CAPTURE_IMPORT_ENABLED = True
+    settings.REAL_DATA_ALLOWED = True
+    teema = register_teema("2026_83")
+    state = teema.lovable_sync_state
+    state.applied = {"onenote_link": stored_link(GUID)}
+    state.save(update_fields=["applied"])
+    request = tmp_path / "request.json"
+    ids = {"matter_id": str(teema.pk), "lovable_source_id": str(state.source_id)}
+    request.write_text(json.dumps(request_for([{**ids, "reference": "2026_83"}])), encoding="utf-8")
+    run_root = build_run(tmp_path / "run", table=table)
+
+    with monkeypatch.context() as earlier_reader:
+        earlier_reader.setattr(context, "_table_text", lambda oe: "", raising=False)
+        seal(run_root, request, tmp_path / "s1", "cap-1")
+    run(tmp_path / "s1")
+    rebuild_all()
+    reader = UserFactory()
+    notes = [(n.date, n.start) for n in matter_notes(matter=teema, user=reader, files={})]
+    first_text = LegacySourcePage.objects.get().derived_text
+    assert not search(query="Näidisliige", user=reader)
+
+    seal(run_root, request, tmp_path / "s2", "cap-2")
+    plan, report = run(tmp_path / "s2")
+    assert plan.classes["CHANGED_TEXT"] == int(changed)
+    assert report.page_revisions_created == int(changed)
+    assert not any(item.disposition != oc.PROMOTE for item in plan.items)
+    assert Document.objects.filter(matter=teema).count() == 2  # no file twice, none held
+    assert LegacySourcePage.objects.get().derived_text == first_text
+    assert [(n.date, n.start) for n in matter_notes(matter=teema, user=reader, files={})] == notes
+    if changed:
+        assert "Sisemine lahter" in OneNotePageRevision.objects.get().derived_text
+        assert [r.matter.pk for r in search(query="Näidisliige", user=reader)] == [teema.pk]
+    call_command("check_search_integrity", "--full", stdout=StringIO())

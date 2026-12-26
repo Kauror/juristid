@@ -155,6 +155,8 @@ class Preview:
     note: str = ""
     #: What the search can and cannot find of this file (`NOT_IN_SEARCH`), or "".
     search_note: str = ""
+    #: The pages of a PDF whose text was read but which gave none, or "".
+    pages_note: str = ""
     fragments: tuple[PreviewFragment, ...] = ()
     truncated: bool = False
     total_fragments: int = 0
@@ -197,6 +199,15 @@ def active_derivative(version: DocumentVersion, kind: str) -> DocumentDerivative
         .order_by("-built_at")
         .first()
     )
+
+
+def _pages_without_text(derivative: DocumentDerivative | None) -> str:
+    """Said only of a PDF: no other reader counts pages (`extraction/pdf.py`)."""
+    metadata = (derivative.metadata if derivative is not None else None) or {}
+    pages, read = metadata.get("page_count"), metadata.get("pages_with_text")
+    if not isinstance(pages, int) or not isinstance(read, int) or pages <= read:
+        return ""
+    return f"{pages - read} lehelt {pages}-st teksti ei leitud."
 
 
 def build_preview(version: DocumentVersion) -> Preview:
@@ -257,6 +268,7 @@ def build_preview(version: DocumentVersion) -> Preview:
         state_tone=tone,
         note=version.extraction_note,
         search_note="" if state == ExtractionState.DONE else NOT_IN_SEARCH,
+        pages_note=_pages_without_text(text_derivative) if state == ExtractionState.DONE else "",
         is_image=version.mime_type in {"image/png", "image/jpeg"},
         fragments=tuple(fragments),
         truncated=truncated,

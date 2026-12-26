@@ -370,3 +370,9 @@ Total: a read-only module, one parser key and tests. Nothing stored changes.
 
 **The explanatory lines are gone** (owner, choice 5): the scope line, each tile's definition and the snapshot paragraph. What
 each figure counts is in this decision record and unchanged.
+
+## Amendment, 2026-12-26
+
+**A second picture of the same day replaces the first** (owner's decision): a Teema closed or deleted
+between the two no longer keeps that day's row. Only today's rows can go this way; the rows of every
+other day stay as they were taken, also when the management command names another day.

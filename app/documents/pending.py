@@ -93,6 +93,11 @@ HOLD_REFUSED = (
     "täis. Vali failid salvestamisel uuesti."
 )
 
+#: What the person is told when more files were chosen than are held.
+TOO_MANY_TO_HOLD = (
+    f"Vormi juurde mahub kuni {MAX_HELD_FILES} faili. Ülejäänud failid vali salvestamisel uuesti."
+)
+
 #: Most held objects one sweep deletes.
 SWEEP_LIMIT = 1000
 
@@ -214,17 +219,17 @@ def hold(
     ``PENDING_UPLOAD_MAX_HELD_BYTES`` and the free-space headroom before any is
     written, and a write that fails part-way removes what this call wrote. A
     refusal holds nothing and appends `HOLD_REFUSED` to ``refusals`` for the
-    caller to show; the save was already refused, so this never raises.
+    caller to show; files over `MAX_HELD_FILES` are left out and appended as
+    `TOO_MANY_TO_HOLD`; the save was already refused, so this never raises.
     """
     manifest = _manifest(session)
     _forget_expired(session, manifest)
     _sweep()
 
     room = max(0, MAX_HELD_FILES - len(manifest))
-    if len(uploads) > room:
-        # Silently, and on purpose. The alternative is refusing a save
-        # because of a limit on a convenience, which would make the
-        # convenience worse than not having it.
+    refusal = TOO_MANY_TO_HOLD if len(uploads) > room else ""
+    if refusal:
+        # Those that fit are held and the person is told about the others.
         #
         # Type and size, never the name. A filename is business text — it
         # is often the subject of the letter — and nothing of that kind
@@ -245,8 +250,9 @@ def hold(
     if uploads:
         with transaction.atomic():
             lock_storage_quota()
-            refusal = _hold_refusal(storage, sum(upload.size for upload in uploads))
-            if not refusal:
+            full = _hold_refusal(storage, sum(upload.size for upload in uploads))
+            refusal = full or refusal
+            if not full:
                 try:
                     _hold_each(storage, uploads, manifest, held, written)
                 except (OSError, BodyChanged):
@@ -256,8 +262,8 @@ def hold(
                         _delete_quietly(storage, key)
                     held = []
                     refusal = HOLD_REFUSED
-        if refusal and refusals is not None:
-            refusals.append(refusal)
+    if refusal and refusals is not None:
+        refusals.append(refusal)
 
     _write(session, manifest)
     return held

@@ -255,4 +255,5 @@ rail's ✕ uses the shared `row_remove.html`. The one-row-per-address constraint
 (docs/adr/0089 §6) stays: adding a removed address again brings that row back,
 as the person names it now, with a `PROCEDURAL_LINK_RECORDED` event marked
 `restored` — so the migration is additive and the release serving before it is
-unaffected by it.
+unaffected by it. (Since 2026-12-26 the constraint counts live rows only:
+docs/adr/0089, amendment of 2026-12-26.)

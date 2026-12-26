@@ -69,8 +69,8 @@ def snapshot_label() -> str:
     therefore inherited ``Meta.ordering`` — ``-source_sheet, matter`` — so the
     winner was the row with the highest reference number on the highest sheet,
     which says nothing about which workbook is current. The docstring asserted
-    that one deployment holds one snapshot; ``register_refresh`` says the
-    opposite in as many words, because a Matter the newer workbook no longer
+    that one deployment holds one snapshot; the register refresh allowed the
+    opposite on purpose, because a Matter the newer workbook no longer
     names *keeps its old row, legitimately*. So after any refresh that retires a
     row, the label could name the **older** workbook while every current row on
     screen came from the newer one — which is the exact failure

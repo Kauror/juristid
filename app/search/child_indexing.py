@@ -27,7 +27,7 @@ from __future__ import annotations
 from collections.abc import Callable, Sequence
 from typing import Any
 
-from django.db.models import QuerySet
+from django.db.models import OuterRef, QuerySet, Subquery
 from django.utils import timezone
 
 from app.core.richtext import plain_text
@@ -786,10 +786,29 @@ def refresh_documents(
 
 
 def indexable_source_links() -> QuerySet:
-    """Matter↔page relationships, with the page they project."""
+    """Matter↔page relationships, with the page they project and, for a page a
+    later capture read again, the blocks of its latest reading."""
+    from app.legacy_import.onenote_coverage_models import OneNotePageRevision
     from app.legacy_import.source_pages import MatterSourcePage
 
-    return MatterSourcePage.objects.select_related("matter", "source_page")
+    latest = OneNotePageRevision.objects.filter(page=OuterRef("source_page")).order_by(
+        "-created_at", "-pk"
+    )
+    return MatterSourcePage.objects.select_related("matter", "source_page").annotate(
+        latest_blocks=Subquery(latest.values("blocks")[:1])
+    )
+
+
+def _later_table_text(link: Any) -> str:
+    """The text of the tables in the page's latest later reading, or "".
+
+    The page row keeps the first capture's text for good, so a table a later
+    capture was the first to read is only in that reading."""
+    return "\n".join(
+        str(block["text"])
+        for block in getattr(link, "latest_blocks", None) or []
+        if isinstance(block, dict) and block.get("kind") == "TABLE" and block.get("text")
+    )
 
 
 def source_link_values(link, now: object) -> dict[str, object]:
@@ -815,7 +834,9 @@ def source_link_values(link, now: object) -> dict[str, object]:
             if part
         ),
         "people_text": "",
-        "body_text": bounded_body(page.derived_text),
+        "body_text": bounded_body(
+            "\n".join(part for part in (page.derived_text, _later_table_text(link)) if part)
+        ),
         "source_locator": location[:200],
         "index_version": INDEX_VERSION,
         "indexed_at": now,
