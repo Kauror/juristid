@@ -16,6 +16,7 @@ Where the cutting is unreliable (no § found in either text) the comparison says
 from __future__ import annotations
 
 import re
+from collections import Counter
 from dataclasses import dataclass
 from typing import Any
 
@@ -79,30 +80,73 @@ def compare(old: str, new: str) -> Comparison:
         return Comparison(
             False, (), "Teksti ei õnnestunud sätete kaupa jaotada; võrdlus pole usaldusväärne."
         )
-    old_map, new_map = dict(before), dict(after)
+    pairs = _pairs(before, after)
     changes: list[Change] = []
-    old_bodies = {body: label for label, body in before}
-    for label, body in after:
-        if label not in old_map:
-            moved_from = old_bodies.get(body)
-            if moved_from:
-                changes.append(Change(label, "moved", moved_from, label))
-            else:
-                changes.append(Change(label, "added", "", body))
-        elif old_map[label] != body:
-            if _formatting_only(old_map[label], body):
-                continue
-            changes.append(Change(label, "changed", old_map[label], body))
-    new_bodies = set(new_map.values())
-    for label, body in before:
-        if label not in new_map and body not in new_bodies:
+    for index, (label, body) in enumerate(after):
+        if index not in pairs:
+            changes.append(Change(label, "added", "", body))
+            continue
+        was, earlier = before[pairs[index]]
+        if _bare(earlier) != _bare(body):
+            changes.append(Change(label, "changed", earlier, body))
+        elif was != label:
+            changes.append(Change(label, "moved", was, label))
+    kept = set(pairs.values())
+    for index, (label, body) in enumerate(before):
+        if index not in kept:
             changes.append(Change(label, "removed", body, ""))
     return Comparison(True, tuple(changes))
 
 
-def _formatting_only(one: str, other: str) -> bool:
-    strip = re.compile(r"[\s„“”\"«»]")
-    return strip.sub("", one) == strip.sub("", other)
+#: Two provisions with this share of their words in common are one, reworded.
+_ALIKE = 0.6
+
+
+def _pairs(before: list[tuple[str, str]], after: list[tuple[str, str]]) -> dict[int, int]:
+    """Which old provision each new one is (indexes): the same wording first, then a
+    reworded one, then the same number. A new section shifts the numbers of all
+    that follow it, so the number alone says it last."""
+    pairs: dict[int, int] = {}
+    old_left, new_left = list(range(len(before))), list(range(len(after)))
+
+    def take(new: int, old: int) -> None:
+        pairs[new] = old
+        new_left.remove(new)
+        old_left.remove(old)
+
+    # The same number and the same wording, before the same wording elsewhere.
+    for same_number in (True, False):
+        for new in list(new_left):
+            label, body = after[new]
+            for old in old_left:
+                if _bare(before[old][1]) == _bare(body) and (
+                    not same_number or before[old][0] == label
+                ):
+                    take(new, old)
+                    break
+    old_words = [Counter(body.casefold().split()) for _, body in before]
+    new_words = [Counter(body.casefold().split()) for _, body in after]
+    likeness = []
+    for new in new_left:
+        for old in old_left:
+            one, other = old_words[old], new_words[new]
+            total = one.total() + other.total()
+            share = 2 * (one & other).total() / total if total else 0.0
+            if share >= _ALIKE:
+                likeness.append((-share, before[old][0] != after[new][0], abs(new - old), new, old))
+    for *_rank, new, old in sorted(likeness):
+        if new in new_left and old in old_left:
+            take(new, old)
+    for new in list(new_left):
+        same = next((old for old in old_left if before[old][0] == after[new][0]), None)
+        if same is not None:
+            take(new, same)
+    return pairs
+
+
+def _bare(body: str) -> str:
+    """The wording without spaces and quotation marks: only formatting differs in them."""
+    return re.sub(r"[\s„“”\"«»]", "", body)
 
 
 #: More changed provisions than this are explained in parts of this size: one answer
