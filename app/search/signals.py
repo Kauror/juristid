@@ -64,6 +64,7 @@ from app.accounts.models import User
 from app.documents.enums import DerivativeStatus
 from app.documents.models import Document, DocumentVersion
 from app.intelligence.models import MatterImportantDate, MatterWorkVictory
+from app.legacy_import.onenote_coverage_models import OneNotePageRevision
 from app.legacy_import.source_pages import LegacySourcePage, MatterSourcePage
 from app.matters.models import (
     Entry,
@@ -465,6 +466,17 @@ def refresh_on_source_page_change(
     if indexing_is_suspended():
         return
     for link in MatterSourcePage.objects.filter(source_page=instance):
+        refresh_source_link(link)
+
+
+@receiver(post_save, sender=OneNotePageRevision, dispatch_uid="search_refresh_page_revision")
+def refresh_on_page_revision(
+    sender: type[OneNotePageRevision], instance: OneNotePageRevision, **kwargs: Any
+) -> None:
+    """A later reading of a page may bring its tables' text (`source_link_values`)."""
+    if indexing_is_suspended():
+        return
+    for link in MatterSourcePage.objects.filter(source_page_id=instance.page_id):
         refresh_source_link(link)
 
 

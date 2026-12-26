@@ -161,7 +161,8 @@ What an import writes — and what it never does:
 * other bytes under the same block → the **next version** of the same Document;
   the earlier version, its bytes and hash stay exactly as they were;
 * a changed page text, title or place → a new reading of the page beside the
-  first one;
+  first one (so does a page whose table text an earlier capture did not read,
+  ADR 0204, amendment of 2026-12-26);
 * a changed comment or block time, a file on a shared page, a moved-and-edited
   or ambiguous file → recorded and held for a person, never attributed to every
   Teema of a shared page;
