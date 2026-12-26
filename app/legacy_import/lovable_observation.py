@@ -653,7 +653,8 @@ def _execute(
         if baseline_run is None:
             baseline_run, baseline_doc = candidate, candidate.snapshot.document
         else:
-            older.append(candidate.snapshot.document)
+            # Only which topics it saw is asked of it (`compare`).
+            older.append({"index": [{"id": e["id"]} for e in candidate.snapshot.document["index"]]})
 
     index = document["index"]
     if not index and (pilot_ids or (baseline_doc or {}).get("index")):

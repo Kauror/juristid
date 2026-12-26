@@ -756,6 +756,12 @@ def compare(
         wanted = {r["nr"] for r in lovable.rows.values() if r.get("operatiivne_ulatus")}
         wanted |= by_reference
     matter_of = {source: str(state.matter_id) for source, state in states.items()}
+    commencements: dict[str, list[Any]] = {}
+    for item in lovable.commencements:
+        commencements.setdefault(item.get("topic_id"), []).append(item)
+    next_topics: dict[str, list[str]] = {}
+    for link in lovable.stage_links:
+        next_topics.setdefault(link.get("prev_topic_id"), []).append(link["next_topic_id"])
     out: list[Comparison] = []
     for reference in sorted(wanted):
         source, row = rows_by_nr.get(reference, ("", None))
@@ -784,7 +790,8 @@ def compare(
                     source,
                     row,
                     state,
-                    lovable=lovable,
+                    commencements=commencements.get(source, []),
+                    next_topics=next_topics.get(source, []),
                     owners=owners,
                     matter_of=matter_of,
                     today=today,
@@ -809,7 +816,8 @@ def _compare_one(
     row: Mapping[str, Any],
     state: Any,
     *,
-    lovable: Any,
+    commencements: list[Any],
+    next_topics: list[str],
     owners: OwnerReference,
     matter_of: dict[str, str],
     today: dt.date,
@@ -817,17 +825,10 @@ def _compare_one(
     closed_by: dt.datetime | None,
 ) -> list[Comparison]:
     """One Teema's fields, Lovable against Juristid (`compare`)."""
-    successors = sorted(
-        matter_of.get(link["next_topic_id"], NOT_REPRESENTABLE)
-        for link in lovable.stage_links
-        if link["prev_topic_id"] == source
-    )
+    successors = sorted(matter_of.get(topic, NOT_REPRESENTABLE) for topic in next_topics)
     want = expected(
         row,
-        commencements=sorted(
-            (c for c in lovable.commencements if c["topic_id"] == source),
-            key=lambda c: c["position"],
-        ),
+        commencements=sorted(commencements, key=lambda c: c["position"]),
         successor_ids=successors,
         today=today,
     )
