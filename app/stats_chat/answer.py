@@ -67,6 +67,22 @@ SCHEMA: dict[str, Any] = {
 #: A number as people write it in Estonian or English: 1 234, 1234, 12,5, 12.5, 81%.
 _NUMBER = re.compile(r"(?<![\w.,])\d{1,3}(?:[  ]\d{3})+(?:[.,]\d+)?|(?<![\w])\d+(?:[.,]\d+)?")
 _DIGITS = re.compile(r"\d+(?:[.,]\d+)?")
+#: A number standing on its own in a text: not a piece of an id, an address or a reference.
+_OWN_NUMBER = re.compile(r"(?<![\w./-])\d+(?:[.,]\d+)?(?![\w/]|[-.,]\d)")
+_ISO_DATE = re.compile(r"(?<!\d)(\d{4})-(\d{2})-(\d{2})(?!\d)(?:[T ]\d{2}:\d{2}\S*)?")
+_MONTH_NAME = (
+    r"(?:jaan|veebr|märts|apr|mai|juuni|juuli|aug|sept|okt|nov|dets"
+    r"|jan|feb|mar|may|june?|july?|oct|dec)"
+)
+#: A day or a month as people write it: 8.10.2026, 8.10., 03.2026, 8. oktoober, October 8.
+_WRITTEN_DATE = re.compile(
+    r"(?<![\w.,])(?:\d{1,2}\.\s?\d{1,2}\.\s?\d{4}|\d{4}-\d{2}-\d{2}|\d{1,2}\.\d{4}"
+    r"|\d{1,2}\.\d{1,2}\.(?!\d)|\d{1,2}\.\d{1,2}(?=\s?[–-]\s?\d{1,2}\.\d{1,2}\.)"
+    rf"|\d{{1,2}}\.?(?=\s?[–-]\s?\d{{1,2}}\.\s?(?:\d{{1,2}}\.|{_MONTH_NAME}))"
+    rf"|\d{{1,2}}\.?(?=\s{_MONTH_NAME}))"
+    rf"|(?<=\w\s)(?<!\d\s)\d{{1,2}}(?=,\s\d{{4}})(?!\w)",
+    re.IGNORECASE,
+)
 #: A count written so that no tool result can vouch for it: hedged («umbes 30») or in
 #: words («kolmekümnel»). The data's counts are exact, so these are flagged like an
 #: unknown number (owner, 16.12.2026).
@@ -86,7 +102,38 @@ def _decimal(text: str) -> Decimal | None:
         return None
 
 
-def _collect(node: Any, out: set[Decimal]) -> None:
+class Known(set[Decimal]):
+    """The numbers a source holds, and apart from them what only its dates and marks hold.
+
+    A list of forty opinions holds every number from 1 to 31 in its dates and most digits
+    in its ids, so those say nothing for a count: they stand only for a date or the same
+    mark («2026_12», «123 SE») written in the sentence.
+    """
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.date_parts: set[Decimal] = {Decimal(1)}
+        self.marks: set[str] = set()
+
+
+def _collect_text(text: str, out: Known) -> None:
+    for year, month, day in _ISO_DATE.findall(text):
+        out.add(Decimal(year))
+        out.date_parts.update((Decimal(year), Decimal(month), Decimal(day)))
+    for chunk in text.split():
+        if any(c.isdigit() for c in chunk):
+            out.marks.add(chunk.strip(_MARK_EDGES))
+    for match in _OWN_NUMBER.findall(_ISO_DATE.sub(" ", text)):
+        found = _decimal(match)
+        if found is not None:
+            out.add(found)
+
+
+#: What may stand around a mark without being part of it.
+_MARK_EDGES = ".,;:!?()[]«»\"'"
+
+
+def _collect(node: Any, out: Known) -> None:
     if isinstance(node, bool) or node is None:
         return
     if isinstance(node, int | float):
@@ -100,22 +147,22 @@ def _collect(node: Any, out: set[Decimal]) -> None:
         out.add(value.quantize(Decimal("1")))
         return
     if isinstance(node, str):
-        for match in _DIGITS.findall(node):
-            found = _decimal(match)
-            if found is not None:
-                out.add(found)
+        _collect_text(node, out)
         return
     if isinstance(node, dict):
         for value in node.values():
             _collect(value, out)
+            if isinstance(value, list) and not node.get("has_more"):
+                # The rows a whole list holds may be counted.
+                out.add(Decimal(len(value)))
         return
     if isinstance(node, list):
         for value in node:
             _collect(value, out)
 
 
-def known_numbers(*sources: Any) -> set[Decimal]:
-    out: set[Decimal] = set()
+def known_numbers(*sources: Any) -> Known:
+    out = Known()
     for source in sources:
         _collect(source, out)
     return out
@@ -147,6 +194,30 @@ def _written_as_year(sentence: str, start: int, end: int) -> bool:
     return bool(_YEAR_AFTER.match(sentence[end:]) or _YEAR_BEFORE.search(sentence[:start]))
 
 
+def _within(spans: list[tuple[int, int]], start: int, end: int) -> bool:
+    return any(a <= start and end <= b for a, b in spans)
+
+
+def _known_dates(text: str, known: set[Decimal]) -> list[tuple[int, int]]:
+    """Where ``text`` writes a day or a month whose every part a source's dates hold."""
+    parts = known | getattr(known, "date_parts", set())
+    return [
+        found.span()
+        for found in _WRITTEN_DATE.finditer(text)
+        if all(Decimal(part) in parts for part in re.findall(r"\d+", found.group(0)))
+    ]
+
+
+def _is_mark(text: str, start: int, end: int, known: set[Decimal]) -> bool:
+    """Whether the number is a piece of a reference or an address a source holds as such."""
+    while start > 0 and not text[start - 1].isspace():
+        start -= 1
+    while end < len(text) and not text[end].isspace():
+        end += 1
+    chunk = text[start:end].strip(_MARK_EDGES)
+    return not chunk.isdigit() and chunk in getattr(known, "marks", set())
+
+
 def unverified_numbers(
     sentence: str, known: set[Decimal], years: set[Decimal] | None = None
 ) -> list[str]:
@@ -157,13 +228,14 @@ def unverified_numbers(
     """
     missing: list[str] = []
     text = sentence or ""
+    dates = _known_dates(text, known)
     for found in _NUMBER.finditer(text):
         match = found.group(0)
         value = _decimal(match)
-        if value is None:
+        if value is None or _within(dates, *found.span()):
             continue
         candidates = {value, value.quantize(Decimal("0.1")), value.quantize(Decimal("1"))}
-        if candidates & known:
+        if candidates & known or _is_mark(text, *found.span(), known):
             continue
         if years and value in years and _written_as_year(text, found.start(), found.end()):
             continue
@@ -214,9 +286,10 @@ def mislabelled_numbers(sentence: str, results: Any) -> list[str]:
         if label in text
         for match in re.finditer(re.escape(label), text)
     )
+    written = [found.span() for found in _WRITTEN_DATE.finditer(text)]
     flagged: list[str] = []
     for found in _NUMBER.finditer(text):
-        if _written_as_year(text, found.start(), found.end()):
+        if _within(written, *found.span()) or _written_as_year(text, *found.span()):
             continue
         value = _decimal(found.group(0))
         if value is None:
