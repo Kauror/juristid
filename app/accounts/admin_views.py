@@ -296,7 +296,7 @@ def user_create(request: HttpRequest) -> HttpResponse | HttpResponseBase:
             else:
                 messages.success(
                     request,
-                    "Konto on loodud. See ei ole veel kasutatav: kinnita ja saada kutse.",
+                    "Konto on loodud. See ei ole veel kasutatav: kinnita see.",
                 )
                 return redirect("account_admin:detail", pk=user.pk)
         return render(
