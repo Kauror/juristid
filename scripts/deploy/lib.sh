@@ -38,13 +38,13 @@ die() {
 JURISTID_HOST_LOCK="${JURISTID_HOST_LOCK:-/tmp/juristid-host-lock}"
 
 #: A lock may be taken over only when its holder was a backup, the retention
-#: that follows it (docs/adr/0267), a Lovable sync or a data export (docs/adr/0268),
-#: that process is gone, and the lock is older than
+#: that follows it (docs/adr/0267), a Lovable sync, a data export (docs/adr/0268) or the
+#: clean-up of old release archives, that process is gone, and the lock is older than
 #: JURISTID_STALE_LOCK_MINUTES (quality audit QA26-ARCH-05: a killed holder
 #: made every later backup and sync skip until a person removed it). A
 #: release's or a restore's lock is never taken over: a release STOP leaves
 #: it on purpose, for a person to settle.
-JURISTID_STALE_LOCK_OWNERS="backup retention lovable-sync data-export"
+JURISTID_STALE_LOCK_OWNERS="backup retention lovable-sync data-export juristid-release-artifacts"
 JURISTID_STALE_LOCK_MINUTES="${JURISTID_STALE_LOCK_MINUTES:-30}"
 
 host_lock_is_stale() {
@@ -127,7 +127,13 @@ take_host_lock() {
       *) return 1 ;;
     esac
   fi
-  printf 'owner=%s pid=%s %s\n' "$owner" "$$" "$(date -u +%FT%TZ)" > "$JURISTID_HOST_LOCK/owner"
+  # A lock without an owner is taken over by nobody, so one that could not be named (a full
+  # disk) is not kept.
+  if ! printf 'owner=%s pid=%s %s\n' "$owner" "$$" "$(date -u +%FT%TZ)" 2>/dev/null > "$JURISTID_HOST_LOCK/owner"; then
+    rm -rf -- "$JURISTID_HOST_LOCK"
+    note "the host lock could not be named; it was given back"
+    return 1
+  fi
 }
 
 host_lock_owner() {
@@ -440,10 +446,12 @@ juristid_compose() {
 #            `up` starts anything on it.
 #   inconsistent:<why>  a STOP line instead of any migration command.
 #
+# The eighth argument is the state of `file-scanner`, as the sixth is of `mcp-writer`.
+#
 # Printed, never run. This function emits text; the operator runs it.
 deployment_plan() {
   local project="$1" compose_file="$2" repo="$3" target="$4" mcp_state="${5:-absent}"
-  local writer_state="${6:-absent}" migrate_state="${7:-single}"
+  local writer_state="${6:-absent}" migrate_state="${7:-single}" scanner_state="${8:-absent}"
   local tag="${target:0:12}"
 
   # One command per line. A printed backslash continuation is consumed by the
@@ -524,6 +532,20 @@ PLAN
 PLAN
       ;;
   esac
+  # The virus check's worker (docs/adr/0270), the same rule, behind the `scanner` profile.
+  case "$scanner_state" in
+    running)
+      cat <<PLAN
+  # The virus check is running here (juristid-main-file-scanner): it moves too, by name.
+  docker compose -p $project -f $compose_file up -d --no-build --no-deps file-scanner
+PLAN
+      ;;
+    stopped)
+      cat <<PLAN
+  # The virus check exists here but is stopped (juristid-main-file-scanner): leave it stopped.
+PLAN
+      ;;
+  esac
   cat <<PLAN
   docker compose -p $project -f $compose_file exec -T web python manage.py deployment_readiness
   curl -s https://juristid.orgusaar.ee/healthz   # revision must equal $target
@@ -580,11 +602,12 @@ database_owner_now() {
 # Reads one container's state by its fixed name and nothing else; prints
 # nothing about its configuration. Only the production project has one. The
 # second argument names the container: `juristid-main-mcp` (the default) or
-# `juristid-main-mcp-writer`, the write gateway (docs/adr/0189).
+# `juristid-main-mcp-writer`, the write gateway (docs/adr/0189), or
+# `juristid-main-file-scanner`, the virus check's worker (docs/adr/0270).
 mcp_container_state() {
   local project="$1" container="${2:-juristid-main-mcp}" state
   case "$container" in
-    juristid-main-mcp | juristid-main-mcp-writer) ;;
+    juristid-main-mcp | juristid-main-mcp-writer | juristid-main-file-scanner) ;;
     *) die "mcp_container_state: unknown container '$container'" ;;
   esac
   [ "$project" = "$JURISTID_PRODUCTION_PROJECT" ] || { printf 'absent\n'; return 0; }

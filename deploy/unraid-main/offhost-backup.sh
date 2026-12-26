@@ -204,7 +204,7 @@ restic() {
 
 echo "== restic backup, tagged set:$SET_ID"
 restic backup --host "$HOST_TAG" --tag "set:$SET_ID" --tag "rev:$REVISION" \
-  --exclude '*.partial' \
+  --exclude '*.partial' --exclude '*.deleting' \
   /data/sets /data/evidence /data/legacy-source /data/fingerprints /data/offhost-manifests
 
 # -- 5. check what arrived -------------------------------------------------
