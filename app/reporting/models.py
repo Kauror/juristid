@@ -405,6 +405,8 @@ class BoardSettings(BaseModel):
     period = models.CharField(max_length=32, default="kaesolev", verbose_name="periood")
     #: Keys of the suggestions the person added or hid (`board.SUGGESTIONS`).
     hidden_suggestions = models.JSONField(default=list, blank=True, verbose_name="peidetud")
+    #: Whether the person has changed the board. Until then it shows `board.first_tiles`.
+    started = models.BooleanField(default=False, db_default=False, verbose_name="muudetud")
 
     class Meta:
         verbose_name = "töölaua seaded"

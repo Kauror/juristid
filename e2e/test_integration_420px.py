@@ -276,7 +276,7 @@ def test_statistika_does_not_scroll_the_document_sideways(page, base_url, width)
 def test_every_statistika_tab_is_in_sight_on_a_phone(page, base_url, width):
     """Kept, not hidden, not abbreviated, and not past the window's edge.
 
-    All five tabs stay there (the data pages live under Haldus). On a phone they
+    All four tabs stay there (the data pages live under Haldus). On a phone they
     take the lines they need: a strip cut at the edge hid the last tabs, and
     nothing on the screen said they were there.
     """
@@ -287,7 +287,7 @@ def test_every_statistika_tab_is_in_sight_on_a_phone(page, base_url, width):
 
     nav = page.locator("nav.tabs")
     tabs = nav.locator("a")
-    assert tabs.count() == 5, tabs.count()
+    assert tabs.count() == 4, tabs.count()
     for index in range(tabs.count()):
         box = tabs.nth(index).bounding_box()
         assert box is not None and box["width"] > 0

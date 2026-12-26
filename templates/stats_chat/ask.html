@@ -43,7 +43,7 @@ it was counted, and the tool steps are for a technical administrator only (owner
               <span class="kusi__downloads">
                 <a class="button button--quiet button--tiny" href="{% url 'stats_chat:table_xlsx' pk=q.pk index=table.index %}">Excel</a>
                 <a class="button button--quiet button--tiny" href="{% url 'stats_chat:table_csv' pk=q.pk index=table.index %}">CSV</a>
-                {% url 'reporting:board' as board_url %}
+                {% url 'matters:my_board' as board_url %}
                 {% if table.tile %}<a class="boardadd boardadd--on" href="{{ board_url }}#plokk-{{ table.tile }}">Töölaual<span class="visually-hidden">: {{ table.title|default:"Tabel" }}</span></a>{% elif table.may_pin %}<form class="boardadd__form" method="post" action="{% url 'stats_chat:pin' pk=q.pk index=table.index %}" data-board-add="{{ board_url }}">{% csrf_token %}<button type="submit" class="boardadd">Lisa statistika töölauale<span class="visually-hidden">: {{ table.title|default:"Tabel" }}</span></button></form>{% endif %}
               </span>
             </div>

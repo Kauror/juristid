@@ -3,7 +3,8 @@
 Every route is the signed-in person's own board: there is no parameter that names a person,
 and a tile that is not theirs is a 404 like one that does not exist. The page itself reads no
 figures. Each tile asks for its own after the page is drawn, one after another, so a slow
-figure never holds up the page or the tiles before it.
+figure never holds up the page or the tiles before it. The tiles of the person's own figures
+are one read, so the first of them brings the rest (`PARAM_TOGETHER`).
 
 A change is a POST that answers 204 to `static/js/stat-board.js` and a redirect to anybody
 else, so the board works without a script as well.
@@ -19,7 +20,7 @@ from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.db import OperationalError
 from django.http import Http404, HttpRequest, HttpResponse, HttpResponseBadRequest
-from django.shortcuts import get_object_or_404, redirect, render
+from django.shortcuts import redirect, render
 from django.template.loader import render_to_string
 from django.urls import reverse
 from django.utils import timezone
@@ -36,7 +37,6 @@ from app.reporting import (
     facts_cache,
     tile_period,
     view_choices,
-    views,
 )
 from app.reporting import context as ctx
 from app.reporting.charts import VIEW_LABELS
@@ -54,16 +54,27 @@ ADD_GROUPS = (
 )
 
 
+#: The board's page: «Minu statistika» under Minu asjad (KO 26.12.2026, docs/adr/0281 §17).
+BOARD = "matters:my_board"
+
 #: The board with its settings shown: the pen (docs/adr/0281 §16).
 PARAM_EDIT = "muuda"
+
+#: The other tiles a tile's answer brings along.
+PARAM_TOGETHER = "koos"
 
 
 def _editing_url(tile: uuid.UUID | None = None, *, new: bool = False) -> str:
     """Back to the board from a change made on it: its settings stay open."""
-    address = f"{reverse('reporting:board')}?{PARAM_EDIT}=1"
+    address = f"{reverse(BOARD)}?{PARAM_EDIT}=1"
     if new:
         address += f"&uus={tile}"
     return f"{address}#plokk-{tile}" if tile else address
+
+
+def _is_own(tile: BoardTile) -> bool:
+    block = board_blocks.BLOCKS.get(tile.key)
+    return tile.kind != BoardTileKind.QUERY and block is not None and block.is_own
 
 
 def _scripted(request: HttpRequest) -> bool:
@@ -79,12 +90,28 @@ def _label(tile: BoardTile) -> str:
 
 @require_safe
 @login_required
+def moved(request: HttpRequest) -> HttpResponse:
+    """The board's first address, on Statistika."""
+    return redirect(_with_query(request, BOARD))
+
+
+def _with_query(request: HttpRequest, route: str) -> str:
+    query = request.GET.urlencode()
+    return reverse(route) + (f"?{query}" if query else "")
+
+
+@require_safe
+@login_required
 @never_cache
 def show(request: HttpRequest) -> HttpResponse:
+    if "periood" in request.GET or "naitaja" in request.GET:
+        # A link kept from when one's own figures stood at this address.
+        return redirect(_with_query(request, "matters:my_statistics"))
     today = timezone.localdate()
     settings = board.settings_for(request.user)
     context = ctx.from_params(viewer_for(request), {ctx.PARAM_PERIOD: settings.period}, today=today)
     tiles = board.tiles(request.user)
+    own = [tile.pk for tile in tiles if _is_own(tile)]
     standing = {tile.key for tile in tiles if not tile.recipe and not tile.source}
     offered = board_blocks.offered(context)
     may_suggest = {block.key for block in offered} & set(board_blocks.SUGGESTIONS) - standing
@@ -93,9 +120,7 @@ def show(request: HttpRequest) -> HttpResponse:
         request,
         "reporting/board.html",
         {
-            "nav_active": "statistika",
-            "active_tab": "toolaud",
-            "tab_links": views.tab_links(views.TABS, "toolaud", context),
+            "nav_active": "minu_asjad",
             "period_bar": _period_bar(context),
             # An empty board has nothing to show but what can be added to it.
             "editing": request.GET.get(PARAM_EDIT) == "1" or not tiles,
@@ -105,6 +130,8 @@ def show(request: HttpRequest) -> HttpResponse:
                     "label": _label(tile),
                     "title": tile.title or _label(tile),
                     "period": tile_period.menu(tile, request.user, today),
+                    "brings": own[1:] if own[:1] == [tile.pk] else [],
+                    "is_brought": tile.pk in own[1:],
                 }
                 for tile in tiles
             ],
@@ -158,7 +185,15 @@ def _period_bar(context: ctx.ReportingContext) -> dict[str, Any]:
 @never_cache
 def tile_body(request: HttpRequest, pk: uuid.UUID) -> HttpResponse:
     """One tile's figures, read now. A read over the limit says so and can be asked again."""
-    tile = get_object_or_404(BoardTile, pk=pk, person=request.user)
+    tile = board.tile(request.user, pk)
+    if tile is None:
+        raise Http404("Tundmatu plokk.")
+    asked = set(request.GET.getlist(PARAM_TOGETHER))
+    brought = [
+        each
+        for each in (board.tiles(request.user) if asked and _is_own(tile) else ())
+        if str(each.pk) in asked and each.pk != tile.pk and _is_own(each)
+    ]
     period = board.settings_for(request.user).period
     now = timezone.localtime()
     try:
@@ -167,18 +202,39 @@ def tile_body(request: HttpRequest, pk: uuid.UUID) -> HttpResponse:
             facts_cache.reading_only(),
             bounded_statement_timeout(board_reading.STATEMENT_TIMEOUT_MS),
         ):
-            reading = board_reading.read(tile, viewer_for(request), period, timezone.localdate())
-            return HttpResponse(_draw(request, tile, reading, now))
+            person, today = viewer_for(request), timezone.localdate()
+            own: board_reading.OwnCards = {}
+            drawn = [
+                _draw(
+                    request,
+                    each,
+                    board_reading.read(each, person, period, today, own),
+                    now,
+                    brought=each is not tile,
+                )
+                for each in (tile, *brought)
+            ]
+            return HttpResponse("".join(drawn))
     except OperationalError as error:
         if not timed_out(error):
             raise
+    late = board_reading.Reading(note=board_reading.TIMED_OUT)
     return HttpResponse(
-        _draw(request, tile, board_reading.Reading(note=board_reading.TIMED_OUT), now, slow=True)
+        "".join(
+            _draw(request, each, late, now, slow=True, brought=each is not tile)
+            for each in (tile, *brought)
+        )
     )
 
 
 def _draw(
-    request: HttpRequest, tile: BoardTile, reading: Any, now: Any, *, slow: bool = False
+    request: HttpRequest,
+    tile: BoardTile,
+    reading: Any,
+    now: Any,
+    *,
+    slow: bool = False,
+    brought: bool = False,
 ) -> str:
     heading = f"plokk-{tile.pk}-nimi"
     return render_to_string(
@@ -191,6 +247,7 @@ def _draw(
             "label_id": heading,
             "anchor": f"plokk-{tile.pk}",
             "slow": slow,
+            "brought": brought,
             "now": now,
         },
         request=request,
@@ -346,7 +403,7 @@ def set_period(request: HttpRequest) -> HttpResponse:
     except board.Refused:
         return HttpResponseBadRequest("Tundmatu periood.")
     # The one change that can be made without the pen: the page stays as it was.
-    return redirect(_editing_url() if params.get(PARAM_EDIT) else "reporting:board")
+    return redirect(_editing_url() if params.get(PARAM_EDIT) else BOARD)
 
 
 @login_required

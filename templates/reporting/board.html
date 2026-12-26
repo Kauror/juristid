@@ -1,9 +1,9 @@
 {% extends "base.html" %}
-{% block title %}Minu statistika töölaud · Statistika — {{ application_name|lower }}{% endblock %}
+{% block title %}Minu statistika — {{ application_name|lower }}{% endblock %}
 
 {% comment %}
-«Minu statistika töölaud» (KO 25.12.2026, docs/adr/0281): the blocks one person put together, on
-up to three columns. The page holds the tiles' names and places; each tile's figures are read
+«Minu statistika» under Minu asjad (KO 25. and 26.12.2026, docs/adr/0281): the blocks one person put
+together, on up to three columns. The page holds the tiles' names and places; each tile's figures are read
 after it is drawn, one after another, by `reporting:board_tile`.
 
 The settings (`.board__setting`) show only while the board is being changed: the pen, `?muuda=1`,
@@ -16,8 +16,8 @@ change also works without a script.
 
 {% block content %}
 <div class="page" id="board-page"{% if editing %} data-editing{% endif %}>
-  <h1 class="visually-hidden">Minu statistika töölaud</h1>
-  {% include "reporting/_tabs.html" with band=1 %}
+  {% include "matters/_my_tabs.html" with my_tab="statistika" %}
+  <h1 class="visually-hidden">Minu statistika</h1>
 
   <form id="board-form" method="post" hidden>{% csrf_token %}<input type="hidden" name="muuda" value="{% if editing %}1{% endif %}"></form>
 
@@ -40,7 +40,7 @@ change also works without a script.
     </details>
     {% if tiles %}
       <a class="statchip board__pen" href="?muuda=1" data-board-edit="1" title="Muuda töölauda" aria-label="Muuda töölauda"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"><path d="M10.8 2.7 13.3 5.2 5.5 13H3v-2.5z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></svg></a>
-      <a class="statchip is-active board__setting" href="{% url 'reporting:board' %}" data-board-edit="">Valmis</a>
+      <a class="statchip is-active board__setting" href="{% url 'matters:my_board' %}" data-board-edit="">Valmis</a>
     {% endif %}
   </div>
 

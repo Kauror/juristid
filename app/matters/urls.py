@@ -22,6 +22,7 @@ from app.matters import (
     views,
     week_views,
 )
+from app.reporting import board_views
 
 urlpatterns = [
     # The department page. One route where there were two: `/ulevaade/` and
@@ -53,7 +54,10 @@ urlpatterns = [
     ),
     path("minu-asjad/", my_work_views.my_work, name="my_work"),
     # The signed-in person's own figures (docs/adr/0223); self only, no person in the path.
-    path("minu-asjad/statistika/", my_work_views.my_statistics, name="my_statistics"),
+    # «Minu statistika» is the person's board (docs/adr/0281 §17); a figure on it opens
+    # its chart and records.
+    path("minu-asjad/statistika/", board_views.show, name="my_board"),
+    path("minu-asjad/statistika/arvud/", my_work_views.my_statistics, name="my_statistics"),
     # The address the page had until the v2 rebuild renamed the surface.
     # A permanent redirect rather than a second view: every bookmark, every
     # message somebody pasted and every historical link still lands on the

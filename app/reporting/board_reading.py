@@ -75,21 +75,28 @@ class Reading:
     result: Any = None
 
 
-def read(tile: BoardTile, person: Any, period_key: str, today: date) -> Reading:
+#: The person's cards already read for one answer, by period: every tile of their own
+#: figures is one read of «Minu statistika».
+type OwnCards = dict[Any, dict[str, Any]]
+
+
+def read(
+    tile: BoardTile, person: Any, period_key: str, today: date, own: OwnCards | None = None
+) -> Reading:
     if tile.kind == BoardTileKind.QUERY:
         return _query(tile, person, period_key, today)
     block = blocks.BLOCKS.get(tile.key)
     if block is None:
         return Reading(note=GONE)
     if tile.period and tile_period.of(tile, person) is not None:
-        return _block(block, tile, person, tile.period, today)
+        period_key = tile.period
+    if block.is_own:
+        return _own(block, person, period_key, today, {} if own is None else own)
     return _block(block, tile, person, period_key, today)
 
 
 def _block(block: Block, tile: BoardTile, person: Any, period_key: str, today: date) -> Reading:
     recipe = {str(key): str(value) for key, value in dict(tile.recipe or {}).items()}
-    if block.is_own:
-        return _own(block, person, period_key, today)
     if block.is_opinion:
         return _opinion(block, recipe, person, period_key, today)
     return _metric(block, recipe, person, period_key, today)
@@ -235,15 +242,16 @@ def own_cards(person: Any, period: Any, today: date) -> dict[str, Any]:
     }
 
 
-def _own(block: Block, person: Any, period_key: str, today: date) -> Reading:
+def _own(block: Block, person: Any, period_key: str, today: date, read: OwnCards) -> Reading:
     figure = my_statistics.FIGURES[block.key.removeprefix(blocks.OWN_PREFIX)]
     context = ctx.from_params(person, {ctx.PARAM_PERIOD: period_key}, today=today)
+    period, label = own_period(context, today), context.period.label
     if figure.mode == my_statistics.PRESENT:
-        # Known for today only, whatever the board's period.
-        period, label = stat_periods.current(today), POINT_IN_TIME
-    else:
-        period, label = own_period(context, today), context.period.label
-    card = own_cards(person, period, today)[block.key]
+        # Known for today only, whatever the board's period: one that reaches today has it.
+        period, label = period if period.is_current else stat_periods.current(today), POINT_IN_TIME
+    if period not in read:
+        read[period] = own_cards(person, period, today)
+    card = read[period][block.key]
     return Reading(
         template="reporting/_own_value.html",
         data={"card": card, "period": period},
