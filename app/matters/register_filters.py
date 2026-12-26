@@ -733,7 +733,12 @@ def commencement_window(
         bounds[edge] = parsed
     if not asked:
         return None, echo
-    return (bounds.get("start"), bounds.get("end")), echo
+    start, end = bounds.get("start"), bounds.get("end")
+    if start and end and start > end:
+        # The same answer the other ranges give (`_window`): empty, and why.
+        echo["vahemik_viga"] = RANGE_ERROR
+        return (None, None), echo
+    return (start, end), echo
 
 
 def filter_by_commencement(
@@ -1312,7 +1317,9 @@ def _current_view_params(params: Any) -> dict[str, tuple[str, ...]]:
     """
     current = _comparable(params)
     current.pop("leht", None)
-    current.setdefault("olek", ("avatud",))
+    if "olek" not in current:
+        # A blank `olek` is a choice, «every state», and not an absent one.
+        current["olek"] = ("koik",) if "olek" in as_text(params) else ("avatud",)
     return current
 
 
