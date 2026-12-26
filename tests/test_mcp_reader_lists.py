@@ -5,8 +5,10 @@ from __future__ import annotations
 from datetime import timedelta
 
 import pytest
+from django.db import connection
 from django.utils import timezone
 
+from app.feedback.models import PageComment
 from app.intelligence.enums import ImportantDateKind
 from app.legacy_import import opinion_search
 from app.matters.entry_services import add_entry
@@ -203,6 +205,21 @@ def test_test_matters_do_not_push_real_activity_out(specialist, monkeypatch):
     assert [row["matter"]["title"] for row in answer["activities"]] == ["Päris"]
     assert answer["read_limit_reached"] is False
     assert readers.recent_activity(specialist, include_test_data=True)["read_limit_reached"] is True
+
+
+@pytest.mark.parametrize("way", ["enable_seqscan", "enable_indexscan"])
+def test_comments_of_one_moment_keep_one_order(specialist, way):
+    for number in (1, 2, 3):
+        PageComment.objects.create(
+            number=number, author=specialist, page_family="teema", path="/x/", body="x"
+        )
+    PageComment.objects.update(created_at=timezone.now())
+    with connection.cursor() as cursor:
+        cursor.execute(f"SET LOCAL {way} = off")
+
+    [group] = readers.feedback_list(specialist, status="all")["groups"]
+
+    assert [comment["code"] for comment in group["comments"]] == ["TS-0003", "TS-0002", "TS-0001"]
 
 
 def test_the_plain_search_says_that_it_falls_back():

@@ -5143,7 +5143,9 @@ def feedback_list(
             queryset = queryset.filter(created_at__date__gte=start)
     total = queryset.count()
     offset = (max(1, int(page)) - 1) * FEEDBACK_PAGE_SIZE
-    rows = list(queryset[offset : offset + FEEDBACK_PAGE_SIZE])
+    # Two comments of one moment keep one order, on every page and in every answer.
+    ordered = queryset.order_by("-created_at", "-number")
+    rows = list(ordered[offset : offset + FEEDBACK_PAGE_SIZE])
     with_pictures = set(
         PageComment.objects.filter(
             pk__in=[c.pk for c in rows], screenshot__isnull=False
