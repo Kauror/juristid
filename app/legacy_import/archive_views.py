@@ -348,10 +348,9 @@ def archive_browse(request: HttpRequest) -> HttpResponse:
             "states": OpinionCandidateState.choices,
             "years": _years(request.user),
             # Whether this corpus can currently be searched by what the letters
-            # *say*. Every held text is BLOCKED in production, so controls
-            # promising body search would be promising something the archive
-            # cannot do — and a reader who searched a phrase and got nothing
-            # would reasonably conclude the Chamber never wrote it
+            # *say*. The Postipoiss letters' texts are read; an installation where
+            # none is must not offer a body search the archive cannot do, or a
+            # reader who found nothing would conclude the Chamber never wrote it
             # (Stage-2H.2, brief 35, 37).
             "body_search_available": counts["with_body"] > 0,
             # Offered by capability, not by assumption. A department head may
