@@ -26,7 +26,8 @@ such Submission it is the register's own mark, written as **text** — «ei
 saatnud» stays «ei saatnud», and a register date is printed as text so it can
 never be mistaken for a recorded send. Where the workbook says nothing, the
 imported statement of what became of the opinion (`LovableOpinionOutcome`)
-answers in the same words. Member counts are only the imported
+answers in the same words, unless the Teema has a sent opinion this reader may
+not see: the statement may be about that one. Member counts are only the imported
 values; a blank is not a zero.
 
 **Authorization is the population.** ``Matter.objects.visible_to(user)
@@ -245,11 +246,20 @@ def _fallback_references(
     return chosen
 
 
-def _imported_marks(population: QuerySet[Matter]) -> dict[Any, str]:
-    """`VÄLJA` as text from the imported statement, per Matter that has one."""
+def _imported_marks(user: object | None, population: QuerySet[Matter]) -> dict[Any, str]:
+    """`VÄLJA` as text from the imported statement, per Matter that has one.
+
+    The statement has no visibility of its own and does not say which opinion it
+    is about. A Matter with a sent opinion ``user`` may not see is left out.
+    """
+    unseen = (
+        Submission.objects.historically_sent()
+        .filter(matter__in=population.values("pk"))
+        .exclude(pk__in=Submission.objects.visible_to(user).values("pk"))
+    )
     marks: dict[Any, str] = {}
     for matter_id, outcome in current_opinion_outcomes(
-        population.values("pk"), fields=("sent_on",)
+        population.exclude(pk__in=unseen.values("matter_id")).values("pk"), fields=("sent_on",)
     ).items():
         if outcome.outcome == OpinionOutcome.SENT and outcome.sent_on is not None:
             marks[matter_id] = _register_date_text(outcome.sent_on)
@@ -482,7 +492,7 @@ def legacy_register_workbook(
     sends = _earliest_sends(user, population)
     steps = _open_steps(user, population)
     fallbacks = _fallback_references(population, contracts)
-    marks = _imported_marks(population)
+    marks = _imported_marks(user, population)
 
     by_year: dict[int, list[list[Any]]] = defaultdict(list)
     unknown: list[list[Any]] = []
