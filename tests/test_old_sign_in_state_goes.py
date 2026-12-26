@@ -6,9 +6,12 @@ from datetime import timedelta
 from typing import Any
 
 import pytest
+from django.db import transaction
 from django.utils import timezone
 
+from app.accounts import throttle
 from app.accounts import tokens as sign_in_links
+from app.accounts.enums import ThrottleScope
 from app.accounts.models import (
     AccountCredentialToken,
     AuthenticationThrottle,
@@ -212,6 +215,25 @@ def test_a_counter_deleted_while_an_attempt_begins_is_made_again(monkeypatch):
 
     monkeypatch.setattr(manager, "get_or_create", then_deleted)
     assert services._held_throttle("k", now=now).key == "k" and len(calls) == 2
+
+
+def test_a_sign_in_counter_deleted_while_an_attempt_begins_is_made_again(monkeypatch):
+    manager = type(AuthenticationThrottle.objects)
+    real = manager.get_or_create
+    calls = []
+
+    def then_deleted(self, *args, **kwargs):
+        answer = real(self, *args, **kwargs)
+        calls.append(1)
+        if len(calls) == 1:
+            self.all().delete()
+        return answer
+
+    monkeypatch.setattr(manager, "get_or_create", then_deleted)
+    counter = throttle.Counter(scope=ThrottleScope.SIGN_IN_PAIR, key="k")
+    with transaction.atomic(), throttle.holding([counter]) as held:
+        assert held.wait() == 0
+        assert AuthenticationThrottle.objects.get().key_digest == "k" and len(calls) == 2
 
 
 # -- one-time sign-in links ------------------------------------------------------------------
