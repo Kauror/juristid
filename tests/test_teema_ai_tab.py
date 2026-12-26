@@ -190,7 +190,9 @@ def test_a_decided_finding_says_so_instead_of_failing(client, specialist):
 def test_a_restricted_teemas_tab_is_hidden_from_who_may_not_see_it(client, specialist):
     """Helpers never propose for «Piiratud»; were a finding there, the Teema still decides."""
     matter = factories.MatterFactory(owner=specialist, visibility=Visibility.RESTRICTED)
-    proposal = ValdkondProposal.objects.create(matter=matter, confidence="h", reason="x")
+    proposal = ValdkondProposal.objects.create(
+        matter=matter, track=Track.DOMESTIC, confidence="h", reason="x"
+    )
     _on(Helper.VALDKOND)
     client.force_login(factories.AdministratorFactory())
     assert client.get(_tab(matter)).status_code == 404

@@ -1,6 +1,7 @@
 {% comment %}
   Helper 1's proposals (docs/adr/0255 §3.1): one row per Teema, waiting for the administrator.
   «Kinnita» adds the areas and sets the Menetlusliik where the Teema has none; nothing is written before.
+  A proposal the Teema no longer needs is neither listed nor counted (`valdkond.waiting`).
 {% endcomment %}
 <p class="regwatch__meta">Ootab otsust {{ panel.counts.pending }} · kinnitatud {{ panel.counts.accepted }} · kõrvale jäetud {{ panel.counts.dismissed }} · kontrolli ei läbinud {{ panel.counts.rejected }}</p>
 {% if panel.rows %}
