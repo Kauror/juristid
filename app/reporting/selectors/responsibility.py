@@ -1,7 +1,7 @@
 """The responsibility dimension: one precedence rule, read from one place.
 
 Every statistic that groups Matters by a lawyer asks this module for the label,
-rather than each metric restating how a name is chosen. The rule has three
+rather than each metric restating how a name is chosen. The rule has four
 steps and the order is load-bearing:
 
 1. **The register's own ``VASTUTAJA`` text**, when the Matter carries a
@@ -12,7 +12,9 @@ steps and the order is load-bearing:
    to hold them would be worse (Stage-2F owner resolver).
 2. **The canonical ``Matter.owner``**, for genuinely native work that has no
    register row behind it. Current staff appear under their display name.
-3. **``Määramata``**, only when neither exists. A source that names somebody
+3. **``Matter.former_owner_name``**, a former colleague's name kept on a Matter
+   that has neither.
+4. **``Määramata``**, only when none exists. A source that names somebody
    never lands here.
 
 Two things this module deliberately does not do.
@@ -55,15 +57,18 @@ MATRIX_COLUMN_LIMIT = 12
 #: call, the folding and the tests cannot drift apart.
 SOURCE_PATH = "current_register_state__owner_raw"
 OWNER_PATH = "owner__display_name"
+FORMER_PATH = "former_owner_name"
 
 
-def label_for(source_name: str | None, owner_name: str | None) -> str:
+def label_for(
+    source_name: str | None, owner_name: str | None, former_name: str | None = None
+) -> str:
     """The precedence, as one expression. See the module docstring."""
     source = (source_name or "").strip()
     if source:
         return source
     owner = (owner_name or "").strip()
-    return owner or UNASSIGNED_LABEL
+    return owner or (former_name or "").strip() or UNASSIGNED_LABEL
 
 
 #: The folded tail's own column in a wide matrix. Counted and labelled, never
@@ -101,10 +106,14 @@ def tally(queryset: QuerySet[Matter]) -> dict[str, int]:
     queryset has already been through the visibility predicate and its
     collaborator join (brief 47, ``app/core/authorization.py``).
     """
-    rows = queryset.order_by().values(SOURCE_PATH, OWNER_PATH).annotate(total=grouped_count())
+    rows = (
+        queryset.order_by()
+        .values(SOURCE_PATH, OWNER_PATH, FORMER_PATH)
+        .annotate(total=grouped_count())
+    )
     counts: dict[str, int] = defaultdict(int)
     for row in rows:
-        counts[label_for(row[SOURCE_PATH], row[OWNER_PATH])] += row["total"]
+        counts[label_for(row[SOURCE_PATH], row[OWNER_PATH], row[FORMER_PATH])] += row["total"]
     return dict(counts)
 
 

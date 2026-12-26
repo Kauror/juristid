@@ -442,13 +442,14 @@ def opinion_archive_linked_by_responsibility(context: ReportingContext) -> Metri
         "binary__sha256",
         f"matter__{responsibility.SOURCE_PATH}",
         f"matter__{responsibility.OWNER_PATH}",
+        f"matter__{responsibility.FORMER_PATH}",
     )
 
     per_label: dict[str, set[str]] = {}
-    for sha, source_name, owner_name in rows:
+    for sha, source_name, owner_name, former_name in rows:
         if sha not in archive_shas:
             continue
-        label = responsibility.label_for(source_name, owner_name)
+        label = responsibility.label_for(source_name, owner_name, former_name)
         per_label.setdefault(label, set()).add(sha)
 
     if not per_label:
@@ -517,18 +518,19 @@ def opinion_archive_linked_by_month_and_responsibility(context: ReportingContext
         "binary__sha256",
         f"matter__{responsibility.SOURCE_PATH}",
         f"matter__{responsibility.OWNER_PATH}",
+        f"matter__{responsibility.FORMER_PATH}",
     )
 
     seen: set[tuple[str, str]] = set()
     counts: dict[object, dict[str, int]] = {}
     months: set[tuple[int, int]] = set()
-    for sha, source_name, owner_name in rows:
+    for sha, source_name, owner_name, former_name in rows:
         day = dates.get(sha)
         if day is None or day.year < OPINION_ARCHIVE_FIRST_YEAR:
             continue
         if not context.period.is_all and not context.period.contains_day(day):
             continue
-        label = responsibility.label_for(source_name, owner_name)
+        label = responsibility.label_for(source_name, owner_name, former_name)
         if (sha, label) in seen:
             # The same bytes at two archive paths are one file, so a second
             # occurrence must not add a second count under the same lawyer.
