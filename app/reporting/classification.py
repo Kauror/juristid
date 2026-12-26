@@ -178,7 +178,11 @@ def accept(
     """
     # The Teema first (`app/matters/locks.py`): its Valdkonnad and senders are read
     # below and written back whole, so nobody else may change them in between.
-    matter = lock_matter_for_write(suggestion.matter_id)
+    try:
+        matter = lock_matter_for_write(suggestion.matter_id)
+    except Matter.DoesNotExist as gone:
+        # Deleted since the page was drawn: nothing is left to decide.
+        raise DomainError("See ettepanek on juba otsustatud.") from gone
     locked = ClassificationSuggestion.objects.select_for_update().get(pk=suggestion.pk)
     if locked.status != SuggestionStatus.PENDING:
         raise DomainError("See ettepanek on juba otsustatud.")

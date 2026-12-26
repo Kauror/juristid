@@ -5,7 +5,10 @@ from __future__ import annotations
 import pytest
 from django.db import connection
 from django.test.utils import CaptureQueriesContext
+from django.utils import timezone
 
+from app.core.errors import DomainError
+from app.matters.models import Matter
 from app.reporting import classification
 from app.reporting.models import ClassificationSuggestion
 from app.taxonomy.models import PolicyArea
@@ -38,3 +41,17 @@ def test_the_teema_is_locked_before_its_values_are_read(specialist):
     )
     assert locked < read
     assert set(matter.policy_areas.all()) == {first, second}
+
+
+def test_a_teema_deleted_meanwhile_is_refused_in_words(specialist):
+    matter = factories.MatterFactory()
+    proposal = ClassificationSuggestion.objects.create(
+        matter=matter,
+        policy_area_keys=[classification.offered_areas()[0].key],
+        confidence="h",
+        source="test",
+    )
+    Matter.objects.filter(pk=matter.pk).update(deleted_at=timezone.now())
+    with pytest.raises(DomainError, match="juba otsustatud"):
+        classification.accept(proposal, actor=specialist)
+    assert classification.accept_many([proposal], actor=specialist) == 0
