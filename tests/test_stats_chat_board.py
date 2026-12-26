@@ -642,6 +642,61 @@ def test_a_name_that_still_says_a_year_keeps_that_years_figures(client, speciali
     assert _choose(client, tile, periood="2025") == 400
 
 
+def _by(user: Any, field: str, **more: Any) -> Question:
+    """Teemad received in 2026 by ``field``, the earliest first."""
+    return _ask(
+        user,
+        "query_data",
+        {
+            "entity": "matters",
+            "filters": _between("2026-01-01", "2026-12-31"),
+            "group_by": [field],
+            "order_by": [{"key": field, "direction": "asc"}],
+            **more,
+        },
+        title="Saabunud teemad",
+        path="rows",
+        columns=_col((field, "Aeg"), ("count", "Teemasid")),
+    )
+
+
+@pytest.mark.parametrize("more", [{}, {"limit": 100}])
+def test_a_long_period_shows_every_month_and_not_the_first_fifty(client, specialist, more):
+    """The read's own 50 groups cut «Viimased 5 aastat» at its 50th month without a word."""
+    for month in range(60):
+        day = dt.date(2022 + month // 12, month % 12 + 1, 5)
+        factories.MatterFactory(reference_year=day.year, received_date=day)
+    tile = _pinned(client, _by(specialist, "received:month", **more))
+    assert _choose(client, tile, periood="viimased5") == 204
+    body = _body(client, tile)
+    assert _figures(body) == ["1"] * 60 and "12.2026" in body and "01.2022" in body
+    assert "(esimesed" not in body
+
+
+def test_a_limit_that_was_asked_for_stays(client, specialist, teemad):
+    tile = _pinned(client, _by(specialist, "received:month", limit=2))
+    assert _choose(client, tile, periood="koik") == 204
+    assert len(_figures(_body(client, tile))) == 2
+
+
+def test_more_rows_than_a_tile_draws_are_never_left_out_silently(client, specialist):
+    for number in range(205):
+        day = dt.date(2025, 1, 1) + dt.timedelta(days=number)
+        factories.MatterFactory(reference_year=2025, received_date=day)
+    factories.MatterFactory(reference_year=2026, received_date=dt.date(2026, 2, 1))
+    tile = _pinned(client, _by(specialist, "received:day"))
+    assert "(esimesed" not in _body(client, tile)
+    assert _choose(client, tile, periood="koik") == 204
+    body = _body(client, tile)
+    assert len(_figures(body)) == 200 and "(esimesed 200 rida)" in body
+
+
+def test_no_caller_can_ask_for_more_than_a_hundred_groups(specialist):
+    """What a saved table reads beyond that is not an argument of the tool."""
+    asked = {"entity": "matters", "group_by": ["received:day"], "every_group": True}
+    assert tools.run(specialist, "query_data", asked).as_step()["outcome"] != "ok"
+
+
 @pytest.mark.parametrize("key", ["kaesolev", "eelmine", "viimased5", "12kuud", "3kuud", "koik"])
 @pytest.mark.parametrize(
     ("tool", "arguments", "path", "column"),

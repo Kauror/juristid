@@ -148,13 +148,13 @@ def test_tiles_neither_overlap_nor_widen_the_page(board, width, columns):
 
 def test_a_tiles_view_is_kept_for_the_tile(board):
     page = board
-    tile = _tile(page, BLOCKS[2])
+    tile = _tile(page, BLOCKS[0])
     with page.expect_response(re.compile(r"/vaade/$")) as saved:
-        tile.get_by_role("button", name="Sektor").click()
+        tile.get_by_role("button", name="Tabel").click()
     assert saved.value.status == 204
     page.reload()
     _loaded(page)
-    button = _tile(page, BLOCKS[2]).get_by_role("button", name="Sektor")
+    button = _tile(page, BLOCKS[0]).get_by_role("button", name="Tabel")
     expect(button).to_have_attribute("aria-pressed", "true")
 
 
@@ -184,7 +184,9 @@ def test_a_tile_that_fails_says_so_and_can_be_asked_again(board, failure):
     # The tiles queued after it have loaded.
     expect(page.locator(".board__foot")).to_have_count(len(BLOCKS) - 1)
 
-    again.click()  # still failing: the button is there to press again
+    again.evaluate("e => e.setAttribute('data-pressed', '')")
+    again.click()  # still failing: once that is known, a new button is there to press again
+    expect(again).not_to_have_attribute("data-pressed", "")
     expect(again).to_be_focused()
     page.unroute(address)
     again.click()
@@ -226,6 +228,57 @@ def test_a_saved_change_is_never_sent_twice(board):
     _loaded(page)
     assert sent == [204]
     assert _names(page) == [BLOCKS[1], BLOCKS[0], *BLOCKS[2:]]
+
+
+def test_a_tile_taken_off_in_another_window_leaves_this_one_too(board, base_url):
+    """The change is refused as unknown: the board is read again, and no error page opens."""
+    page = board
+    other = page.context.new_page()
+    other.goto(f"{base_url}{BOARD}")
+    _loaded(other)
+    tile = _tile(other, BLOCKS[0])
+    tile.locator(".board__menu > summary").click()
+    tile.get_by_role("button", name="Eemalda töölaualt").click()
+    expect(other.locator("[data-board-tile]")).to_have_count(len(BLOCKS) - 1)
+    other.close()
+
+    here = _tile(page, BLOCKS[0])
+    here.locator(".board__menu > summary").click()
+    with page.expect_navigation():
+        here.get_by_role("button", name="Liiguta tahapoole").click()
+    _loaded(page)
+    assert page.url.endswith(BOARD) and _names(page) == [*BLOCKS[1:]]
+
+
+#: The figures shown over the columns, and whether they stand apart, once the page has settled.
+FIGURES_APART = """async () => {
+  const drawn = [...document.querySelectorAll('[data-board] .statcols')];
+  const columns = drawn.find(e => e.offsetParent);
+  let boxes;
+  for (let frame = 0; frame < 120; frame += 1) {
+    await new Promise(requestAnimationFrame);
+    boxes = [...columns.querySelectorAll('.statcol__value')]
+      .filter(e => e.style.visibility !== 'hidden')
+      .map(e => { const r = document.createRange(); r.selectNodeContents(e);
+                  return r.getBoundingClientRect(); });
+    if (boxes.every((b, i) => !i || b.left >= boxes[i - 1].right)) return [boxes.length, true];
+  }
+  return [boxes.length, false];
+}"""
+
+
+def test_the_figures_over_many_columns_do_not_run_together(board):
+    page = board
+    bar = page.get_by_role("navigation", name="Periood")
+    bar.get_by_role("button", name="Viimased 5 aastat").click()
+    _loaded(page)
+    page.locator("[data-board] .statcols .statcol__value").first.evaluate(
+        "e => e.closest('.statcols').querySelectorAll('.statcol__value')"
+        ".forEach(v => { v.textContent = '188'; })"
+    )
+    page.set_viewport_size({"width": 390, "height": 900})
+    shown, apart = page.evaluate(FIGURES_APART)
+    assert apart and shown > 5
 
 
 def test_a_page_that_cannot_follow_a_saved_change_is_read_again(board):

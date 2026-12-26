@@ -427,6 +427,7 @@ def test_fetch_returns_the_company_knowledge_shape_twice(fakes):
                 "order_by": None,
                 "limit": 50,
                 "include_test_data": False,
+                "every_group": False,
             },
         ),
         (

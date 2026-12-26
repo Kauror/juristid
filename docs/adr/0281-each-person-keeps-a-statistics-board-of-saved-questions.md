@@ -89,5 +89,8 @@ never its numbers.
     question's: this year moves with the calendar, a past year does not. Only periods the read can be made for exactly
     are offered; if the board's cannot, the tile keeps its own and its foot says «Oma periood». A question with one end
     open («alates 1.6.2025») keeps it. A saved name that would still say a year ties the tile to that year.
+    A longer period may have more rows than the tool answers a caller with (50, at most 100): the tile reads as many as
+    a table draws, 200, unless the question asked for a few, and says «(esimesed 200 rida)» if there are still more.
+    A limit of 50 or more is read as a ceiling: a saved question cannot tell «the 50 largest» from one.
 15. **A check for the release**: `manage.py check_board_tiles` counts, by state, the tiles that can still be
     answered. It writes nothing and prints no name, owner or figure. Run it after a release that changes a read, a metric or a block.

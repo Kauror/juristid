@@ -603,11 +603,23 @@ def _slow(error: BaseException | None) -> OperationalError | None:
     return None
 
 
+def _wants_all(arguments: Mapping[str, Any]) -> bool:
+    """No limit was asked for, or only a ceiling: a longer period then has more rows to show.
+
+    A small limit is part of the question («viis suurimat») and stays.
+    """
+    from app.mcp_server.query_data import DEFAULT_GROUPS
+
+    return int(arguments.get("limit", DEFAULT_GROUPS)) >= DEFAULT_GROUPS
+
+
 def _run(person: Any, tool: str, arguments: Mapping[str, Any]) -> dict[str, Any]:
     from app.mcp_server.server import READERS_MODULE, read_labelled
 
     spec = _spec(tool)
     given = spec.arguments.model_validate(_validated(tool, arguments)).model_dump_one_level()
+    if tool == QUERY and _wants_all(arguments):
+        given["every_group"] = True
     readers = importlib.import_module(READERS_MODULE)
     try:
         answer = read_labelled(spec, readers, person, given)

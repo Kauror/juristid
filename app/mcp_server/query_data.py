@@ -64,6 +64,8 @@ MAX_GROUP_BY = 2
 MAX_METRICS = 4
 MAX_GROUPS = 100
 DEFAULT_GROUPS = 50
+#: What a saved table on a board reads (`every_group`): one more than it draws, to know of a cut.
+SAVED_GROUPS = 201
 MAX_TEXT_VALUE = 200
 MAX_IN_VALUES = 50
 #: A query is cut off after this long (`bounded_statement_timeout`), tighter than the role's 60 s.
@@ -664,6 +666,8 @@ def run(user: Any, spec: Mapping[str, Any]) -> dict[str, Any]:
     limit = spec.get("limit", DEFAULT_GROUPS)
     if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= MAX_GROUPS:
         raise QueryError(f"limit is a whole number from 1 to {MAX_GROUPS}.")
+    if spec.get("every_group") is True:
+        limit = SAVED_GROUPS
     include_test = spec.get("include_test_data", False)
     if not isinstance(include_test, bool):
         raise QueryError("include_test_data takes true or false.")
