@@ -32,12 +32,14 @@ from app.submissions.services import attach_final_evidence, create_submission, m
 from tests import factories
 from tests import synthetic_corpus as corpus
 from tests.synthetic_containers import signed_container
+from tests.test_outlook_recipients import CC, TO, _msg
 
 pytestmark = pytest.mark.django_db
 
 DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
 PPTX = "application/vnd.openxmlformats-officedocument.presentationml.presentation"
 PDF = "application/pdf"
+PNG = b"\x89PNG\r\n\x1a\n" + b"\x00" * 64
 OLD_TEXT = "Koja märkused eelnõu kohta."
 
 
@@ -368,3 +370,153 @@ def test_a_letter_inside_a_sent_container_counts_too(switch, capture_evidence, e
     assert "kept up with their text: 1" in _run("--kind", "docx")
     assert corpus.ONLY_IN_DOCX_TABLE in koda_said.opinion_text(submission)
     assert proposal_listing.changed(switch) == []
+
+
+# -- Outlook messages: the recipients, and nobody goes missing --------------------------
+
+MSG = "application/vnd.ms-outlook"
+PEOPLE = [
+    (TO, "Mari Tamm", "mari@naidis.invalid"),
+    (TO, "Jaan Kask", "jaan@naidis.invalid"),
+    (CC, "Liit", "liit@naidis.invalid"),
+]
+
+
+@pytest.fixture
+def message(normal_matter, capture_evidence, extract):
+    """A message as the earlier reader left it: ``to`` stored as given, the body whole."""
+
+    def make(*, to: list[str], body: str | None = None, header: str = "Saajad: x"):
+        version = capture_evidence(normal_matter, _msg(PEOPLE), "kiri.msg", MSG)
+        assert extract(version).state == ExtractionState.DONE
+        live = version.derivatives.filter(status=DerivativeStatus.ACTIVE)
+        record = live.get(kind="EMAIL_METADATA")
+        record.metadata = {k: v for k, v in record.metadata.items() if k != "cc"} | {"to": to}
+        record.save()
+        text = live.get(kind="EXTRACTED_TEXT")
+        text.fragments.filter(ordinal=1).update(text=header, character_count=len(header))
+        if body is not None:
+            text.fragments.filter(ordinal=2).update(text=body, character_count=len(body))
+        total = len("\n\n".join(text.fragments.order_by("ordinal").values_list("text", flat=True)))
+        DocumentDerivative.objects.filter(pk=text.pk).update(character_count=total)
+        live.update(generator_version="1")
+        refresh_document_version(version)
+        version.refresh_from_db()
+        return version
+
+    return make
+
+
+def _record(version) -> dict:
+    return version.derivatives.get(kind="EMAIL_METADATA", status=DerivativeStatus.ACTIVE).metadata
+
+
+def test_a_message_gets_every_recipient_and_search_finds_them(message):
+    version = message(to=["MARI@naidis.invalid"])
+
+    assert "longer: 1" in _run("--kind", "msg")
+    assert _record(version)["to"] == [
+        "Mari Tamm <mari@naidis.invalid>",
+        "Jaan Kask <jaan@naidis.invalid>",
+    ]
+    assert _record(version)["cc"] == ["Liit <liit@naidis.invalid>"]
+    assert SearchDocument.objects.filter(
+        document_version=version, body_text__contains="jaan@naidis.invalid"
+    ).exists()
+    assert "msg: 1 files, 0 to read again" in _run("--kind", "msg", "--dry-run")
+
+
+@pytest.mark.parametrize(
+    ("trouble", "outcome"),
+    [
+        ({"to": ["Mari <mari@teine.invalid>"]}, "a recipient would go missing, old text kept: 1"),
+        ({"to": ["Peeter Mets"]}, "a recipient would go missing, old text kept: 1"),
+        ({"to": ["mari@naidis.invalid"], "body": "Tere " * 50}, "shorter, old text kept: 1"),
+    ],
+    ids=["another address", "a name", "the body"],
+)
+def test_a_message_that_would_lose_something_stays_as_it_was(message, trouble, outcome):
+    version = message(**trouble)
+    before = _rows(version)
+
+    said = _run("--kind", "msg")
+
+    assert outcome in said and "Still on an earlier reader: 1" in said
+    assert _rows(version) == before
+
+
+def test_shorter_header_lines_with_nobody_missing_are_taken(message):
+    version = message(to=["Jaan Kask <jaan@naidis.invalid>"], header="Saajad: " + "Kask " * 100)
+
+    assert "header lines shorter, nobody missing: 1" in _run("--kind", "msg")
+    assert len(_record(version)["to"]) == 2
+
+
+def test_files_inside_are_counted_and_what_the_page_shows_of_them_stays(
+    message, monkeypatch, capture_evidence
+):
+    """One file already on the Teema, one the page names as left out, two never stored."""
+    from app.documents.email_intake import (
+        LEFT_OUT_KEY,
+        RefusalReason,
+        attachments_of,
+        left_out_parts,
+    )
+    from app.documents.extraction import email_msg
+    from app.documents.extraction.base import ParsedAttachment
+
+    version = message(to=["mari@naidis.invalid"])
+    actor = version.document.matter.owner or factories.UserFactory()
+    annex = capture_evidence(version.document.matter, corpus.government_pdf(), "lisa.pdf", PDF)
+    EmailAttachmentLink.objects.create(
+        parent_version=version, attachment_version=annex, ordinal=1, declared_filename="lisa.pdf"
+    )
+    named = [{"filename": "pilt.png", "reason": next(iter(RefusalReason)).value}]
+    text = version.derivatives.filter(kind="EXTRACTED_TEXT", status=DerivativeStatus.ACTIVE)
+    text.update(metadata={"body_format": "text", LEFT_OUT_KEY: named})
+    inside = [
+        ParsedAttachment(filename="lisa.pdf", content=corpus.government_pdf(), mime_type=PDF),
+        ParsedAttachment(filename="pilt.png", content=PNG, mime_type="image/png"),
+        ParsedAttachment(filename="uus.docx", content=corpus.draft_docx(), mime_type=DOCX),
+    ]
+    monkeypatch.setattr(email_msg, "_attachments", lambda *a, **k: (inside, []))
+
+    def shown() -> tuple:
+        return (
+            [(p.filename, p.reason) for p in left_out_parts(version)],
+            list(attachments_of(version, viewer=actor)),
+            list(EmailAttachmentLink.objects.order_by("pk").values()),
+            list(type(version).objects.exclude(pk=version.pk).order_by("pk").values()),
+        )
+
+    before = shown()
+    assert before[0] and before[2]
+    said = _run("--kind", "msg")
+
+    assert "longer: 1" in said
+    assert "Found inside messages and not added: 1 files, 1 pictures" in said
+    assert shown() == before
+    assert text.get().metadata[LEFT_OUT_KEY] == named
+
+
+def test_a_message_with_no_left_out_files_gets_none_named(message, monkeypatch):
+    from app.documents.email_intake import left_out_parts
+    from app.documents.extraction import email_msg
+    from app.documents.extraction.base import ParsedAttachment
+
+    version = message(to=["mari@naidis.invalid"])
+    program = ParsedAttachment(
+        filename="x.exe", content=b"MZ", mime_type="application/x-msdownload"
+    )
+    monkeypatch.setattr(email_msg, "_attachments", lambda *a, **k: ([program], []))
+
+    assert "not added: 0 files, 0 pictures" in _run("--kind", "msg")
+    assert left_out_parts(version) == []
+
+
+def test_a_message_with_no_stored_body_is_counted_first(message):
+    version = message(to=["mari@naidis.invalid"])
+    assert "msg: 0 of them have no stored body" in _run("--kind", "msg", "--dry-run")
+    DocumentTextFragment.objects.filter(derivative__version=version, locator_kind="BODY").delete()
+
+    assert "msg: 1 of them have no stored body" in _run("--kind", "msg", "--dry-run")

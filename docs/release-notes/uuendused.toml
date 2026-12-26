@@ -85,6 +85,8 @@ changes = [
   "Vanad OneNote'i failid on Tegevustes nüüd oma kuupäeva all, mitte importimise päeva Hetkeseisu all.",
   # KO 26.12.2026 («Yes, you may.»; rida kinnitatud «Ok»). Tõene pärast käsku `rebuild_document_derivatives --kind docx --kind pptx`. Kuupäev = paigalduse päev; tõsta õigesse kirjesse, kui see on hiljem.
   "Otsing leiab nüüd rohkem teksti varem lisatud Wordi ja PowerPointi failidest.",
+  # True once `rebuild_document_derivatives --kind msg` has run (the owner approved the line 26.12.2026).
+  "Otsing leiab nüüd varem lisatud Outlooki kirjad ka kõigi saajate järgi.",
   # KO 26.12.2026 («Yes, to all 4»; tekst kinnitatud): ChatGPT ühenduse parandused, PR 1135. Kuupäev = paigalduse päev; tõsta õigesse kirjesse, kui see on hiljem.
   "ChatGPT loeb nüüd õigesti kokku teemad, millel puudub menetlusliik või lõpetamise põhjus, ja arvestab aasta järgi ka Juristidis endas numbri saanud teemasid.",
   "ChatGPT ei nimeta enam adressaadiks asutust, kes sai arvamuse ainult teadmiseks.",

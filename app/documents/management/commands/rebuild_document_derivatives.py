@@ -193,6 +193,9 @@ class Command(BaseCommand):
             read = rereading.read_by([kind], versions).count()
             waiting = rereading.outdated([kind], versions).count()
             self.stdout.write(f"{kind}: {read} files, {waiting} to read again")
+            if kind == "msg":
+                bare = rereading.without_a_body(versions)
+                self.stdout.write(f"msg: {bare} of them have no stored body to compare")
         if options["dry_run"]:
             self.stdout.write("Nothing was changed.")
             return
@@ -207,7 +210,7 @@ class Command(BaseCommand):
         }
         began = time.monotonic()
         counts: collections.Counter[str] = collections.Counter()
-        listings = 0
+        listings = files = pictures = 0
         errors = 0
         why = "all read"
         try:
@@ -236,6 +239,8 @@ class Command(BaseCommand):
                     break
                 counts[one.outcome] += 1
                 listings += one.listings
+                files += one.files
+                pictures += one.pictures
                 if (at + 1) % 100 == 0:
                     self.stdout.write(f"{at + 1}/{len(chosen)}, {time.monotonic() - began:.0f} s")
                     self.stdout.flush()
@@ -247,6 +252,11 @@ class Command(BaseCommand):
             summary = ", ".join(f"{name}: {n}" for name, n in sorted(counts.items())) or "none"
             self.stdout.write(f"Read again: {summary}")
             self.stdout.write(f"Opinion listings kept up with their text: {listings}")
+            if "msg" in kinds:
+                self.stdout.write(
+                    f"Found inside messages and not added: {files} files, "
+                    f"{pictures} pictures (signatures too)"
+                )
         left = rereading.outdated(kinds, versions).count()
         self.stdout.write(f"Stopped: {why}. Still on an earlier reader: {left}")
         if why == "the file reader is not available" or errors >= ERRORS_IN_A_ROW:

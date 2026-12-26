@@ -80,6 +80,9 @@ class ExtractionReport:
     seconds: float
     note: str = ""
     error_code: str = ""
+    #: With ``new_files=False``: found inside, neither on the Teema nor refused.
+    files_not_added: int = 0
+    pictures_not_added: int = 0
 
 
 #: Reported instead of an ``ExtractionState`` when a pass finds its claim gone.
@@ -248,8 +251,13 @@ def pending_versions() -> Any:
     )
 
 
-def extract_document_version(version: DocumentVersion) -> ExtractionReport:
+def extract_document_version(
+    version: DocumentVersion, *, new_files: bool = True
+) -> ExtractionReport:
     """Parse one binary and publish what came out of it.
+
+    ``new_files=False`` publishes the text and the record only: no file found inside is
+    added to the Teema (`app.documents.rereading`).
 
     Assumes the caller has claimed the row. No exit path leaves the row
     PROCESSING for this pass — it ends DONE, FAILED or NOT_APPLICABLE, all
@@ -265,7 +273,7 @@ def extract_document_version(version: DocumentVersion) -> ExtractionReport:
     # the claim to be reclaimed underneath it.
     fence = version.extraction_claimed_at
     try:
-        return _run(version, fence=fence, started=started)
+        return _run(version, fence=fence, started=started, new_files=new_files)
     except ClaimLost:
         logger.warning(
             "extraction claim lost version=%s; another worker owns the row now",
@@ -402,7 +410,9 @@ def parse_source(
     return ParseOutcome(state=ExtractionState.DONE, note=result.note, parser=parser, result=result)
 
 
-def _run(version: DocumentVersion, *, fence: Any, started: float) -> ExtractionReport:
+def _run(
+    version: DocumentVersion, *, fence: Any, started: float, new_files: bool = True
+) -> ExtractionReport:
     try:
         outcome = parse_source(
             filename=version.original_filename,
@@ -459,7 +469,12 @@ def _run(version: DocumentVersion, *, fence: Any, started: float) -> ExtractionR
 
     try:
         return _publish(
-            version, parser=outcome.parser, result=outcome.result, started=started, fence=fence
+            version,
+            parser=outcome.parser,
+            result=outcome.result,
+            started=started,
+            fence=fence,
+            new_files=new_files,
         )
     except ParserUnavailable:
         # Asked again while deciding about a message's pictures.
@@ -717,7 +732,13 @@ def _record_failure(
 
 
 def _publish(
-    version: DocumentVersion, *, parser: Any, result: ParseResult, started: float, fence: Any
+    version: DocumentVersion,
+    *,
+    parser: Any,
+    result: ParseResult,
+    started: float,
+    fence: Any,
+    new_files: bool = True,
 ) -> ExtractionReport:
     """Write the parse, swap it in, and reindex — all in one transaction.
 
@@ -727,9 +748,11 @@ def _publish(
     """
     from app.documents.email_intake import (
         decide_attachments,
+        files_without_a_row,
         pictures_drawn_by,
         register_email_attachments,
         with_left_out,
+        with_left_out_kept,
     )
 
     fragment_total = 0
@@ -737,15 +760,26 @@ def _publish(
     # Before the transaction: looking into a ZIP reads and inflates, and writes nothing.
     decisions = decide_attachments(parent_version=version, attachments=result.attachments)
     # Before it too: this opens the message again, behind the parser boundary.
-    drawn = pictures_drawn_by(
-        parent_version=version, attachments=result.attachments, decisions=decisions
+    drawn = (
+        pictures_drawn_by(
+            parent_version=version, attachments=result.attachments, decisions=decisions
+        )
+        if new_files
+        else None
     )
-    derivatives = with_left_out(
-        result.derivatives,
-        parent_version=version,
-        attachments=result.attachments,
-        decisions=decisions,
-    )
+    not_added = (0, 0)
+    if new_files:
+        derivatives = with_left_out(
+            result.derivatives,
+            parent_version=version,
+            attachments=result.attachments,
+            decisions=decisions,
+        )
+    else:
+        derivatives = with_left_out_kept(result.derivatives, parent_version=version)
+        not_added = files_without_a_row(
+            parent_version=version, attachments=result.attachments, decisions=decisions
+        )
 
     with transaction.atomic():
         if result.attachments:
@@ -764,7 +798,7 @@ def _publish(
         for payload in derivatives:
             fragment_total += _write_derivative(version, parser=parser, payload=payload)
 
-        if result.attachments:
+        if result.attachments and new_files:
             attachment_total = register_email_attachments(
                 parent_version=version,
                 attachments=result.attachments,
@@ -795,6 +829,8 @@ def _publish(
         attachments=attachment_total,
         seconds=time.monotonic() - started,
         note=result.note,
+        files_not_added=not_added[0],
+        pictures_not_added=not_added[1],
     )
 
 

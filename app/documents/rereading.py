@@ -21,12 +21,18 @@ read after it. This reads the ones read before it, one file per transaction:
   handed over by `app.ai_helpers.apps`, because this app does not import that one). Without
   it nothing is read.
 
-Only readers whose files hold no other files are offered (`KINDS`): reading an e-mail or a
-signed container again may put new files on a Teema, which is another decision.
+**An Outlook message** (`msg`) is read again for its recipients, so its text may become
+shorter in the header lines. What must not become less there is the body, and every stored
+sender and recipient must still be found, by address, or by name where no address was
+stored. Files found inside are counted, not added to the Teema (`new_files=False`), and the
+files its page names as left out stay the ones it names now.
+
+A signed container is not offered (`KINDS`): what it holds is its files.
 """
 
 from __future__ import annotations
 
+import re
 from collections.abc import Callable, Iterable
 from contextlib import AbstractContextManager
 from dataclasses import dataclass
@@ -35,11 +41,11 @@ from typing import Any
 from django.db import transaction
 from django.db.models import Exists, OuterRef, Q, QuerySet
 
-from app.documents.enums import DerivativeKind, DerivativeStatus, ExtractionState
-from app.documents.models import DocumentDerivative, DocumentVersion
+from app.documents.enums import DerivativeKind, DerivativeStatus, ExtractionState, LocatorKind
+from app.documents.models import DocumentDerivative, DocumentTextFragment, DocumentVersion
 
 #: The readers whose files may be chosen, by `Parser.name`.
-KINDS = ("docx", "pptx")
+KINDS = ("docx", "pptx", "msg")
 
 #: Wraps the reading of one version and yields what it moved so as to keep up with the text.
 KeepUp = Callable[[DocumentVersion], AbstractContextManager[list[Any]]]
@@ -55,6 +61,10 @@ LONGER = "longer"
 SAME = "same length"
 #: The new text is shorter: the old one stays, and somebody may look at these.
 SHORTER = "shorter, old text kept"
+#: A message whose header lines got shorter with nobody missing from them.
+TIDIED = "header lines shorter, nobody missing"
+#: A stored sender or recipient of a message is not in the new record: the old text stays.
+MISSING = "a recipient would go missing, old text kept"
 #: The reader failed or found no text: the old text stays.
 KEPT = "nothing read, old text kept"
 #: Somebody else holds the row, or it is no longer among the chosen.
@@ -68,6 +78,9 @@ class Reread:
     listings: int = 0
     #: The reader itself was unavailable: not this file's verdict, and the run stops.
     reader_unavailable: bool = False
+    #: Found inside a message and not on its Teema: counted, never added.
+    files: int = 0
+    pictures: int = 0
 
 
 def _versions_now() -> dict[str, str]:
@@ -104,9 +117,73 @@ def outdated(
     return read_by(kinds, versions).exclude(Exists(text))
 
 
+def without_a_body(versions: QuerySet[DocumentVersion]) -> int:
+    """Messages still to be read again whose text names no body, so none can be compared."""
+    body = DocumentTextFragment.objects.filter(
+        derivative__in=_live_text(),
+        derivative__version=OuterRef("pk"),
+        locator_kind=LocatorKind.BODY,
+    )
+    return outdated(["msg"], versions).exclude(Exists(body)).count()
+
+
 def _characters(version: DocumentVersion) -> int:
     held = _live_text().filter(version=version).first()
     return held.character_count if held is not None else 0
+
+
+_ADDRESS = re.compile(r"[^\s<>;,\"'()\[\]]+@[^\s<>;,\"'()\[\]]+")
+
+
+@dataclass(frozen=True)
+class _Message:
+    body: int
+    addresses: frozenset[str]
+    names: tuple[str, ...]
+    everything: str
+
+
+def _plain(text: str) -> str:
+    return "".join(c for c in text.casefold() if c.isalnum())
+
+
+def _message(version: DocumentVersion) -> _Message:
+    """What must not become less when a message is read again."""
+    record = (
+        DocumentDerivative.objects.filter(
+            version=version, kind=DerivativeKind.EMAIL_METADATA, status=DerivativeStatus.ACTIVE
+        )
+        .values_list("metadata", flat=True)
+        .first()
+    ) or {}
+    entries = [str(record.get(key) or "") for key in ("from_name", "from_email")]
+    entries += [str(entry) for key in ("to", "cc", "bcc") for entry in record.get(key) or []]
+    body = DocumentTextFragment.objects.filter(
+        derivative__in=_live_text().filter(version=version), locator_kind=LocatorKind.BODY
+    )
+    return _Message(
+        body=sum(body.values_list("character_count", flat=True)),
+        addresses=frozenset(
+            address.casefold().strip(".")
+            for entry in entries
+            for address in _ADDRESS.findall(entry)
+        ),
+        names=tuple(
+            _plain(part)
+            for entry in entries
+            for part in entry.split(";")
+            if "@" not in part and _plain(part)
+        ),
+        everything=_plain(" ".join(entries)),
+    )
+
+
+def _verdict(before: _Message, after: _Message) -> str | None:
+    if after.body < before.body:
+        return SHORTER
+    if before.addresses - after.addresses or any(n not in after.everything for n in before.names):
+        return MISSING
+    return None
 
 
 def reread(pk: Any, kinds: Iterable[str]) -> Reread:
@@ -129,8 +206,9 @@ def reread(pk: Any, kinds: Iterable[str]) -> Reread:
         if before is None or claimed.document.removed_at is not None:
             transaction.set_rollback(True)
             return Reread(SKIPPED)
+        message = _message(claimed) if before.generator == "msg" else None
         with same_reading(claimed) as listings:
-            report = extract_document_version(claimed)
+            report = extract_document_version(claimed, new_files=False)
             done = report.state == ExtractionState.DONE and _characters(claimed) > 0
         if not done:
             transaction.set_rollback(True)
@@ -139,11 +217,18 @@ def reread(pk: Any, kinds: Iterable[str]) -> Reread:
                 reader_unavailable=report.state == PARSER_UNAVAILABLE,
             )
         after = _characters(claimed)
-        if after < before.character_count:
+        if message is not None:
+            refused = _verdict(message, _message(claimed))
+        else:
+            refused = SHORTER if after < before.character_count else None
+        if refused is not None:
             transaction.set_rollback(True)
-            return Reread(SHORTER)
+            return Reread(refused)
         discard_inactive_derivatives(claimed)
+    held = before.character_count
     return Reread(
-        LONGER if after > before.character_count else SAME,
+        LONGER if after > held else SAME if after == held else TIDIED,
         listings=len(listings),
+        files=report.files_not_added,
+        pictures=report.pictures_not_added,
     )
