@@ -5,6 +5,7 @@ from __future__ import annotations
 import pytest
 from django.db import connection
 from django.test.utils import CaptureQueriesContext
+from django.urls import reverse
 from django.utils import timezone
 
 from app.core.errors import DomainError
@@ -55,3 +56,35 @@ def test_a_teema_deleted_meanwhile_is_refused_in_words(specialist):
     with pytest.raises(DomainError, match="juba otsustatud"):
         classification.accept(proposal, actor=specialist)
     assert classification.accept_many([proposal], actor=specialist) == 0
+
+
+def test_a_page_of_proposals_holds_one_teema_at_a_time(client, specialist, monkeypatch):
+    """Each proposal is its own transaction, so two overlapping pages cannot wait on
+    each other in a circle, whatever order their rows come in."""
+    area = classification.offered_areas()[0]
+    proposals = [
+        ClassificationSuggestion.objects.create(
+            matter=factories.MatterFactory(),
+            policy_area_keys=[area.key],
+            confidence="h",
+            source="test",
+        )
+        for _ in range(3)
+    ]
+    accept, open_before = classification.accept, []
+
+    def recorded(suggestion, **kwargs):
+        open_before.append(len(connection.savepoint_ids))
+        return accept(suggestion, **kwargs)
+
+    monkeypatch.setattr(classification, "accept", recorded)
+    client.force_login(specialist)
+    outside = len(connection.savepoint_ids)
+    client.post(
+        reverse("reporting:classification_accept_page"),
+        {"ettepanek": [str(proposal.pk) for proposal in proposals]},
+    )
+    # Nothing around the three but the test itself, so no lock is carried from one
+    # Teema to the next.
+    assert open_before == [outside] * 3
+    assert not ClassificationSuggestion.objects.filter(status="PENDING").exists()
