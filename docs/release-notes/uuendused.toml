@@ -61,10 +61,23 @@ changes = [
   "ChatGPT ei näe enam piiratud teemasid ega nende sisu. Kui küsida sealt piiratud teemat numbri järgi, ütleb see ainult, et teema on piiratud ja kes selle eest vastutab.",
   # KO 26.12.2026 («let's move minu statistika töölaud from under statistika to minu asjad»): ADR 0281 punkt 17. Kuupäev = paigalduse päev; tõsta õigesse kirjesse, kui see on hiljem.
   "Minu asjad → «Minu statistika» on nüüd sinu enda töölaud, mis seni oli Statistika all. Alguses on seal kõik senised arvud. Plokke saab lisada, ümber tõsta ja eemaldada ning arvule vajutades avanevad selle joonis ja kirjed.",
-  # KO 26.12.2026 («its pretty clear they are tied. no human needed»): ADR 0265 muudatus 26.12. Tekst ootab KO kinnitust. Kuupäev = paigalduse päev; tõsta õigesse kirjesse, kui see on hiljem.
+  # KO 26.12.2026 («its pretty clear they are tied. no human needed»): ADR 0265 muudatus 26.12. Kuupäev = paigalduse päev; tõsta õigesse kirjesse, kui see on hiljem.
   "Teema «AI» vahekaart → «Varasemad seisukohad»: eelnevate ja seotud teemade arvamused on nüüd kohe näha ega oota enam kinnitamist.",
   # KO 26.12.2026 («yes»; valdkonna ettepanekud teemadel, kus väljad on juba täidetud): ADR 0255 muudatus 26.12. Tekst ootab KO kinnitust. Kuupäev = paigalduse päev; tõsta õigesse kirjesse, kui see on hiljem.
   "Teema «AI» vahekaart: valdkonna ja menetlusliigi ettepanek ei oota enam kinnitamist, kui need on teemal juba olemas.",
+  # KO 26.12.2026 («Start fixing them quickly»): koodiülevaatuse 23.12 parandused. Tekst ootab KO kinnitust. Kuupäev = paigalduse päev; tõsta õigesse kirjesse, kui see on hiljem.
+  "Teemade «Vali kõik» annab üle ja teavitab nüüd täpselt neid teemasid, mida leht loendas, ka otsingu korral. Veerg «Kuupäev» arvestab ka plaanitud sammu.",
+  "Minu asjades ei peida varasem plaanitud samm enam tähtaja ületanud sammu.",
+  "Kui kaks inimest muudavad korraga menetluse kulgu või linki, jäävad mõlema muudatused alles või näed, mida teine muutis.",
+  "Kui vorm jäi salvestamata või tagasiside kommentaar pooleli, jääb sinu kirjutatud tekst alles. Topeltvajutus ei salvesta saatmist ega uut versiooni kaks korda.",
+  "Teema käigus on arvamuse juures näha kõik failid, millega see saadeti. Arvamuse kustutamine ei eemalda enam faili, mis tuli teemale ka e-kirjaga.",
+  "Direktiivi ülevõtmise tähtaega ei pakuta enam arvamuse tähtajaks.",
+  "Uutest Wordi failidest loetakse nüüd ka tekstikastid, joonealused märkused ja jälitatud lisandused ning PowerPointist ka tabelid.",
+  "Otsing leiab ka aastavahemiku, näiteks 2021-2027, ja saab aru jutumärkidest „ “.",
+  "Uued eelnõud: sama seaduse uus eelnõu saab nüüd oma rea ega jää varasema alla peitu. Kui register oli vahepeal maas, loetakse vahele jäänud päevad hiljem üle.",
+  "Riigikogu kutse ei lähe enam kaduma, kui kirja faili ei saanud esimesel ööl kätte, ja sinu kinnitatud tähtaeg jääb kinnitatuks. Koja mainimised protokollides on õige eelnõu juures.",
+  "Statistikas avab inimese arvamuste arv nüüd täpselt sama pika nimekirja ja endiste kolleegide teemad on nende nime all.",
+  "Haldus: vana kirja, mille arvamus on kustutatud, saab siduda õige teemaga, ja Osakonna töökorraldus näitab kinnitamist ootavaid töövõite.",
 ]
 
 [[day]]
