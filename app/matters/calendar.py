@@ -364,7 +364,7 @@ class CalendarEvent:
     @property
     def is_estimate(self) -> bool:
         """A planned or estimated commencement (`estimate_events`), not a recorded one."""
-        return self.key.startswith(ESTIMATE_KEY_PREFIX)
+        return self.key.startswith((ESTIMATE_KEY_PREFIX, ROADMAP_ESTIMATE_KEY_PREFIX))
 
     @property
     def is_approximate(self) -> bool:

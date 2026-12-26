@@ -536,7 +536,6 @@ def edit_effective_date(request: HttpRequest, matter_id: Any, pk: Any) -> HttpRe
         heading="Muuda jõustumist",
         action=action,
         submit="Salvesta",
-        help_text="Muudatus liigutab kirjet ka Jõustuvate aktide lehel — teist loendit ei ole.",
     )
 
 

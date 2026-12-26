@@ -30,6 +30,7 @@ from django.core.exceptions import ValidationError
 
 from app.core.dates import format_estonian_date
 from app.matters.models import Matter
+from app.matters.response_deadlines import deadline_revision
 
 SALT = "matters.matter_edit.base"
 
@@ -85,7 +86,11 @@ def held_values(matter: Matter) -> dict[str, Any]:
 
 def page_base(matter: Matter, link: Any) -> str:
     """The hidden `base` a freshly opened page carries."""
-    values = {**held_values(matter), "link": link.url if link is not None else ""}
+    values = {
+        **held_values(matter),
+        "link": link.url if link is not None else "",
+        "request": deadline_revision(matter),
+    }
     return signing.dumps(values, salt=SALT, compress=True)
 
 
@@ -123,6 +128,14 @@ def merge_page(
     for name, parts in ANSWERS.items():
         was = [base.get(part) for part in parts]
         now = [stored[part] for part in parts]
+        if name == "response_deadline" and now == was and _new_request_since(base, current):
+            # A new request due on the same day: what this page says about the
+            # deadline was said about the request before it.
+            if [mine[part] for part in parts] == was:
+                _take_over(merged.post, name, current=current)
+            else:
+                merged.both_changed.add(name)
+            continue
         if now == was:
             continue
         posted = [mine[part] for part in parts]
@@ -134,6 +147,10 @@ def merge_page(
     merged.post["revision"] = revision
     merged.post["base"] = page_base(current, link)
     return merged
+
+
+def _new_request_since(base: dict[str, Any], current: Matter) -> bool:
+    return "request" in base and base["request"] != deadline_revision(current)
 
 
 def merge_link(post: Any, *, base: dict[str, Any], link: Any) -> None:

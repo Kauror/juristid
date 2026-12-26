@@ -86,7 +86,8 @@ def impossible_date_message(value: str | None) -> str | None:
     way sends them to retype the same thing. A day past the month's end names
     the month's length («novembris on 30 päeva»), 29.2 of a common year says the
     year is not a leap year, and a month past 12 says so. Anything not in the
-    form at all is None: the format message is the right one for that.
+    form at all is None: the format message is the right one for that. A real
+    day outside the years this application records is told the range.
     """
     stripped = (value or "").strip()
     dotted = _DOTTED.match(stripped)
@@ -105,7 +106,9 @@ def impossible_date_message(value: str | None) -> str | None:
 
     length = calendar.monthrange(year, month)[1]
     if 1 <= day <= length:
-        return None
+        from app.workflow.dates import DAY_OUT_OF_RANGE, MAX_YEAR, MIN_YEAR
+
+        return None if MIN_YEAR <= year <= MAX_YEAR else DAY_OUT_OF_RANGE
     if month == 2 and day == 29:
         return f"{year}. aasta ei ole liigaasta: veebruaris on 28 päeva."
     return f"Sellist kuupäeva ei ole: {_MONTHS_IN[month - 1]} on {length} päeva."
@@ -200,13 +203,21 @@ def read_flexible_date(value: str | None) -> DateReading:
     one and a refusal in the other — ``2026-12-24`` was a day to the form and
     nothing to the bare Estonian parser, ``20260907`` a day to a URL and a
     refusal to every form.
+
+    **A day outside `app.workflow.dates.EARLIEST_DAY`–`LATEST_DAY` is not a
+    usable day here either.** A box always refused it; an address passed
+    ``31.12.9999`` on to a query that adds a day to it, which has no answer.
     """
+    from app.workflow.dates import is_supported_day
+
     stripped = (value or "").strip()
     if not stripped:
         return DateReading(None, invalid=False)
     if "\x00" in stripped:
         return DateReading(None, invalid=True)
     parsed = parse_estonian_date(stripped) or _parse_iso(stripped)
+    if parsed is not None and not is_supported_day(parsed):
+        parsed = None
     return DateReading(parsed, invalid=parsed is None)
 
 

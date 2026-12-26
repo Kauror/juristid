@@ -565,12 +565,16 @@ def _maintenance(rc: int, reported: dict[str, Any] | None) -> StepOutcome:
     if reported is None:
         return StepOutcome(step, FAILED, f"exit {rc} with no outcome line")
     counts = {k: int(reported.get(k) or 0) for k in RETENTION_COUNTS}
+    # Whether the Lovable comparison was made: kept, and never a deletion.
+    parity = {k: int(reported[k] or 0) for k in ("lovable_parity_recorded",) if k in reported}
+    deleted = any(counts.values())
+    counts |= parity
     failed = [str(name)[:20] for name in reported.get("failed") or []]
     if failed or reported.get("status") != "ok":
         return StepOutcome(step, FAILED, "failed: " + (", ".join(failed) or "unknown"), counts)
     if rc != 0:
         return StepOutcome(step, FAILED, f"exit {rc}", counts)
-    if not any(counts.values()):
+    if not deleted:
         return StepOutcome(step, SUCCEEDED_NO_NEW, "nothing past its time", counts)
     return StepOutcome(step, SUCCEEDED, "", counts)
 

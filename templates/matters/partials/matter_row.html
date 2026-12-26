@@ -143,7 +143,7 @@ second `tbody` of the same table. Two copies of a row are two rows that drift.
       {% else %}
         <span class="table__clip" title="{{ matter.owner.display_name }}">{{ matter.owner|name_among:colleagues }}</span>
       {% endif %}
-    {% elif can_assign_owner %}
+    {% elif can_assign_owner and not matter.owner_set_by_source %}
       {% comment %}
         «Määra ▾» rather than the word «Vastutajata», where the reader
         may actually act on it. The same service and the same validated
