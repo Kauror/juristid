@@ -1,7 +1,22 @@
+from contextlib import AbstractContextManager
+from typing import Any
+
 from django.apps import AppConfig
+
+
+def _same_reading(version: Any) -> AbstractContextManager[list[Any]]:
+    from app.ai_helpers.proposal_listing import same_reading
+
+    return same_reading(version)
 
 
 class AiHelpersConfig(AppConfig):
     name = "app.ai_helpers"
     label = "ai_helpers"
     verbose_name = "AI abilised"
+
+    def ready(self) -> None:
+        # A file read again is not a new opinion to send to the model.
+        from app.documents.rereading import keep_up_with
+
+        keep_up_with(_same_reading)

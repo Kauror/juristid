@@ -24,9 +24,11 @@ itself. A lawyer's own changes are `app.ai_helpers.ledger`'s.
 
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import itertools
 import logging
+from collections.abc import Iterator
 from typing import Any
 
 from django.db import transaction
@@ -152,6 +154,52 @@ def changed(switch: HelperSwitch) -> list[Any]:
         if text.strip() and _digest(text) != read[submission.pk]:
             found.append(submission)
     return found
+
+
+def _listings_of(version: Any) -> QuerySet[OpinionListing]:
+    """The listings of the opinions ``version`` is part of: sent as it is, or inside a
+    container that was (`koda_said._texts`)."""
+    from app.documents.derivatives import EmailAttachmentLink
+
+    held = {version.pk}
+    inside = {version.pk}
+    for _ in range(koda_said.CONTAINER_DEPTH):
+        inside = set(
+            EmailAttachmentLink.objects.filter(attachment_version__in=inside).values_list(
+                "parent_version_id", flat=True
+            )
+        )
+        held |= inside
+    return OpinionListing.objects.filter(
+        submission__in=Submission.objects.filter(
+            Q(final_version__in=held) | Q(sent_file_rows__version__in=held)
+        ).values("pk")
+    )
+
+
+@contextlib.contextmanager
+def same_reading(version: Any) -> Iterator[list[OpinionListing]]:
+    """Reading ``version`` again inside this is not a new text to list (`changed`).
+
+    A listing that stood for the opinion's text before stands for it after, so a newer file
+    reader sends no opinion to the model again. One whose text had already changed is left
+    as it is. Yields the listings moved, filled when the block ends; the caller's
+    transaction holds the reading and this together.
+    """
+    moved: list[OpinionListing] = []
+    listings = _listings_of(version).exclude(digest="").select_related("submission")
+    before = [
+        listing
+        for listing in listings.select_for_update(of=("self",))
+        if listing.digest == _digest(_sendable(listing.submission))
+    ]
+    yield moved
+    for listing in before:
+        digest = _digest(_sendable(listing.submission))
+        if digest != listing.digest:
+            listing.digest = digest
+            listing.save(update_fields=["digest", "updated_at"])
+            moved.append(listing)
 
 
 def _prompt(submission: Any, text: str) -> str:
