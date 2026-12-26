@@ -20,13 +20,17 @@
     bands.forEach(function (band) {
       var count = band.querySelector(".workband__count");
       if (count) count.setAttribute("data-workfilter-total", count.textContent);
-      var more = band.querySelector("details.pw-more");
-      if (more) more.setAttribute("data-workfilter-open", more.open ? "1" : "0");
     });
+
+    var wasFiltering = false;
 
     function apply() {
       var terms = rule.words(input.value);
       var filtering = terms.length > 0;
+      // How the reader has «Näita veel» now, noted as the filtering starts.
+      var starts = filtering && !wasFiltering;
+      var ends = wasFiltering && !filtering;
+      wasFiltering = filtering;
       var shown = 0;
       bands.forEach(function (band) {
         var rows = band.querySelectorAll("[data-workrow]");
@@ -45,10 +49,13 @@
         });
         var more = band.querySelector("details.pw-more");
         if (more) {
+          if (starts) more.setAttribute("data-workfilter-open", more.open ? "1" : "0");
           var wasOpen = more.getAttribute("data-workfilter-open") === "1";
-          more.open = filtering
-            ? wasOpen || more.querySelector("[data-workrow]:not([hidden])") !== null
-            : wasOpen;
+          if (filtering) {
+            more.open = wasOpen || more.querySelector("[data-workrow]:not([hidden])") !== null;
+          } else if (ends) {
+            more.open = wasOpen;
+          }
           more.classList.toggle("is-filtering", filtering);
         }
         var count = band.querySelector(".workband__count");

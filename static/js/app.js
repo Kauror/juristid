@@ -1875,6 +1875,12 @@
     });
   }
 
+  /* The same day as a `Date`, for the calendar; the computer's own day only
+   * where the browser cannot tell the time in Tallinn. */
+  function tallinnDate() {
+    return parseEstonian(tallinnToday()) || new Date();
+  }
+
   document.addEventListener("change", function (event) {
     var pick = event.target;
     if (pick && pick.matches && pick.matches("input[data-addpick]") && pick.checked) {
@@ -3924,7 +3930,7 @@
     var lead = mondayIndex(first);
     var days = daysInMonth(visible.getFullYear(), visible.getMonth());
     var selected = parseEstonian(input.value);
-    var today = new Date();
+    var today = tallinnDate();
     var inMonth = function (date) {
       return Boolean(
         date &&
@@ -4675,7 +4681,7 @@
          chosen one, else today — as the dialog pattern does (JUX-008). */
       trigger.addEventListener("click", function () {
         if (panel.hidden) {
-          buildCalendar(panel, input, parseEstonian(input.value) || new Date());
+          buildCalendar(panel, input, parseEstonian(input.value) || tallinnDate());
           panel.hidden = false;
           placePanel(panel);
           trigger.setAttribute("aria-expanded", "true");

@@ -51,7 +51,7 @@ reaches the page as HTML (app/search/services.py, Stage-2B brief 42, 70).
       </nav>
       <label class="searchfilters__field">
         <span class="searchfilters__label">Vastutaja</span>
-        <select class="field__input field__input--compact" name="vastutaja">
+        <select class="field__input field__input--compact" name="vastutaja" data-autosubmit>
           <option value="">Kõik</option>
           {% for value, name in owner_choices %}
             <option value="{{ value }}"{% if filters.owner|stringformat:"s" == value %} selected{% endif %}>{{ name }}</option>
@@ -60,7 +60,7 @@ reaches the page as HTML (app/search/services.py, Stage-2B brief 42, 70).
       </label>
       <label class="searchfilters__field">
         <span class="searchfilters__label">Muudetud</span>
-        <select class="field__input field__input--compact" name="muudetud">
+        <select class="field__input field__input--compact" name="muudetud" data-autosubmit>
           {% for value, label in changed_choices %}
             <option value="{{ value }}"{% if filters.changed == value %} selected{% endif %}>{{ label }}</option>
           {% endfor %}
@@ -72,7 +72,7 @@ reaches the page as HTML (app/search/services.py, Stage-2B brief 42, 70).
       {% endif %}
       <label class="searchfilters__field">
         <span class="visually-hidden">Aruandlusaasta</span>
-        <select class="field__input field__input--compact" name="aasta">
+        <select class="field__input field__input--compact" name="aasta" data-autosubmit>
           <option value="">Kõik aastad</option>
           {% for year in year_choices %}
             <option value="{{ year }}"{% if filters.year == year %} selected{% endif %}>{{ year }}</option>
