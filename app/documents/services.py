@@ -1052,6 +1052,8 @@ def add_version_on_open_matter(
         raise DomainError(refusal)
     # The drawn form, once: a second press of the same form adds no second version.
     spend_document_form(locked.matter, once_token, "versioon")
+    if _same_file_as_current(locked, content):
+        raise DomainError(SAME_FILE_AS_CURRENT_VERSION)
     return add_evidence_version(
         document=document,
         content=content,
@@ -1059,6 +1061,18 @@ def add_version_on_open_matter(
         mime_type=mime_type,
         uploaded_by=uploaded_by,
     )
+
+
+SAME_FILE_AS_CURRENT_VERSION = "See fail on sama mis kehtiv versioon. Uut versiooni ei lisatud."
+
+
+def _same_file_as_current(document: Document, content: EvidenceContent) -> bool:
+    """Whether these are the current version's bytes. Hashed only when the sizes agree."""
+    current = document.current_version
+    body = content if isinstance(content, UploadBody) else BytesBody(content)
+    if current is None or current.size_bytes != body.size:
+        return False
+    return body.sha256() == current.sha256
 
 
 DOCUMENT_ALREADY_REMOVED = "See dokument on teemalt juba eemaldatud."

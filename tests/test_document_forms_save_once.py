@@ -50,3 +50,26 @@ def test_a_working_documents_title_is_refused_rather_than_cut(normal_matter, spe
             created_by=specialist,
         )
     assert not Document.objects.filter(matter=normal_matter).exists()
+
+
+def test_the_file_the_document_already_has_is_not_added_again(
+    client, normal_matter, specialist, capture_evidence
+):
+    content = b"%PDF-1.4 esimene"
+    document = capture_evidence(normal_matter, content, "kiri.pdf", "application/pdf").document
+    client.force_login(specialist)
+
+    def add(body):
+        response = client.post(
+            reverse("documents:add_version", args=[document.pk]),
+            {"upload": SimpleUploadedFile("uus.pdf", body, "application/pdf")},
+        )
+        return str(list(get_messages(response.wsgi_request))[-1])
+
+    assert add(content) == ("See fail on sama mis kehtiv versioon. Uut versiooni ei lisatud.")
+    assert document.versions.count() == 1
+
+    # Another file, and then the first one again, are both new versions.
+    add(content + b" teine")
+    add(content)
+    assert document.versions.count() == 3
