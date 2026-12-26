@@ -42,7 +42,7 @@ from app.register_watch import candidates
 from app.register_watch.models import CandidateItem, CandidateStatus, TopicCandidate, WatchSource
 from app.workflow.enums import Disposition
 from tests import factories
-from tests.code_names import matter_form_files
+from tests.code_names import matter_form_files, matter_view_files
 from tests.test_mcp_write_operations_support import commit, prepare
 
 pytestmark = pytest.mark.django_db
@@ -192,14 +192,14 @@ def test_the_two_namespaces_may_hold_the_same_digits(lovable_is_source, speciali
 def test_no_view_or_mcp_module_reaches_an_allocator():
     """Requests reach `create_matter`, which chooses the namespace; never an allocator."""
     offenders = []
-    matter_forms = matter_form_files()
+    matter_files = {*matter_form_files(), *matter_view_files()}
     for path in (ROOT / "app").rglob("*.py"):
         relative = path.relative_to(ROOT).as_posix()
         if not (
             "views" in path.name
             or relative.startswith("app/mcp")
             or path.name == "forms.py"
-            or path in matter_forms
+            or path in matter_files
         ):
             continue
         for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):

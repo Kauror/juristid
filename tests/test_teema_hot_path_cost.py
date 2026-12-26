@@ -19,6 +19,7 @@ here so they cannot come back unnoticed:
 from __future__ import annotations
 
 import datetime as dt
+from importlib import import_module
 
 import pytest
 from django.db import connection
@@ -30,6 +31,7 @@ from app.matters.engagement_services import add_engagement
 from app.matters.entry_services import add_entry
 from app.matters.enums import EngagementKind
 from tests import factories
+from tests.code_names import matter_view_files
 
 pytestmark = pytest.mark.django_db
 
@@ -59,9 +61,11 @@ def test_a_save_response_never_walks_the_deletion_plan(signed_in, busy_matter, m
         return real(matter)
 
     monkeypatch.setattr("app.matters.matter_edit_views.plan_matter_deletion", counting)
-    # The page's own views and its contexts must not name the plan at all;
-    # `raising=False` because today they do not.
-    for module in ("app.matters.views", "app.matters.matter_page_support"):
+    # Every other file the Teema's views are in, wherever a view moves to;
+    # `raising=False` because today none of them names the plan.
+    for path in matter_view_files():
+        module = f"app.matters.{path.stem}"
+        import_module(module)
         monkeypatch.setattr(f"{module}.plan_matter_deletion", counting, raising=False)
 
     response = signed_in.post(
