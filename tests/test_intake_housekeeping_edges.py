@@ -2,15 +2,17 @@
 
 from __future__ import annotations
 
+import signal
 from datetime import date
 from io import StringIO
 
 import pytest
+from django.core.management import call_command
 from django.utils import timezone
 
 from app.documents.uploads import AcceptedUpload
 from app.matters import intake_extraction, intake_staging
-from app.matters.management.commands import prune_intake_staging
+from app.matters.management.commands import prune_intake_staging, run_intake_reader
 from app.matters.models import MatterIntakeFile, MatterIntakeSession
 from app.workflow.dates import period_in_window, period_starts_after
 from app.workflow.enums import DatePrecision
@@ -36,15 +38,22 @@ def test_a_file_for_a_swept_form_is_refused_and_not_kept(specialist, evidence_ro
     assert not MatterIntakeFile.objects.exists()
 
 
-def test_the_reader_can_stop_between_two_files(specialist, evidence_root):
+def test_the_reader_can_stop_between_two_files(monkeypatch, specialist, evidence_root):
     intake_staging.stage_uploads(
         owner=specialist, uploads=[_upload("a.pdf"), _upload("b.pdf"), _upload("c.pdf")]
     )
-    answers = iter([True, False])
+    handlers = {}
+    monkeypatch.setattr(run_intake_reader.signal, "signal", handlers.__setitem__)
+    drain = intake_extraction.drain
 
-    reports = intake_extraction.drain(limit=10, go_on=lambda: next(answers))
+    def stopped_meanwhile(*, limit: int = 25):
+        read = drain(limit=limit)
+        handlers[signal.SIGTERM](signal.SIGTERM, None)
+        return read
 
-    assert len(reports) == 1
+    monkeypatch.setattr(intake_extraction, "drain", stopped_meanwhile)
+    call_command("run_intake_reader", "--once", stdout=StringIO())
+
     assert intake_extraction.pending_intake_files().count() == 2
 
 

@@ -158,12 +158,6 @@ class Command(BaseCommand):
             if handler is not None:
                 signal.signal(handler, stop)
 
-        def go_on() -> bool:
-            # Between two files of one batch too: ten slow ones take longer than
-            # the mark stays fresh, and a stop waits for one file, not ten.
-            mark.touch_periodically()
-            return not stopping["now"]
-
         waiting = pending_intake_files().count()
         self.stdout.write(f"Uus teema lugeja käivitus. Ootel: {waiting} faili.")
 
@@ -208,7 +202,17 @@ class Command(BaseCommand):
                         logger.info("cleared extracted text of %d expired intake files", cleared)
 
             try:
-                reports = drain(limit=BATCH, go_on=go_on)
+                # File by file, so that ten slow ones neither let the mark go
+                # stale nor keep a stop waiting for more than the one in hand.
+                reports: list[Any] = []
+                while len(reports) < BATCH and not stopping["now"]:
+                    read = drain(limit=1)
+                    if not read:
+                        break
+                    reports += read
+                    if read[-1].state == PARSER_UNAVAILABLE:
+                        break
+                    mark.touch_periodically()
             except DatabaseError:
                 # The database is away. Until r104 this ended the process and
                 # left recovery to Docker's restart loop: an uncaught traceback

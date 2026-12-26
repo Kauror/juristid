@@ -120,7 +120,8 @@ def test_a_date_shortcut_opened_before_the_closure_writes_nothing(signed_in, spe
         headers={"HX-Request": "true"},
     )
 
-    assert response.status_code == 404
+    assert response.status_code == 400
+    assert CLOSED_MATTER_REFUSAL in response.content.decode()
     _nothing_written(matter)
 
 

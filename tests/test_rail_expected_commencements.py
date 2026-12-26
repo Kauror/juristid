@@ -64,6 +64,7 @@ def _timeline(*items):
         episode=SimpleNamespace(stage=SimpleNamespace(key="RIIGIKOGUS")),
         dom_id="etapp-1",
         items=list(items),
+        partial=False,
     )
     return SimpleNamespace(groups=[group])
 
