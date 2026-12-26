@@ -80,6 +80,7 @@ from app.matters.matter_edit_services import MatterFieldConflict, guard_matter_f
 from app.matters.models import (
     Matter,
 )
+from app.matters.source_ownership import ownership_by_matter
 from app.matters.view_support import (
     PAGE_SIZE_ALL,
     PAGE_SIZE_CHOICES,
@@ -1381,6 +1382,7 @@ def matter_list(request: HttpRequest) -> HttpResponse:
         cells = register_columns.row_cells(rows, column_keys, facts)
         for matter in rows:
             matter.register_cells = cells[matter.pk]
+    _mark_source_held_owners(page.object_list)
     workers = list(assignable_business_users())
     context: dict[str, Any] = {
         "page": page,
@@ -1627,6 +1629,21 @@ def matter_list(request: HttpRequest) -> HttpResponse:
     context |= opinions.embedded_context(request)
 
     return render(request, "matters/matter_list.html", context)
+
+
+def _mark_source_held_owners(rows: Any) -> None:
+    """Mark the ownerless rows whose «Vastutaja» only Lovable may set.
+
+    `assign_matter` refuses a person's choice on them, so the row must not offer
+    one. One bounded read, and only when an ownerless row is on the page.
+    """
+    unowned = [matter for matter in rows if matter.owner_id is None]
+    if not unowned:
+        return
+    held = ownership_by_matter(unowned)
+    for matter in unowned:
+        ownership = held.get(matter.pk)
+        matter.owner_set_by_source = ownership is not None and ownership.locks("owner")
 
 
 def _assignable_first(reader: Any, people: list[User] | None = None) -> list[User]:
