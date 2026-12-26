@@ -74,7 +74,7 @@ def test_the_page_stops_asking_who_is_here_after_sign_out(page, base_url):
         address,
     )
     page.clock.fast_forward(31_000)
-    page.wait_for_function("window.__settled === 1", polling=50)
+    page.wait_for_function("() => window.__settled === 1", polling=50)
     before = len(asked)
     for _ in range(3):
         page.clock.fast_forward(31_000)

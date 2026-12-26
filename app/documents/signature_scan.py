@@ -52,6 +52,7 @@ def parent_html(version: DocumentVersion) -> str:
     from app.documents.extraction.base import SourceFile, registry
     from app.documents.extraction.email_pictures import BODY_PICTURES_MIME_TYPE
     from app.documents.extraction.isolation import ParserUnavailable, parse_isolated
+    from app.documents.extraction.limits import current_limits, guard_parse_result
     from app.documents.services import evidence_storage
 
     name = version.original_filename.lower()
@@ -70,6 +71,7 @@ def parent_html(version: DocumentVersion) -> str:
             registry.for_mime_type(BODY_PICTURES_MIME_TYPE),
             SourceFile(content=content, filename="", mime_type=BODY_PICTURES_MIME_TYPE),
         )
+        guard_parse_result(result, current_limits())
     except ParserUnavailable:
         raise
     except Exception:
