@@ -1,4 +1,4 @@
-{% comment %}
+{% load counts %}{% comment %}
   Lovable → Ülevaade: `lovable_observability.status()` as a grid of numbers,
   grouped by the kind of fact each counts. Every number says what it counts
   and over which window; a number that cannot be known says why instead.
@@ -8,7 +8,7 @@
   <p class="lovnight__note">
     Režiim «{{ status.mode_label }}»{% if not status.apply_authorised %}: eelnõude töölauale ei kirjutata{% endif %}.
     Laiem vaatlus (kõik Lovable'i teemad) on {% if status.observe_enabled %}sisse{% else %}välja{% endif %} lülitatud.
-    Ülevaatust ootab {{ status.pending_review_operational }} välja.{% if status.pending_review_historical %} Lisaks on ajaloolises registris {{ status.pending_review_historical }} impordil ootele jäetud välja, mida Lovable pole muutnud.{% endif %}
+    Ülevaatust ootab {{ status.pending_review_operational|counted:"väli,välja" }}.{% if status.pending_review_historical %} Lisaks on ajaloolises registris {{ status.pending_review_historical }} impordil ootele jäetud välja, mida Lovable pole muutnud.{% endif %}
   </p>
   {% if status.warnings %}
     <div class="notice notice--warning" role="status">
