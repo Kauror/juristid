@@ -591,3 +591,14 @@ intended behaviour. A `Teema käik` row stays in the period it was recorded in
 when its business date is corrected; when Juristid recorded a stage and the
 procedure's own dates stay distinct; a header stage change generates no
 procedural date.
+
+## Amendment, 2026-12-26 — an imported OneNote file reads in the period of its own day
+
+Owner's decision. §7 placed every row by the period its audit row was written
+in, so files added to OneNote years ago stood under the `Hetkeseis` that happened
+to be current on the day of the import. Their row (docs/adr/0092 §6) is now placed
+by its own OneNote day: in the period that ran on that day, under «Varasem
+tegevus» before the first period, under «Hetkeseis määramata» where none ran. A
+file whose source gives no day has only the import's moment and stays in that
+period, as before. No stored binding changes, and every other row is still placed
+by when it was recorded.

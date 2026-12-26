@@ -647,6 +647,10 @@ class TimelineItem:
     #: Those files, in page order, as the expanded row lists them — on a
     #: `HISTORICAL_IMPORT_ITEM` row and no other (`historical_notes.HistoricalFile`).
     historical_files: tuple[Any, ...] = ()
+    #: The row's moment is the source's own (a file's OneNote day), not the
+    #: moment an import stored it: which period it reads in follows it
+    #: (`app.matters.episode_timeline`).
+    source_dated: bool = False
     #: The note a `HISTORICAL_NOTE_ITEM` row stands for
     #: (`historical_notes.HistoricalNoteRow`); ``None`` on every other row.
     historical_note: Any = None
@@ -1653,6 +1657,7 @@ def _historical_import_row(
         ),
         imported_documents=count,
         historical_files=files,
+        source_dated=dated,
     )
 
 
