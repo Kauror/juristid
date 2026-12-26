@@ -4,7 +4,9 @@ same act or subject, best first. Each: the earlier Teema, the opinion's date and
 model's line on why it belongs here and the passage it rests on. An opinion that is «Piiratud»,
 or in a «Piiratud» Teema, is only the line that there is data there and the Teema's number.
 «Käivita kohe» asks at once for this Teema (once for its current words); «Kinnita» / «Jäta
-kõrvale» as on the other sections; an opinion set aside is not shown.
+kõrvale» as on the other sections; an opinion set aside is not shown. An opinion of a Teema already
+linked to this one (`item.linked`; owner, 26.12.2026) comes first and has nothing to confirm: only
+«Jäta kõrvale».
 {% endcomment %}
 {% if section.may_run and ai_may_decide %}
 <form class="classify__form classify__form--inline" method="post" action="{% url 'matters:matter_ai_decide_key' pk=matter.pk helper='varasemad' %}">
@@ -25,8 +27,8 @@ kõrvale» as on the other sections; an opinion set aside is not shown.
       <a href="{% url 'matters:matter_detail' pk=item.earlier.pk %}">{% if item.earlier.display_reference %}{{ item.earlier.display_reference }} — {% endif %}{{ item.earlier.title }}</a>
       <span class="classify__meta">{{ item.opinion.title }}{% if item.date %} · {{ item.date|date:"j.n.Y" }}{% endif %}</span>
       {% if item.opinion.summary %}<span>{{ item.opinion.summary }}</span>{% endif %}
-      <span class="classify__meta">{{ item.why }}</span>
-      <details class="rkanalysis__quote"><summary>Lõik allikast</summary><blockquote class="rkinv__evidence">{{ item.quote }}</blockquote></details>
+      {% if item.why %}<span class="classify__meta">{{ item.why }}</span>{% endif %}
+      {% if item.quote %}<details class="rkanalysis__quote"><summary>Lõik allikast</summary><blockquote class="rkinv__evidence">{{ item.quote }}</blockquote></details>{% endif %}
       {% endif %}
     </div>
     {% if item.confirmed %}<span class="classify__meta">Kinnitatud</span>
@@ -34,7 +36,7 @@ kõrvale» as on the other sections; an opinion set aside is not shown.
     <form class="classify__form classify__form--inline" method="post" action="{% url 'matters:matter_ai_decide_key' pk=matter.pk helper='varasemad' %}">
       {% csrf_token %}
       <input type="hidden" name="leid" value="{{ item.fingerprint }}">
-      <button type="submit" name="otsus" value="kinnita" class="button button--primary button--tiny">Kinnita</button>
+      {% if not item.linked %}<button type="submit" name="otsus" value="kinnita" class="button button--primary button--tiny">Kinnita</button>{% endif %}
       <button type="submit" name="otsus" value="jata" class="button button--quiet button--tiny">Jäta kõrvale</button>
     </form>
     {% endif %}

@@ -346,6 +346,183 @@ def test_a_reader_sees_only_opinions_they_may_open(specialist):
     assert past_positions.teema_items(AnonymousUser(), current)[1] == []
 
 
+# -- a Teema already linked to this one (owner, 26.12.2026) ----------------------------
+
+
+def _continues(earlier: Matter, later: Matter) -> None:
+    """«Eelnev teema» of ``later`` is ``earlier``."""
+    Matter.objects.filter(pk=earlier.pk).update(superseded_by=later)
+
+
+def _summarised(submission: Any, text: str) -> Any:
+    submission.summary = text
+    submission.save(update_fields=["summary"])
+    return submission
+
+
+def _section_items(user: Any, matter: Matter) -> list[dict[str, Any]]:
+    """Read as a new request does: the history walk is kept on the Matter instance."""
+    return past_positions.teema_items(user, Matter.objects.get(pk=matter.pk))[1]
+
+
+@pytest.mark.django_db
+def test_an_earlier_stages_opinion_is_shown_without_any_search(client, specialist):
+    current = _matter(specialist, "Lootsieksami keel", 261)
+    earlier = _matter(specialist, "Sadamate tasud", 245)
+    _summarised(_sent(earlier), "Koda toetab eksamit inglise keeles.")
+    _continues(earlier, current)
+    _on()
+    client.force_login(specialist)
+    tab = client.get(_tab(current)).content.decode()
+    assert "Koda toetab eksamit inglise keeles." in tab and "Sadamate tasud" in tab
+    assert 'value="kinnita"' not in tab and 'value="jata"' in tab
+    assert past_positions.badge(specialist, Matter.objects.get(pk=current.pk)) == (0, True)
+    assert not PastPositions.objects.exists() and not FindingDecision.objects.exists()
+
+
+@pytest.mark.django_db
+def test_every_earlier_stage_is_followed_nearest_first(specialist):
+    current = _matter(specialist, "Kolmas", 30)
+    second = _matter(specialist, "Teine", 20)
+    first = _matter(specialist, "Esimene", 10)
+    oldest, middle = _sent(first), _sent(second)
+    _continues(first, second)
+    _continues(second, current)
+    assert [i["opinion"] for i in _section_items(specialist, current)] == [middle, oldest]
+    # An earlier stage is not shown the opinion of the one that came after it.
+    assert _section_items(specialist, first) == []
+
+
+@pytest.mark.django_db
+def test_a_teema_related_by_hand_counts_as_linked(specialist):
+    from app.related_materials.services import link_related_matters
+
+    current = _matter(specialist, "Lootsieksami keel", 261)
+    other = _matter(specialist, "Sadamate tasud", 245)
+    opinion = _sent(other)
+    link_related_matters(matter=current, other=other, actor=specialist)
+    (item,) = _section_items(specialist, current)
+    assert item["linked"] and item["opinion"] == opinion
+
+
+@pytest.mark.django_db
+def test_an_opinion_sent_after_the_teema_closed_is_not_an_earlier_one(specialist):
+    from app.related_materials.services import link_related_matters
+    from app.workflow.enums import Disposition
+
+    current = _matter(specialist, "Lootsieksami keel", 261)
+    other = _matter(specialist, "Sadamate tasud", 245)
+    _sent(other)
+    link_related_matters(matter=current, other=other, actor=specialist)
+    Matter.objects.filter(pk=current.pk).update(
+        is_open=False,
+        disposition=Disposition.COMPLETED,
+        closed_at=timezone.now() - dt.timedelta(days=30),
+    )
+    assert _section_items(specialist, current) == []
+
+
+@pytest.mark.django_db
+def test_a_suggestion_already_waiting_stops_waiting_once_the_teemad_are_linked(client, specialist):
+    current, earlier = _pair(specialist)
+    _run(_answer(_item(earlier)))
+    assert past_positions.badge(specialist, current) == (1, True)
+    _continues(earlier.matter, current)
+    (item,) = _section_items(specialist, current)
+    assert item["linked"] and item["quote"] == QUOTE
+    fresh = Matter.objects.get(pk=current.pk)
+    assert past_positions.badge(specialist, fresh) == (0, True)
+    client.force_login(specialist)
+    tab = client.get(_tab(current)).content.decode()
+    assert 'value="kinnita"' not in tab and "Kinnitatud" not in tab
+    assert not FindingDecision.objects.exists()
+
+
+@pytest.mark.django_db
+def test_a_linked_opinion_is_never_sent_to_the_model(specialist):
+    current, linked = _pair(specialist)
+    unlinked = _sent(_matter(specialist, "Jäätmeseaduse muutmine 2", 700))
+    _continues(linked.matter, current)
+    client = _answer(_item(unlinked))
+    past_positions.ask_one(
+        Matter.objects.get(pk=current.pk), runner.Result(Helper.PAST_POSITIONS), client
+    )
+    prompt = client.requests[0]["messages"][0]["content"]
+    assert f'<opinion id="{unlinked.pk}"' in prompt and str(linked.pk) not in prompt
+    items = _section_items(specialist, current)
+    assert [(i["opinion"], i["linked"]) for i in items] == [(linked, True), (unlinked, False)]
+
+
+@pytest.mark.django_db
+def test_nothing_is_asked_when_every_earlier_opinion_is_linked(specialist):
+    from app.related_materials.services import link_related_matters
+
+    # Related by hand: «Võimalikud seosed» does propose such a Teema's opinions.
+    current, linked = _pair(specialist)
+    link_related_matters(matter=current, other=linked.matter, actor=specialist)
+    client = _answer()
+    result = _run(client)
+    assert client.requests == [] and result.sent == 0
+    assert PastPositions.objects.get(matter=current).status == ListingState.DONE
+
+
+@pytest.mark.django_db
+def test_a_linked_opinion_can_be_set_aside_but_not_confirmed(client, specialist):
+    current, linked = _pair(specialist)
+    _continues(linked.matter, current)
+    _on()
+    client.force_login(specialist)
+    key = _section_items(specialist, current)[0]["fingerprint"]
+    client.post(_decide_url(current), {"leid": key, "otsus": "kinnita"})
+    assert not FindingDecision.objects.exists()
+    client.post(_decide_url(current), {"leid": key, "otsus": "jata"})
+    decision = FindingDecision.objects.get()
+    assert (decision.status, decision.decided_by) == (ProposalStatus.DISMISSED, specialist)
+    assert _section_items(specialist, current) == []
+
+
+@pytest.mark.django_db
+def test_an_opinion_set_aside_before_the_link_stays_away_also_after_a_new_search(specialist):
+    current, linked = _pair(specialist)
+    _run(_answer(_item(linked)))
+    past_positions.decide(
+        specialist,
+        current,
+        PastPositions.objects.get(matter=current).items[0]["fingerprint"],
+        "jata",
+        {},
+    )
+    _continues(linked.matter, current)
+    assert _section_items(specialist, current) == []
+    Matter.objects.filter(pk=current.pk).update(brief_summary="Pakendite tasu muutub.")
+    _run(_answer())
+    assert PastPositions.objects.get(matter=current).status == ListingState.DONE
+    assert _section_items(specialist, current) == []
+
+
+@pytest.mark.django_db
+def test_a_linked_restricted_opinion_shows_only_that_data_is_there(client, specialist):
+    current, linked = _pair(specialist)
+    _summarised(linked, "Koda toetab.")
+    _continues(linked.matter, current)
+    _restrict(linked)
+    _on()
+    client.force_login(specialist)
+    (item,) = _section_items(specialist, current)
+    assert item["restricted"] and "opinion" not in item
+    tab = client.get(_tab(current)).content.decode()
+    assert past_positions.RESTRICTED_LINE in tab and "Koda toetab." not in tab
+
+
+@pytest.mark.django_db
+def test_a_reader_of_nothing_is_shown_no_linked_opinion(specialist):
+    from django.contrib.auth.models import AnonymousUser
+
+    current, linked = _pair(specialist)
+    _continues(linked.matter, current)
+    assert _section_items(AnonymousUser(), current) == []
+
+
 # -- «Käivita kohe» on the Teema ------------------------------------------------------
 
 

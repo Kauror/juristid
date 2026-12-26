@@ -62,3 +62,23 @@ can read a dozen of them and their opening pages for a few cents.
 
 High. Switch off on Haldus: nothing more is asked and the tab section goes. The table and the switch row are removed by
 reversing `ai_helpers.0011`.
+
+## Amendment 26.12.2026 — a Teema already linked needs no search and no «Kinnita»
+
+Owner, 26.12.2026, of an opinion of the «Eelnev teema» that waited for «Kinnita»: «its pretty clear they are tied. no
+human needed», and «no additional reading is needed by AI». So:
+
+1. **The sent opinions of a linked Teema are read from the link itself**, each time the tab is drawn, whether or not
+   a search ever ran: every earlier stage through every branch (`continuations.historical_predecessors`, nearest
+   first), then every Teema related by hand (`related_materials.selectors.confirmed_relations`). A relation by hand
+   has no direction, so on a closed Teema only opinions sent before it closed are shown. All of them are shown, with
+   their own «Kokkuvõte»; none is asked for where it is missing. Scope is §3's and §6's.
+2. **They are not sent to the model** (`shortlist` leaves them out). When nothing else is on the shortlist, no request
+   is made.
+3. **They do not wait.** No «Kinnita», nothing in the tab's number. Nobody is recorded as having confirmed one: there
+   is no `FindingDecision` for it and no stored row was rewritten. An earlier finding on the same opinion is shown
+   once, as the linked one, with its passage. Take the link away and it is an ordinary suggestion again.
+4. **«Jäta kõrvale» stays**, recorded on the opinion as a person's `FindingDecision`. An opinion set aside as a finding
+   before the Teemad were linked stays away; `_save` keeps such findings through every new answer for that reason.
+
+Suggestions from Teemad that are not linked ask as before. No migration.
