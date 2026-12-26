@@ -44,7 +44,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
 
-from django.db import DatabaseError
+from django.db import DatabaseError, InterfaceError, OperationalError, connection
 
 #: Checks that belong to a routine status and are deliberately left out, with
 #: the reason. Kept as data rather than prose because the omissions are the part
@@ -403,10 +403,39 @@ def production_status() -> StatusReport:
     A check reports its own known failure modes as ``ok=False``. Anything else —
     an ``AttributeError``, a name that moved, a contract this file got wrong —
     propagates, because a bug in the roll-up must not be able to read as a
-    healthy system. The one exception is stated where it is made: a database
-    that cannot be reached at all is a finding rather than a traceback.
+    healthy system. The one exception: a database that cannot be reached at all
+    is a finding rather than a traceback, for the check that met it and for every
+    one after it. Those are listed as not made, and never as passed.
     """
-    return StatusReport(checks=tuple(check() for check in CHECKS))
+    results: list[CheckResult] = []
+    unreachable = False
+    for check in CHECKS:
+        try:
+            results.append(check())
+        except (OperationalError, InterfaceError) as error:
+            if not unreachable and _database_answers():
+                raise
+            unreachable = True
+            key = check.__name__.strip("_")
+            results.append(
+                CheckResult(
+                    key,
+                    key.replace("_", " ").capitalize(),
+                    False,
+                    f"not checked: database unreachable ({type(error).__name__})",
+                )
+            )
+    return StatusReport(checks=tuple(results))
+
+
+def _database_answers() -> bool:
+    """Whether a new question still gets an answer: a broken query is not an outage."""
+    try:
+        with connection.cursor() as cursor:
+            cursor.execute("SELECT 1")
+    except DatabaseError:
+        return False
+    return True
 
 
 def render(report: StatusReport, *, width: int = 26) -> list[str]:
