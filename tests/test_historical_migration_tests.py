@@ -55,6 +55,10 @@ PER_CHANGE: dict[str, str] = {
         "Guards live code: `app.core.index_operations` (the concurrent unique-index swap "
         "order, docs/adr/0118), which new index migrations use."
     ),
+    "tests/test_procedural_link_removed_address.py::"
+    "test_the_migration_goes_back_and_forward_over_rows": (
+        "matters 0058 is not in production yet; mark it `historical_migration` once it is."
+    ),
 }
 
 
