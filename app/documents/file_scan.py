@@ -136,15 +136,24 @@ def _record(sha256: str, verdict: Verdict, engine: str) -> bool:
     return True
 
 
-def _broke_off(sha256: str, engine: str) -> None:
-    row = FileScan.objects.filter(sha256=sha256).first()
-    tried = (row.attempts if row else 0) + 1
-    if tried >= MAX_ATTEMPTS:
-        _record(sha256, Verdict(FileScanState.UNCHECKED, "scan interrupted"), engine)
-        return
-    FileScan.objects.update_or_create(
-        sha256=sha256, defaults={"state": FileScanState.WAITING, "attempts": tried}
-    )
+def _broke_off(sha256: str, engine: str, *, final: bool = True) -> None:
+    """Count one try that ended without an answer. Never over an answer another process wrote.
+
+    ``final=False`` for the storage's own failure: the file goes behind the others and keeps
+    waiting, however long the storage is away.
+    """
+    with transaction.atomic():
+        row, _ = FileScan.objects.select_for_update().get_or_create(
+            sha256=sha256, defaults={"state": FileScanState.WAITING}
+        )
+        if row.state != FileScanState.WAITING:
+            return
+        tried = row.attempts + 1
+        if final and tried >= MAX_ATTEMPTS:
+            _record(sha256, Verdict(FileScanState.UNCHECKED, "scan interrupted"), engine)
+            return
+        row.attempts = min(tried, MAX_ATTEMPTS - 1)
+        row.save()
 
 
 def _examine(version: DocumentVersion) -> Verdict:
@@ -153,6 +162,8 @@ def _examine(version: DocumentVersion) -> Verdict:
     try:
         handle = evidence_storage().open(version.storage_key, "rb")
     except FileNotFoundError:
+        if not evidence_storage().exists(""):
+            raise  # the whole storage is away, not this file
         # `check_evidence_integrity` owns a missing object; here it is only unexamined.
         return Verdict(FileScanState.UNCHECKED, "stored file missing")
     with handle:
@@ -177,6 +188,15 @@ def scan_version(version: DocumentVersion, *, engine: str = "") -> str | None:
     except ScanInterrupted as error:
         logger.warning("virus check broke off version=%s: %s", version.pk, error)
         _broke_off(version.sha256, engine)
+        return None
+    except PermissionError:
+        # This one file's own trouble, not the storage's.
+        logger.exception("virus check failed version=%s", version.pk)
+        _broke_off(version.sha256, engine)
+        return None
+    except OSError as error:
+        logger.warning("virus check: storage failed version=%s: %s", version.pk, error)
+        _broke_off(version.sha256, engine, final=False)
         return None
     except Exception:
         logger.exception("virus check failed version=%s", version.pk)
@@ -333,13 +353,17 @@ def health(now: dt.datetime | None = None) -> Health:
     found = undecided(FileScanState.FOUND).count()
     unchecked = undecided(FileScanState.UNCHECKED).count()
     row = control()
-    silent = stale = stuck = False
+    silent = stale = stuck = lost = False
     if row.enabled and scanner_backends.configured():
-        heard = row.last_answer_at or row.started_at
-        silent = heard is None or now - heard > SILENT_AFTER
+        # Nobody asked it while the check was off, so the silence begins at the switching on.
+        since = [at for at in (row.last_answer_at, row.switched_on_at) if at]
+        silent = not since or now - max(since) > SILENT_AFTER
         stale = row.signatures_at is not None and now - row.signatures_at > SIGNATURES_STALE_AFTER
         stuck = _waited_too_long(row, now)
         parts = []
+    elif row.enabled:
+        lost = True
+        parts = ["switched on, but no scanner is configured"]
     else:
         parts = ["off"]
     if found:
@@ -353,7 +377,7 @@ def health(now: dt.datetime | None = None) -> Health:
     if unchecked:
         parts.append(f"{unchecked} could not be checked")
     return Health(
-        ok=not (found or silent or stuck or stale),
+        ok=not (found or silent or stuck or stale or lost),
         detail="; ".join(parts),
         found=found,
         unchecked=unchecked,

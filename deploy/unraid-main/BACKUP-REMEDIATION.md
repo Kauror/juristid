@@ -71,15 +71,16 @@ RECOVERY.md step 1 writes the mode manifest. Add, **in the same minute and under
 ```sh
 B=/mnt/user/backups/juristid-main; L=/mnt/user/appdata/juristid-main/backup-logs
 T=$(date -u +%Y%m%dT%H%M%SZ); umask 077
-find "$B" -printf '%m\t%U:%G\t%p\0' > "$L/confidentiality-modes-$T.nul"
+find "$B" -printf '%m\t%p\0' > "$L/confidentiality-modes-$T.nul"     # what RECOVERY.md's rollback reads
+find "$B" -printf '%U:%G\t%p\0' > "$L/confidentiality-owners-$T.nul"
 entries=$(tr -cd '\0' < "$L/confidentiality-modes-$T.nul" | wc -c)
 sha256sum "$L/confidentiality-modes-$T.nul" | tee "$L/confidentiality-modes-$T.sha256"
 echo "entries=$entries" | tee -a "$L/confidentiality-before-$T.txt"
 test "$entries" -eq "$(find "$B" | wc -l)" || echo "MANIFEST INCOMPLETE: stop"
 ```
 
-The manifest must carry the **owner:group** too (the RECOVERY.md line omits it; the rollback
-below restores modes only, ownership never changes, but the column proves nothing moved). A
+The **owner:group** goes into a file of its own (the rollback restores modes only, from the file
+RECOVERY.md's loop reads; ownership never changes, and the second file proves nothing moved). A
 rollback is refused unless `sha256sum -c` of the manifest passes and its entry count equals the
 count recorded here. Keep a second copy of the manifest, its checksum and the before-state file
 **off the backup tree and off the host's `appdata`** (the operator's own machine), so a damaged

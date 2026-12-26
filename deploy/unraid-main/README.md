@@ -242,9 +242,13 @@ After the copy, treat that directory as read-only source material. It is mounted
 
 ```bash
 install -d -m 700 /mnt/user/appdata/juristid-main/config
-cp .env.example /mnt/user/appdata/juristid-main/config/juristid.env
+cp deploy/unraid-main/.env.example /mnt/user/appdata/juristid-main/config/juristid.env
 chmod 600 /mnt/user/appdata/juristid-main/config/juristid.env
 ```
+
+The template is the one in `deploy/unraid-main/`. The `.env.example` in the
+repository's root is for a developer's computer; `web` refuses to start on it
+(juristid.E067).
 
 Fill in `DJANGO_SECRET_KEY`, `POSTGRES_PASSWORD`,
 `JURISTID_SHARED_GATE_PASSWORD` and the hostname. Keep
@@ -387,13 +391,13 @@ docker compose -p juristid-main -f deploy/unraid-main/compose.yml run --rm \
 ```
 
 **What waits for it, and how you see it.** A canonical document version waits
-in `PENDING` («Järjekorras» on Statistika) until this command reaches it. That
+in `PENDING` («Järjekorras» on Statistika) until the night or this command reaches it. That
 includes imported material, files attached through `Saabunud` and the Teema
 panels, and — while intake suggestions are switched off (ADR 0088) — files read
 on `Uus teema`. Those are promoted `PENDING` rather than as already read,
 because nothing they yielded went onto the form (docs/adr/0072, amendment of
-2026-10-10). Nothing deployed drains the queue: this is a deliberate operator
-run. `deployment_readiness` prints the backlog as a warning on every run —
+2026-10-10). The nightly `documents` step reads the queue, oldest first and at
+most 400 a night; this command is for not waiting for it. `deployment_readiness` prints the backlog as a warning on every run —
 how many versions wait and when the oldest was filed — so it is never silent,
 and it does not fail a release. A file that keeps killing the worker is settled
 `FAILED` after `EXTRACTION_MAX_ATTEMPTS` (3) claims, with its reason on the

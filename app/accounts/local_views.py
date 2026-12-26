@@ -582,13 +582,13 @@ def security(request: HttpRequest) -> HttpResponse:
 def security_enrol(request: HttpRequest) -> HttpResponse:
     """Set up — or replace — the authenticator app.
 
-    A first enrolment needs only the session the person just signed in with.
-    Replacing one that already works is a change somebody at an unattended
+    Right after the sign-in it needs nothing more: the session's proof is fresh.
+    Later, setting one up or replacing one is a change somebody at an unattended
     keyboard must not be able to make, so it asks for a fresh proof first.
     """
     user = local_auth.person(request)
     replacing = mfa.has_second_factor(user)
-    if replacing and local_auth.needs_reauthentication(request):
+    if local_auth.needs_reauthentication(request):
         return HttpResponseRedirect(_reauthenticate_then(reverse("accounts:security_enrol")))
 
     sealed = request.session.get(local_auth.SESSION_SEALED_ENROLMENT, "")

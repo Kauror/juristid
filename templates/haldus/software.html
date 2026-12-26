@@ -17,7 +17,7 @@
     {% elif overview.reading %}
       <p>
         {% if overview.reading.security %}<span class="statechip statechip--problem">Turvateateid {{ overview.reading.security }}</span>{% endif %}
-        {% if overview.reading.updates %}<span class="statechip statechip--problem">Uuendusi saadaval {{ overview.reading.updates }}</span>{% else %}<span class="statechip statechip--ok">Kõik on uusimad</span>{% endif %}
+        {% if overview.reading.updates %}<span class="statechip statechip--problem">Uuendusi saadaval {{ overview.reading.updates }}</span>{% elif overview.errors %}<span class="statechip">Ei õnnestunud kontrollida</span>{% else %}<span class="statechip statechip--ok">Kõik on uusimad</span>{% endif %}
         <span class="regwatch__meta">Jälgija käivitus {{ overview.reading.watch_date|date:"j.n.Y" }}, üle antud {{ overview.reading.read_at|date:"j.n.Y H:i" }}.</span>
       </p>
       {% if overview.reading.problem %}<p class="regwatch__meta">{{ overview.reading.problem|capfirst }}.</p>{% endif %}
@@ -40,7 +40,7 @@
     <p class="regwatch__meta">«Paik» on parandus samas versiooniliinis (näiteks Django 5.2.x), «väike» uus versioon sama peaversiooni sees, «suur» uus peaversioon.</p>
     <div class="accttable"><table class="data-table">
       <thead><tr><th scope="col">Komponent</th><th scope="col">Praegu</th><th scope="col">Uusim</th><th scope="col">Liik</th></tr></thead>
-      <tbody>{% for u in overview.updates %}<tr><td>{{ u.package }}</td><td>{{ u.current }}</td><td>{{ u.newest }}</td><td>{% if u.kind == "patch" %}paik{% elif u.kind == "minor" %}väike{% elif u.kind == "major" %}suur{% else %}{{ u.kind }}{% endif %}</td></tr>{% endfor %}</tbody>
+      <tbody>{% for u in overview.updates %}<tr><td>{{ u.package }}</td><td>{{ u.current }}</td><td>{{ u.newest|default:"—" }}</td><td>{% if u.kind == "patch" %}paik{% elif u.kind == "minor" %}väike{% elif u.kind == "major" %}suur{% else %}{{ u.kind|default:"—" }}{% endif %}</td></tr>{% endfor %}</tbody>
     </table></div>
   </section>
   {% endif %}

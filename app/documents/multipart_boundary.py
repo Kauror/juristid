@@ -120,8 +120,10 @@ def signed_in_for_files(request: HttpRequest) -> bool:
     the mode's own test. Reads the session and the headers, never the body."""
     from app.accounts import admin_session, cloudflare_access, local_auth, shared_gate
 
-    user = get_user(request)  # cached on the request: AuthenticationMiddleware reuses it
     mode = shared_gate.current_mode()
+    if mode == AuthMode.SHARED_GATE and shared_gate.has_passed(request):
+        shared_gate.read_persona(request)
+    user = get_user(request)  # cached on the request: AuthenticationMiddleware reuses it
     if user is None or not user.is_authenticated or not getattr(user, "is_active", False):
         # The administrator's own verified session behind the gate, with no
         # persona (docs/adr/0181, 0185): signed in by its own password and second

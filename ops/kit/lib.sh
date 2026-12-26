@@ -193,7 +193,8 @@ kit_resume_advice() {
     d2-grants-verified) echo "DONE: the TARGET migration is applied and the runtime's grants are re-asserted and verified as the runtime itself; PREVIOUS still serves. NOT DONE: the swap."
               echo "NEXT: NEVER migrate back. Run d2 again (it continues at the swap) or leave PREVIOUS serving; Kaur decides.";;
     d2-swapped) echo "DONE: TARGET serves. NOT DONE: d2's after-swap gates did not all pass."
-              echo "NEXT: run the read-only acceptance; if it fails, rollback-code-only.sh is Kaur's decision (the migration stays).";;
+              echo "NEXT: run the read-only acceptance; if it fails, rollback-code-only.sh is Kaur's decision (the migration stays)."
+              echo "After a rollback the host's scripts go back with the checkout: git -C \$REPO rev-parse HEAD must print \$PREVIOUS; if not, git -C \$REPO checkout -q --detach \$PREVIOUS.";;
     d2-pass) echo "DONE: d2 passed. NEXT: the read-only acceptance.";;
     accept-pass) echo "DONE: deployed and accepted. NEXT: the first-night check after the 22:00 UTC cycle.";;
   esac

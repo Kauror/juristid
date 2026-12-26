@@ -49,6 +49,10 @@ MINIMUM_LENGTH = 15
 #: into the field is an error rather than work.
 MAXIMUM_LENGTH = 256
 
+#: What `normalise` still composes. Every accent of a 256-character password may
+#: be typed as a mark of its own and still fit.
+MAXIMUM_TYPED_LENGTH = 1024
+
 
 class JuristidArgon2PasswordHasher(Argon2PasswordHasher):
     """Django's Argon2id hasher with its cost read from settings.
@@ -80,8 +84,14 @@ def normalise(raw: str) -> str:
     Not stripped, not case-folded, not truncated. NFKC so that two input
     methods producing the same visible passphrase produce the same bytes
     (SP 800-63B-4 §3.1.1.2).
+
+    A value over `MAXIMUM_TYPED_LENGTH` comes back as it was typed: it is no
+    password here (`LengthValidator` refuses it and nothing stored matches it).
     """
-    return unicodedata.normalize("NFKC", raw or "")
+    raw = raw or ""
+    if len(raw) > MAXIMUM_TYPED_LENGTH:
+        return raw
+    return unicodedata.normalize("NFKC", raw)
 
 
 class LengthValidator:

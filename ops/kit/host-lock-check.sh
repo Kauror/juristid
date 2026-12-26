@@ -29,7 +29,7 @@ while [ $# -gt 0 ]; do
   esac
 done
 if [ "$CLEAR" = 1 ] && [ -z "$REASON" ]; then echo "usage: --clear-if-stale needs --reason \"why (who decided)\""; exit 2; fi
-PATTERN='d1-preflight-load-plan\.sh|d2-backup-swap\.sh|rollback-code-only\.sh|juristid-backup\.sh|juristid-verify-backup\.sh|juristid-nightly-cycle\.sh|juristid-lovable-sync|lovable_sync( |$)'
+PATTERN='d2-migrate\.sh|d1-preflight-load-plan\.sh|d2-backup-swap\.sh|rollback-code-only\.sh|juristid-backup\.sh|juristid-verify-backup\.sh|juristid-nightly-cycle\.sh|juristid-lovable-sync|lovable_sync( |$)'
 
 identity() {  # the lock's identity: device:inode:mtime:size of the file that names the owner, then its line
   local f="$1"

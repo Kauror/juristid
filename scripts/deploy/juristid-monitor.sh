@@ -271,15 +271,35 @@ send() {
     "$MONITOR_NOTIFY" -e "Juristid monitor" -s "$severity $key" -d "$message" -i "$(importance_of "$severity")" >/dev/null 2>&1 || rc=$?
     [ "$rc" = 0 ] || note "WARNING: notify failed for $key"
     record_sent "$severity" "$key" "notify_rc=$rc"
+    return "$rc"
   else
     note "WARNING: $MONITOR_NOTIFY is not executable; would have sent [$severity] $key: $message"
     record_sent "$severity" "$key" "notify_missing"
+    return 1
   fi
+}
+
+#: Send, unless the notifier refused this key and severity less than an hour ago. The empty
+#: file `refused-<severity>-<key>` is the time of that refusal; a message that went clears them.
+send_or_hold() {
+  local severity="$1" key="$2" message="$3" refused="$STATE_DIR/refused-$1-$2"
+  if [ -n "$(find "$refused" -mmin -60 2>/dev/null)" ]; then
+    note "$severity $key: refused less than an hour ago, not sent again yet"
+    return 1
+  fi
+  if send "$severity" "$key" "$message"; then
+    rm -f -- "$STATE_DIR/refused-WARN-$key" "$STATE_DIR/refused-CRIT-$key" "$STATE_DIR/refused-recovered-$key"
+    return 0
+  fi
+  touch "$refused"
+  return 1
 }
 
 #: Record a verdict and notify on the transition. `ok` after a failure sends a
 #: recovery; a WARN or CRIT that persists is repeated once a day, not per run. A day is 23
-#: hours here: the daily run may come a few seconds earlier than yesterday's.
+#: hours here: the daily run may come a few seconds earlier than yesterday's. A message the
+#: notifier refused leaves the state as it was, so a later run sends it again: at most once
+#: an hour for the same key and severity, because one of its channels may have delivered it.
 report() {
   local key="$1" severity="$2" message="$3" state previous
   state="$STATE_DIR/$key"
@@ -291,15 +311,15 @@ report() {
   fi
   if [ "$severity" != "$previous" ]; then
     if [ "$severity" = ok ]; then
-      send recovered "$key" "$message"
+      send_or_hold recovered "$key" "$message" || return 0
     else
-      send "$severity" "$key" "$message"
+      send_or_hold "$severity" "$key" "$message" || return 0
     fi
     printf '%s\n' "$severity" > "$state"
     return 0
   fi
   if [ "$severity" != ok ] && [ -n "$(find "$state" -mmin +1380 2>/dev/null)" ]; then
-    send "$severity" "$key" "$message (still)"
+    send_or_hold "$severity" "$key" "$message (still)" || return 0
     touch "$state"
   fi
 }
@@ -308,7 +328,7 @@ report() {
 inform() {
   local key="$1" message="$2"
   note "INFO $key: $message"
-  send INFO "$key" "$message"
+  send INFO "$key" "$message" || true
 }
 
 # -- helpers -------------------------------------------------------------------
@@ -378,6 +398,22 @@ heal() {
   fi
   inform restarted "$service was unhealthy for two checks in a row; restarting it failed."
   return 1
+}
+
+#: The virus check's containers run although this monitor was not told to watch them: a
+#: stop of either would then be said by nobody.
+check_scanner_watched() {
+  local service running=""
+  if [ "$MONITOR_SCANNER_PROFILE_ON" != 1 ]; then
+    for service in file-scanner clamav; do
+      [ "$(docker inspect -f '{{.State.Status}}' "$(container_name "$service")" 2>/dev/null || true)" != running ] || running="$running $service"
+    done
+  fi
+  if [ -n "$running" ]; then
+    report scanner_watch WARN "running but not watched:$running. Set MONITOR_SCANNER_PROFILE_ON=1 in the monitor's settings file."
+  else
+    report scanner_watch ok "the virus check is watched, or does not run here"
+  fi
 }
 
 #: An update (docs/adr/0273) closes the site on purpose. While it runs, and for at most two
@@ -542,14 +578,23 @@ check_partials() {
   fi
 }
 
+#: The host job's database dump by the name juristid-retention.sh knows, not the small
+#: `-globals-` file beside it. Nothing when the folder holds no such name.
+DUMP_MIN_BYTES=1024
+newest_database_dump() {
+  find "$MONITOR_DUMP_DIR" -maxdepth 1 -type f -name 'juristid-main-db-juristid-*.sql.gz' 2>/dev/null | sort | tail -n 1
+}
+
 check_dump_age() {
   [ -n "$MONITOR_DUMP_DIR" ] || return 0
-  local age
+  local age newest
   age="$(newest_file_age_hours "$MONITOR_DUMP_DIR")"
   if [ -z "$age" ]; then
     report dump_age WARN "no nightly dump in $MONITOR_DUMP_DIR."
   elif [ "$age" -gt 26 ]; then
     report dump_age WARN "the newest nightly dump is ${age}h old; read the dump job's log on the host."
+  elif newest="$(newest_database_dump)" && [ -n "$newest" ] && [ "$(wc -c <"$newest")" -lt "$DUMP_MIN_BYTES" ]; then
+    report dump_age WARN "the newest nightly dump ($(basename -- "$newest")) is nearly empty; read the dump job's log on the host."
   else
     report dump_age ok "newest nightly dump ${age}h old"
   fi
@@ -807,7 +852,7 @@ check_new_errors() {
 
 check_errors() {
   local service count summary="" worst=0
-  for service in web intake-reader searchindex intake-sweeper notifications; do
+  for service in $APP_LOG_SERVICES; do
     count="$(errors_in_24h "$service")"
     count="${count:-0}"
     summary="$summary $service=$count"
@@ -991,7 +1036,8 @@ assess_updates() {
   local output line
   output="$(timeout 300 docker exec --env-file "$MONITOR_AI_ENV_FILE" "$(container_name web)" \
     python manage.py assess_software_updates 2>/dev/null </dev/null || true)"
-  line="$(printf '%s\n' "$output" | grep -E '^ASSESSMENT: ' | tail -n 1 | tr -cd '\040-\176' | cut -c 1-500)"
+  # No such line is an answer too (below), not the end of this run.
+  line="$(printf '%s\n' "$output" | grep -E '^ASSESSMENT: ' | tail -n 1 | tr -cd '\040-\176' | cut -c 1-500 || true)"
   case "$line" in
     "ASSESSMENT: done: "*)
       inform update_assessment "Claude's view of the waiting updates: ${line#ASSESSMENT: done: }. Advice only; Haldus → Tarkvara versioonid has the reasons." ;;
@@ -1120,6 +1166,7 @@ case "$TIER" in
     ;;
   daily)
     check_instance_role
+    check_scanner_watched
     check_backup_age
     check_partials
     check_dump_age
