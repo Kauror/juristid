@@ -2,9 +2,10 @@
 
 Why this module exists
 ----------------------
-The register row has always chosen its date in the template: the open
-``Järgmiseks`` step's own date when the visible step has one, the Matter's
-``Arvamuse tähtaeg`` otherwise, and an em dash when neither is known. That was
+The register row has always chosen its date in the template: the date of the
+``Järgmiseks`` step the row names — the open one, else the first planned one —
+when that step has a date, the Matter's ``Arvamuse tähtaeg`` otherwise, and an em
+dash when neither is known. That was
 fine while the column was only ever read.
 
 Making the heading sortable turns the same rule into a second question — *which
@@ -24,7 +25,7 @@ So the choice lives here once, and is read two ways:
   as one correlated subquery the ordering can be taken on.
 
 **The upcoming `Oluline tähtaeg` is the last fallback** (E-02). When no step is
-open and the Matter is open, the row's `Järgmiseks` names the milestone
+open or planned and the Matter is open, the row's `Järgmiseks` names the milestone
 `app.matters.next_step` chooses (RULE-01, docs/adr/0120) and leaves its date to
 this column — which printed «—» and sorted the row with the undated ones. It
 now reads that milestone's date when neither a dated step nor an `Arvamuse
@@ -59,13 +60,27 @@ from dataclasses import dataclass
 from datetime import date
 from typing import Any
 
-from django.db.models import Case, DateField, Exists, OuterRef, Q, QuerySet, Subquery, When
+from django.db.models import (
+    Case,
+    DateField,
+    Exists,
+    IntegerField,
+    OuterRef,
+    Q,
+    QuerySet,
+    Subquery,
+    When,
+)
 from django.db.models.functions import Coalesce
 from django.utils import timezone
 
 from app.core.dates import format_estonian_date
 from app.matters.models import Matter
-from app.matters.next_step import prefetched_upcoming_milestone, upcoming_milestones
+from app.matters.next_step import (
+    prefetched_planned_step,
+    prefetched_upcoming_milestone,
+    upcoming_milestones,
+)
 from app.workflow.enums import ActionStatus, DateSemantics
 from app.workflow.models import NextAction
 
@@ -142,6 +157,12 @@ def _open_action(matter: Matter) -> Any:
     return actions[0] if actions else None
 
 
+def _named_step(matter: Matter) -> Any:
+    """The step the row's `Järgmiseks` names: the open one, else the first planned one."""
+    action = _open_action(matter)
+    return action if action is not None else prefetched_planned_step(matter)
+
+
 def register_date(matter: Matter, today: date | None = None) -> RegisterDate | None:
     """The Kuupäev cell for one row, or ``None`` when no date is known.
 
@@ -150,7 +171,7 @@ def register_date(matter: Matter, today: date | None = None) -> RegisterDate | N
     statement about the row rather than about the work, which is the mistake
     :mod:`app.matters.activity` exists to correct one column to the right.
     """
-    action = _open_action(matter)
+    action = _named_step(matter)
     if action is not None and action.target_date is not None:
         return RegisterDate(
             value=action.target_date,
@@ -200,17 +221,26 @@ def register_date(matter: Matter, today: date | None = None) -> RegisterDate | N
     return None
 
 
-def open_action_target_date(user: Any) -> Subquery:
-    """The visible open step's own date, as one correlated subquery.
+def next_step_target_date(user: Any) -> Subquery:
+    """The date of the step the row names, as one correlated subquery.
 
-    ``order_by()`` clears ``NextAction.Meta.ordering``: a Matter has at most one
-    open action by database constraint, so an ordering column here sorts a set
-    of one while dragging itself into the query.
+    :func:`_named_step` in SQL: the visible open step, else — on an open Matter —
+    the first planned one in the order `NextActionQuerySet.planned` reads them.
+    The *step* is chosen before its date is read, so an undated open step is not
+    passed over for a dated planned one.
     """
     return Subquery(
         NextAction.objects.visible_to(user)
-        .filter(status=ActionStatus.OPEN, matter=OuterRef("pk"))
-        .order_by()
+        .filter(
+            Q(status=ActionStatus.OPEN) | Q(status=ActionStatus.PLANNED, matter__is_open=True),
+            matter=OuterRef("pk"),
+        )
+        .order_by(
+            Case(When(status=ActionStatus.OPEN, then=0), default=1, output_field=IntegerField()),
+            "target_date",
+            "created_at",
+            "pk",
+        )
         .values("target_date")[:1],
         output_field=DateField(),
     )
@@ -221,8 +251,8 @@ def upcoming_milestone_date(user: Any, today: Any = None) -> Case:
 
     `next_step.upcoming_milestone`'s choice in SQL: the reader's upcoming
     milestones, due first by the period's end, then the anchor, then the key —
-    and only where no open step is visible and the Matter is open, which is
-    when the cell names it at all.
+    and only where no open or planned step is visible and the Matter is open,
+    which is when the cell names it at all.
     """
     day = today or timezone.localdate()
     chosen = Subquery(
@@ -232,11 +262,11 @@ def upcoming_milestone_date(user: Any, today: Any = None) -> Case:
         .values("date_value")[:1],
         output_field=DateField(),
     )
-    open_step = NextAction.objects.visible_to(user).filter(
-        status=ActionStatus.OPEN, matter=OuterRef("pk")
+    step = NextAction.objects.visible_to(user).filter(
+        status__in=(ActionStatus.OPEN, ActionStatus.PLANNED), matter=OuterRef("pk")
     )
     return Case(
-        When(Q(is_open=True) & ~Exists(open_step), then=chosen),
+        When(Q(is_open=True) & ~Exists(step), then=chosen),
         default=None,
         output_field=DateField(),
     )
@@ -245,10 +275,10 @@ def upcoming_milestone_date(user: Any, today: Any = None) -> Case:
 def annotate_display_date(queryset: QuerySet[Matter], user: Any) -> QuerySet[Matter]:
     """Attach the date the row displays, so the database can order on it.
 
-    ``Coalesce`` is the rule in :func:`register_date` stated in SQL: the open
+    ``Coalesce`` is the rule in :func:`register_date` stated in SQL: the named
     step's date when there is one, ``response_deadline`` otherwise, then the
     upcoming milestone's (:func:`upcoming_milestone_date`), NULL when none is
-    known. An open step with **no** date falls through to the
+    known. A step with **no** date falls through to the
     deadline in both readings, which is the case a naive
     ``Case(When(has_action=True, ...))`` would get wrong.
 
@@ -258,7 +288,7 @@ def annotate_display_date(queryset: QuerySet[Matter], user: Any) -> QuerySet[Mat
     return queryset.annotate(
         **{
             DISPLAY_DATE: Coalesce(
-                open_action_target_date(user),
+                next_step_target_date(user),
                 "response_deadline",
                 upcoming_milestone_date(user),
                 output_field=DateField(),
