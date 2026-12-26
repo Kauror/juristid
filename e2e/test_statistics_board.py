@@ -433,6 +433,48 @@ def test_a_tile_is_dragged_to_another_place(board, base_url):
     assert _names(page) == moved
 
 
+def test_a_tile_let_go_out_of_sight_is_not_carried_on(board):
+    """No `pointerup` reaches the page: the next move, with no button down, puts it back."""
+    page = board
+    page.set_viewport_size({"width": 1440, "height": 1600})
+    sent = []
+    page.on("request", lambda r: sent.append(r.url) if r.url.endswith("/koht/") else None)
+    page.evaluate(
+        "() => window.addEventListener('pointerup', e => e.stopImmediatePropagation(), true)"
+    )
+    grip = _tile(page, BLOCKS[1]).locator("[data-board-grip]").bounding_box()
+    for early in (True, False):  # let go before it moved, and while it was carried
+        page.mouse.move(grip["x"] + 8, grip["y"] + 8)
+        page.mouse.down()
+        if not early:
+            page.mouse.move(grip["x"] - 200, grip["y"] + 40, steps=4)
+            expect(page.locator(".board__slot")).to_be_visible()
+        page.mouse.up()
+        page.mouse.move(grip["x"] - 260, grip["y"] + 60, steps=4)
+        expect(page.locator(".board__slot, .board__tile--held")).to_have_count(0)
+    assert _names(page) == list(BLOCKS) and sent == []
+
+
+def test_two_quick_moves_are_saved_in_their_order(board, base_url):
+    page = board
+    page.set_viewport_size({"width": 1440, "height": 1600})
+    held = []
+    sent = []
+    page.on("request", lambda r: sent.append(r.url) if r.url.endswith("/koht/") else None)
+    page.route("**/koht/", lambda route: route.continue_() if held else held.append(route))
+    first, second, third = (_tile(page, name) for name in BLOCKS[:3])
+    _drag(page, second, first)
+    _drag(page, third, second)
+    shown = _names(page)
+    assert len(sent) == 1, "the second waits for the first one's answer"
+    with page.expect_response(lambda r: r.url.endswith("/koht/") and r.request != held[0].request):
+        held[0].continue_()
+    page.wait_for_load_state("networkidle")
+    page.goto(f"{base_url}{BOARD}")
+    _loaded(page)
+    assert _names(page) == shown == [BLOCKS[2], BLOCKS[1], BLOCKS[0], BLOCKS[3]]
+
+
 def _bring_back(page) -> None:
     again = page.locator(".board__again")
     if again.get_attribute("hidden") is not None:

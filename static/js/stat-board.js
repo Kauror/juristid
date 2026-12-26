@@ -35,16 +35,25 @@
     });
   }
 
-  /* `done` changes the page after a 204; `refused` gets every other answer. */
+  /* `done` changes the page after a 204; `refused` gets every other answer. One change is sent
+     after the other is answered, so the server saves them in the order they were made. */
+  var last = Promise.resolve();
   function send(url, body, done, refused) {
-    post(url, body)
+    last = last
+      .then(function () {
+        return post(url, body);
+      })
       .then(function (response) {
-        if (response.status === 404) return window.location.reload();
+        if (response.status === 404) return again();
         return response.status === 204 ? done() : refused(response);
       })
-      .catch(function () {
-        window.location.reload();
-      });
+      .catch(again);
+  }
+
+  /* The page is read again, and nothing more is sent from this one. */
+  function again() {
+    window.location.reload();
+    return new Promise(function () {});
   }
 
   /* -- «Lisa statistika töölauale» ----------------------------------------- */
@@ -498,12 +507,28 @@
   var EDGE = 60; // this near the window's edge, the page scrolls along
   var held = null;
 
+  /* A press on the scrollbar of a table inside a tile scrolls the table. */
+  function onScrollbar(event) {
+    var box = event.target;
+    var frame = box.getBoundingClientRect();
+    return (
+      (box.scrollWidth > box.clientWidth &&
+        box.clientHeight > 0 &&
+        event.clientY >= frame.top + box.clientTop + box.clientHeight) ||
+      (box.scrollHeight > box.clientHeight &&
+        box.clientWidth > 0 &&
+        event.clientX >= frame.left + box.clientLeft + box.clientWidth)
+    );
+  }
+
   board.addEventListener("pointerdown", function (event) {
+    if (held && event.pointerId === held.pointer) putDown(false); // its release was never told
     if (held || event.button || !editing() || !watcher) return;
     var tile = event.target.closest("[data-board-tile]");
     var grip = event.target.closest("[data-board-grip]");
     if (!tile || (event.pointerType !== "mouse" && !grip)) return;
     if (event.target.closest("a, button, input, select, summary, form, .opinionmenu__body")) return;
+    if (onScrollbar(event)) return;
     held = {
       tile: tile,
       pointer: event.pointerId,
@@ -620,6 +645,10 @@
 
   document.addEventListener("pointermove", function (event) {
     if (!held || event.pointerId !== held.pointer) return;
+    if (!event.buttons) {
+      putDown(false); // let go where the page was not told, such as outside the window
+      return;
+    }
     held.x = event.clientX;
     held.y = event.clientY;
     if (!held.moving) {
