@@ -21,6 +21,7 @@ This switch authorises ADR 0227's pipeline for those bills only; the global
 
 from __future__ import annotations
 
+import datetime as dt
 import logging
 from dataclasses import dataclass
 from typing import Any
@@ -128,9 +129,15 @@ def linked_uuids() -> list[str]:
             bill__uuid__in=uuids, analysis_type=AnalysisType.VERSION_CHANGES
         )
         .exclude(status=AnalysisStatus.SUPERSEDED)
+        .order_by("updated_at")  # of a bill's rows the latest check counts
         .values_list("bill__uuid", "updated_at")
     }
-    never = [u for u in uuids if u not in checked]
+    read = {
+        str(u): when
+        for u, when in Bill.objects.filter(uuid__in=uuids).values_list("uuid", "fetched_at")
+    }
+    oldest = dt.datetime.min.replace(tzinfo=dt.UTC)
+    never = sorted((u for u in uuids if u not in checked), key=lambda u: read.get(u) or oldest)
     seen = sorted((u for u in uuids if u in checked), key=lambda u: checked[u])
     return (never + seen)[:BILLS_MAX]
 
@@ -217,12 +224,10 @@ def _one(bill_uuid: str, model: Any, result: runner.Result) -> None:
 
 def latest(bill: Bill) -> Analysis | None:
     """The bill's newest comparison; never a simulated one in production."""
-    rows = Analysis.objects.filter(bill=bill, analysis_type=AnalysisType.VERSION_CHANGES).exclude(
-        status=AnalysisStatus.SUPERSEDED
-    )
+    rows = Analysis.objects.filter(bill=bill, analysis_type=AnalysisType.VERSION_CHANGES)
     if getattr(settings, "APPLICATION_ENVIRONMENT", "") == "production":
         rows = rows.filter(mocked=False)
-    return rows.order_by("-updated_at").first()
+    return analysis.newest(rows)
 
 
 @runner.panel(Helper.BILL_CHANGES)

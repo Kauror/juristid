@@ -135,3 +135,29 @@ step's time was spent counts none. After `candidates_ai.MAX_ATTEMPTS` (3) the ca
 stays «Hindamata» on the list with «Mudel ei hinnanud seda 3 katsega.». Whoever may decide candidates sees
 «Hinda uuesti» once per candidate: it resets the counter, records who and when on the row (`ai_retry_by`,
 `ai_retry_at`), and the next sweep asks again; nothing is classified by the press.
+
+## Amendment 2026-12-26 — one name is not always one draft
+
+§2 joined every document whose title starts with the same distinctive words, for ever. Many
+drafts amend one act under one name, so a later draft was filed under an older row, and when
+that row was decided or folded nobody was shown it. The words still decide what *may* be one
+draft; `candidates._joins` now also asks:
+
+- two Riigikogu bills are two drafts; a letter that names a bill's number goes to that bill;
+- a paper with the register's own case number of an earlier one («8-1/5465-1», «8-1/5465-3»), or
+  whose title says it is sent again, is the same draft for up to a year;
+- a draft's first Riigikogu bill joins it for up to a year (§5 is unchanged);
+- otherwise the same name is the same draft while its papers follow each other within
+  45 days (`SAME_ROUND_DAYS`); after a longer silence it is a new row;
+- a name that goes on where the earlier papers' names ended is a new row when the earlier row
+  is decided or folded.
+
+A waiting row that is folded is judged again when the draft reaches the Riigikogu. Rows joined
+before this amendment are not separated.
+
+A paper whose date is not known joins a waiting row by its name, never a decided or folded
+one. A register that could not be read is read back to its last read night, at most 60 days
+(`CATCH_UP_DAYS`), after every register's usual window and only in the time the step has to
+spare; what one night does not reach is written on the run (`jätkub`) and the next night goes on
+from there. The bell counts only drafts whose newest paper is at most 14 days old
+(`BELL_DAYS`); older ones stand on the list without ringing.

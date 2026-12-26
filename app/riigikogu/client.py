@@ -224,7 +224,7 @@ def _attempt(call: Callable[[], Any], budget: Budget | None, path: str) -> Any:
         _wait_turn(path)
         try:
             return call()
-        except BudgetExceeded:
+        except (BudgetExceeded, http.TooLarge):
             raise
         except FetchError as error:
             tries += 1
@@ -289,6 +289,8 @@ def pages(
         yield from found
         page = answer.get("page") if isinstance(answer, dict) else None
         total_pages = page.get("totalPages") if isinstance(page, dict) else None
+        if not isinstance(total_pages, int) and len(found) >= PAGE_SIZE:
+            raise FetchError("Riigikogu vastuses puudub lehekülgede arv")
         if not found or not isinstance(total_pages, int) or number + 1 >= total_pages:
             return
     raise FetchError(f"Riigikogu otsingus on üle {max_pages} lehekülje")

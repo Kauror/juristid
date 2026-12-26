@@ -112,7 +112,12 @@ MAX_PAGES = 3
 
 
 def search_all(
-    register: Register, text: str, *, since: dt.date, max_pages: int = MAX_PAGES
+    register: Register,
+    text: str,
+    *,
+    since: dt.date,
+    max_pages: int = MAX_PAGES,
+    first_page: int = 1,
 ) -> Found:
     """`search`, page after page while pages come back full and still inside the window.
 
@@ -123,9 +128,11 @@ def search_all(
     The result keeps the first page's ``recordsFiltered``; its ``oldest`` is the
     oldest of every page, so `candidates.shortfalls` can still tell a window the
     pages did not reach back across (the run is PARTIAL, never quietly whole).
+    ``first_page`` reads on where an earlier night stopped, as `adr.search_all`.
     """
     pages: list[Found] = []
-    for number in range(max_pages):
+    next_page: int | None = first_page
+    for number in range(first_page - 1, first_page - 1 + max_pages):
         try:
             page = search(register, text, offset=number * PAGE)
         except FetchError as error:
@@ -146,8 +153,12 @@ def search_all(
             )
             break
         pages.append(page)
+        next_page = number + 2
         if page.rows < PAGE or (page.oldest is not None and page.oldest < since):
+            next_page = None
             break
     whole = Found.joined(pages)
     whole.reported = pages[0].reported
+    whole.rows += (first_page - 1) * PAGE
+    whole.next_page = next_page
     return whole

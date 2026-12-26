@@ -8,7 +8,7 @@
   {% if item.related_shown %}
     <div class="agenda__teema">
       <span class="regwatch__meta">Seotud teema: <a href="{% url 'matters:matter_detail' pk=item.related_shown.pk %}">{{ item.related_shown.title }}</a>{% if item.status == "ADDED" %} · lisatud teemale{% elif item.status == "DISMISSED" %} · loetuks märgitud{% endif %}</span>
-      {% if item.status == "PENDING" and item.strength != "NONE" and can_write_business_content and item.related_shown.is_open %}
+      {% if item.status == "PENDING" and not item.source_removed_at and item.strength != "NONE" and can_write_business_content and item.related_shown.is_open %}
         <form class="regwatch__actions" method="post" action="{% url 'register_watch:agenda_decide' pk=item.pk %}">
           {% csrf_token %}
           <button type="submit" name="otsus" value="lisa" class="button button--primary button--tiny">Lisa teemale</button>

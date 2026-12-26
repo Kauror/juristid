@@ -115,19 +115,33 @@ class AnthropicModel:
         from app.ai_usage import recorder
         from app.ai_usage.models import Outcome
         from app.register_watch import ai_call
+        from app.register_watch.sources import http
+        from app.riigikogu.client import OutOfTime
 
         # Disabled in production (ADR 0227); when an owner turns it on, its requests
         # are in the ledger like the others'.
         rec = recorder.Recorder(self.service, self.name)
+        left = http.remaining()
+        if left is not None and left <= 0:
+            # The nightly step's time is spent (ADR 0231): no request is started.
+            rec.finish(outcome=Outcome.SKIPPED_NO_TIME, skipped=True)
+            raise OutOfTime(http.OUT_OF_TIME)
         try:
             client = ai_call.make_client(ai_call.SWEEP_TIMEOUT, rec)
+            if left is not None:
+                client = ai_call._within(client, ai_call.SWEEP_TIMEOUT, left)
         except Exception as error:
             ai_call.tell_failure(self.service, ai_call.failure_kind(error), error=error)
             raise
         rec.begin()
         try:
             return self._ask(client, rec, system, prompt, schema)
-        except Exception as error:
+        except BaseException as error:
+            if not isinstance(error, Exception):
+                # The supervisor's SIGTERM or an interrupt: what became of the request is
+                # not known. Recorded, then let go on as it was.
+                rec.finish(error=error, outcome=Outcome.INTERRUPTED)
+                raise
             rec.finish(error=error, outcome=Outcome.FAILED)
             # `run` keeps the failure on its row; a person who waits is told of it too.
             ai_call.tell_failure(self.service, ai_call.failure_kind(error), error=error)
@@ -393,6 +407,8 @@ def run(
     with a `MockModel` too, so nothing simulated is ever stored by a switched-off
     installation. ``authorised`` is the AI helpers' bill switch (ADR 0255 §3.3): the
     caller has checked it, for one picked bill."""
+    from app.riigikogu.client import OutOfTime
+
     if not (enabled() or authorised):
         raise RuntimeError(DISABLED)
     mocked = isinstance(model, MockModel)
@@ -422,10 +438,6 @@ def run(
         )
     if row.status == AnalysisStatus.DONE or row.attempts >= MAX_ATTEMPTS:
         return row
-    if bill is not None:
-        Analysis.objects.filter(
-            bill=bill, analysis_type=analysis_type, status=AnalysisStatus.DONE
-        ).exclude(pk=row.pk).update(status=AnalysisStatus.SUPERSEDED)
     row.attempts += 1
     try:
         answer, tokens_in, tokens_out = model.answer(
@@ -436,6 +448,8 @@ def run(
     except Exception as error:  # the model's failure is this row's, never the night's
         if done_meanwhile(row):
             return row
+        if isinstance(error, OutOfTime):
+            row.attempts -= 1  # nothing was asked: not one of the row's tries
         row.status = AnalysisStatus.FAILED
         row.error = f"{type(error).__name__}"[:300]
         row.save()
@@ -455,5 +469,16 @@ def run(
     row.rejected = rejected
     row.status = AnalysisStatus.DONE
     row.error = ""
-    row.save()
+    with transaction.atomic():
+        if bill is not None:  # only now: the earlier answer stands until there is a newer one
+            Analysis.objects.filter(
+                bill=bill, analysis_type=analysis_type, status=AnalysisStatus.DONE
+            ).exclude(pk=row.pk).update(status=AnalysisStatus.SUPERSEDED)
+        row.save()
     return row
+
+
+def newest(rows: QuerySet[Analysis]) -> Analysis | None:
+    """Of one bill's analyses the newest finished one, else the newest attempt."""
+    ordered = rows.exclude(status=AnalysisStatus.SUPERSEDED).order_by("-updated_at")
+    return ordered.filter(status=AnalysisStatus.DONE).first() or ordered.first()

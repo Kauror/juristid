@@ -20,7 +20,7 @@ from typing import Any
 
 from django.conf import settings
 from django.db import connection, transaction
-from django.db.models import QuerySet
+from django.db.models import F, Min, Q, QuerySet
 from django.utils import timezone
 
 from app.core.errors import DomainError
@@ -390,7 +390,12 @@ def run(
                 else watched_matters()
                 .select_related("classification_suggestion__sender")
                 .prefetch_related("source_organisations")
-                .order_by("reference_year", "reference_number")
+                # The longest unasked first: a night that runs out of time leaves the
+                # ones it asked last, and the next night begins with them.
+                .annotate(
+                    asked_at=Min("watch_targets__updated_at", filter=Q(watch_targets__active=True))
+                )
+                .order_by(F("asked_at").asc(nulls_first=True), "reference_year", "reference_number")
             ):
                 if http.out_of_time():
                     record.errors.append(_stopped_at_the_deadline())

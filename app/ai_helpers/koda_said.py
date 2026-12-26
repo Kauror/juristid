@@ -43,6 +43,8 @@ LINE_MAX = 240
 #: One opinion per request, cut here: a long opinion's first pages carry its point.
 TEXT_MAX = 40_000
 MAX_TOKENS = 1500
+#: A shorter passage supports no sentence: the model is asked for at least a dozen words.
+QUOTE_WORDS = 6
 ALREADY = "See rida on juba otsustatud."
 EMPTY_LINE = "Rida ei saa olla tühi."
 TOO_LONG = f"Rida võib olla kuni {LINE_MAX} märki."
@@ -51,11 +53,16 @@ AI_MARK = "(kokkuvõtte koostas AI)"
 #: After the Kokkuvõte box's example while the helper is on (owner, 16.12.2026).
 AI_WILL_WRITE = "(tühjaks jättes koostab kokkuvõtte AI)"
 
-_EMAIL = re.compile(r"[\w.+-]+@[\w-]+(\.[\w-]+)+")
-#: A phone number: one after «+372» or «tel», or 7–8 digits in a row starting 5–7. Not a
-#: spaced sum («500 000»), a year or an act's number.
+#: Tried only from a word's beginning, so a long unbroken word is read once.
+_EMAIL = re.compile(r"(?<![\w.+-])[\w.+-]+@[\w-]+(\.[\w-]+)+")
+#: A phone number: one after «+372», «tel» or «mob», 7–8 digits in a row starting 5–7, or
+#: a mobile number written 4 + 4. Not a spaced sum («500 000»), a year or an act's number.
 _PHONE = re.compile(
-    r"(?:\+372|\btel\.?|\btelefon)\s*:?\s*\d[\d\s-]{5,11}\d|(?<![\d.,])[5-7]\d{6,7}(?!\d|[.,]\d)",
+    r"(?:(?:\btel\.?|\btelefon|\bmob\.?|\bmobiil|\bmobiiltelefon)\s{0,9}:?\s{0,9})?"
+    r"\(?\+372\)?\s{0,9}:?\s{0,9}\d[\d\s-]{5,11}\d"
+    r"|(?:\btel\.?|\btelefon|\bmob\.?|\bmobiil|\bmobiiltelefon)\s{0,9}:?\s{0,9}\d[\d\s-]{5,11}\d"
+    r"|(?<![\d.,])[5-7]\d{6,7}(?!\d|[.,]\d)"
+    r"|(?<![\d.,])(?<!\d\s)5\d{3}[ \u00a0]\d{4}(?!\d|[.,]\d|\s\d)",
     re.IGNORECASE,
 )
 
@@ -304,7 +311,7 @@ def ask(
             continue
         line = ai_call.clean_line(row.get("line"))[:LINE_MAX]
         quote = str(row.get("quote") or "").strip()
-        ok = bool(line) and _quote_found(quote, text)
+        ok = bool(line) and len(quote.split()) >= QUOTE_WORDS and _quote_found(quote, text)
         created, new = OpinionLine.objects.get_or_create(
             submission=submission,
             defaults={

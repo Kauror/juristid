@@ -15,7 +15,7 @@ counts towards any person's statistics, and no response rate is computed from it
 from __future__ import annotations
 
 import datetime as dt
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any
 
 from django.db import transaction
@@ -52,9 +52,10 @@ class Counts:
     checked: int = 0
     found: int = 0
     needs_check: int = 0
+    errors: list[dict[str, str]] = field(default_factory=list)
 
     def as_dict(self) -> dict[str, Any]:
-        return dict(self.__dict__)
+        return {k: v for k, v in self.__dict__.items() if k != "errors"}
 
 
 def _deadline(invitation: Invitation) -> ExternalDeadline | None:
@@ -146,7 +147,8 @@ def check(*, today: dt.date, budget: Any = None) -> Counts:
     """Settle what the register shows; mark the rest as needing a person's check.
 
     For each bill with an invitation past its date (and grace), the bill's opinion
-    list is read once, so a koda opinion registered under the bill is found.
+    list is read once, so a koda opinion registered under the bill is found. A bill
+    that could not be read says nothing: its invitations wait for the next night.
     """
     from app.riigikogu import bills, client
 
@@ -160,6 +162,7 @@ def check(*, today: dt.date, budget: Any = None) -> Counts:
         if today <= due.due_on + dt.timedelta(days=GRACE_DAYS):
             continue
         due_now.append(invitation)
+    unread = set()
     for bill_id in {inv.document.bill_id for inv in due_now if inv.document.bill_id}:
         from app.riigikogu.models import Bill
 
@@ -168,10 +171,14 @@ def check(*, today: dt.date, budget: Any = None) -> Counts:
             bill, detail = bills.read(bill.uuid, budget=budget)
         except client.BudgetExceeded:
             raise
-        except client.FetchError:
+        except client.FetchError as error:
+            unread.add(bill_id)
+            counts.errors.append({"eelnõu": str(bill.uuid), "viga": str(error)[:200]})
             continue
         store_opinions(bill, detail, now=now)
     for invitation in due_now:
+        if invitation.document.bill_id in unread:
+            continue
         counts.checked += 1
         found = koda_opinion_for(invitation)
         if found is not None:

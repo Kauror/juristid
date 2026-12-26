@@ -148,16 +148,21 @@ def search(register: Register, words: str, *, since: dt.date, page_number: int =
 PAGE_SIZE = 20
 
 
-def search_all(register: Register, words: str, *, since: dt.date, max_pages: int = 3) -> Found:
+def search_all(
+    register: Register, words: str, *, since: dt.date, max_pages: int = 3, first_page: int = 1
+) -> Found:
     """`search`, page after page while pages come back full (the sweep, ADR 0218 §1).
 
     At most ``max_pages`` pages: the result keeps the first page's «Kokku: N», so
     what was left beyond them shows as `Found.short`. A failure on the first page
     is a `FetchError`; on a later page the pages already read are kept, and the
     first page's count above them makes the night PARTIAL (as PDR, TQ-D1-01).
+    ``first_page`` reads on where an earlier night stopped (`Found.next_page`): newer
+    documents only move the older ones to later pages, so none is passed over.
     """
     pages: list[Found] = []
-    for number in range(1, max_pages + 1):
+    next_page: int | None = first_page
+    for number in range(first_page, first_page + max_pages):
         try:
             rows = search(register, words, since=since, page_number=number)
         except FetchError:
@@ -165,8 +170,12 @@ def search_all(register: Register, words: str, *, since: dt.date, max_pages: int
                 raise
             break
         pages.append(rows)
+        next_page = number + 1
         if len(rows) + rows.unread < PAGE_SIZE:
+            next_page = None
             break
     whole = Found.joined(pages)
     whole.reported = pages[0].reported
+    whole.rows += (first_page - 1) * PAGE_SIZE
+    whole.next_page = next_page
     return whole

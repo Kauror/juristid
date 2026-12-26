@@ -28,7 +28,9 @@ from __future__ import annotations
 import datetime as dt
 import hashlib
 import json
+import logging
 import uuid as uuid_module
+from collections.abc import Iterator
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -37,6 +39,7 @@ from django.db.models import CharField, QuerySet
 from django.db.models.functions import Cast
 from django.utils import timezone
 
+from app.register_watch.sources import http
 from app.riigikogu import bills, client, deadlines, documents, organisation
 from app.riigikogu.enums import (
     DeadlineKind,
@@ -55,6 +58,8 @@ from app.riigikogu.models import (
     ParliamentDocument,
 )
 
+logger = logging.getLogger("app.riigikogu")
+
 #: What the register is searched for. The search matches the author/addressee field.
 SEARCH = "Tööstuskoda"
 #: The previous window is read again by this much: a letter registered late is still found.
@@ -62,6 +67,11 @@ OVERLAP_DAYS = 7
 #: The first window, when no stage has succeeded yet. Older letters are not offered
 #: as new work (ADR 0228 §5: no historical backfill into the queues).
 FIRST_WINDOW_DAYS = 30
+#: How long a letter whose file cannot be fetched is asked for again each night,
+#: before it is kept as one that could not be read.
+FILE_RETRY_DAYS = 3
+#: How `ExternalDeadline.doubt` begins on a date a person confirmed.
+CONFIRMED_BY = "kinnitas "
 CANDIDATE_LABEL = "Riigikogu kutsus koda arvamust avaldama"
 
 
@@ -86,6 +96,13 @@ def _day(value: Any) -> dt.date | None:
         return None
     try:
         return dt.date.fromisoformat(str(value)[:10])
+    except ValueError:
+        return None
+
+
+def _uuid(value: Any) -> uuid_module.UUID | None:
+    try:
+        return uuid_module.UUID(str(value))
     except ValueError:
         return None
 
@@ -119,7 +136,7 @@ def _digest(meta: dict[str, Any]) -> str:
 def _letter_file(detail: dict[str, Any]) -> dict[str, Any] | None:
     """The file to read: HTML first (the letter itself), then PDF, then Word."""
     files = sorted(
-        (f for f in detail.get("files") or [] if isinstance(f, dict) and f.get("uuid")),
+        (f for f in detail.get("files") or [] if isinstance(f, dict) and _uuid(f.get("uuid"))),
         key=lambda f: str(f["uuid"]),  # the API's own order changes between answers
     )
     for suffixes in ((".html", ".htm"), (".pdf",), (".docx",), (".txt",)):
@@ -138,9 +155,8 @@ def _bill_for(meta: dict[str, Any], *, budget: client.Budget | None) -> Bill | N
     """
     if meta["volume_type"] != "eelnou" or not meta["volume"]:
         return None
-    try:
-        key = uuid_module.UUID(meta["volume"])
-    except ValueError:
+    key = _uuid(meta["volume"])
+    if key is None:
         return None
     known = Bill.objects.filter(uuid=key).first()
     if known is not None:
@@ -163,19 +179,20 @@ def _store_document(
         "direction": meta["direction"][:8],
         "parties": meta["parties"],
         "reference": meta["reference"][:120],
-        "volume_uuid": uuid_module.UUID(meta["volume"]) if meta["volume"] else None,
+        "volume_uuid": _uuid(meta["volume"]),
         "letter_date": _day(meta["author_date"]),
         "registered_on": _day(meta["created"]),
         "koda_role": role,
         "url": client.document_api_url(uuid),
-        "metadata_hash": digest,
         "last_seen_at": now,
     }
     document = ParliamentDocument.objects.select_for_update().filter(uuid=uuid).first()
     if document is None:
         kind = organisation.classify(role=role, title=meta["title"], document_type=meta["type"])
         return (
-            ParliamentDocument.objects.create(uuid=uuid, kind=kind, first_seen_at=now, **values),
+            ParliamentDocument.objects.create(
+                uuid=uuid, kind=kind, first_seen_at=now, metadata_hash=digest, **values
+            ),
             "new",
         )
     if document.metadata_hash == digest:
@@ -187,24 +204,43 @@ def _store_document(
     }
     for name, value in values.items():
         setattr(document, name, value)
+    known = document.metadata_hash
+    document.metadata_hash = digest
     document.save()
-    DocumentChange.objects.create(
-        document=document,
-        what="metadata",
-        before=before,
-        after={name: str(values[name]) for name in before},
-    )
+    if known:  # empty: a letter not read to its end yet, not a letter that changed
+        DocumentChange.objects.create(
+            document=document,
+            what="metadata",
+            before=before,
+            after={name: str(values[name]) for name in before},
+        )
     return document, "changed"
 
 
 def _read_text(
-    document: ParliamentDocument, detail: dict[str, Any], *, budget: client.Budget | None
+    document: ParliamentDocument,
+    detail: dict[str, Any],
+    *,
+    budget: client.Budget | None,
+    now: dt.datetime,
 ) -> documents.Text:
     one = _letter_file(detail)
     if one is None:
         return documents.Text(TextStatus.NO_FILE, why="dokumendil pole faili")
-    raw = client.get_bytes(f"/api/files/{one['uuid']}/download", budget=budget)
-    text = documents.read(raw, str(one.get("fileName") or ""))
+    try:
+        raw = client.get_bytes(
+            f"/api/files/{one['uuid']}/download", budget=budget, max_bytes=http.FILE_MAX_BYTES
+        )
+    except http.TooLarge as error:
+        text = documents.Text(TextStatus.UNREADABLE, why=str(error)[:200])
+    except client.BudgetExceeded:
+        raise
+    except client.FetchError as error:
+        if now - document.first_seen_at < dt.timedelta(days=FILE_RETRY_DAYS):
+            raise
+        text = documents.Text(TextStatus.UNREADABLE, why=str(error)[:200])
+    else:
+        text = documents.read(raw, str(one.get("fileName") or ""))
     document.file_uuid = uuid_module.UUID(str(one["uuid"]))
     document.file_name = str(one.get("fileName") or "")[:300]
     return text
@@ -244,13 +280,23 @@ def _same(one: ExternalDeadline, found: deadlines.FoundDate) -> bool:
     )
 
 
+def _confirmed(row: ExternalDeadline | None) -> bool:
+    """The row is a person's (`confirm_date`), not one read from the letter."""
+    return row is not None and row.doubt.startswith(CONFIRMED_BY)
+
+
 def record_dates(
-    document: ParliamentDocument, extraction: deadlines.Extraction, *, text_status: str
+    document: ParliamentDocument,
+    extraction: deadlines.Extraction,
+    *,
+    text_status: str,
+    same_text: bool = False,
 ) -> int:
     """Keep the letter's dates as `ExternalDeadline`s; how many *changed* an earlier one.
 
     A letter that could not be read still gets an opinion-date row saying so, so the
-    invitation is never shown as if it had no deadline at all.
+    invitation is never shown as if it had no deadline at all. With ``same_text`` only
+    the letter's details changed: a date a person confirmed from that text stays.
     """
     changed = 0
     found_dates = list(extraction.dates)
@@ -268,6 +314,8 @@ def record_dates(
     for found in found_dates:
         current = _active(document, found.kind)
         if current is not None and _same(current, found):
+            continue
+        if same_text and _confirmed(current):
             continue
         previous = current
         if previous is None and found.extension:
@@ -291,9 +339,10 @@ def record_dates(
                 changed += 1
         row.save()
     if extraction.cancelled:
-        ExternalDeadline.objects.filter(document=document, state=FactState.ACTIVE).update(
-            state=FactState.CANCELLED, updated_at=timezone.now()
-        )
+        standing = ExternalDeadline.objects.filter(document=document, state=FactState.ACTIVE)
+        if same_text:
+            standing = standing.exclude(doubt__startswith=CONFIRMED_BY)
+        standing.update(state=FactState.CANCELLED, updated_at=timezone.now())
         changed += 1
     return changed
 
@@ -323,12 +372,22 @@ def waiting_on_teema(matter: Any) -> QuerySet[Invitation]:
     return Invitation.objects.filter(review=InvitationReview.NEW).filter(Exists(tied))
 
 
-def _route(invitation: Invitation, *, told: dict[str, Any]) -> None:
-    """Tell the right person once: the Teema's owner, else the department head."""
+def _old_news(document: ParliamentDocument, *, since: dt.date, until: dt.date) -> bool:
+    """A letter from before tonight's window, met only now: it stands on its list, and
+    rings only while its opinion date is still ahead."""
+    if document.registered_on is None or document.registered_on >= since:
+        return False
+    due = _active(document, DeadlineKind.OPINION_REQUEST)
+    return due is None or due.due_on is None or due.due_on < until
+
+
+def _route(invitation: Invitation, *, told: dict[str, Any], quiet: bool = False) -> None:
+    """Tell the right person once: the Teema's owner, else the department head.
+    ``quiet`` puts the invitation in its place and tells nobody."""
     bill = invitation.document.bill
     matters = list(bills.teemad_of(bill).select_related("owner")) if bill is not None else []
     if matters:
-        for matter in matters:
+        for matter in matters if not quiet else ():
             owner = getattr(matter, "owner", None)
             if matter.is_open and owner is not None and owner.is_active:
                 told["teemad"][matter.pk] = (
@@ -340,7 +399,7 @@ def _route(invitation: Invitation, *, told: dict[str, Any]) -> None:
         return
     invitation.candidate = _candidate_for(invitation, bill)
     invitation.save(update_fields=["candidate", "updated_at"])
-    told["head"] += 1
+    told["head"] += int(not quiet)
 
 
 def _candidate_for(invitation: Invitation, bill: Bill | None) -> Any:
@@ -381,6 +440,8 @@ def _one(
     counts: Counts,
     told: dict[str, Any],
     *,
+    since: dt.date,
+    until: dt.date,
     budget: client.Budget | None,
     now: dt.datetime,
 ) -> None:
@@ -390,12 +451,17 @@ def _one(
         counts.errors.append({"dokument": str(row.get("uuid"))[:60], "viga": "tunnus puudub"})
         return
     counts.seen += 1
-    known = ParliamentDocument.objects.filter(uuid=key).only("pk", "metadata_hash").first()
+    known = ParliamentDocument.objects.filter(uuid=key).first()
     detail = client.get_json(f"/api/documents/{key}", budget=budget)
     if not isinstance(detail, dict) or str(detail.get("uuid")) != str(key):
         raise client.FetchError("Riigikogu dokumendi vastus on võõra kujuga")
     meta = _metadata(detail)
-    if known is not None and known.metadata_hash == _digest(meta):
+    unread = (
+        known is not None
+        and known.koda_role == KodaRole.ADDRESSEE
+        and known.text_status == TextStatus.NOT_FETCHED
+    )
+    if known is not None and known.metadata_hash == _digest(meta) and not unread:
         ParliamentDocument.objects.filter(pk=known.pk).update(last_seen_at=now)
         return
     bill = _bill_for(meta, budget=budget)
@@ -404,6 +470,10 @@ def _one(
         if bill is not None and document.bill_id != bill.pk:
             document.bill = bill
             document.save(update_fields=["bill", "updated_at"])
+        if document.koda_role == KodaRole.ADDRESSEE:
+            # Settled only with the letter's own text, below: a night that stops
+            # before it, or a file that does not come, leaves it to the next one.
+            ParliamentDocument.objects.filter(pk=document.pk).update(metadata_hash="")
     if state == "new":
         counts.new_documents += 1
     elif state == "changed":
@@ -412,7 +482,7 @@ def _one(
         if document.koda_role != KodaRole.AUTHOR:
             counts.not_addressed += 1
         return
-    text = _read_text(document, detail, budget=budget)
+    text = _read_text(document, detail, budget=budget, now=now)
     content_changed = bool(text.digest) and text.digest != document.content_hash
     with transaction.atomic():
         document = ParliamentDocument.objects.select_for_update().get(pk=document.pk)
@@ -432,6 +502,7 @@ def _one(
         document.kind = kind
         document.text_status = text.status
         document.content_hash = text.digest or document.content_hash
+        document.metadata_hash = _digest(meta)
         document.save()
         if kind != DocumentKind.INVITATION:
             return
@@ -451,18 +522,24 @@ def _one(
             ExtractionStatus.CHECK,
         ):
             counts.extraction_failed += 1
-        moved = record_dates(document, extraction, text_status=text.status)
+        moved = record_dates(
+            document,
+            extraction,
+            text_status=text.status,
+            same_text=not created and not content_changed,
+        )
         if extraction.hearing_on and invitation.hearing_on != extraction.hearing_on:
             invitation.hearing_on = extraction.hearing_on
             invitation.save(update_fields=["hearing_on", "updated_at"])
+        quiet = _old_news(document, since=since, until=until)
         if created:
             counts.invitations_new += 1
-            _route(invitation, told=told)
+            _route(invitation, told=told, quiet=quiet)
             if invitation.candidate_id:
                 counts.unlinked += 1
         elif moved:
             counts.deadlines_changed += 1
-            _route(invitation, told=told)
+            _route(invitation, told=told, quiet=quiet)
 
 
 def _tell(told: dict[str, Any]) -> None:
@@ -491,15 +568,35 @@ def discover(
         "createdEnd": until.isoformat(),
         "sort": "created,asc",
     }
-    try:
+    seen: set[str] = set()
+
+    def rows() -> Iterator[dict[str, Any]]:
         for row in client.pages("/api/documents", params, budget=budget):
+            seen.add(str(row.get("uuid")))
+            yield row
+        # Letters to koda an earlier night met but could not read, outside this window.
+        for uuid in ParliamentDocument.objects.filter(
+            koda_role=KodaRole.ADDRESSEE,
+            text_status=TextStatus.NOT_FETCHED,
+            registered_on__gte=until - dt.timedelta(days=FIRST_WINDOW_DAYS),
+        ).values_list("uuid", flat=True):
+            if str(uuid) not in seen:
+                yield {"uuid": str(uuid)}
+
+    try:
+        for row in rows():
             try:
-                _one(row, counts, told, budget=budget, now=now)
+                _one(row, counts, told, since=since, until=until, budget=budget, now=now)
             except client.BudgetExceeded:
                 raise
             except client.FetchError as error:
                 counts.errors.append(
                     {"dokument": str(row.get("uuid"))[:60], "viga": str(error)[:200]}
+                )
+            except Exception as error:  # one letter's defect is that letter's
+                logger.exception("riigikogu: letter %s", str(row.get("uuid"))[:60])
+                counts.errors.append(
+                    {"dokument": str(row.get("uuid"))[:60], "viga": type(error).__name__}
                 )
     finally:
         _tell(told)
@@ -646,7 +743,7 @@ def confirm_date(
         due_time=time,
         extraction=ExtractionStatus.FOUND,
         evidence=(current.evidence if current else "")[:2000],
-        doubt=f"kinnitas {getattr(actor, 'get_full_name', lambda: '')() or actor}"[:300],
+        doubt=f"{CONFIRMED_BY}{getattr(actor, 'get_full_name', lambda: '')() or actor}"[:300],
         source_url=current.source_url if current else locked.document.url,
     )
     if current is not None:

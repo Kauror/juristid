@@ -18,6 +18,7 @@ import logging
 import re
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
+from dataclasses import dataclass
 from typing import Any
 
 from django.conf import settings
@@ -55,6 +56,15 @@ ADR_SWEEP_WORDS = (*SWEEP_WORDS, "seaduseelnõu")
 #: so the window overlaps; a document is stored once (`CandidateItem`'s constraint).
 #: It is also all the first sweep brings in: older drafts are not candidates.
 SWEEP_DAYS = 4
+#: How far back a night reaches for a register that could not be read before it.
+CATCH_UP_DAYS = 60
+#: And at most this many result pages per word a night; the next night reads on.
+CATCH_UP_PAGES = 15
+#: Catching up stops with this much of the step's time left, for the model's turn.
+CATCH_UP_LEAVES = 600.0
+#: The bell counts a draft whose newest paper is at most this old: older ones, found
+#: after an outage, stand on the list without ringing.
+BELL_DAYS = 14
 ALREADY_DECIDED = "See kandidaat on juba otsustatud."
 ALREADY_RUNNING = "Uute eelnõude otsing juba käib."
 #: «Hinda uuesti» refused: the candidate has a verdict, or still has attempts left.
@@ -84,6 +94,21 @@ _LETTER = frozenset(
 #: How many leading distinctive words say which draft: two titles whose first
 #: words agree this far (or one ends where the other goes on) are one draft.
 KEY_WORDS = 3
+#: Papers with one name are one draft while they follow each other this closely: a
+#: consultation, the opinions on it and the answers to them. After a longer silence
+#: the same name is taken for the next draft amending the same act.
+SAME_ROUND_DAYS = 45
+#: The longest silence inside one draft's life, when something says it is the same
+#: draft: the register's case number, the title's own «uuesti», or its first bill.
+DRAFT_LIFE_DAYS = 365
+#: A register number's case: all of «8-1/5465-3» but the paper's own last number.
+_CASE = re.compile(r"^(\S+/\S+)-\d+$")
+#: A title that says itself the draft was sent before.
+_AGAIN = re.compile(
+    r"\b(kordus|korduv|teistkord|teist korda|uuesti|täiendatud|parandatud|uuendatud"
+    r"|täiendav\w* (kooskõlast|arvamus|esita))",
+    re.IGNORECASE,
+)
 
 #: Titles that name an administrative act on one place, permit or person, not
 #: a rule for business: kept on the list as «Ei puutu», folded, and never sent
@@ -167,17 +192,85 @@ def _same_draft(one: str, other: str) -> bool:
     return a[:shorter] == b[:shorter]
 
 
-def _candidate_for(key: str) -> TopicCandidate | None:
-    """The newest candidate of the same draft, or ``None``."""
+def _case(source: str, detail: str) -> tuple[str, str] | None:
+    """The register's own case of a letter: «8-1/5465-3» is the third paper of «8-1/5465»."""
+    match = _CASE.match((detail or "").split(" · ")[0].strip())
+    return (source, match.group(1)) if match else None
+
+
+def _hidden(candidate: TopicCandidate) -> bool:
+    """Nobody is shown what joins it: it is decided, or folded at the foot of the list."""
+    return candidate.status != CandidateStatus.NEW or candidate.strength in FOLDED
+
+
+def _names_more(item: Item, papers: list[CandidateItem], candidate: TopicCandidate) -> bool:
+    """The item's draft name goes on where every earlier paper's name ended."""
+
+    def words(title: str) -> int:
+        return len((match_key(draft_name(title)) or match_key(title)).split()[:KEY_WORDS])
+
+    known = [words(paper.title) for paper in papers] or [words(candidate.title)]
+    return words(item.title) > max(known)
+
+
+def _joins(source: WatchSource, item: Item, candidate: TopicCandidate) -> bool | None:
+    """Whether the item is about this candidate's draft, whose name agrees with its own.
+
+    Many drafts amend one act under one name, so the name alone does not say it
+    (ADR 0218, amendment 2026-12-26). ``True`` is certain (the same bill number or
+    register case), ``None`` is likely, ``False`` is another draft.
+    """
+    papers = list(candidate.items.all())
+    bills = {p.external_id for p in papers if p.source == WatchSource.RIIGIKOGU}
+    if source == WatchSource.RIIGIKOGU and bills:
+        return False  # two bills are two drafts, whatever they are called
+    marks = {mark for p in papers if (mark := riigikogu.bill_mark(p.title)) is not None}
+    mark = riigikogu.bill_mark(item.title)
+    if mark is not None and marks:
+        return mark in marks
+
+    days = [p.occurred_on for p in papers if p.occurred_on is not None]
+    days = days or [timezone.localdate(candidate.listed_at)]
+    quiet = (
+        min(abs((item.occurred_on - day).days) for day in days)
+        if item.occurred_on is not None
+        else None
+    )
+    if quiet is not None and quiet > DRAFT_LIFE_DAYS:
+        return False
+    case = _case(source, item.detail)
+    if case is not None and any(_case(p.source, p.detail) == case for p in papers):
+        return True
+    if quiet is None:
+        # When it came is not known: its name alone files it under no row nobody is shown.
+        return False if _hidden(candidate) else None
+    if source == WatchSource.RIIGIKOGU or _AGAIN.search(item.title):
+        return None
+    if quiet > SAME_ROUND_DAYS:
+        return False
+    if _hidden(candidate) and _names_more(item, papers, candidate):
+        return False
+    return None
+
+
+def _candidate_for(source: WatchSource, item: Item, key: str) -> TopicCandidate | None:
+    """The candidate of the same draft, or ``None``: a certain one, else the newest likely one."""
     if not key:
         return None
-    first = key.split()[0]
-    for candidate in TopicCandidate.objects.filter(match_key__startswith=first).order_by(
-        "-listed_at"
+    likely = None
+    for candidate in (
+        TopicCandidate.objects.filter(match_key__startswith=key.split()[0])
+        .prefetch_related("items")
+        .order_by("-listed_at")
     ):
-        if _same_draft(key, candidate.match_key):
+        if not _same_draft(key, candidate.match_key):
+            continue
+        joins = _joins(source, item, candidate)
+        if joins:
             return candidate
-    return None
+        if joins is None and likely is None:
+            likely = candidate
+    return likely
 
 
 # -- reading -----------------------------------------------------------------------
@@ -209,32 +302,159 @@ def _each_word(search: Callable[[str], Any], words: tuple[str, ...] = SWEEP_WORD
     return answers
 
 
+def _was_read(source: WatchSource, run: SweepRun) -> bool:
+    """Whether the run read the register to the end of its window, as its log says."""
+    for error in run.errors or []:
+        if not isinstance(error, dict):
+            continue
+        if error.get("katkes"):
+            return False
+        if error.get("ajapiir") and source.value in error.get("lugemata", [source.value]):
+            return False
+        if error.get("allikas") == source.label and (
+            not error.get("osaline") or error.get("otsisõna")
+        ):
+            return False
+    return True
+
+
+@dataclass(frozen=True)
+class _Owed:
+    """What a register's missed nights left unread: from ``since`` on, and for each search
+    word not read to the end the page to read on from."""
+
+    since: dt.date
+    pages: dict[str, int]
+
+
+#: Each register the sweep searches by word, in the order it reads them.
+_SEARCHED: tuple[tuple[WatchSource, Any, Any, tuple[str, ...]], ...] = (
+    (WatchSource.HTM_REGISTER, pdr, pdr.HTM, SWEEP_WORDS),
+    (WatchSource.KLIM_REGISTER, pdr, pdr.KLIM, SWEEP_WORDS),
+    (WatchSource.ADR_JDM, adr, adr.JDM, ADR_SWEEP_WORDS),
+    (WatchSource.ADR_MKM, adr, adr.MKM, ADR_SWEEP_WORDS),
+    (WatchSource.ADR_RAM, adr, adr.RAM, ADR_SWEEP_WORDS),
+    (WatchSource.ADR_SOM, adr, adr.SOM, ADR_SWEEP_WORDS),
+    (WatchSource.ADR_KUM, adr, adr.KUM, ADR_SWEEP_WORDS),
+    (WatchSource.ADR_KAM, adr, adr.KAM, ADR_SWEEP_WORDS),
+)
+_WORDS = {source: words for source, _module, _register, words in _SEARCHED}
+
+
+def _left_over(source: WatchSource, run: SweepRun) -> _Owed | None:
+    """What the run itself wrote as still to be read of this register."""
+    for error in run.errors or []:
+        if isinstance(error, dict) and error.get("allikas") == source.label and "jätkub" in error:
+            left = error["jätkub"]
+            return _Owed(dt.date.fromisoformat(left["algus"]), dict(left["lehed"]))
+    return None
+
+
+def _owed(source: WatchSource, *, today: dt.date, tonight: SweepRun | None = None) -> _Owed | None:
+    """What this register still owes beyond the usual window, as the runs' logs say."""
+    usual = today - dt.timedelta(days=SWEEP_DAYS)
+    earliest = today - dt.timedelta(days=CATCH_UP_DAYS)
+    runs = SweepRun.objects.filter(started_at__date__gte=earliest).order_by("-started_at")
+    if tonight is not None:
+        runs = runs.exclude(pk=tonight.pk)
+    last: dt.date | None = None
+    left: _Owed | None = None
+    newest = True
+    for run in runs:
+        last = timezone.localdate(run.started_at)
+        if run.finished_at is not None and _was_read(source, run):
+            left = _left_over(source, run)
+            break
+        newest = False
+    if last is None:
+        return None
+    # The night of ``last`` read (or would have read) up to the day it started.
+    start = last - dt.timedelta(days=SWEEP_DAYS - 1)
+    if left is not None and newest and start >= usual:
+        return _Owed(max(earliest, left.since), left.pages)
+    if left is not None:
+        start = min(start, left.since)
+    if start >= usual:
+        return None
+    return _Owed(max(earliest, start), dict.fromkeys(_WORDS.get(source, ("",)), 1))
+
+
 def _sources(since: dt.date) -> Iterator[tuple[WatchSource, Any]]:
     """Each source and the call that reads it: one answer per query (a `Found`, or a
     plain list from a stand-in). The call raises `FetchError` when nothing was read."""
     yield WatchSource.RIIGIKOGU, lambda: [riigikogu.recent_drafts(since)]
-    for source, pdr_register in (
-        (WatchSource.HTM_REGISTER, pdr.HTM),
-        (WatchSource.KLIM_REGISTER, pdr.KLIM),
-    ):
+    for source, module, register, words in _SEARCHED:
         yield (
             source,
-            lambda r=pdr_register: _each_word(lambda word: pdr.search_all(r, word, since=since)),
-        )
-    for source, adr_register in (
-        (WatchSource.ADR_JDM, adr.JDM),
-        (WatchSource.ADR_MKM, adr.MKM),
-        (WatchSource.ADR_RAM, adr.RAM),
-        (WatchSource.ADR_SOM, adr.SOM),
-        (WatchSource.ADR_KUM, adr.KUM),
-        (WatchSource.ADR_KAM, adr.KAM),
-    ):
-        yield (
-            source,
-            lambda r=adr_register: _each_word(
-                lambda word: adr.search_all(r, word, since=since), ADR_SWEEP_WORDS
+            lambda m=module, r=register, w=words: _each_word(
+                lambda word: m.search_all(r, word, since=since), w
             ),
         )
+
+
+def _read_owed(source: WatchSource, owed: _Owed) -> tuple[list[Any], _Owed | None]:
+    """Up to `CATCH_UP_PAGES` more pages a word of what is owed; the answers, and the rest."""
+    if source == WatchSource.RIIGIKOGU:
+        return [riigikogu.recent_drafts(owed.since)], None
+    module, register = next((m, r) for s, m, r, _words in _SEARCHED if s == source)
+    answers: list[Any] = []
+    left: dict[str, int] = {}
+    for word, page in owed.pages.items():
+        try:
+            found = module.search_all(
+                register, word, since=owed.since, first_page=page, max_pages=CATCH_UP_PAGES
+            )
+        except FetchError as error:
+            answers.append(_WordFailed(word, error))
+            left[word] = page
+            continue
+        answers.append(found)
+        following = getattr(found, "next_page", None)
+        if following is not None:
+            left[word] = following
+    return answers, _Owed(owed.since, left) if left else None
+
+
+def _catch_up(record: SweepRun, read: list[WatchSource], today: dt.date, marks: Any) -> None:
+    """After every register's usual window: what the registers read tonight still owe.
+
+    Runs in the time the step has left, so a long outage never costs a register its usual
+    night, and what is not reached is written on the run for the next night to go on with.
+    """
+    for source in read:
+        owed = _owed(source, today=today, tonight=record)
+        if owed is None:
+            continue
+        rest: _Owed | None = owed
+        said: list[str] = []
+        why = http.OUT_OF_TIME
+        time_left = http.remaining()
+        spare = None if time_left is None else time_left - CATCH_UP_LEAVES
+        if spare is None or spare > 0:
+            try:
+                with http.run_deadline(spare):
+                    answers, rest = _read_owed(source, owed)
+                items = [item for answer in answers for item in answer]
+                with transaction.atomic():
+                    new, listed = store(source, items, since=owed.since, marks=marks)
+                record.items_new += new
+                record.candidates_new += listed
+                said = shortfalls(source, answers, since=owed.since)
+            except FetchError as error:
+                rest, why = owed, _error_text(error)
+            except Exception as error:
+                logger.exception("register sweep: catching up %s", source)
+                rest, why = owed, _error_text(error)
+        if rest is None and not said:
+            continue
+        line: dict[str, Any] = {
+            "allikas": source.label,
+            "viga": "; ".join(said) or f"{owed.since:%d.%m.%Y}: {why}",
+            "osaline": True,
+        }
+        if rest is not None:
+            line["jätkub"] = {"algus": rest.since.isoformat(), "lehed": rest.pages}
+        record.errors.append(line)
 
 
 def shortfalls(source: WatchSource, answers: list[Any], *, since: dt.date) -> list[str]:
@@ -309,12 +529,24 @@ def _belongs_to_a_teema(source: WatchSource, item: Item, marks: set[tuple[int, s
 
 
 def _reopen_if_it_moved(candidate: TopicCandidate, source: WatchSource) -> bool:
-    """A dismissed draft comes back once: when it reaches the Riigikogu (ADR 0218 §5)."""
-    if candidate.status != CandidateStatus.DISMISSED or source != WatchSource.RIIGIKOGU:
+    """A dismissed draft comes back once: when it reaches the Riigikogu (ADR 0218 §5).
+
+    One still waiting but folded is judged again then, as the bill it has become.
+    """
+    if source != WatchSource.RIIGIKOGU:
+        return False
+    folded = candidate.status == CandidateStatus.NEW and candidate.strength in FOLDED
+    if candidate.status != CandidateStatus.DISMISSED and not folded:
         return False
     if candidate.items.filter(source=WatchSource.RIIGIKOGU).exists():
         return False
     now = timezone.now()
+    if folded:
+        candidate.strength = Strength.UNJUDGED
+        candidate.reason = ""
+        candidate.listed_at = now
+        candidate.save(update_fields=["strength", "reason", "listed_at", "updated_at"])
+        return True
     candidate.status = CandidateStatus.NEW
     candidate.strength = Strength.UNJUDGED
     candidate.listed_at = now
@@ -349,9 +581,10 @@ def store(
         if _belongs_to_a_teema(source, item, marks):
             continue
         key = match_key(item.title)
-        candidate = _candidate_for(key)
+        candidate = _candidate_for(source, item, key)
         if candidate is None:
-            noise = administrative(item.title)
+            # A bill or a decision before the Riigikogu is never one place's act.
+            noise = source != WatchSource.RIIGIKOGU and administrative(item.title)
             candidate = TopicCandidate.objects.create(
                 title=item.title[:500] or "(pealkirjata)",
                 match_key=key,
@@ -406,10 +639,10 @@ def sweep(*, use_ai: bool = True, ai_client: Any = None, today: dt.date | None =
     from app.register_watch import candidate_notices, candidates_ai, coverage
 
     today = today or timezone.localdate()
-    since = today - dt.timedelta(days=SWEEP_DAYS)
     with _one_run_at_a_time():
         record = SweepRun.objects.create(started_at=timezone.now())
         usage = candidates_ai.Usage()
+        since = today - dt.timedelta(days=SWEEP_DAYS)
         try:
             marks = _watched_marks()
             #: Each register's night: its error, or "" when it was read (ADR 0278).
@@ -418,8 +651,13 @@ def sweep(*, use_ai: bool = True, ai_client: Any = None, today: dt.date | None =
                 if http.out_of_time():
                     # The nightly step's time is spent (ADR 0231): one line, and
                     # the rest is read next night.
+                    left = [s.value for s in WatchSource if s not in outcomes]
                     record.errors.append(
-                        {"viga": f"Otsing peatus: {http.OUT_OF_TIME}", "ajapiir": True}
+                        {
+                            "viga": f"Otsing peatus: {http.OUT_OF_TIME}",
+                            "ajapiir": True,
+                            "lugemata": left,
+                        }
                     )
                     break
                 try:
@@ -440,12 +678,16 @@ def sweep(*, use_ai: bool = True, ai_client: Any = None, today: dt.date | None =
                 if missing:
                     # What was read is kept; what was not is said, so the night
                     # is partial rather than a clean «nothing new» (INTB-01/02).
-                    record.errors.append(
-                        {"allikas": source.label, "viga": "; ".join(missing), "osaline": True}
-                    )
+                    said = {"allikas": source.label, "viga": "; ".join(missing), "osaline": True}
+                    if any(isinstance(answer, _WordFailed) for answer in answers):
+                        # One of the search words was not read: next night reaches back.
+                        said["otsisõna"] = True
+                    record.errors.append(said)
                 record.items_new += new
                 record.candidates_new += listed
             coverage.record_night(outcomes, today=today)
+            owing = [source for source, error in outcomes.items() if error in ("", coverage.SILENT)]
+            _catch_up(record, owing, today, marks)
             if use_ai:
                 try:
                     candidates_ai.judge_unjudged(usage, client=ai_client)
@@ -454,7 +696,12 @@ def sweep(*, use_ai: bool = True, ai_client: Any = None, today: dt.date | None =
                     record.errors.append({"allikas": "Claude", "viga": _error_text(error)})
             with transaction.atomic():
                 candidate_notices.notify(
-                    worth_telling().filter(listed_at__gte=record.started_at).count()
+                    worth_telling()
+                    .filter(
+                        listed_at__gte=record.started_at,
+                        items__occurred_on__gte=today - dt.timedelta(days=BELL_DAYS),
+                    )
+                    .count()
                 )
         except BaseException as error:
             record.errors.append({"viga": f"Otsing katkes: {_error_text(error)}", "katkes": True})
@@ -836,7 +1083,7 @@ def run_problem(run: SweepRun | None, now: dt.datetime | None = None) -> str:
         return "Otsing käib."
     sources = [e for e in errors if e.get("allikas") and e.get("allikas") != "Claude"]
     failed = sum(1 for e in sources if not e.get("osaline"))
-    partial = sum(1 for e in sources if e.get("osaline"))
+    partial = len({e["allikas"] for e in sources if e.get("osaline")})
     if run.sources_read == 0 and (failed or errors):
         return "Viimane otsing ei saanud lugeda ühtki registrit."
     said = []

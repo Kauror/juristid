@@ -59,6 +59,8 @@ class Found(list[Item]):
         self.unread = unread
         self.undated = undated
         self.oldest = oldest
+        #: The page to read on from another night; ``None`` when the window was covered.
+        self.next_page: int | None = None
 
     @property
     def short(self) -> int:
