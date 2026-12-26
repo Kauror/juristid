@@ -22,6 +22,7 @@ searches bytes. It opens no document.
 from __future__ import annotations
 
 import io
+import lzma
 import posixpath
 import zipfile
 import zlib
@@ -129,16 +130,17 @@ def _contains(chunks: Iterator[bytes], needle: bytes) -> bool:
     return False
 
 
-def _is_litter(name: str, path: str, head: bytes) -> bool:
-    """What a computer adds by itself, by its name and by its first bytes."""
+def _named_as_litter(name: str, path: str) -> bool:
+    """Whether a member is named as what a computer adds by itself."""
+    # macOS keeps a file's own attributes in a twin named «._…».
+    return name.lower() in _ZIP_LITTER or (path.startswith("__MACOSX/") and name.startswith("._"))
+
+
+def _is_litter(name: str, head: bytes) -> bool:
+    """Whether a member named as litter is it, by its first bytes."""
     if name.lower() in _ZIP_LITTER:
         return not is_program(head)
-    # macOS keeps a file's own attributes in a twin named «._…».
-    return (
-        path.startswith("__MACOSX/")
-        and name.startswith("._")
-        and (len(head) < 4 or head.startswith(_APPLE_DOUBLE))
-    )
+    return len(head) < 4 or head.startswith(_APPLE_DOUBLE)
 
 
 def is_text_office(head: bytes) -> bool:
@@ -212,6 +214,7 @@ class _ZipCheck:
             ExtractionFailed,
             zipfile.BadZipFile,
             zlib.error,
+            lzma.LZMAError,
             NotImplementedError,
             RuntimeError,
             EOFError,
@@ -230,9 +233,10 @@ class _ZipCheck:
         name = posixpath.basename(info.filename.replace("\\", "/"))
         if info.flag_bits & 0x1:
             return Refusal(RefusalReason.ZIP_LOCKED)
-        with archive.open(info) as member:
-            if _is_litter(name, info.filename, member.read(64)):
-                return None
+        if _named_as_litter(name, info.filename):
+            with archive.open(info) as member:
+                if _is_litter(name, member.read(64)):
+                    return None
         refused = Refusal(RefusalReason.ZIP_MEMBER, member=name)
         extension = posixpath.splitext(name.lower())[1]
         mime_type = EXTENSION_MIME_TYPES.get(extension)
