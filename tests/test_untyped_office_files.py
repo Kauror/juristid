@@ -11,9 +11,12 @@ import zipfile
 
 import pytest
 from django.core.management import call_command
+from django.urls import reverse
 
-from app.documents.containers import parsing_mime_type
+from app.core.http import content_disposition
+from app.documents.containers import parsing_mime_type, served_file
 from app.documents.enums import ExtractionState
+from app.documents.inline import file_link
 from app.documents.models import DocumentVersion
 from app.documents.services import evidence_storage
 from app.documents.uploads import EXTENSION_MIME_TYPES
@@ -180,3 +183,81 @@ def test_a_file_whose_bytes_are_gone_stays_untyped(stored_untyped):
     evidence_storage().delete(version.storage_key)
     assert parsing_mime_type(version) == UNTYPED
     assert "faile                        0" in queue(apply=False)
+
+
+@pytest.mark.parametrize(
+    ("name", "content", "extension"),
+    [
+        (CUT, PDF, ".pdf"),
+        (CUT_IN_EXTENSION, PDF, ".pdf"),
+        (CUT, WORD, ".docx"),
+        # Nothing to add: the bytes don't say, or the name has an extension.
+        (CUT, OLE, ""),
+        ("esitlus.ppt", OLE, ""),
+        ("mall.xltm", SHEET, ""),
+        ("leht.html", PDF, ""),
+        ("Arvamus.docx", WORD, ""),
+    ],
+)
+@pytest.mark.parametrize("method", ["get", "head"])
+def test_a_cut_name_is_downloaded_with_its_extension(
+    client, specialist, stored_untyped, name, content, extension, method
+):
+    version = stored_untyped(name, content)
+    client.force_login(specialist)
+    response = getattr(client, method)(reverse("documents:download", args=[version.pk]))
+    assert response.status_code == 200
+    assert response["Content-Disposition"] == content_disposition("attachment", name + extension)
+    version.refresh_from_db()
+    assert version.original_filename == name
+
+
+def test_a_pdf_with_a_cut_name_opens_in_the_browser(client, specialist, stored_untyped):
+    version = stored_untyped(CUT, PDF)
+    assert file_link(version).opens_inline
+    client.force_login(specialist)
+    response = client.get(reverse("documents:open", args=[version.pk]))
+    assert response["Content-Type"] == "application/pdf"
+    assert response["Content-Disposition"].startswith("inline")
+    assert response["Content-Security-Policy"]
+    assert b"".join(response.streaming_content) == PDF
+
+
+@pytest.mark.parametrize(("name", "content"), [(CUT, WORD), (CUT, OLE), ("leht.html", PDF)])
+def test_any_other_untyped_file_still_downloads(client, specialist, stored_untyped, name, content):
+    version = stored_untyped(name, content)
+    assert not file_link(version).opens_inline
+    client.force_login(specialist)
+    response = client.get(reverse("documents:open", args=[version.pk]))
+    assert response["Location"] == reverse("documents:download", args=[version.pk])
+
+
+def test_a_new_file_with_a_cut_name_opens_too(normal_matter, capture_evidence):
+    assert file_link(capture_evidence(normal_matter, PDF, CUT, UNTYPED)).opens_inline
+
+
+def test_a_stored_type_the_bytes_do_not_confirm_opens_nothing(normal_matter, capture_evidence):
+    version = capture_evidence(normal_matter, b"<html>", CUT, "application/pdf")
+    assert served_file(version) == (version.original_filename, "application/pdf")
+    assert not file_link(version).opens_inline
+
+
+def test_a_file_whose_name_has_an_extension_is_not_opened_to_link_to_it(
+    normal_matter, capture_evidence, monkeypatch
+):
+    versions = [
+        capture_evidence(normal_matter, PDF, "a.pdf", "application/pdf"),
+        capture_evidence(normal_matter, OLE, "a.ppt", UNTYPED),
+    ]
+
+    def refuse(key):
+        raise AssertionError(key)
+
+    monkeypatch.setattr("app.documents.containers._type_in_store", refuse)
+    assert [file_link(version).opens_inline for version in versions] == [True, False]
+
+
+def test_a_link_to_a_file_whose_bytes_are_gone_is_a_download(stored_untyped):
+    version = stored_untyped(CUT, PDF)
+    evidence_storage().delete(version.storage_key)
+    assert not file_link(version).opens_inline

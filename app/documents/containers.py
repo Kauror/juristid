@@ -17,22 +17,36 @@ import whose host did not know the extensions (data audit DA-15, 18.12.2026).
 A name can also say nothing: a package of old letters had cut its file names at
 120 characters, extension included, and 17 sent opinions were stored untyped and
 unread (26.12.2026). For a name with no extension the upload door knows, both
-functions ask the bytes (`app.documents.file_door.type_from_bytes`).
+functions ask the bytes (`app.documents.file_door.type_from_bytes`), and
+:func:`served_file` gives such a file its extension back on the way out.
 """
 
 from __future__ import annotations
 
+import re
+from collections.abc import Iterator
+from contextlib import contextmanager
 from pathlib import Path
-from typing import TYPE_CHECKING, Any
+from typing import IO, Any
 
-if TYPE_CHECKING:
-    from app.documents.upload_body import UploadBody
+from app.documents.upload_body import UploadBody
 
 SIGNED_CONTAINER_MIME_TYPE = "application/vnd.etsi.asic-e+zip"
 SIGNED_CONTAINER_EXTENSIONS = (".asice", ".bdoc")
 #: The older DigiDoc XML container (`app.documents.extraction.ddoc`), read since 21.12.2026.
 DDOC_MIME_TYPE = "application/x-ddoc"
 UNTYPED_MIME_TYPE = "application/octet-stream"
+#: What a file told by its bytes is called when it leaves without an extension.
+_EXTENSION_TOLD_BY_BYTES = {
+    "application/pdf": ".pdf",
+    SIGNED_CONTAINER_MIME_TYPE: ".asice",
+    "application/vnd.openxmlformats-officedocument.wordprocessingml.document": ".docx",
+    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": ".xlsx",
+    "application/vnd.openxmlformats-officedocument.presentationml.presentation": ".pptx",
+}
+#: An ending that is an extension, known to the upload door or not (`.ppt`, `.xltm`).
+#: «…_0_0.p», «…nr 4.2» and «…2027. aastal» have none.
+_EXTENSION = re.compile(r"\.[a-z][a-z0-9]{1,4}", re.IGNORECASE)
 
 
 def is_signed_container_version(version: Any) -> bool:
@@ -75,18 +89,56 @@ def recorded_mime_type(*, filename: str, mime_type: str, body: UploadBody) -> st
     return named if content_matches_type(named, body) else mime_type
 
 
-def _stored_type(version: Any) -> str | None:
-    """What a stored file's own bytes say it is; ``None`` also when they are gone."""
-    from app.documents.file_door import type_from_bytes
-    from app.documents.services import evidence_storage
-    from app.documents.upload_body import BytesBody
+def served_file(version: Any) -> tuple[str, str]:
+    """The name and type a stored file goes out under: its own, or with its extension back.
 
+    A name cut short has no extension, so Windows cannot open the download and a
+    PDF does not open in the browser. The file's own bytes say which extension it
+    lost, never the stored type alone, and a stored type they contradict changes
+    nothing. What is stored never changes, and a name that ends in any extension
+    is left alone. Only a file without one is opened, and only its head and a
+    ZIP's directory are read, so a page may ask this for every file it lists.
+    """
+    filename, mime_type = str(version.original_filename or ""), str(version.mime_type or "")
+    if not version.storage_key or _EXTENSION.fullmatch(Path(filename).suffix):
+        return filename, mime_type
     try:
-        with evidence_storage().open(version.storage_key, "rb") as handle:
-            content = handle.read()
+        found = _type_in_store(version.storage_key)
+    except OSError:
+        # A page that lists the file must still open.
+        return filename, mime_type
+    if found is None or mime_type not in (UNTYPED_MIME_TYPE, found):
+        return filename, mime_type
+    return filename + _EXTENSION_TOLD_BY_BYTES[found], found
+
+
+class _EvidenceBody(UploadBody):
+    """A stored evidence object, read in place."""
+
+    def __init__(self, storage_key: str) -> None:
+        self._key = storage_key
+
+    @contextmanager
+    def open(self) -> Iterator[IO[bytes]]:
+        from app.documents.services import evidence_storage
+
+        with evidence_storage().open(self._key, "rb") as handle:
+            yield handle
+
+
+def _type_in_store(storage_key: str) -> str | None:
+    """What a stored file's own bytes say it is: its head, and a ZIP's directory."""
+    from app.documents.file_door import type_from_bytes
+
+    return type_from_bytes(_EvidenceBody(storage_key))
+
+
+def _stored_type(version: Any) -> str | None:
+    """The same for the reader; ``None`` also when the bytes are gone."""
+    try:
+        return _type_in_store(version.storage_key)
     except FileNotFoundError:
         return None
-    return type_from_bytes(BytesBody(content))
 
 
 def _named_type(filename: str) -> str | None:
