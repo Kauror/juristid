@@ -15,6 +15,7 @@ from app.documents.extraction import (  # noqa: F401
     ddoc,
     email_eml,
     email_msg,
+    email_pictures,
     office,
     pdf,
     text,

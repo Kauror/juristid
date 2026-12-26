@@ -73,6 +73,7 @@ from app.documents.filenames import canonical_filename
 from app.documents.models import Document, DocumentVersion
 from app.documents.services import add_evidence_version, create_document
 from app.documents.signature_images import (
+    MAX_REPEATED_SIGNATURE_IMAGE_BYTES,
     is_image,
     is_repeated_signature_image,
     is_signature_image,
@@ -261,11 +262,39 @@ def left_out_parts(version: DocumentVersion) -> list[LeftOutPart]:
     ]
 
 
+def pictures_drawn_by(
+    *,
+    parent_version: DocumentVersion,
+    attachments: tuple[ParsedAttachment, ...],
+    decisions: dict[int, AttachmentDecision],
+) -> str:
+    """What the message's body draws, read only when a new picture could be one of them.
+
+    The same rule `remove_signature_images` scans stored copies by — drawn by
+    `cid:` — so intake and the scan agree on what a signature is (owner
+    18.12.2026). A picture with no Content-ID cannot be drawn that way, and one
+    over the size both rules stop at is kept whatever draws it.
+    """
+    registered = _registered_ordinals(parent_version)
+    for ordinal, decision in decisions.items():
+        attachment = attachments[ordinal - 1]
+        if (
+            decision.left_out is None
+            and ordinal not in registered
+            and attachment.content_id
+            and len(attachment.content) <= MAX_REPEATED_SIGNATURE_IMAGE_BYTES
+            and is_image(filename=attachment.filename, mime_type=decision.mime_type)
+        ):
+            return parent_html(parent_version)
+    return ""
+
+
 def register_email_attachments(
     *,
     parent_version: DocumentVersion,
     attachments: tuple[ParsedAttachment, ...],
     decisions: dict[int, AttachmentDecision] | None = None,
+    drawn: str | None = None,
 ) -> int:
     """Create a Document per real attachment. Returns how many were new.
 
@@ -287,17 +316,10 @@ def register_email_attachments(
     existing = _registered_ordinals(parent_version)
     matter = parent_version.document.matter
 
-    # The message's HTML body, read once and only when a picture asks: the same
-    # rule `remove_signature_images` scans stored copies by — drawn by `cid:` —
-    # so intake and the scan agree on what a signature is (owner 18.12.2026).
-    html_cache: list[str] = []
-
-    def body_html(filename: str, mime_type: str) -> str:
-        if not is_image(filename=filename, mime_type=mime_type):
-            return ""  # only a picture is ever drawn: no read for a PDF
-        if not html_cache:
-            html_cache.append(parent_html(parent_version))
-        return html_cache[0]
+    if drawn is None:
+        drawn = pictures_drawn_by(
+            parent_version=parent_version, attachments=attachments, decisions=decisions
+        )
 
     # A signed container's files are what the container *is* — the signed
     # letter and its annexes — not something that arrived with a message, so
@@ -337,7 +359,7 @@ def register_email_attachments(
                 mime_type=mime_type,
                 size=len(attachment.content),
                 content_id=attachment.content_id,
-                html=body_html(attachment.filename, mime_type),
+                html=drawn,
             ):
                 # Outlook's own name for a picture it put in the body
                 # (`image001.png`) and small enough to be a logo or a banner: a
@@ -358,7 +380,7 @@ def register_email_attachments(
                 mime_type=mime_type,
                 size=len(attachment.content),
                 content_id=attachment.content_id,
-                html=body_html(attachment.filename, mime_type),
+                html=drawn,
                 seen_before=digest not in seen_here and came_in_on_an_earlier_email(digest),
             ):
                 # A larger banner (100–300 KB) that every message of a sender

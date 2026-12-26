@@ -398,18 +398,7 @@ def _run(version: DocumentVersion, *, fence: Any, started: float) -> ExtractionR
             reference=f"version {version.pk}",
         )
     except ParserUnavailable:
-        logger.warning("parser boundary unavailable; version=%s handed back", version.pk)
-        _release(version, fence=fence)
-        return ExtractionReport(
-            version_id=version.pk,
-            state=PARSER_UNAVAILABLE,
-            derivatives=0,
-            fragments=0,
-            attachments=0,
-            seconds=time.monotonic() - started,
-            note="Faili lugeja ei olnud kättesaadav; fail jäi järjekorda.",
-            error_code="parser_unavailable",
-        )
+        return _hand_back(version, fence=fence, started=started)
 
     if outcome.failed:
         return _record_failure(
@@ -451,6 +440,9 @@ def _run(version: DocumentVersion, *, fence: Any, started: float) -> ExtractionR
         return _publish(
             version, parser=outcome.parser, result=outcome.result, started=started, fence=fence
         )
+    except ParserUnavailable:
+        # Asked again while deciding about a message's pictures.
+        return _hand_back(version, fence=fence, started=started)
     except ClaimLost:
         # Not a failure of this file. Somebody else owns the row and will write
         # its outcome; the publish transaction has already rolled back, so this
@@ -475,6 +467,22 @@ def _run(version: DocumentVersion, *, fence: Any, started: float) -> ExtractionR
             started=started,
             fence=fence,
         )
+
+
+def _hand_back(version: DocumentVersion, *, fence: Any, started: float) -> ExtractionReport:
+    """The parser boundary could not be reached: no verdict on the file."""
+    logger.warning("parser boundary unavailable; version=%s handed back", version.pk)
+    _release(version, fence=fence)
+    return ExtractionReport(
+        version_id=version.pk,
+        state=PARSER_UNAVAILABLE,
+        derivatives=0,
+        fragments=0,
+        attachments=0,
+        seconds=time.monotonic() - started,
+        note="Faili lugeja ei olnud kättesaadav; fail jäi järjekorda.",
+        error_code="parser_unavailable",
+    )
 
 
 def _taken_off(version: DocumentVersion) -> bool:
@@ -625,6 +633,7 @@ def _publish(
     """
     from app.documents.email_intake import (
         decide_attachments,
+        pictures_drawn_by,
         register_email_attachments,
         with_left_out,
     )
@@ -633,6 +642,10 @@ def _publish(
     attachment_total = 0
     # Before the transaction: looking into a ZIP reads and inflates, and writes nothing.
     decisions = decide_attachments(parent_version=version, attachments=result.attachments)
+    # Before it too: this opens the message again, behind the parser boundary.
+    drawn = pictures_drawn_by(
+        parent_version=version, attachments=result.attachments, decisions=decisions
+    )
     derivatives = with_left_out(
         result.derivatives,
         parent_version=version,
@@ -656,7 +669,10 @@ def _publish(
 
         if result.attachments:
             attachment_total = register_email_attachments(
-                parent_version=version, attachments=result.attachments, decisions=decisions
+                parent_version=version,
+                attachments=result.attachments,
+                decisions=decisions,
+                drawn=drawn,
             )
 
         # Inside the transaction on purpose. A committed derivative with no
