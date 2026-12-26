@@ -22,6 +22,7 @@ and saved to an in-memory buffer.
 from __future__ import annotations
 
 import io
+import re
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from datetime import date, datetime
@@ -48,6 +49,9 @@ CELL_LIMIT = 32_767
 #: Excel refuses sheet titles longer than this or containing these characters.
 SHEET_TITLE_LIMIT = 31
 _SHEET_FORBIDDEN = set("[]:*?/\\")
+
+#: What XML cannot hold beyond `ILLEGAL_CHARACTERS_RE`: lone surrogates, U+FFFE, U+FFFF.
+_NOT_XML = re.compile("[\ud800-\udfff\ufffe\uffff]")
 
 DATE_FORMAT = "dd.mm.yyyy"
 
@@ -132,9 +136,11 @@ def xml_safe(text: str) -> str:
     A vertical tab or form feed pasted from Word or a PDF is ordinary in a
     title or a summary, and openpyxl refuses it with an exception — one such
     character anywhere in a population would otherwise fail the whole export.
-    Tab and newline are kept.
+    Tab and newline are kept. The two noncharacters U+FFFE and U+FFFF, which
+    text copied from a PDF can carry, are outside XML as well and are not in
+    openpyxl's own list.
     """
-    return ILLEGAL_CHARACTERS_RE.sub(" ", text)
+    return _NOT_XML.sub(" ", ILLEGAL_CHARACTERS_RE.sub(" ", text))
 
 
 def _set_text(cell: Any, text: str) -> None:
