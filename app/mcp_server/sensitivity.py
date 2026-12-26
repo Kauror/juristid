@@ -1,10 +1,15 @@
-"""The `Piiratud` label on what the MCP tools hand out (audit A-27, owner decision 10.12.2026).
+"""The `Piiratud` label on what the read tools hand out, and the last check on ChatGPT's answers.
 
-`Piiratud` is not an access boundary inside Juristid (docs/adr/0181), and the owner decided on
-10 December 2026 that restricted content stays readable to the Koda ChatGPT workspace through the
-connector. What was wrong is that nothing told the reader: a restricted note, opinion or file
-arrived in ChatGPT looking exactly like any other. This module only *labels*. It never filters,
-and nothing here decides what a caller may read; every reader has already scoped its rows.
+`Piiratud` is not an access boundary inside Juristid (docs/adr/0181), so inside the application
+(«Küsi», the statistics board) a restricted record comes back labelled (audit A-27). To ChatGPT it
+does not come back at all: the owner decided on 26 December 2026 that the server hides it, in
+place of the label-only decision of 10 December (docs/adr/0282).
+
+The hiding is not done here. The MCP server reads inside
+`app.core.authorization.without_restricted`, so every reader's scope has left restricted records
+out before anything is searched or counted. What this module does in such a read is refuse: an
+answer that names a restricted record after all is not sent (`RestrictedInAnswer`). Otherwise it
+only *labels*; it never filters, and nothing here decides what a caller may read.
 
 **Effective, not inherited from the page that shows it.** A NORMAL Teema may hold a restricted
 note or file, so a record is labelled by its own effective sensitivity: the Matter's, raised by
@@ -32,9 +37,19 @@ TITLE_MARK = "[Piiratud] "
 #: Said once per answer that carries labels, so the model can pass the meaning on.
 MEANING = (
     "sensitivity RESTRICTED («Piiratud») marks sensitive material: Juristid users with read "
-    "access and this ChatGPT workspace may read it, so treat it with care and do not pass it on "
-    "outside the workspace. It is a label, not a filter: the same records are returned either way."
+    "access may read it, so treat it with care. It is a label, not a filter: the same records "
+    "are returned either way."
 )
+#: The same line when the read leaves restricted records out. It says what is always true, never
+#: whether anything was left out of this answer.
+LEFT_OUT = (
+    "Records marked «Piiratud» are never in these answers, nor in their counts: they are read in "
+    "Juristid itself."
+)
+
+
+class RestrictedInAnswer(RuntimeError):
+    """A restricted record in an answer that must hold none. Never shown: the call just fails."""
 
 
 def _family(prefix: str) -> tuple[Any, str, tuple[str, ...]] | None:
@@ -139,13 +154,8 @@ def of_sources(sources: Iterable[ids.SourceId | str]) -> dict[str, str]:
     return out
 
 
-def matters_holding_restricted(matter_ids: Iterable[Any]) -> set[Any]:
-    """The Matters among ``matter_ids`` with at least one restricted record of their own.
-
-    For a NORMAL Teema's snapshot or row: the Teema reads as ordinary, and the label says a
-    part of what it holds is not. One statement per child family, never per Matter.
-    """
-    from app.core.authorization import UNRESTRICTED_OVERRIDE_VALUES
+def child_families() -> tuple[Any, ...]:
+    """The record families a Teema holds that carry a `visibility_override` of their own."""
     from app.documents.models import Document
     from app.intelligence.models import MatterEffectiveDate, MatterImportantDate, MatterWorkVictory
     from app.matters.models import (
@@ -157,11 +167,7 @@ def matters_holding_restricted(matter_ids: Iterable[Any]) -> set[Any]:
     )
     from app.submissions.models import Submission
 
-    wanted = set(matter_ids)
-    if not wanted:
-        return set()
-    found: set[Any] = set()
-    for model in (
+    return (
         Entry,
         Submission,
         Document,
@@ -172,10 +178,30 @@ def matters_holding_restricted(matter_ids: Iterable[Any]) -> set[Any]:
         MatterImportantDate,
         MatterEffectiveDate,
         MatterWorkVictory,
-    ):
+    )
+
+
+def restricted_children(model: Any) -> Any:
+    """The family's rows restricted by their own override."""
+    from app.core.authorization import UNRESTRICTED_OVERRIDE_VALUES
+
+    return model._base_manager.exclude(visibility_override__in=UNRESTRICTED_OVERRIDE_VALUES)
+
+
+def matters_holding_restricted(matter_ids: Iterable[Any]) -> set[Any]:
+    """The Matters among ``matter_ids`` with at least one restricted record of their own.
+
+    For a NORMAL Teema's snapshot or row: the Teema reads as ordinary, and the label says a
+    part of what it holds is not. One statement per child family, never per Matter.
+    """
+    wanted = set(matter_ids)
+    if not wanted:
+        return set()
+    found: set[Any] = set()
+    for model in child_families():
         found |= set(
-            model._base_manager.filter(matter_id__in=wanted - found)
-            .exclude(visibility_override__in=UNRESTRICTED_OVERRIDE_VALUES)
+            restricted_children(model)
+            .filter(matter_id__in=wanted - found)
             .values_list("matter_id", flat=True)
             .distinct()
         )
@@ -217,7 +243,13 @@ def label_answer(answer: Any) -> Any:
     `search` shape. A Matter also says whether it ``holds_restricted_records``: a NORMAL Teema
     may hold a restricted note or file. Rows of other kinds (an archive letter, a candidate)
     carry no source id and are left as they are. Nothing is added, dropped or reordered.
+
+    In a read that leaves restricted records out, a restricted one here raises
+    `RestrictedInAnswer`, and nothing says that a Matter holds any.
     """
+    from app.core.authorization import restricted_is_left_out
+
+    left_out = restricted_is_left_out()
     if not isinstance(answer, dict):
         return answer
     rows: list[dict[str, Any]] = []
@@ -231,23 +263,25 @@ def label_answer(answer: Any) -> Any:
     if not keyed:
         return answer
     values = of_sources(k for _, k in keyed)
+    if left_out and RESTRICTED in values.values():
+        raise RestrictedInAnswer("a restricted record reached an answer that leaves them out")
     matters = {
         ids.parse_source_id(k).pk
         for _, k in keyed
         if k.startswith(f"{ids.MATTER}:") and values.get(k) == NORMAL
     }
-    holding = matters_holding_restricted(matters)
+    holding = set() if left_out else matters_holding_restricted(matters)
     for row, k in keyed:
         value = values.get(k)
         if value is None:
             continue
         target = row["metadata"] if isinstance(row.get("metadata"), dict) else row
         target.update(fields(value))
-        if k.startswith(f"{ids.MATTER}:"):
+        if k.startswith(f"{ids.MATTER}:") and not left_out:
             target["holds_restricted_records"] = (
                 value == RESTRICTED or ids.parse_source_id(k).pk in holding
             )
         if isinstance(row.get("title"), str):
             row["title"] = mark(row["title"], value)
-    answer.setdefault("sensitivity_note", MEANING)
+    answer.setdefault("sensitivity_note", LEFT_OUT if left_out else MEANING)
     return answer

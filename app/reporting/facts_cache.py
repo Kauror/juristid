@@ -24,7 +24,8 @@ the version for every later reader, so no reader is served something older than
 what it would have read itself.
 
 **What is kept.** Per process, at most `MAX_ENTRIES` answers, keyed by the
-reader, the version and the local date. The facts are frozen dataclasses; the
+reader, whether the read leaves «Piiratud» out (docs/adr/0282), the version and
+the local date. The facts are frozen dataclasses; the
 containers are copied on the way out, so a caller that sorts or extends what it
 was given changes nothing here.
 
@@ -47,6 +48,8 @@ from typing import Any
 from django.conf import settings
 from django.db import connection
 from django.utils import timezone
+
+from app.core.authorization import restricted_is_left_out
 
 #: Answers kept per process: a few readers × the four answers.
 MAX_ENTRIES = 32
@@ -131,7 +134,7 @@ def kept[T](name: str, user: Any, build: Callable[[], T], copy: Callable[[T], T]
     current = version()
     if current is None or _under_break_glass(user):
         return build()
-    key = (name, reader, current, timezone.localdate())
+    key = (name, reader, restricted_is_left_out(), current, timezone.localdate())
     with _lock:
         if key in _entries:
             _entries.move_to_end(key)

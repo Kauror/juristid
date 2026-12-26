@@ -84,6 +84,12 @@ server instructions say what the label means (`app.mcp_server.sensitivity`, docs
 `Piiratud` help in the application no longer says the content never leaves the application
 (`app.core.visibility_help`). This endpoint still identifies no workspace member.
 
+### Amendment 26.12.2026 — restricted content is left out (ADR 0282)
+
+Replaces the amendment of 10.12.2026. The owner decided that the server hides `Piiratud` from ChatGPT. This endpoint
+and the signed-in one leave restricted records out of every answer and count; a Teema asked for by its reference
+is answered only with the fact that it is `Piiratud` and the name of its responsible person.
+
 ## 5. Deploy
 
 Migration `0003` (call log, with the `anonymous` column); the writer's grant on `mcp_writes_mcptoolcall` is unchanged (INSERT). Create the READER

@@ -616,12 +616,58 @@ def visible_archive(user: Any) -> QuerySet[OpinionArchiveSearchDocument]:
 
     Asked here rather than stored on the row, which is what lets the reader set
     widen without a projection rebuild (docs/adr/0056).
+
+    One read has a per-row rule: ChatGPT's (docs/adr/0282). A letter linked to
+    a «Piiratud» Teema, or that is the evidence of a «Piiratud» opinion, is that
+    material, so it is left out while `restricted_is_left_out()`. A letter
+    nobody has linked yet has nothing to inherit and stays.
     """
+    from app.core.authorization import restricted_is_left_out
     from app.legacy_import.opinion_access import may_read_archive
 
     if not may_read_archive(user):
         return OpinionArchiveSearchDocument.objects.none()
+    if restricted_is_left_out():
+        return _without_restricted_letters(OpinionArchiveSearchDocument.objects.all())
     return OpinionArchiveSearchDocument.objects.all()
+
+
+def _without_restricted_letters(
+    rows: QuerySet[OpinionArchiveSearchDocument],
+) -> QuerySet[OpinionArchiveSearchDocument]:
+    """The archive without the letters that belong to a «Piiratud» Teema or opinion.
+
+    Every way a letter is tied to one: somebody linked it, the archive import
+    made or found the opinion, a Postipoiss letter was paired with it, or the
+    same bytes are a «Piiratud» document of a Teema.
+    """
+    from app.core.authorization import UNRESTRICTED_OVERRIDE_VALUES
+    from app.core.enums import Visibility
+    from app.documents.models import DocumentVersion
+    from app.legacy_import.opinion_archive import OpinionSubmissionImport
+    from app.legacy_import.opinion_binary import OpinionArchiveMatterLink
+    from app.legacy_import.postipoiss_models import PostipoissLetterFile
+
+    linked = OpinionArchiveMatterLink.objects.exclude(matter__visibility=Visibility.NORMAL)
+    imported = OpinionSubmissionImport.objects.filter(item__binary__isnull=False).exclude(
+        submission__matter__visibility=Visibility.NORMAL,
+        submission__visibility_override__in=UNRESTRICTED_OVERRIDE_VALUES,
+    )
+    paired = PostipoissLetterFile.objects.filter(
+        Q(letter__pairing__matter__visibility=Visibility.RESTRICTED)
+        | Q(letter__pairing__submission__matter__visibility=Visibility.RESTRICTED)
+        | Q(letter__pairing__submission__visibility_override=Visibility.RESTRICTED)
+    )
+    same_bytes = DocumentVersion.objects.exclude(
+        document__matter__visibility=Visibility.NORMAL,
+        document__visibility_override__in=UNRESTRICTED_OVERRIDE_VALUES,
+    )
+    return (
+        rows.exclude(binary_id__in=linked.values("binary_id"))
+        .exclude(binary_id__in=imported.values("item__binary_id"))
+        .exclude(binary_id__in=paired.values("binary_id"))
+        .exclude(binary__sha256__in=same_bytes.values("sha256"))
+    )
 
 
 def search_archive(*, user: Any, filters: ArchiveFilters) -> QuerySet[OpinionArchiveSearchDocument]:

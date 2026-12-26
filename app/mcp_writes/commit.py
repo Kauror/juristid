@@ -111,8 +111,27 @@ def executed_answer(proposal: McpWriteProposal, *, replayed: bool) -> dict[str, 
         "status": "executed",
         "replayed": replayed,
         "proposal_id": str(proposal.pk),
-        "result": proposal.result,
+        "result": _shown_receipt(proposal.result),
     }
+
+
+def _shown_receipt(result: Any) -> Any:
+    """The receipt, without what was saved when its Teema has become «Piiratud» since.
+
+    The change is reported as saved either way; its values are then read in
+    Juristid, like everything else on that Teema (docs/adr/0282).
+    """
+    from app.core.authorization import restricted_is_left_out
+    from app.core.enums import Visibility
+    from app.matters.models import Matter
+
+    if not restricted_is_left_out() or not isinstance(result, dict):
+        return result
+    matter_id = _parse_id(result.get("matter_id"))
+    if matter_id is None:
+        return result
+    restricted = Matter.all_objects.filter(pk=matter_id).exclude(visibility=Visibility.NORMAL)
+    return {**result, "saved": {}} if restricted.exists() else result
 
 
 def _refuse(
