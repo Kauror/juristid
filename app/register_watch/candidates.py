@@ -564,6 +564,20 @@ def reopen_for_an_invitation(candidate: TopicCandidate) -> TopicCandidate:
     return locked
 
 
+def returned_for_an_invitation(candidate: TopicCandidate) -> bool:
+    """Whether an invitation is what last put this waiting draft on the list.
+
+    The invitation is recorded and the draft listed again in one save, so the
+    draft is older than the letter's record and was listed after it. A draft
+    that was waiting already keeps its earlier `listed_at`, and one made for the
+    letter is younger. Reads `invitations`, which the page fetches once.
+    """
+    return candidate.listed_at != candidate.reopened_at and any(
+        candidate.created_at < invitation.created_at <= candidate.listed_at
+        for invitation in candidate.invitations.all()
+    )
+
+
 def _back_on_the_list(candidate: TopicCandidate, now: dt.datetime) -> None:
     candidate.status = CandidateStatus.NEW
     candidate.strength = Strength.UNJUDGED

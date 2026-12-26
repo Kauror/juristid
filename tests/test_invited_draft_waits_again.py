@@ -5,6 +5,7 @@ from __future__ import annotations
 import datetime as dt
 
 import pytest
+from django.urls import reverse
 
 from app.register_watch import candidates
 from app.register_watch.models import (
@@ -124,3 +125,44 @@ def test_an_old_letter_whose_date_has_passed_brings_nothing_back(
 
     assert draft.invitations.count() == 1
     assert _status(draft) == CandidateStatus.DISMISSED
+
+
+MARK = "Riigikogu kutsus koda arvamust avaldama"
+
+
+def _page(client, reader) -> str:
+    client.force_login(reader)
+    return client.get(reverse("register_watch:candidates")).content.decode()
+
+
+def test_the_row_says_the_invitation_brought_it_back(
+    api,  # noqa: F811
+    client,
+    department_head,
+) -> None:
+    draft = candidates.dismiss(_draft(), actor=department_head)
+    TopicCandidate.objects.filter(pk=draft.pk).update(reopened_at=draft.listed_at)
+    with_letter(api, parties=KODA_AMONG)
+
+    discover()
+
+    page = _page(client, department_head)
+    assert MARK in page
+    assert "jõudis Riigikokku" not in page
+
+
+@pytest.mark.parametrize("waiting", [True, False])
+def test_a_draft_that_was_never_dismissed_says_nothing_of_it(
+    api,  # noqa: F811
+    client,
+    department_head,
+    waiting,
+) -> None:
+    if waiting:
+        _draft()
+    with_letter(api, parties=KODA_AMONG)
+
+    discover()
+
+    assert TopicCandidate.objects.get().invitations.count() == 1
+    assert MARK not in _page(client, department_head)
