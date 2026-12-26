@@ -271,7 +271,8 @@ def teema_page(bundle: dict[str, Any]) -> str:
     files: list[Row] = bundle["failid"]
     by_document: dict[Any, list[Row]] = {}
     for item in files:
-        by_document.setdefault(item.get("dokument_id"), []).append(item)
+        if not item["eemaldatud"]:  # as under «Failid»: not those taken off the Teema
+            by_document.setdefault(item.get("dokument_id"), []).append(item)
     versions = {row["id"]: row["document_id"] for row in records["dokumentide_versioonid"]}
 
     def links_of(column: str, pk: Any) -> str:

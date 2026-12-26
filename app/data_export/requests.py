@@ -157,9 +157,7 @@ def tidy(now: dt.datetime | None = None) -> None:
     folder = root()
     # Listed before the database is asked: a folder that appears later is not judged here.
     found = sorted(path.name for path in folder.glob(FOLDERS)) if folder else []
-    ExportRequest.objects.filter(state=ExportState.RUNNING, started_at__lt=now - LOST_AFTER).update(
-        state=ExportState.FAILED, finished_at=now, updated_at=now
-    )
+    _close_running(now, started_before=now - LOST_AFTER)
     with transaction.atomic():
         old = ExportRequest.objects.select_for_update().filter(
             state=ExportState.READY, expires_at__lte=now
@@ -180,12 +178,26 @@ def due() -> bool:
     return ExportRequest.objects.filter(state=ExportState.PENDING).exists()
 
 
-def interrupted() -> None:
-    """The host's word that no export runs any more, whatever the row says."""
-    now = timezone.now()
-    ExportRequest.objects.filter(state=ExportState.RUNNING).update(
+def _close_running(now: dt.datetime, *, started_before: dt.datetime | None = None) -> None:
+    """Exports that ended without a word: closed here, and the log told what they could not say."""
+    with transaction.atomic():
+        lost = ExportRequest.objects.select_for_update().filter(state=ExportState.RUNNING)
+        if started_before is not None:
+            lost = lost.filter(started_at__lt=started_before)
+        for row in lost:
+            _failed(row, now)
+            making.record(row.requested_by, row.reason, state="stopped", succeeded=False)
+
+
+def _failed(row: ExportRequest, now: dt.datetime) -> None:
+    ExportRequest.objects.filter(pk=row.pk, state=ExportState.RUNNING).update(
         state=ExportState.FAILED, finished_at=now, updated_at=now
     )
+
+
+def interrupted() -> None:
+    """The host's word that no export runs any more, whatever the row says."""
+    _close_running(timezone.now())
 
 
 def run_next(
@@ -215,7 +227,8 @@ def run_next(
         export = Export(folder, reserve_bytes=reserve_bytes, zip_bytes=zip_bytes, say=say)
         report = making.make(export, actor=actor, reason=item.reason)
     except BaseException:
-        interrupted()
+        # What stopped it is in the log already (`making`).
+        _failed(item, timezone.now())
         raise
     now = timezone.now()
     ExportRequest.objects.filter(pk=item.pk, state=ExportState.RUNNING).update(
@@ -226,7 +239,8 @@ def run_next(
         folder=export.final.name,
         complete=report.complete,
         teemad=len(export.teemad),
-        files=export.files.count,
+        # The lines of `failid.csv` that have a file behind them.
+        files=export.files.count - export.missing.count,
         parts=_listed(export.final),
     )
     item.refresh_from_db()
@@ -251,6 +265,17 @@ def _listed(folder: Path) -> list[dict[str, Any]]:
 # -- the operator ----------------------------------------------------------------------
 
 
+def _left_behind(now: dt.datetime) -> bool:
+    """A deleted export's folder that `tidy` has not managed to remove in an hour."""
+    folder = root()
+    if folder is None:
+        return False
+    deleted = ExportRequest.objects.filter(
+        state=ExportState.DELETED, updated_at__lt=now - dt.timedelta(hours=1)
+    ).exclude(folder="")
+    return any((folder / name).exists() for name in deleted.values_list("folder", flat=True))
+
+
 def health(now: dt.datetime | None = None) -> tuple[bool, str]:
     """For `production_status`: a request nobody runs, or files that should be gone."""
     now = now or timezone.now()
@@ -264,4 +289,6 @@ def health(now: dt.datetime | None = None) -> tuple[bool, str]:
         state=ExportState.READY, expires_at__lt=now - dt.timedelta(days=1)
     ).exists():
         return False, "an export past its days has not been deleted"
+    if _left_behind(now):
+        return False, "the files of a deleted export are still on the disk"
     return True, ""

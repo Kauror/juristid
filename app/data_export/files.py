@@ -9,6 +9,8 @@ from collections.abc import Iterable
 from pathlib import Path
 from typing import Any, BinaryIO
 
+from django.core.exceptions import SuspiciousFileOperation
+
 from app.documents.filenames import canonical_filename
 
 #: Long enough to recognise a file by, short enough for Windows, whose own
@@ -83,12 +85,22 @@ def copy_proved(source: BinaryIO, target: Path, *, sha256: str, size: int | None
     target.parent.mkdir(parents=True, exist_ok=True)
     digest = hashlib.sha256()
     written = 0
+    unreadable = False
     with target.open("xb") as out:
-        while chunk := source.read(CHUNK):
+        while True:
+            try:
+                chunk = source.read(CHUNK)
+            except OSError:
+                # This file only; a disk that cannot be written to still stops the export.
+                unreadable = True
+                break
+            if not chunk:
+                break
             digest.update(chunk)
             written += len(chunk)
             out.write(chunk)
-    if (sha256 and digest.hexdigest() != sha256) or (size is not None and written != size):
+    wrong = (sha256 and digest.hexdigest() != sha256) or (size is not None and written != size)
+    if unreadable or wrong:
         return "faili sisu ei vasta andmebaasis kirjas olevale"
     return ""
 
@@ -96,7 +108,7 @@ def copy_proved(source: BinaryIO, target: Path, *, sha256: str, size: int | None
 def open_stored(storage: Any, key: str) -> BinaryIO | None:
     try:
         return storage.open(key, "rb")
-    except OSError:
+    except (OSError, SuspiciousFileOperation):
         return None
 
 

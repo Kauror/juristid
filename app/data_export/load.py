@@ -74,6 +74,8 @@ class Loaded:
     rows: int = 0
     files: int = 0
     problems: list[str] = field(default_factory=list)
+    #: Files the export lists that this Juristid does not have afterwards, and why.
+    absent: list[str] = field(default_factory=list)
 
 
 def check_unpacked(root: Path) -> None:
@@ -214,9 +216,15 @@ class Load:
 
     def _files(self) -> None:
         self.say("Storing the files")
+        only_in_folder: dict[str, dict[str, str]] = {}
+        absent: dict[tuple[str, str], str] = {}
         with (self.root / "failid.csv").open(encoding="utf-8-sig", newline="") as handle:
             for row in csv.DictReader(handle, delimiter=";"):
-                if row["kirje"] not in _KEYS or row["markus"]:
+                if row["markus"]:
+                    absent[row["kirje"], row["kirje_id"]] = f"{row['nimi']}: {row['markus']}"
+                    continue
+                if row["kirje"] not in _KEYS:
+                    only_in_folder[row["kirje_id"]] = row
                     continue
                 name, alias = _KEYS[row["kirje"]]
                 record = apps.get_model(row["kirje"])._base_manager.filter(pk=row["kirje_id"])
@@ -231,6 +239,14 @@ class Load:
                 if stored is None or (row["sha256"] and _digest(stored) != row["sha256"]):
                     self.result.problems.append(f"{key}: not the exported content")
                 self.result.files += 1
+        # A OneNote page's file has no place of its own in the store: it is here when
+        # a document holds the same content, and otherwise only in the folder.
+        documents = apps.get_model("documents.DocumentVersion")._base_manager
+        stored_contents = set(documents.values_list("sha256", flat=True))
+        for pk, row in only_in_folder.items():
+            if row["sha256"] not in stored_contents:
+                absent[row["kirje"], pk] = f"{row['nimi']}: only in the export, {row['tee']}"
+        self.result.absent = sorted(absent.values())
 
     def _compare(self) -> None:
         """The loaded tables, exported again in memory, against the export's own lines."""
