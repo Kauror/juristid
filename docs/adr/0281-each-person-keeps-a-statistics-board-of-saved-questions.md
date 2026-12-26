@@ -83,6 +83,7 @@ never its numbers.
     - A stored answer in a form today's reads do not take has no button; it never stops the page.
     - The tile stays when the question is deleted. It keeps the day it was asked and the sentence that says how it was
       counted, and no link to the question but its number as text, by which the page knows a table already added.
+      Both stand under «Kuidas see arvutati» in the tile's menu (KO 26.12.2026), not on the tile.
     - `app.mcp_server` owns the reads and already imports `app.reporting`; it registers its reader there
       (`app.reporting.saved_query`), so there is no import back.
 14. **A saved answer has a period of its own**, or follows the board's («Järgi töölaua perioodi»). It starts on the

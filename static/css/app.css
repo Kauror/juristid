@@ -21508,8 +21508,12 @@ button.rangepicker__item.is-active {
   flex-basis: 100%;
 }
 
-.board__how {
-  margin-top: var(--spacing-1);
+.board__how p {
+  margin: var(--spacing-1) 0;
+  font-size: var(--typography-size-meta);
+  line-height: 1.5;
+  color: var(--text-secondary);
+  overflow-wrap: anywhere;
 }
 
 .opinionmenu__item[disabled] {

@@ -29,6 +29,13 @@ renaming takes one press and works without a script; a tile just added opens wit
           <button type="submit" class="opinionmenu__item" form="board-form" formaction="{{ move_url }}" name="suund" value="ette" data-board-act="suund"{% if first %} disabled{% endif %}>Liiguta ettepoole</button>
           <button type="submit" class="opinionmenu__item" form="board-form" formaction="{{ move_url }}" name="suund" value="taha" data-board-act="suund"{% if last %} disabled{% endif %}>Liiguta tahapoole</button>
           <button type="submit" class="opinionmenu__item" form="board-form" formaction="{% url 'reporting:board_remove' tile.pk %}" data-board-act="eemalda">Eemalda töölaualt</button>
+          {% if tile.asked_on %}
+            <details class="board__how">
+              <summary class="opinionmenu__item">Kuidas see arvutati <span class="statchip__caret" aria-hidden="true">▾</span></summary>
+              {% if tile.how %}<p>{{ tile.how }}</p>{% endif %}
+              <p>Küsitud {{ tile.asked_on|date:"j.m.Y" }}</p>
+            </details>
+          {% endif %}
         </div>
       </details>
     </div>

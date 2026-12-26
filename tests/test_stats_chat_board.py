@@ -203,8 +203,12 @@ def test_an_answer_goes_to_the_board_and_the_button_says_so(client, specialist, 
     assert _figures(body) == ["1", "1", "1"]
     text = _text(body)
     assert "Küsi · Oma periood: Käesolev aasta" in text
-    assert "Kuidas see arvutati" in text and "Loeb teemasid saabumise järgi." in text
-    assert "Küsitud 25.12.2026" in text
+    assert "Kuidas see arvutati" not in text
+
+    menu = client.get(reverse("reporting:board")).content.decode()
+    menu = _text(menu[menu.index("board__menubody") : menu.index("board__body")])
+    assert "Kuidas see arvutati" in menu and "Loeb teemasid saabumise järgi." in menu
+    assert "Küsitud 25.12.2026" in menu
 
 
 def test_the_same_table_is_one_tile(client, specialist, teemad):
