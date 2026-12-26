@@ -80,6 +80,9 @@ class ExtractionReport:
     seconds: float
     note: str = ""
     error_code: str = ""
+    #: With ``new_files=False``: found inside, neither on the Teema nor refused.
+    files_not_added: int = 0
+    pictures_not_added: int = 0
 
 
 #: Reported instead of an ``ExtractionState`` when a pass finds its claim gone.
@@ -745,9 +748,11 @@ def _publish(
     """
     from app.documents.email_intake import (
         decide_attachments,
+        files_without_a_row,
         pictures_drawn_by,
         register_email_attachments,
         with_left_out,
+        with_left_out_kept,
     )
 
     fragment_total = 0
@@ -762,12 +767,19 @@ def _publish(
         if new_files
         else None
     )
-    derivatives = with_left_out(
-        result.derivatives,
-        parent_version=version,
-        attachments=result.attachments,
-        decisions=decisions,
-    )
+    not_added = (0, 0)
+    if new_files:
+        derivatives = with_left_out(
+            result.derivatives,
+            parent_version=version,
+            attachments=result.attachments,
+            decisions=decisions,
+        )
+    else:
+        derivatives = with_left_out_kept(result.derivatives, parent_version=version)
+        not_added = files_without_a_row(
+            parent_version=version, attachments=result.attachments, decisions=decisions
+        )
 
     with transaction.atomic():
         if result.attachments:
@@ -817,6 +829,8 @@ def _publish(
         attachments=attachment_total,
         seconds=time.monotonic() - started,
         note=result.note,
+        files_not_added=not_added[0],
+        pictures_not_added=not_added[1],
     )
 
 

@@ -237,15 +237,50 @@ def with_left_out(
     )
 
 
+def with_left_out_kept(
+    derivatives: tuple[DerivativePayload, ...], *, parent_version: DocumentVersion
+) -> tuple[DerivativePayload, ...]:
+    """The parse's derivatives, naming the same files left out as the live text does.
+
+    For a reading that adds no files (`app.documents.rereading`): what the message's page
+    says of its files stays as it is.
+    """
+    held = _live_text_metadata(parent_version)
+    if LEFT_OUT_KEY not in held:
+        return derivatives
+    return tuple(
+        replace(payload, metadata={**payload.metadata, LEFT_OUT_KEY: held[LEFT_OUT_KEY]})
+        if payload.kind == DerivativeKind.EXTRACTED_TEXT
+        else payload
+        for payload in derivatives
+    )
+
+
+def files_without_a_row(
+    *,
+    parent_version: DocumentVersion,
+    attachments: tuple[ParsedAttachment, ...],
+    decisions: dict[int, AttachmentDecision],
+) -> tuple[int, int]:
+    """How many files, and how many pictures, of this message are not on the Teema and
+    not refused. Pictures are apart because most are signatures, which are never added."""
+    registered = _registered_ordinals(parent_version)
+    pictures = [
+        is_image(filename=attachments[ordinal - 1].filename, mime_type=decision.mime_type)
+        for ordinal, decision in decisions.items()
+        if decision.left_out is None and ordinal not in registered
+    ]
+    return pictures.count(False), pictures.count(True)
+
+
 @dataclass(frozen=True)
 class LeftOutPart:
     filename: str
     reason: str
 
 
-def left_out_parts(version: DocumentVersion) -> list[LeftOutPart]:
-    """The files of this message or container that were not added, for its page."""
-    metadata = (
+def _live_text_metadata(version: DocumentVersion) -> dict[str, Any]:
+    return (
         DocumentDerivative.objects.filter(
             version=version,
             kind=DerivativeKind.EXTRACTED_TEXT,
@@ -253,8 +288,12 @@ def left_out_parts(version: DocumentVersion) -> list[LeftOutPart]:
         )
         .values_list("metadata", flat=True)
         .first()
-    )
-    rows = (metadata or {}).get(LEFT_OUT_KEY) or []
+    ) or {}
+
+
+def left_out_parts(version: DocumentVersion) -> list[LeftOutPart]:
+    """The files of this message or container that were not added, for its page."""
+    rows = _live_text_metadata(version).get(LEFT_OUT_KEY) or []
     return [
         LeftOutPart(filename=row["filename"], reason=RefusalReason(row["reason"]).label)
         for row in rows

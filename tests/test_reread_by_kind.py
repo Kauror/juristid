@@ -39,6 +39,7 @@ pytestmark = pytest.mark.django_db
 DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
 PPTX = "application/vnd.openxmlformats-officedocument.presentationml.presentation"
 PDF = "application/pdf"
+PNG = b"\x89PNG\r\n\x1a\n" + b"\x00" * 64
 OLD_TEXT = "Koja märkused eelnõu kohta."
 
 
@@ -451,16 +452,71 @@ def test_shorter_header_lines_with_nobody_missing_are_taken(message):
     assert len(_record(version)["to"]) == 2
 
 
-def test_a_file_inside_a_message_is_not_added_to_the_teema(message, monkeypatch):
+def test_files_inside_are_counted_and_what_the_page_shows_of_them_stays(
+    message, monkeypatch, capture_evidence
+):
+    """One file already on the Teema, one the page names as left out, two never stored."""
+    from app.documents.email_intake import (
+        LEFT_OUT_KEY,
+        RefusalReason,
+        attachments_of,
+        left_out_parts,
+    )
     from app.documents.extraction import email_msg
     from app.documents.extraction.base import ParsedAttachment
 
     version = message(to=["mari@naidis.invalid"])
-    annex = ParsedAttachment(filename="lisa.pdf", content=corpus.government_pdf(), mime_type=PDF)
-    monkeypatch.setattr(email_msg, "_attachments", lambda *a, **k: ([annex], []))
-    documents = version.document.matter.documents.count()
+    actor = version.document.matter.owner or factories.UserFactory()
+    annex = capture_evidence(version.document.matter, corpus.government_pdf(), "lisa.pdf", PDF)
+    EmailAttachmentLink.objects.create(
+        parent_version=version, attachment_version=annex, ordinal=1, declared_filename="lisa.pdf"
+    )
+    named = [{"filename": "pilt.png", "reason": next(iter(RefusalReason)).value}]
+    text = version.derivatives.filter(kind="EXTRACTED_TEXT", status=DerivativeStatus.ACTIVE)
+    text.update(metadata={"body_format": "text", LEFT_OUT_KEY: named})
+    inside = [
+        ParsedAttachment(filename="lisa.pdf", content=corpus.government_pdf(), mime_type=PDF),
+        ParsedAttachment(filename="pilt.png", content=PNG, mime_type="image/png"),
+        ParsedAttachment(filename="uus.docx", content=corpus.draft_docx(), mime_type=DOCX),
+    ]
+    monkeypatch.setattr(email_msg, "_attachments", lambda *a, **k: (inside, []))
 
-    assert "longer: 1" in _run("--kind", "msg")
-    assert _record(version)["attachment_count"] == 1
-    assert version.document.matter.documents.count() == documents
-    assert not EmailAttachmentLink.objects.filter(parent_version=version).exists()
+    def shown() -> tuple:
+        return (
+            [(p.filename, p.reason) for p in left_out_parts(version)],
+            list(attachments_of(version, viewer=actor)),
+            list(EmailAttachmentLink.objects.order_by("pk").values()),
+            list(type(version).objects.exclude(pk=version.pk).order_by("pk").values()),
+        )
+
+    before = shown()
+    assert before[0] and before[2]
+    said = _run("--kind", "msg")
+
+    assert "longer: 1" in said
+    assert "Found inside messages and not added: 1 files, 1 pictures" in said
+    assert shown() == before
+    assert text.get().metadata[LEFT_OUT_KEY] == named
+
+
+def test_a_message_with_no_left_out_files_gets_none_named(message, monkeypatch):
+    from app.documents.email_intake import left_out_parts
+    from app.documents.extraction import email_msg
+    from app.documents.extraction.base import ParsedAttachment
+
+    version = message(to=["mari@naidis.invalid"])
+    program = ParsedAttachment(
+        filename="x.exe", content=b"MZ", mime_type="application/x-msdownload"
+    )
+    monkeypatch.setattr(email_msg, "_attachments", lambda *a, **k: ([program], []))
+
+    assert "not added: 0 files, 0 pictures" in _run("--kind", "msg")
+    assert left_out_parts(version) == []
+
+
+def test_a_message_with_no_stored_body_is_counted_first(message):
+    version = message(to=["mari@naidis.invalid"])
+    assert "msg: 0 of them have no stored body" in _run("--kind", "msg", "--dry-run")
+    DocumentTextFragment.objects.filter(derivative__version=version, locator_kind="BODY").delete()
+
+    assert "msg: 1 of them have no stored body" in _run("--kind", "msg", "--dry-run")

@@ -24,7 +24,8 @@ read after it. This reads the ones read before it, one file per transaction:
 **An Outlook message** (`msg`) is read again for its recipients, so its text may become
 shorter in the header lines. What must not become less there is the body, and every stored
 sender and recipient must still be found, by address, or by name where no address was
-stored. Files found inside are not added to the Teema (`new_files=False`).
+stored. Files found inside are counted, not added to the Teema (`new_files=False`), and the
+files its page names as left out stay the ones it names now.
 
 A signed container is not offered (`KINDS`): what it holds is its files.
 """
@@ -77,6 +78,9 @@ class Reread:
     listings: int = 0
     #: The reader itself was unavailable: not this file's verdict, and the run stops.
     reader_unavailable: bool = False
+    #: Found inside a message and not on its Teema: counted, never added.
+    files: int = 0
+    pictures: int = 0
 
 
 def _versions_now() -> dict[str, str]:
@@ -111,6 +115,16 @@ def outdated(
         current |= Q(generator=kind, generator_version=now[kind])
     text = _live_text().filter(current, version=OuterRef("pk"))
     return read_by(kinds, versions).exclude(Exists(text))
+
+
+def without_a_body(versions: QuerySet[DocumentVersion]) -> int:
+    """Messages still to be read again whose text names no body, so none can be compared."""
+    body = DocumentTextFragment.objects.filter(
+        derivative__in=_live_text(),
+        derivative__version=OuterRef("pk"),
+        locator_kind=LocatorKind.BODY,
+    )
+    return outdated(["msg"], versions).exclude(Exists(body)).count()
 
 
 def _characters(version: DocumentVersion) -> int:
@@ -215,4 +229,6 @@ def reread(pk: Any, kinds: Iterable[str]) -> Reread:
     return Reread(
         LONGER if after > held else SAME if after == held else TIDIED,
         listings=len(listings),
+        files=report.files_not_added,
+        pictures=report.pictures_not_added,
     )
