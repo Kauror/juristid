@@ -502,8 +502,9 @@ PROCEDURE_ORDERS: tuple[tuple[str, ...], ...] = (
     ),
     (
         PHASE_ELI_KONSULTATSIOON,
-        PHASE_EESTI_SEISUKOHT,
+        # As `EU_PATTERN` draws them: the position is formed inside the procedure.
         PHASE_ELI_MENETLUS,
+        PHASE_EESTI_SEISUKOHT,
         PHASE_JOUSTUMINE,
         PHASE_ULEVOTMINE,
     ),

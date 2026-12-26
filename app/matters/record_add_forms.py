@@ -18,6 +18,7 @@ from app.core.errors import DomainError
 from app.core.required_fields import marks_required
 from app.core.richtext import plain_text
 from app.core.widgets import EstonianDateField, EstonianDateInput
+from app.matters.date_order import DEADLINE_TOO_FAR, deadline_too_far
 from app.matters.enums import WebsiteOverviewKind
 from app.matters.form_fields import (
     DATE_WIDGET,
@@ -115,6 +116,8 @@ class CompactResponseDeadlineForm(forms.Form):
         value = self.cleaned_data.get("response_deadline_date")
         if value is None:
             raise forms.ValidationError(RESPONSE_DEADLINE_NEEDS_A_DATE)
+        if deadline_too_far(value, timezone.localdate()):
+            raise forms.ValidationError(DEADLINE_TOO_FAR)
         return value
 
 

@@ -202,7 +202,17 @@ class Command(BaseCommand):
                         logger.info("cleared extracted text of %d expired intake files", cleared)
 
             try:
-                reports = drain(limit=BATCH)
+                # File by file, so that ten slow ones neither let the mark go
+                # stale nor keep a stop waiting for more than the one in hand.
+                reports: list[Any] = []
+                while len(reports) < BATCH and not stopping["now"]:
+                    read = drain(limit=1)
+                    if not read:
+                        break
+                    reports += read
+                    if read[-1].state == PARSER_UNAVAILABLE:
+                        break
+                    mark.touch_periodically()
             except DatabaseError:
                 # The database is away. Until r104 this ended the process and
                 # left recovery to Docker's restart loop: an uncaught traceback

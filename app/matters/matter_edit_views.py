@@ -55,7 +55,8 @@ from app.matters.deletion import (
     plan_matter_deletion,
     record_refused_deletion,
 )
-from app.matters.edit_merge import merge_link, merge_page, page_base, read_base
+from app.matters.edit_merge import merge_link, merge_page, page_base, read_base, rebase_link
+from app.matters.enums import ResponseDeadlineOutcome
 from app.matters.initiative import (
     is_koda_initiative,
     names_koda_proposal,
@@ -179,20 +180,21 @@ def _named_answer(request: HttpRequest, matter: Matter, post: QueryDict) -> Any:
 def _posted_answer_day(post: QueryDict) -> Any:
     """«Millal vastus läks?» as `Muuda teemat` posted it, or ``None`` (FUNB-01).
 
-    Read the way the header's form reads it (`EstonianDateField`); a day that
-    does not parse is no day, and the service then takes today.
+    Read the way the header's form reads it (`EstonianDateField`), and refused
+    in its words: only an *empty* box means today. Read for an answered request
+    alone, so a day left behind under another outcome stops nothing.
     """
     from django.core.exceptions import ValidationError
 
     from app.core.widgets import EstonianDateField
 
     raw = post.get("previous_answered_on") or ""
-    if not raw.strip():
+    if not raw.strip() or post.get("previous_outcome") != ResponseDeadlineOutcome.ANSWERED:
         return None
     try:
         return EstonianDateField(required=False).clean(raw)
-    except ValidationError:
-        return None
+    except ValidationError as error:
+        raise DomainError(" ".join(error.messages)) from error
 
 
 @login_required
@@ -325,7 +327,11 @@ def matter_edit(request: HttpRequest, pk: Any) -> HttpResponse:
             previous_submission=_named_answer(request, matter, post),
             previous_note=post.get("previous_note", ""),
             previous_answer_kind=post.get("previous_answer_kind", ""),
-            previous_answered_on=_posted_answer_day(post),
+            previous_answered_on=(
+                _posted_answer_day(post)
+                if data.get("response_deadline") != matter.response_deadline
+                else None
+            ),
             policy_areas=list(data.get("policy_areas") or []),
             policy_area_other=data.get("policy_area_other") or "",
             stage=data.get("stage"),
@@ -392,12 +398,32 @@ def matter_edit(request: HttpRequest, pk: Any) -> HttpResponse:
         # Caught *before* `DomainError`, which it subclasses: the generic
         # handler below would otherwise answer a stale-copy conflict with 400
         # and a non-field error, losing both the status and the place.
-        link_form.add_error(None, str(conflict))
+        #
+        # Bound again on the link as it now stands, with the address stored now
+        # stated beside the one typed: the second press is an informed decision.
         matter.refresh_from_db()
+        link = _primary_procedural_link(matter)
+        retry = post.copy()
+        retry["menetlus-revision"] = link.revision_token if link is not None else ""
+        retry["base"] = rebase_link(post.get("base"), link)
+        form = MatterEditForm(retry, matter=matter, viewer=request.user)
+        form.is_valid()
+        typed = str(retry.get("menetlus-url") or "").strip()
+        link_form = MatterLinkForm(retry, link=link, prefix="menetlus")
+        link_form.is_valid()
+        link_form.add_error(None, str(conflict))
+        context = _edit_context(request, matter, form, link_form)
+        context["conflict_changes"] = [
+            {
+                "label": str(link_form.fields["url"].label),
+                "current": link.url if link is not None else "—",
+                "submitted": typed or "—",
+            }
+        ]
         return render(
             request,
             "matters/matter_edit.html",
-            _edit_context(request, matter, form, link_form),
+            context,
             status=409,
         )
     except DomainError as error:
@@ -940,7 +966,7 @@ def response_deadline_view(request: HttpRequest, pk: Any) -> HttpResponse:
     """
     matter = get_visible_matter(request, pk)
     form = ResponseDeadlineForm(
-        request.POST, submissions=answerable_submissions(matter, request.user)
+        request.POST, matter=matter, submissions=answerable_submissions(matter, request.user)
     )
     if not form.is_valid():
         context = _header_context(request, matter)

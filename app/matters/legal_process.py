@@ -97,6 +97,7 @@ from app.matters.process_phases import (
     PHASE_JOUSTUMINE,
     PHASE_KEYS,
     PHASE_ULEVOTMINE,
+    PROCEDURE_ORDERS,
     ProcessPattern,
     confirmable_phase,
     happens_before,
@@ -759,6 +760,8 @@ class RailStep:
     #: are, and the id of their period's group (`rail_events`).
     acts: tuple[tuple[str, ...], ...] = ()
     acts_count: int = 0
+    #: More acts than counted exist beyond the bounded read, as the period's own «+».
+    acts_partial: bool = False
     acts_anchor: str = ""
     #: The watched date an event marker stands for (`ProcessStep.record`), so
     #: an expected commencement can say where it came from and be removed
@@ -1330,7 +1333,7 @@ def _keep_recorded_phases(
     pattern, and not a future date, which is a plan for a procedure the file no
     longer reads against.
 
-    They read as recorded, in the vocabulary's order, before where the file now
+    They read as recorded, in the procedure's own order, before where the file now
     stands: they happened, and they happened before the present. **And in the
     procedure's order among the phases already drawn**: a kept phase goes before
     the first drawn phase its procedure puts after it
@@ -1349,7 +1352,13 @@ def _keep_recorded_phases(
         else frozenset(recorded_phase_keys(matter=matter, user=user))
     )
     dated = {key for key, row in rows.items() if _reached_by_its_date(row, today)}
-    kept = [key for key in PHASE_KEYS if key in (recorded | dated) and key not in drawn]
+    # In the order a procedure goes through them, domestic before European.
+    ordered = dict.fromkeys(key for order in PROCEDURE_ORDERS for key in order)
+    kept = [
+        key
+        for key in dict.fromkeys((*ordered, *PHASE_KEYS))
+        if key in PHASE_KEYS and key in (recorded | dated) and key not in drawn
+    ]
     if not kept:
         return
     present = next(
@@ -1369,7 +1378,7 @@ def _keep_recorded_phases(
             ),
             len(steps),
         )
-        # `kept` is in vocabulary order, so each insertion keeps the ones before
+        # `kept` is in the procedure's order, so each insertion keeps the ones before
         # it ahead of it; the present moves on by one as each lands before it.
         position = min(later, present)
         present += 1

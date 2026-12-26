@@ -30,7 +30,7 @@ import uuid
 from collections.abc import Sequence
 from dataclasses import dataclass, field, replace
 from datetime import date, datetime, time, timedelta
-from typing import Any
+from typing import Any, cast
 
 from django.db import models
 from django.db.models.functions import Cast, Coalesce, TruncDate
@@ -1815,10 +1815,16 @@ def _survey_line(engagement: MatterEngagement) -> str:
     """
     if not engagement.alchemer_url:
         return ""
+    from app.matters.limesurvey import survey_ref
     from app.matters.models import EngagementSurveyStat
 
     stat = EngagementSurveyStat.objects.filter(engagement=engagement).first()
     if stat is None or stat.completed is None or stat.read_at is None:
+        return ""
+    # A count belongs to the questionnaire it was read from: after the address is
+    # changed there is none until the new one has been read.
+    ref = survey_ref(engagement.alchemer_url)
+    if ref is None or ref[1] != stat.survey_id:
         return ""
     moment = timezone.localtime(stat.read_at)
     read = f"{format_estonian_date(moment.date())} {moment:%H:%M}"
@@ -3360,6 +3366,100 @@ class _ChronologySources:
         return entries, events, projected
 
 
+#: How many of one kind of record `records_dated_before_the_page` reads at once,
+#: and how many more for each period when there are that many. An import may have
+#: brought thousands with old dates; a period needs one to say it holds more.
+_BACKDATED_READ = 50
+_BACKDATED_PER_PERIOD = 5
+
+
+def records_dated_before_the_page(
+    *,
+    matter: Matter,
+    user: Any,
+    items: list[TimelineItem],
+    periods: list[tuple[datetime, datetime | None]],
+    only: str = TIMELINE_FILTER_ALL,
+    intelligence: Any = None,
+) -> list[Any]:
+    """Records written during ``periods`` whose own date put them below ``items``.
+
+    A bounded read takes the newest rows by the date each record *states*, and a
+    record saved today may state one from years ago: it is then not on the page,
+    however recently it was written. The grouped chronology asks for these so
+    that the period they were written in says it holds more
+    (`app.matters.episode_timeline`). Only records this reader may see, and only
+    those that would draw a row.
+
+    **Some of them, not all**: enough to name every period that holds one. Their
+    keys and dates only — a row read here is never drawn.
+    """
+    if not items or not periods:
+        return []
+    today = timezone.localdate()
+    last_day = min(_local_day(items[-1].occurred_at), today)
+    before = start_of_local_day(last_day + timedelta(days=1))
+    drawn = {record.pk for item in items if (record := item.entry or item.record) is not None}
+    since = min(start for start, _end in periods)
+    sources: list[Any] = []
+    if only != TIMELINE_FILTER_EVENTS:
+        sources.append(
+            Entry.objects.filter(matter=matter, occurred_at__lt=before)
+            .visible_to(user)
+            .only("created_at")
+        )
+    if only != TIMELINE_FILTER_ENTRIES:
+        for model, date_field in (
+            (MatterEngagement, "occurred_on"),
+            (MatterExternalPosition, "stated_on"),
+            (MatterProceduralDevelopment, "occurred_on"),
+        ):
+            sources.append(
+                cast(Any, model)
+                .objects.filter(matter=matter, **{f"{date_field}__lte": last_day})
+                .visible_to(user)
+                .only("created_at")
+            )
+        sources.append(
+            MatterWebsiteOverview.objects.filter(
+                matter=matter,
+                status=WebsiteOverviewStatus.PUBLISHED,
+                published_on__lte=last_day,
+            )
+            .visible_to(user)
+            .only("created_at", "status")
+        )
+        sources.append(
+            Submission.objects.filter(matter=matter, sent_at__lt=before)
+            .visible_to(user)
+            .historically_sent()
+            .only("created_at")
+        )
+    found: list[Any] = []
+    for source in sources:
+        unread = source.exclude(pk__in=drawn).order_by("-created_at")
+        newest = list(unread.filter(created_at__gte=since)[:_BACKDATED_READ])
+        found.extend(newest)
+        if len(newest) < _BACKDATED_READ:
+            continue
+        for start, end in periods:
+            within = unread.filter(created_at__gte=start)
+            if end is not None:
+                within = within.filter(created_at__lt=end)
+            found.extend(within[:_BACKDATED_PER_PERIOD])
+    if only != TIMELINE_FILTER_ENTRIES:
+        found.extend(
+            item.record
+            for item in projected_milestones(
+                matter=matter, user=user, intelligence=intelligence, include_records=False
+            )
+            if item.record.pk not in drawn
+            and item.created_at >= since
+            and _local_day(item.occurred_at) <= last_day
+        )
+    return found
+
+
 def _files_only(item: TimelineItem) -> bool:
     """A row whose whole act was filing documents: «lisas dokumendi».
 
@@ -3779,6 +3879,19 @@ def _with_files(page: list[TimelineItem], user: Any) -> list[TimelineItem]:
     and no line, exactly as its evidence event contributes no clause.
     """
     from app.documents.models import Document, DocumentVersion
+    from app.submissions.models import SubmissionSentFile
+
+    # The letter and every further file that went out with it, in the order they
+    # were sent (`SubmissionSentFile`, docs/adr/0144 §5).
+    further: dict[Any, list[Any]] = {}
+    sent = [item.submission.pk for item in page if item.submission is not None]
+    if sent:
+        for submission_id, version_id in (
+            SubmissionSentFile.objects.filter(submission__in=sent)
+            .order_by("submission", "position")
+            .values_list("submission_id", "version_id")
+        ):
+            further.setdefault(submission_id, []).append(version_id)
 
     def versions_of(item: TimelineItem) -> list[Any]:
         # **The exact bytes a sent opinion went out as**, for a row projected
@@ -3792,7 +3905,8 @@ def _with_files(page: list[TimelineItem], user: Any) -> list[TimelineItem]:
         # no link and no filename.
         submission = item.submission
         if submission is not None:
-            return [submission.final_version_id] if submission.final_version_id else []
+            letter = [submission.final_version_id] if submission.final_version_id else []
+            return [*letter, *further.get(submission.pk, ())]
         return [
             event.object_id
             for event in (*item.events, *item.closure_evidence)
@@ -4112,25 +4226,36 @@ def _versions_shown_on_their_record(matter: Matter, *, user: Any, day: date) -> 
     there — ADR 0102's «the row leaves», for a document. `Kõik muudatused`
     keeps both the upload and the removal.
     """
-    from app.documents.links import DocumentLink
+    from app.documents.links import DocumentLink, _removable_target_fields
     from app.documents.models import DocumentVersion
+    from app.submissions.models import SubmissionSentFile
 
-    final_texts = (
+    drawn_sends = (
         Submission.objects.filter(matter=matter)
         .visible_to(user)
         .historically_sent()
-        .filter(
-            sent_at__lt=start_of_local_day(day + timedelta(days=1)), final_version__isnull=False
+        .filter(sent_at__lt=start_of_local_day(day + timedelta(days=1)))
+    )
+    final_texts = drawn_sends.filter(final_version__isnull=False).values("final_version_id")
+    # The further files of the same sends read on the same row (docs/adr/0144 §5).
+    further_texts = SubmissionSentFile.objects.filter(
+        submission__in=drawn_sends.values("pk")
+    ).values("version_id")
+    # A record taken off the file draws no row, so its file goes back to reading
+    # on the line that says when it arrived (docs/adr/0102).
+    on_the_file = models.Q()
+    for target in _removable_target_fields():
+        on_the_file &= models.Q(**{f"{target}__isnull": True}) | models.Q(
+            **{f"{target}__removed_at__isnull": True}
         )
-        .values("final_version_id")
-    )
-    linked = DocumentLink.objects.filter(document__matter=matter, entry__isnull=True).values(
-        "document_id"
-    )
+    linked = DocumentLink.objects.filter(
+        on_the_file, document__matter=matter, entry__isnull=True
+    ).values("document_id")
     return set(
         DocumentVersion.objects.filter(
             models.Q(document_id__in=linked)
             | models.Q(pk__in=final_texts)
+            | models.Q(pk__in=further_texts)
             | models.Q(document__matter=matter, document__removed_at__isnull=False)
         ).values_list("id", flat=True)
     )
@@ -4152,7 +4277,10 @@ def _with_linked_files(page: list[TimelineItem], user: Any) -> list[TimelineItem
     Deduplicated against whatever ``_with_files`` already attached from the
     evidence events: a note's attachment is both an event on the note's
     operation and a link to the note, and printing it twice under one line is
-    the defect that would look like a double upload.
+    the defect that would look like a double upload. The same document under a
+    newer version is one file too: the row then lists its current version, in the
+    old one's place. A sent opinion's own letter is never replaced: that row
+    states the exact bytes that went out.
     """
     from app.documents.links import DocumentLink
     from app.documents.services import LINK_FIELD_BY_MODEL
@@ -4202,10 +4330,15 @@ def _with_linked_files(page: list[TimelineItem], user: Any) -> list[TimelineItem
     linked = {index: found.get((field, key), []) for index, field, key in keyed}
     resolved = []
     for index, item in enumerate(page):
-        extra = [
-            file for file in linked.get(index, []) if file.url not in {f.url for f in item.files}
+        # `info_url` is the document's own page, so it names the document.
+        current = {file.info_url: file for file in linked.get(index, []) if file.info_url}
+        files = [
+            file if file.kind == OPINION_SENT_FILE else current.get(file.info_url, file)
+            for file in item.files
         ]
-        resolved.append(replace(item, files=(*item.files, *extra)) if extra else item)
+        shown = {file.url for file in files}
+        files += [file for file in linked.get(index, []) if file.url not in shown]
+        resolved.append(replace(item, files=tuple(files)) if files else item)
     return resolved
 
 

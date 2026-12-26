@@ -128,6 +128,7 @@ def matter_registers(request: HttpRequest, pk: Any) -> HttpResponse:
     return render(request, "matters/matter_registers.html", context)
 
 
+@login_required
 @require_GET
 def matter_ai(request: HttpRequest, pk: Any) -> HttpResponse:
     """«AI»: what the switched-on AI helpers prepared for this one Teema (ADR 0255).
@@ -149,6 +150,7 @@ def matter_ai(request: HttpRequest, pk: Any) -> HttpResponse:
     return render(request, "matters/matter_ai.html", context)
 
 
+@login_required
 @business_write_required
 @require_http_methods(["POST"])
 def matter_ai_decide(request: HttpRequest, pk: Any, helper: str, finding: Any) -> HttpResponse:
@@ -205,6 +207,7 @@ def matter_ai_decide(request: HttpRequest, pk: Any, helper: str, finding: Any) -
     )
 
 
+@login_required
 @business_write_required
 @require_http_methods(["POST"])
 def matter_ai_decide_key(request: HttpRequest, pk: Any, helper: str) -> HttpResponse:
@@ -598,6 +601,9 @@ def matter_documents(request: HttpRequest, pk: Any) -> HttpResponse:
     # was added to OneNote, every other file on its upload day as before.
     documents = with_list_dates(documents)
 
+    # The years offered are the Teema's, whatever the list is narrowed to.
+    every_document = documents
+
     term = (request.GET.get("otsi") or "").strip()
     role = (request.GET.get("roll") or "").strip()
     year = (request.GET.get("aasta") or "").strip()
@@ -741,13 +747,13 @@ def matter_documents(request: HttpRequest, pk: Any) -> HttpResponse:
             # The year of each row's own date (docs/adr/0206), so a 2021
             # OneNote file is offered under 2021 and not under its import year.
             "document_years": list(
-                documents.exclude(list_at__isnull=True)
+                every_document.exclude(list_at__isnull=True)
                 .annotate(list_year=ExtractYear("list_at"))
                 .order_by("-list_year")
                 .values_list("list_year", flat=True)
                 .distinct()
             ),
-            "document_year_unknown": documents.filter(
+            "document_year_unknown": every_document.filter(
                 onenote_imported=True, onenote_added_at__isnull=True
             ).exists(),
             "document_filters": {"otsi": term, "roll": role, "aasta": year},

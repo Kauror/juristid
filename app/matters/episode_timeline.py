@@ -39,9 +39,14 @@ from typing import Any
 
 from app.audit.enums import ChangeEventType
 from app.audit.models import ChangeEvent
-from app.matters.models import Matter, MatterStageEpisode, MatterWebsiteOverview
+from app.matters.models import Entry, Matter, MatterStageEpisode, MatterWebsiteOverview
 from app.matters.stage_episodes import episodes_of, period_label
-from app.matters.timeline import TIMELINE_FILTER_ALL, TimelineItem, matter_timeline
+from app.matters.timeline import (
+    TIMELINE_FILTER_ALL,
+    TimelineItem,
+    matter_timeline,
+    records_dated_before_the_page,
+)
 from app.submissions.models import Submission
 
 #: Every row, in one read — only when somebody asks for the whole history
@@ -147,17 +152,22 @@ def _binding_types(record: Any) -> tuple[str, ...]:
 
 
 def _record_bindings(matter: Matter, items: list[TimelineItem]) -> dict[Any, Any]:
-    """Row index → period, for every row anchored on an entry or a projected record.
+    """Row index → period, for every row anchored on an entry or a projected record."""
+    return _bindings(matter, [item.entry or item.record for item in items])
+
+
+def _bindings(matter: Matter, records: list[Any]) -> dict[Any, Any]:
+    """Index → period, for every record of the list (``None`` where a row has none).
 
     One query. Only the binding column is read off these events, so nothing a
     reader could not already see on the row reaches the page.
     """
     anchors: dict[Any, tuple[int, tuple[str, ...]]] = {}
-    for index, item in enumerate(items):
-        if item.entry is not None:
-            anchors[item.entry.pk] = (index, (ChangeEventType.ENTRY_ADDED.value,))
-        elif item.record is not None:
-            anchors[item.record.pk] = (index, _binding_types(item.record))
+    for index, record in enumerate(records):
+        if isinstance(record, Entry):
+            anchors[record.pk] = (index, (ChangeEventType.ENTRY_ADDED.value,))
+        elif record is not None:
+            anchors[record.pk] = (index, _binding_types(record))
     if not anchors:
         return {}
     found: dict[int, tuple[int, datetime, Any]] = {}
@@ -213,6 +223,12 @@ def is_period_boundary(item: TimelineItem) -> bool:
 def _opened_at(episode: MatterStageEpisode) -> datetime:
     """When a period began, as far as this system knows — for placing work with none."""
     return episode.started_at or episode.created_at
+
+
+def _period_at(episodes: list[MatterStageEpisode], when: datetime) -> Any:
+    """The period that had begun by ``when``, or ``None`` before the first one."""
+    begun = [episode for episode in episodes if _opened_at(episode) <= when]
+    return begun[-1].pk if begun else None
 
 
 def matter_episode_timeline(
@@ -319,6 +335,32 @@ def matter_episode_timeline(
 
     if cutoff is not None:
         _mark_partial(groups, episodes, cutoff)
+        # A record saved lately with an old date of its own is below the rows
+        # read whatever period it was written in, and that period says so.
+        whole = {
+            group.episode.pk for group in groups if group.episode is not None and not group.partial
+        }
+        unread = records_dated_before_the_page(
+            matter=matter,
+            user=user,
+            items=items,
+            periods=[
+                (_opened_at(episode), _opened_at(following) if following is not None else None)
+                for episode, following in zip(episodes, [*episodes[1:], None], strict=True)
+                if episode.pk in whole
+            ],
+            only=only,
+            intelligence=intelligence,
+        )
+        if unread:
+            periods = _bindings(matter, unread)
+            holding = {
+                periods.get(index) or _period_at(episodes, record.created_at)
+                for index, record in enumerate(unread)
+            }
+            for group in groups:
+                if group.episode is not None and group.episode.pk in holding:
+                    group.partial = True
 
     groups.reverse()
     # The current period is open; with none current — the stage was cleared —

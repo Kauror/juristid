@@ -832,4 +832,5 @@ class IncomingIntakeForm(OrganisationPickerChoicesMixin, forms.Form):
     def clean(self) -> dict[str, Any]:
         cleaned = super().clean() or {}
         self.clean_senders(cleaned)
+        clean_date_sanity(self, cleaned)
         return cleaned

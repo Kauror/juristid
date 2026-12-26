@@ -26,7 +26,10 @@ import unicodedata
 from dataclasses import dataclass, field, replace
 from datetime import date
 
+from django.utils import timezone
+
 from app.legacy_import.register_next_actions import DateMention, _scan_dates
+from app.matters.date_order import deadline_too_far
 from app.matters.intake_suggestions import vocabulary as vocab
 from app.matters.intake_suggestions.input import SourceDocument, TextBlock
 from app.matters.intake_suggestions.types import EXCERPT_LIMIT, Confidence
@@ -194,13 +197,58 @@ def find_deadline_dates(text: str, *, opens_document: bool = False) -> list[Date
     """
     findings: list[DateFinding] = []
     for chunk, offset in _chunks(text):
-        for mention in _scan_dates(chunk).mentions:
+        for mention in (*_scan_dates(chunk).mentions, *_loosely_written(chunk)):
             if mention.precision != DatePrecision.EXACT.value:
                 continue
             moved = replace(mention, start=mention.start + offset, end=mention.end + offset)
             findings.append(_classify_date(text, moved, opens_document=opens_document))
     findings.sort(key=lambda finding: finding.start)
     return findings
+
+
+#: The two everyday spellings the register's scanner does not read: spaces
+#: between the parts (*18. 09. 2026*) and a two-digit year (*18.09.26*). Read
+#: here and not there, because a register cell has its own reviewed grammar.
+_LOOSE_DATE = re.compile(
+    r"(?<![\d./-])(?P<day>\d{1,2})(?:"
+    r"\.[ \u00a0]{1,2}(?P<m1>\d{1,2})\.[ \u00a0]{0,2}(?P<y1>\d{4})"
+    r"|\.(?P<m2>\d{1,2})\.[ \u00a0]{1,2}(?P<y2>\d{4})"
+    r"|\.(?P<m3>\d{2})\.(?P<y3>\d{2})"
+    r")(?![\d/-]|\.\d)"
+)
+
+
+def _loosely_written(text: str) -> list[DateMention]:
+    found: list[DateMention] = []
+    for match in _LOOSE_DATE.finditer(text):
+        month = match["m1"] or match["m2"] or match["m3"]
+        year = int(match["y1"] or match["y2"] or match["y3"])
+        try:
+            value = date(year if year > 99 else 2000 + year, int(month), int(match["day"]))
+        except ValueError:
+            continue
+        if year < 100 and not _plausible_short_year(value):
+            continue
+        found.append(DateMention(match.start(), match.end(), value, DatePrecision.EXACT.value))
+    return found
+
+
+def _plausible_short_year(value: date) -> bool:
+    """Whether a two-digit year read as this century is a day a letter may mean.
+
+    From two years back to the furthest deadline a form takes. Outside it the
+    digits were another century's year, or no date at all.
+    """
+    today = _today()
+    return (value.year, value.month, value.day) >= (
+        today.year - 2,
+        today.month,
+        today.day,
+    ) and not deadline_too_far(value, today)
+
+
+def _today() -> date:
+    return timezone.localdate()
 
 
 #: How much text goes to the date scanner at once. Large enough that a page,
@@ -213,7 +261,7 @@ def _chunks(text: str) -> list[tuple[str, int]]:
     """``text`` in scanner-sized pieces, each with its offset in the original.
 
     Split on line breaks so a chunk never ends mid-sentence; a line longer
-    than the target simply becomes its own chunk rather than being cut.
+    than the target is cut between two words, so a date is never cut in two.
     """
     if len(text) <= SCAN_CHUNK:
         return [(text, 0)]
@@ -224,10 +272,26 @@ def _chunks(text: str) -> list[tuple[str, int]]:
             pieces.append((text[start:], start))
             break
         cut = text.rfind("\n", start, start + SCAN_CHUNK)
-        end = cut + 1 if cut > start else start + SCAN_CHUNK
+        end = cut + 1 if cut > start else _between_words(text, start, start + SCAN_CHUNK)
         pieces.append((text[start:end], start))
         start = end
     return pieces
+
+
+#: A space with a letter on both sides: never one inside «18. septembril 2026».
+_BETWEEN_WORDS = re.compile(r"(?<=[^\W\d])\s(?=[^\W\d])")
+#: How far back from the limit a cut may move.
+_CUT_LOOKBACK = 1_000
+
+
+def _between_words(text: str, start: int, limit: int) -> int:
+    """The last place at or before ``limit`` where a line may be cut."""
+    earliest = max(start + 1, limit - _CUT_LOOKBACK)
+    cuts = [match.end() for match in _BETWEEN_WORDS.finditer(text, earliest, limit)]
+    if cuts:
+        return cuts[-1]
+    space = text.rfind(" ", earliest, limit)
+    return space + 1 if space > start else limit
 
 
 def _classify_date(text: str, mention: DateMention, *, opens_document: bool) -> DateFinding:
@@ -469,7 +533,8 @@ def _mostly_numbers(line: str) -> bool:
 
 def subject_title(subject: str) -> TitleFinding | None:
     """A message subject with its mail prefixes stripped, scored like a heading."""
-    cleaned = collapse(vocab.SUBJECT_PREFIXES.sub("", subject or ""))
+    subject = (subject or "")[: vocab.HEAD_TEXT_LIMIT]
+    cleaned = collapse(vocab.SUBJECT_PREFIXES.sub("", subject))
     if len(cleaned) < vocab.TITLE_MIN_LENGTH:
         return None
     fired = _fired(vocab.TITLE_STRONG_CUES, cleaned)
@@ -644,7 +709,7 @@ def count_head_signals(
     pooled: dict[str, HeadSignalHit] = {}
     for line in lines:
         for signal in signals:
-            found = signal.regex.search(line.text)
+            found = signal.regex.search(line.text, 0, vocab.HEAD_TEXT_LIMIT)
             if found is None:
                 continue
             existing = pooled.get(signal.label)

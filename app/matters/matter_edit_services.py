@@ -343,7 +343,9 @@ def set_brief_summary(*, matter: Matter, value: str, actor: Any = None) -> Matte
     current (Teema redesign §6.1).
     """
     cleaned = (value or "").strip()
-    if cleaned == matter.brief_summary:
+    # A browser posts CRLF; a summary written through an integration holds LF.
+    # The line ends alone are no edit.
+    if cleaned.splitlines() == (matter.brief_summary or "").strip().splitlines():
         return matter
 
     was_empty = not matter.brief_summary
@@ -896,7 +898,14 @@ def save_personal_note(
             # that is committed rather than the one that was on screen.
             raise PersonalNoteConflict(locked or MatterPersonalNote(matter=matter, author=author))
         if locked is None:
-            return MatterPersonalNote.objects.create(matter=matter, author=author, body=body or "")
+            # Two tabs saving the first note at once: the second waits here on
+            # the unique row, and is told of the other's note like any later one.
+            written, created = MatterPersonalNote.objects.get_or_create(
+                matter=matter, author=author, defaults={"body": body or ""}
+            )
+            if not created and written.body != (body or ""):
+                raise PersonalNoteConflict(written)
+            return written
         locked.body = body or ""
         locked.save(update_fields=["body", "updated_at"])
         return locked
