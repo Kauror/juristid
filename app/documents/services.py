@@ -33,7 +33,7 @@ from app.core.enums import Visibility, validate_visibility_override
 from app.core.errors import DomainError
 from app.core.ids import uuid7
 from app.core.web_addresses import normalize_web_address
-from app.documents.containers import recorded_mime_type
+from app.documents.containers import is_signed_container_version, recorded_mime_type
 from app.documents.enums import DocumentRole, ExtractionState
 from app.documents.filenames import canonical_filename
 from app.documents.limits import WORKING_DOCUMENT_URL_MAX_LENGTH
@@ -1430,7 +1430,8 @@ def remove_files_of_deleted_opinion(*, submission: Any, matter: Any, actor: Any)
 
     Owner's choice of 22.12.2026: only a file that came in **in the same save**
     as the opinion (its `DOCUMENT_CREATED` and the opinion's `SUBMISSION_SENT`
-    share an operation) and that nothing else uses. So a file already on the
+    share an operation) and that nothing else uses, and (26.12.2026) what was
+    taken out of a signed container that leaves this way. So a file already on the
     Teema when it was registered as sent stays under Dokumendid, as do a file
     filed with the Teema itself, an imported one, one linked to another record,
     one an e-mail still on the Teema carried too, one another opinion stands on,
@@ -1470,9 +1471,11 @@ def remove_files_of_deleted_opinion(*, submission: Any, matter: Any, actor: Any)
         .distinct()
         .order_by("pk")
     )
-    leaving = []
-    for document in list(candidates):
-        locked = _locked_document(document)
+    leaving: list[Document] = []
+    waiting = list(candidates)
+    seen = {document.pk for document in waiting}
+    while waiting:
+        locked = _locked_document(waiting.pop(0))
         if locked.is_removed or removal_refusal(locked):
             continue
         if DocumentLink.objects.filter(document=locked).exclude(submission=submission).exists():
@@ -1484,6 +1487,10 @@ def remove_files_of_deleted_opinion(*, submission: Any, matter: Any, actor: Any)
         if locked.versions.count() > 1:
             continue
         leaving.append(locked)
+        for document in _taken_out_of(locked):
+            if document.pk not in seen:
+                seen.add(document.pk)
+                waiting.append(document)
     leaving = _without_files_a_message_carried(leaving)
     return [_take_off(locked, matter=matter, actor=actor) for locked in leaving]
 
@@ -1517,6 +1524,32 @@ def _saves_that_filed_the_matter(matter: Any) -> set[Any]:
             occurred_at__range=(created, created + _FILED_WITH_THE_MATTER),
         ).values_list("operation_id", flat=True)
     )
+
+
+def _taken_out_of(document: Document) -> list[Document]:
+    """The files that are on the Matter only because reading this container put them there.
+
+    The letter inside the signed container the opinion was filed as (owner,
+    26.12.2026). A file somebody added on its own, whose bytes the container
+    happens to hold too, is not one: nothing it arrived in is its source.
+    """
+    from app.documents.derivatives import EmailAttachmentLink
+
+    version = document.current_version
+    if version is None or not is_signed_container_version(version):
+        return []
+    links = EmailAttachmentLink.objects.filter(
+        attachment_version__document__in=EmailAttachmentLink.objects.filter(
+            parent_version=version
+        ).values("attachment_version__document"),
+        attachment_version__document__removed_at__isnull=True,
+    ).select_related("attachment_version__document")
+    found = {
+        link.attachment_version.document_id: link.attachment_version.document
+        for link in links
+        if link.attachment_version.source_identifier == str(link.parent_version_id)
+    }
+    return [found[pk] for pk in sorted(found)]
 
 
 def _without_files_a_message_carried(leaving: list[Document]) -> list[Document]:

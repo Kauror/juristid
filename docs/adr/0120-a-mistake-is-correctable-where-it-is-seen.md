@@ -476,3 +476,13 @@ vahepeal eemaldatud.» instead of the page-not-found page. Correcting the next s
 
 **A work row prints the year of a date in another year**: «15.03.2027» beside «26.08» for this year. Without it two
 deadlines a year apart read the same.
+
+## Amendment, 2026-12-26
+
+**The letter inside a signed container goes with a deleted opinion** (owner's decision, 26.12.2026). When the container
+the opinion was filed as leaves Dokumendid (second amendment of 2026-12-22), so does what was taken out of it, by the
+same conditions. It stays when an e-mail or another container still on the Teema carried it too, when somebody had added
+it on its own, or when another record or opinion uses it. Files
+added with a new Teema stay, the opinion's own among them.
+
+**«Lisa uus versioon» refuses the file the document already has**, with a sentence; no version is added.

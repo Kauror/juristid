@@ -15,6 +15,7 @@ from app.audit.models import ChangeEvent
 from app.documents.email_intake import attachments_of
 from app.documents.extraction.orchestrator import extract_document_version
 from app.documents.models import Document
+from app.documents.services import link_document_to_record
 from app.matters.workspace import add_matter_koda_opinion
 from app.submissions.models import Submission
 from app.submissions.services import void_mistaken_registration
@@ -69,6 +70,77 @@ def test_a_container_sent_with_the_opinion_holds_nothing_back(normal_matter, spe
     void_mistaken_registration(submission=opinion, actor=specialist, with_files=True)
 
     assert _live(normal_matter) == set()
+
+
+def _signed(letter: bytes, *, extra: bytes = b"") -> bytes:
+    files = {"mimetype": ASICE.encode(), "kiri.pdf": letter}
+    if extra:
+        files["lisa.pdf"] = extra
+    return package(files, method=zipfile.ZIP_STORED)
+
+
+def _filed_as_a_container(matter, author, content: bytes):
+    """An opinion filed as a signed container, whose files have been read out of it."""
+    opinion = _opinion(matter, author, {"arvamus.asice": content})
+    extract_document_version(opinion.final_version)
+    return opinion
+
+
+def test_the_letter_inside_the_container_leaves_with_it(normal_matter, specialist) -> None:
+    opinion = _filed_as_a_container(normal_matter, specialist, _signed(corpus.government_pdf()))
+    assert _live(normal_matter) == {"arvamus.asice", "kiri.pdf"}
+
+    void_mistaken_registration(submission=opinion, actor=specialist, with_files=True)
+
+    assert _live(normal_matter) == set()
+    # Removed, never destroyed.
+    assert Document.objects.filter(matter=normal_matter, removed_at__isnull=False).count() == 2
+
+
+@pytest.mark.parametrize("other", ["e-mail", "container"])
+def test_the_letter_stays_when_something_else_carried_it(
+    other, normal_matter, capture_evidence, specialist
+) -> None:
+    letter = corpus.government_pdf()
+    opinion = _filed_as_a_container(normal_matter, specialist, _signed(letter))
+    content, name, mime_type = (
+        (message({"kiri.pdf": letter}), "saabunud.eml", EML)
+        if other == "e-mail"
+        else (_signed(letter, extra=letter + b"\n%2\n"), "teine.asice", ASICE)
+    )
+    source = capture_evidence(normal_matter, content, name, mime_type)
+    extract_document_version(source)
+
+    void_mistaken_registration(submission=opinion, actor=specialist, with_files=True)
+
+    live = _live(normal_matter)
+    assert "kiri.pdf" in live
+    assert "arvamus.asice" not in live
+
+
+def test_a_letter_somebody_had_added_themselves_stays(
+    normal_matter, capture_evidence, specialist
+) -> None:
+    letter = corpus.government_pdf()
+    own = capture_evidence(normal_matter, letter, "kiri.pdf", "application/pdf")
+    opinion = _filed_as_a_container(normal_matter, specialist, _signed(letter))
+
+    void_mistaken_registration(submission=opinion, actor=specialist, with_files=True)
+
+    assert list(Document.objects.filter(matter=normal_matter, removed_at__isnull=True)) == [
+        own.document
+    ]
+
+
+def test_a_letter_another_record_uses_stays(normal_matter, specialist) -> None:
+    opinion = _filed_as_a_container(normal_matter, specialist, _signed(corpus.government_pdf()))
+    letter = Document.objects.get(matter=normal_matter, title="kiri.pdf")
+    entry = factories.EntryFactory(matter=normal_matter, author=specialist)
+    link_document_to_record(document=letter, record=entry, actor=specialist)
+
+    void_mistaken_registration(submission=opinion, actor=specialist, with_files=True)
+
+    assert _live(normal_matter) == {"kiri.pdf"}
 
 
 def test_files_added_with_a_new_teema_stay(client, specialist) -> None:
