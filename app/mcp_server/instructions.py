@@ -43,7 +43,9 @@ names. A matter (teema) is identified by its reference, written like 2026_225, o
 its id; every tool that takes `matter` accepts either.
 
 Tools:
-- search(query): ranked sources for a question; returns ids, titles and URLs.
+- search(query): ranked sources for a question; returns ids, titles and URLs. When no
+  record matches every word it answers those matching any of the content words and
+  cannot say so: check that they fit.
 - fetch(id): the full text of one source by the id search returned. Long text comes
   in parts: metadata.truncated is true and metadata.next_id names the next part.
 - search_everything(query, kinds?, since?, until?, sort?, page?): the default for an
@@ -135,8 +137,9 @@ answered exactly like one that does not exist. Every tool is read-only.
 #: its arguments, and this text only says which tool answers which question.
 ANONYMOUS_DETAILS = """
 
-This connection has no personal account: nobody has «my matters» here. For a person's
-work, use their name (`responsible` or `actor`). Everything is read-only.
+This connection has no personal account: nobody has «my matters» here, and it cannot know who
+is asking. Asked about «my» work, say so and ask for the name; never answer that there is
+nothing. For a person's work, use their name (`responsible` or `actor`). Everything is read-only.
 
 Content is in Estonian: search in Estonian, answer in the user's language. A matter
 (teema) has a reference like 2026_225; every tool that takes `matter` accepts it.
@@ -144,7 +147,8 @@ Content is in Estonian: search in Estonian, answer in the user's language. A mat
 Search with one to three Estonian keywords («pakendiaktsiis»), never a whole question:
 every word must match. If nothing is found, try fewer words, the basic form or a synonym
 before saying that Juristid has nothing. If the answer carries `relaxed_note`, the records
-match only some of the words: check that they fit.
+match only some of the words: check that they fit. `search` falls back the same way and
+cannot say so: check its results against the question.
 
 Which tool:
 - What do we have on X: search_everything, then get_matter or fetch.
@@ -154,7 +158,7 @@ Which tool:
   get_matter_documents.
 - What enters into force: get_upcoming_commencements. What is due: get_upcoming_deadlines.
 - What happened lately: get_recent_activity with scope department (the default scope is
-  a personal desk and is always empty here).
+  a personal desk, which nobody has here).
 - Who is responsible, or what is open: list_matters.
 - How many: get_opinion_statistics or get_metric, else query_data. Do not count search
   results yourself.

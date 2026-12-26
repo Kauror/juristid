@@ -292,6 +292,8 @@ def _page(
         "notice": notice,
         "error": error,
         "done": done,
+        # Only a saved change reads as a success; declined, expired and failed do not.
+        "saved": proposal.status == ProposalStatus.EXECUTED,
     }
     return _harden(render(request, "mcp_writes/approve.html", context, status=status))
 
@@ -525,7 +527,7 @@ def _approve(request: HttpRequest, proposal: McpWriteProposal) -> HttpResponse:
     locked, reviewed = checked.proposal, checked.reviewed
     if checked.problem or reviewed is None:
         return _problem_page(request, locked, checked.problem or "stale", reviewed)
-    if not hmac.compare_digest(submitted, reviewed.binding):
+    if not hmac.compare_digest(submitted.encode(), reviewed.binding.encode()):
         record(
             McpWriteEventType.APPROVAL_REFUSED,
             succeeded=False,

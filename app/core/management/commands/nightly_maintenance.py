@@ -1,6 +1,6 @@
 """The nightly cycle's ``maintenance`` step (audit A-05): `manage.py nightly_maintenance`.
 
-Three deletions that each had no schedule of their own, and one record:
+Deletions that each had no schedule of their own, and one record:
 
 * **MCP call log** (docs/adr/0252): rows older than `call_log.RETENTION_DAYS` (90). Until now they
   went only when somebody opened Haldus → «MCP päringud», so the retention depended on a page
@@ -8,6 +8,11 @@ Three deletions that each had no schedule of their own, and one record:
 * **Expired sign-in sessions**: Django's `clearsessions`, which removes only sessions whose
   ``expire_date`` has passed. A live session is never touched.
 * **Failure list** (docs/adr/0279): rows older than `failures.RETENTION_DAYS` (90).
+* **Old connection state** (KO 26.12.2026): an AI client's one-time links and codes, the tokens
+  of a connection that has ended, and its counters, 90 days out of use. The grants and the
+  access events stay (`app.mcp_writes.retention`).
+* **Old sign-in state** (the same decision): one-time links and counters of failed attempts,
+  90 days out of use. A lockout still in force stays (`app.accounts.cleanup`).
 * **Lovable comparison** (13.12.2026): one full stored-reading comparison
   (`manage.py lovable_parity --record`) after the night's synchronisation, so Haldus →
   «Lovable'i võrdlus» always has one from the last night. Read-only towards Lovable and the
@@ -75,10 +80,24 @@ def purge_failures(*, dry_run: bool = False, now: dt.datetime | None = None) -> 
     return failures.purge_expired(now=now, dry_run=dry_run)
 
 
+def purge_connections(*, dry_run: bool = False, now: dt.datetime | None = None) -> int:
+    from app.mcp_writes import retention
+
+    return retention.purge_connections(now=now, dry_run=dry_run)
+
+
+def purge_sign_ins(*, dry_run: bool = False, now: dt.datetime | None = None) -> int:
+    from app.accounts import cleanup
+
+    return cleanup.purge_expired(now=now, dry_run=dry_run)
+
+
 PARTS = (
     ("mcp_calls_deleted", purge_mcp_calls),
     ("sessions_deleted", clear_expired_sessions),
     ("failures_deleted", purge_failures),
+    ("connections_deleted", purge_connections),
+    ("sign_ins_deleted", purge_sign_ins),
     ("lovable_parity_recorded", record_lovable_parity),
 )
 
@@ -100,7 +119,8 @@ def run(*, dry_run: bool = False, now: dt.datetime | None = None) -> dict[str, A
 
 class Command(BaseCommand):
     help = (
-        "Delete MCP call-log and failure rows past their retention and expired sessions (nightly)."
+        "Delete log rows, old connection and sign-in state past their retention, and expired "
+        "sessions (nightly)."
     )
 
     def add_arguments(self, parser: Any) -> None:
@@ -117,7 +137,9 @@ class Command(BaseCommand):
         self.stdout.write(
             f"{verb} {counts.get('mcp_calls_deleted', 0)} MCP call row(s) and "
             f"{counts.get('failures_deleted', 0)} failure row(s) past retention and "
-            f"{counts.get('sessions_deleted', 0)} expired session(s); recorded "
+            f"{counts.get('sessions_deleted', 0)} expired session(s), "
+            f"{counts.get('connections_deleted', 0)} old connection row(s) and "
+            f"{counts.get('sign_ins_deleted', 0)} old sign-in row(s); recorded "
             f"{counts.get('lovable_parity_recorded', 0)} Lovable comparison(s)."
         )
         if counts["failed"]:

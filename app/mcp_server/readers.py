@@ -48,10 +48,25 @@ from collections import Counter
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
+from functools import reduce
+from operator import add, or_
 from typing import Any
 
 from django.conf import settings
-from django.db.models import Count, DateField, Exists, F, Max, OuterRef, Q, QuerySet
+from django.db.models import (
+    Case,
+    Count,
+    DateField,
+    Exists,
+    F,
+    IntegerField,
+    Max,
+    OuterRef,
+    Q,
+    QuerySet,
+    Value,
+    When,
+)
 from django.db.models.functions import Coalesce, TruncDate
 from django.urls import reverse
 from django.utils import timezone
@@ -67,6 +82,7 @@ from app.reporting.opinions import SOURCE_ANSWERED, SOURCE_IMPORTED, SOURCE_SUBM
 from app.search.models import SearchSourceKind
 from app.search.services import (
     MATCH_LABELS,
+    MATCH_TITLE_WORD,
     MAX_QUERY_CHARACTERS,
     SOURCE_LABELS,
     SearchResult,
@@ -148,6 +164,8 @@ COMMENCEMENTS_PER_PAGE = 25
 MAX_COMMENCEMENT_SPAN_DAYS = 400
 #: Any page number above this is past the end of anything stored.
 MAX_PAGE = 10_000
+#: The last page a tool's own schema lets a caller ask for (`schemas.MAX_PAGE`).
+TOOL_PAGES = 10
 
 #: Per-item text budgets.
 ACTIVITY_ITEM_CHARS = 1_500
@@ -292,6 +310,15 @@ def _page_number(page: Any, *, maximum: int = MAX_PAGE) -> int:
     if page < 1 or page > maximum:
         raise InvalidArgument(f"page must be between 1 and {maximum}.")
     return page
+
+
+def _has_more(page: int, per_page: int, total: int, *, last_page: int | None = None) -> bool:
+    """Whether a further page both holds rows and may be asked for.
+
+    True on the last page a tool serves would send the caller to one it refuses;
+    ``total`` says that more exist.
+    """
+    return page * per_page < total and page < (last_page or TOOL_PAGES)
 
 
 def _parse_iso_date(value: Any, name: str) -> date | None:
@@ -852,7 +879,7 @@ def search_records(
         "page": number,
         "per_page": RECORDS_PER_PAGE,
         "total": total,
-        "has_more": number * RECORDS_PER_PAGE < total and number < MAX_RECORD_PAGES,
+        "has_more": _has_more(number, RECORDS_PER_PAGE, total, last_page=MAX_RECORD_PAGES),
         "results": rows,
     }
 
@@ -930,8 +957,57 @@ EVERYTHING_RULE = (
 )
 
 
-def _words(term: str) -> list[str]:
-    return [word for word in re.split(r"\s+", term) if len(word) >= 2][:8]
+#: How many words of a query the sources outside the index are matched on.
+EXTRA_WORDS = 8
+
+
+@dataclass(frozen=True)
+class _Words:
+    """The words of a query, for the sources the ranked index does not hold.
+
+    ``any_word`` when the query is «a or b», the form `relaxed_term` retries with and
+    the search's own syntax for «one of these»: then one word is enough, and «or» is
+    not itself a word to look for.
+    """
+
+    words: tuple[str, ...]
+    any_word: bool = False
+
+    def narrow(self, queryset: Any, *paths: str) -> Any:
+        """The rows whose ``paths`` hold every word; or any, with ``words_matched`` counted."""
+        tests = [
+            reduce(or_, (Q(**{f"{path}__icontains": word}) for path in paths))
+            for word in self.words
+        ]
+        if not self.any_word:
+            for test in tests:
+                queryset = queryset.filter(test)
+            return queryset
+        matched = [
+            Case(When(test, then=Value(1)), default=Value(0), output_field=IntegerField())
+            for test in tests
+        ]
+        return queryset.filter(reduce(or_, tests)).annotate(words_matched=reduce(add, matched))
+
+    def count_in(self, text: str) -> int:
+        """How many of the words ``text`` holds, where one was enough; else 0."""
+        lowered = text.lower()
+        return sum(word.lower() in lowered for word in self.words) if self.any_word else 0
+
+    def order(self, *by: str) -> list[str]:
+        """``by``, after how many of the words a row holds where one was enough."""
+        return ["-words_matched", *by] if self.any_word else list(by)
+
+    @property
+    def label(self) -> str:
+        return MATCH_LABELS[MATCH_TITLE_WORD] if self.any_word else "Pealkirjas on kõik sõnad"
+
+
+def _words(term: str) -> _Words:
+    alternatives = re.split(r"\s+or\s+", term.strip(), flags=re.IGNORECASE)
+    any_word = len(alternatives) > 1 and not any(re.search(r"[\s\"]", w) for w in alternatives)
+    found = alternatives if any_word else re.split(r"\s+", term)
+    return _Words(tuple(word for word in found if len(word) >= 2)[:EXTRA_WORDS], any_word)
 
 
 def _extra_day(
@@ -955,9 +1031,9 @@ def _extra_date(day: date | None, basis: str) -> dict[str, Any] | None:
 
 
 def _archive_hits(
-    user: Any, words: list[str], first_day: date | None, last_day: date | None, newest: bool
+    user: Any, asked: _Words, first_day: date | None, last_day: date | None, newest: bool
 ) -> list[dict[str, Any]]:
-    """Archive letters (`Arvamuste arhiiv`) matching every word, in the archive's own audience.
+    """Archive letters (`Arvamuste arhiiv`) matching the words, in the archive's own audience.
 
     `search_archive` applies `may_read_archive` before anything is matched, so a caller
     who may not read the archive gets nothing here and no count. The letter's text is
@@ -969,10 +1045,13 @@ def _archive_hits(
         search_archive,
     )
 
-    if not words:
+    if not asked.words:
         return []
     try:
-        queryset = search_archive(user=user, filters=ArchiveFilters(query=" ".join(words)))
+        queryset = search_archive(
+            user=user,
+            filters=ArchiveFilters(query=(" or " if asked.any_word else " ").join(asked.words)),
+        )
     except ArchiveQueryRefused:
         return []
     queryset = _extra_day(queryset, F("document_date"), first_day, last_day, newest)
@@ -987,12 +1066,13 @@ def _archive_hits(
                 "source_label": "Arvamuste arhiiv",
                 "matter": None,
                 "title": _clip(row.title or "Pealkirjata kiri", TITLE_CHARS),
-                "snippet": _archive_snippet(row, words),
+                "snippet": _archive_snippet(row, asked.words),
                 "locator": None,
                 "source_date": _extra_date(row.document_date, "letter"),
                 "rank": 0.0,
                 "match_kind": "ARCHIVE_TEXT",
                 "match_label": "Arhiivikirja pealkirjas, saajas, numbris või tekstis",
+                "words_matched": asked.count_in(f"{row.title} {row.recipient} {row.body_text}"),
                 "url": links.absolute(
                     reverse("legacy_import:opinion_archive_detail", args=[row.binary_id])
                 ),
@@ -1001,7 +1081,7 @@ def _archive_hits(
     return hits
 
 
-def _archive_snippet(row: Any, words: list[str]) -> str:
+def _archive_snippet(row: Any, words: Sequence[str]) -> str:
     """The recipient, then the letter's text around the first word it holds."""
     head = f"Saaja: {row.recipient}" if row.recipient else ""
     body = _one_line(row.body_text or "")
@@ -1015,18 +1095,16 @@ def _archive_snippet(row: Any, words: list[str]) -> str:
 
 
 def _candidate_hits(
-    user: Any, words: list[str], first_day: date | None, last_day: date | None, newest: bool
+    user: Any, asked: _Words, first_day: date | None, last_day: date | None, newest: bool
 ) -> list[dict[str, Any]]:
-    """Draft candidates whose title holds every word, in the Monitooring page's own audience."""
-    if not words or not access.may_read_candidates(user):
+    """Draft candidates whose title holds the words, in the Monitooring page's own audience."""
+    if not asked.words or not access.may_read_candidates(user):
         return []
-    queryset = access.candidates()
-    for word in words:
-        queryset = queryset.filter(title__icontains=word)
+    queryset = asked.narrow(access.candidates(), "title")
     day = Coalesce(Max("items__occurred_on"), TruncDate("listed_at"), output_field=DateField())
     queryset = _extra_day(queryset, day, first_day, last_day, newest)
     if not newest:
-        queryset = queryset.order_by("-listed_at", "pk")
+        queryset = queryset.order_by(*asked.order("-listed_at", "pk"))
     rows = list(
         queryset.prefetch_related("items").select_related("related_matter")[:EVERYTHING_POOL]
     )
@@ -1053,7 +1131,8 @@ def _candidate_hits(
                 ),
                 "rank": 0.0,
                 "match_kind": "TITLE_WORDS",
-                "match_label": "Pealkirjas on kõik sõnad",
+                "match_label": asked.label,
+                "words_matched": getattr(row, "words_matched", 0),
                 "url": links.absolute(reverse("register_watch:candidates")),
                 "model_assessment": _candidate_assessment(row),
             }
@@ -1062,18 +1141,19 @@ def _candidate_hits(
 
 
 def _finding_hits(
-    user: Any, words: list[str], first_day: date | None, last_day: date | None, newest: bool
+    user: Any, asked: _Words, first_day: date | None, last_day: date | None, newest: bool
 ) -> list[dict[str, Any]]:
     """Pending register findings on Teemad the caller may open: `get_matter`'s own population."""
     from app.register_watch import watch
     from app.register_watch.models import Relevance
 
-    if not words:
+    if not asked.words:
         return []
     queryset = watch.pending_for(user).exclude(relevance=Relevance.UNRELATED)
-    for word in words:
-        queryset = queryset.filter(title__icontains=word)
+    queryset = asked.narrow(queryset, "title")
     queryset = _extra_day(queryset, F("occurred_on"), first_day, last_day, newest)
+    if asked.any_word and not newest:
+        queryset = queryset.order_by(*asked.order("-occurred_on", "pk"))
     hits = []
     for row in queryset[:EVERYTHING_POOL]:
         hits.append(
@@ -1088,7 +1168,8 @@ def _finding_hits(
                 "source_date": _extra_date(row.occurred_on, "register_document"),
                 "rank": 0.0,
                 "match_kind": "TITLE_WORDS",
-                "match_label": "Pealkirjas on kõik sõnad",
+                "match_label": asked.label,
+                "words_matched": getattr(row, "words_matched", 0),
                 "url": links.matter_url(row.matter_id),
                 "register_url": row.url if row.url.startswith("https://") else None,
                 "is_fact": False,
@@ -1102,20 +1183,17 @@ def _finding_hits(
 
 
 def _invitation_hits(
-    user: Any, words: list[str], first_day: date | None, last_day: date | None, newest: bool
+    user: Any, asked: _Words, first_day: date | None, last_day: date | None, newest: bool
 ) -> list[dict[str, Any]]:
     """Riigikogu invitations to comment, in the Monitooring «Riigikogu» page's own audience."""
-    if not words or not access.may_read_candidates(user):
+    if not asked.words or not access.may_read_candidates(user):
         return []
     queryset = access.invitations().select_related("document", "document__bill")
-    for word in words:
-        queryset = queryset.filter(
-            Q(document__title__icontains=word) | Q(document__bill__title__icontains=word)
-        )
+    queryset = asked.narrow(queryset, "document__title", "document__bill__title")
     day = Coalesce("document__registered_on", "hearing_on", output_field=DateField())
     queryset = _extra_day(queryset, day, first_day, last_day, newest)
     if not newest:
-        queryset = queryset.order_by("-document__registered_on", "pk")
+        queryset = queryset.order_by(*asked.order("-document__registered_on", "pk"))
     hits = []
     for row in queryset[:EVERYTHING_POOL]:
         bill = row.document.bill
@@ -1133,7 +1211,8 @@ def _invitation_hits(
                 "source_date": _extra_date(row.record_day, "registered"),
                 "rank": 0.0,
                 "match_kind": "TITLE_WORDS",
-                "match_label": "Pealkirjas on kõik sõnad",
+                "match_label": asked.label,
+                "words_matched": getattr(row, "words_matched", 0),
                 "url": url
                 if url.startswith("https://")
                 else links.absolute(reverse("register_watch:riigikogu")),
@@ -1236,7 +1315,7 @@ def _search_everything(
         )
         ranked_rows = _record_rows(user, results)
     extras: list[dict[str, Any]] = []
-    words = _words(term)
+    asked = _words(term)
     for kind, build in (
         (CANDIDATE_KIND, _candidate_hits),
         (FINDING_KIND, _finding_hits),
@@ -1244,7 +1323,7 @@ def _search_everything(
         (ARCHIVE_KIND, _archive_hits),
     ):
         if wanted is None or kind in wanted:
-            extras.extend(build(user, words, first_day, last_day, newest))
+            extras.extend(build(user, asked, first_day, last_day, newest))
 
     def day_of(row: dict[str, Any]) -> str:
         value = row.get("source_date")
@@ -1256,9 +1335,13 @@ def _search_everything(
             r for r in merged if not day_of(r)
         ]
     else:
-        rows = [*ranked_rows, *sorted(extras, key=day_of, reverse=True)]
+        extras.sort(key=lambda row: (row["words_matched"], day_of(row)), reverse=True)
+        rows = [*ranked_rows, *extras]
     offset = (number - 1) * EVERYTHING_PER_PAGE
     shown = rows[offset : offset + EVERYTHING_PER_PAGE]
+    for row in extras:
+        del row["words_matched"]  # it ordered the rows; it is not part of the answer
+    reachable = EVERYTHING_PER_PAGE * MAX_EVERYTHING_PAGES
     limited = index_total > EVERYTHING_POOL or len(extras) >= EVERYTHING_POOL
     return {
         "query": term,
@@ -1272,7 +1355,19 @@ def _search_everything(
         "page": number,
         "per_page": EVERYTHING_PER_PAGE,
         "total": len(rows),
-        "has_more": offset + EVERYTHING_PER_PAGE < len(rows),
+        "has_more": _has_more(
+            number, EVERYTHING_PER_PAGE, len(rows), last_page=MAX_EVERYTHING_PAGES
+        ),
+        # What the total is made of. By relevance the records of the four extra kinds follow
+        # the ranked ones, so with a common word they lie past the last page: a count here
+        # and one question with ``kinds`` reaches them.
+        "total_by_kind": dict(Counter(row["source_kind"] for row in rows)),
+        "beyond_last_page_note": (
+            f"Only the first {reachable} of these {len(rows)} records can be paged to; ask again "
+            "with kinds (total_by_kind says which) or a date range for the rest."
+            if len(rows) > reachable
+            else None
+        ),
         "pool_limit_reached": limited,
         "pool_limit_note": (
             f"More than {EVERYTHING_POOL} records match in a source; the best {EVERYTHING_POOL} "
@@ -1502,8 +1597,12 @@ def _opinion_file(submission: Any) -> dict[str, Any] | None:
     }
 
 
+def _recipient_names(submission: Any, role: str) -> list[str]:
+    return [row.organisation.name for row in submission.recipient_rows.all() if row.role == role]
+
+
 def _submission(submission: Any, *, summary_by_ai: bool = False) -> dict[str, Any]:
-    from app.submissions.enums import NOT_AN_OPINION_KINDS, SubmissionStatus
+    from app.submissions.enums import NOT_AN_OPINION_KINDS, RecipientRole, SubmissionStatus
 
     is_opinion = submission.kind not in NOT_AN_OPINION_KINDS
     summary_by_ai = summary_by_ai and bool(submission.summary)
@@ -1527,7 +1626,9 @@ def _submission(submission: Any, *, summary_by_ai: bool = False) -> dict[str, An
             ),
             "time_recorded": submission.sent_at_precision == "TIMESTAMP",
         },
-        "recipients": [organisation.name for organisation in submission.recipients.all()],
+        "recipients": _recipient_names(submission, RecipientRole.ADDRESSEE),
+        # Copied in («Teadmiseks»): informed of the opinion, not asked anything by it.
+        "copied_to": _recipient_names(submission, RecipientRole.FOR_INFORMATION),
         "channel": submission.channel or None,
         "reference": submission.reference or None,
         "summary": _clip(submission.summary, SUMMARY_CHARS) or None,
@@ -1577,7 +1678,7 @@ def _snapshot(user: Any, matter: Any, today: date) -> dict[str, Any]:
     sent_rows = Submission.objects.filter(matter=matter).visible_to(user).historically_sent()
     sent = list(
         sent_rows.select_related("final_version__document")
-        .prefetch_related("recipients")
+        .prefetch_related("recipient_rows__organisation")
         .order_by("-sent_at", "-pk")[: LIST_LIMIT * 2]
     )
     # Counted in the database, never from the list above, which is cut
@@ -2414,7 +2515,7 @@ def matter_activity(
 
     first = (number - 1) * ACTIVITY_PER_PAGE
     shown = chosen[first : first + ACTIVITY_PER_PAGE]
-    has_more = len(chosen) > first + ACTIVITY_PER_PAGE or (more and scan_limited)
+    older_exist = len(chosen) > first + ACTIVITY_PER_PAGE or (more and scan_limited)
     return {
         "matter": _matter_ref(record),
         "kind": {"koik": "all", "sissekanded": "entries", "sundmused": "events"}[only],
@@ -2422,7 +2523,9 @@ def matter_activity(
         "until": end.isoformat() if end else None,
         "page": number,
         "per_page": ACTIVITY_PER_PAGE,
-        "has_more": has_more,
+        "has_more": older_exist and number < TOOL_PAGES,
+        # Older rows exist but no page number reaches them: ask with ``until``.
+        "page_limit_reached": older_exist and number >= TOOL_PAGES,
         "scan_limited": scan_limited,
         "items": [_activity_item(item, record, today) for item in shown],
     }
@@ -2518,7 +2621,7 @@ def matter_documents(user: Any, matter: str, *, page: int = 1) -> dict[str, Any]
         "page": number,
         "per_page": DOCUMENTS_PER_PAGE,
         "total": total,
-        "has_more": first + DOCUMENTS_PER_PAGE < total,
+        "has_more": _has_more(number, DOCUMENTS_PER_PAGE, total),
         "documents": answer,
     }
 
@@ -2550,6 +2653,7 @@ def upcoming_commencements(
     from app.intelligence.commencements import active_commencements, soon_last_day
     from app.intelligence.enums import COMMENCEMENT_ESTIMATE_KINDS, FactStatus
     from app.intelligence.models import MatterImportantDate
+    from app.matters.enums import MatterDataClass
 
     _require_reader(user)
     number = _page_number(page)
@@ -2569,7 +2673,8 @@ def upcoming_commencements(
     if (last_day - first_day).days > MAX_COMMENCEMENT_SPAN_DAYS:
         raise InvalidArgument(f"The window may span at most {MAX_COMMENCEMENT_SPAN_DAYS} days.")
 
-    matters = _visible_matters(user)
+    # A record made while developing the system enters into force for nobody.
+    matters = _visible_matters(user).exclude(data_class=MatterDataClass.TEST)
     records = active_commencements(user, matters, (first_day, last_day))
     records.sort(
         key=lambda record: (
@@ -2612,7 +2717,7 @@ def upcoming_commencements(
         "page": number,
         "per_page": COMMENCEMENTS_PER_PAGE,
         "total": len(records),
-        "has_more": offset + COMMENCEMENTS_PER_PAGE < len(records),
+        "has_more": _has_more(number, COMMENCEMENTS_PER_PAGE, len(records)),
         "commencements": [
             {
                 **_effective_date(record, today),
@@ -2623,7 +2728,7 @@ def upcoming_commencements(
             for record in shown
         ],
         "informational_total": informational_total,
-        "informational_has_more": offset + COMMENCEMENTS_PER_PAGE < informational_total,
+        "informational_has_more": _has_more(number, COMMENCEMENTS_PER_PAGE, informational_total),
         "informational_note": (
             "Planned or estimated commencement dates recorded as milestones. They are not "
             "recorded commencements and must not be reported as facts."
@@ -2762,9 +2867,11 @@ def upcoming_deadlines(
             item.responsible is not None and item.responsible.pk in people_ids
         )
 
+    # Read to today at least: a window that ended last month must not hide what was
+    # missed since. `in_window` cuts the window's own list.
     deadlines = [
         item
-        for item in real_deadlines(work_items(user, today=today, latest=last_day))
+        for item in real_deadlines(work_items(user, today=today, latest=max(last_day, today)))
         if wanted(item)
     ]
     in_window = [item for item in deadlines if item.in_window(first_day, last_day)]
@@ -2811,7 +2918,9 @@ def upcoming_deadlines(
         "page": number,
         "per_page": DEADLINES_PER_PAGE,
         "total": len(in_window),
-        "has_more": offset + DEADLINES_PER_PAGE < len(in_window),
+        "has_more": _has_more(
+            number, DEADLINES_PER_PAGE, len(in_window), last_page=MAX_DEADLINE_PAGES
+        ),
         "deadlines": [_deadline_row(item) for item in shown],
         "overdue_total": len(overdue_rows) if include_overdue else None,
         "overdue_note": (
@@ -2979,6 +3088,7 @@ def recent_activity(
             actor_ids=_actor_ids(who) if who else None,
             closer_is_owner=scope == "department",
             kinds=frozenset(wanted_kinds) if wanted_kinds is not None else None,
+            include_test_data=include_test_data,
         ),
     )
     rows = feed.rows
@@ -3020,7 +3130,7 @@ def recent_activity(
         # caller would otherwise tally from the rows (owner, 16.12.2026: «umbes
         # kolmekümnel teemal» for 28).
         "matters_total": len({row.matter.pk for row in rows}),
-        "has_more": offset + FEED_PER_PAGE < len(rows),
+        "has_more": _has_more(number, FEED_PER_PAGE, len(rows), last_page=MAX_FEED_PAGES),
         "read_limit_reached": feed.at_cap,
         "read_limit_note": (
             f"The newest {ACTIVITY_READ_LIMIT} activities were read; older ones exist but are not "
@@ -3309,7 +3419,9 @@ def draft_candidates(
         "page": number,
         "per_page": CANDIDATES_PER_PAGE,
         "total": summary["total"],
-        "has_more": offset + len(rows) < summary["total"],
+        "has_more": _has_more(
+            number, CANDIDATES_PER_PAGE, summary["total"], last_page=MAX_CANDIDATE_PAGES
+        ),
         "candidates": [
             _candidate_row(user, row, list(row.items.all()), visible.get(row.related_matter_id))
             for row in rows
@@ -3508,7 +3620,7 @@ def _fetch_submission(user: Any, source: ids.SourceId) -> dict[str, Any]:
     submission = (
         _live(Submission.objects.visible_to(user).not_deleted())
         .select_related("matter", "final_version__document")
-        .prefetch_related("recipients")
+        .prefetch_related("recipient_rows__organisation")
         .filter(pk=source.pk)
         .first()
     )
@@ -4308,7 +4420,7 @@ def list_matters(
         "page": number,
         "per_page": MATTERS_PER_PAGE,
         "total": total,
-        "has_more": first + len(rows) < total and number < MAX_MATTER_PAGES,
+        "has_more": _has_more(number, MATTERS_PER_PAGE, total, last_page=MAX_MATTER_PAGES),
         "truncated": total > MATTERS_PER_PAGE * MAX_MATTER_PAGES,
         "matters": [_matter_row(user, matter, today) for matter in rows],
         "as_of": today.isoformat(),
@@ -4436,7 +4548,7 @@ def _lovable_page(page: Any, requested: int) -> dict[str, Any]:
     if requested > int(answer["pages"]):
         answer["items"] = []
         answer["page"] = requested
-    answer["has_more"] = int(answer["page"]) < int(answer["pages"])
+    answer["has_more"] = int(answer["page"]) < min(int(answer["pages"]), MAX_LOVABLE_PAGES)
     return answer
 
 
@@ -5060,7 +5172,7 @@ def feedback_list(
         "status": wanted,
         "total": total,
         "page": max(1, int(page)),
-        "has_more": offset + len(rows) < total,
+        "has_more": _has_more(max(1, int(page)), FEEDBACK_PAGE_SIZE, total),
         "groups": groups,
         "note": FEEDBACK_NOTE,
     }

@@ -25,6 +25,7 @@ import functools
 import hashlib
 import json
 import logging
+import time
 from collections.abc import Callable
 from typing import Any
 from urllib.parse import urlencode, urlsplit
@@ -386,7 +387,11 @@ def _oauth_error(error: OAuthError) -> HttpResponse:
 def _rate_limited(request: HttpRequest, endpoint: str) -> bool:
     """A coarse per-address limit. A rate limit, never identity (app/core/client_ip.py)."""
     address = client_ip(request) or "unknown"
-    key = f"mcp_access:rate:{endpoint}:" + hashlib.sha256(address.encode()).hexdigest()
+    # The window is in the key: counting refreshes a cache row's own expiry, so one key
+    # for all time would never start again while requests keep coming.
+    window = int(time.time() // RATE_WINDOW)
+    digest = hashlib.sha256(address.encode()).hexdigest()
+    key = f"mcp_access:rate:{endpoint}:{window}:{digest}"
     cache.add(key, 0, timeout=RATE_WINDOW)
     try:
         count = cache.incr(key)

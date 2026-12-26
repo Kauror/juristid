@@ -109,7 +109,7 @@ After that release is deployed (the release runbook; step 9 replaces `mcp`):
    `ready` (*After recreating `mcp`*).
 3. **Refresh the connector** — ChatGPT keeps a frozen copy of the tool list
    until a workspace admin refreshes it: **Admin Console → Plugins → Juristid →
-   Refresh**; check that the list now shows thirteen read tools (plus the write
+   Refresh**; check that the list now shows the read tools (plus the write
    tools if writes are on), the five `get_lovable_*` among them and every one
    marked read-only; then **Publish** again. Until then nobody sees the new
    tools, and the existing ones are unchanged either way.

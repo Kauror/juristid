@@ -44,6 +44,7 @@ from django.db.models import (
     Exists,
     Expression,
     F,
+    FilteredRelation,
     Max,
     Min,
     OuterRef,
@@ -53,7 +54,7 @@ from django.db.models import (
     Value,
     When,
 )
-from django.db.models.functions import TruncDate, TruncMonth, TruncYear
+from django.db.models.functions import Coalesce, TruncDate, TruncMonth, TruncYear
 
 from app.core.statement_timeout import bounded_statement_timeout
 
@@ -109,6 +110,8 @@ class Field:
     groupable: bool = True
     multi: bool = False  # a many-to-many: a record may fall in several groups
     numeric: bool = False  # may be summed or averaged (a quantity, not a code or a year)
+    #: Named, conditioned joins the path starts from; only made where the field is used.
+    joins: Callable[[], dict[str, FilteredRelation]] | None = None
 
     def operators(self) -> tuple[str, ...]:
         return OPERATORS[self.kind]
@@ -135,6 +138,29 @@ def _choices(enum: Any) -> Callable[[], Mapping[str, str]]:
 
 def _day_of(path: str) -> Callable[[], Expression]:
     return lambda: TruncDate(path)
+
+
+def _matter_year(prefix: str = "") -> Callable[[], Expression]:
+    """The year in the reference a Teema is shown by, however it was numbered.
+
+    An imported Teema carries `reference_year`, one numbered here `native_reference_year`
+    (J-2026-…); the register's own year filter reads both, so a count by year does too.
+    """
+    return lambda: Coalesce(f"{prefix}reference_year", f"{prefix}native_reference_year")
+
+
+def _addressee_rows() -> dict[str, FilteredRelation]:
+    """Only whom an opinion was sent to: an organisation copied in is not an addressee.
+
+    The rule of `SubmissionRecipientQuerySet.addressees`, as a join.
+    """
+    from app.submissions.enums import RecipientRole
+
+    return {
+        "addressee_rows": FilteredRelation(
+            "recipient_rows", condition=Q(recipient_rows__role=RecipientRole.ADDRESSEE)
+        )
+    }
 
 
 # -- entities -------------------------------------------------------------------------------------
@@ -220,7 +246,13 @@ def _catalogue() -> dict[str, Entity]:
             "Matters (teemad) of the register: current and closed work and the register archive "
             "(record_mode), as Statistika counts them; real data only by default.",
             (
-                Field("year", "int", "reference_year", "Teema aasta (viite aasta)"),
+                Field(
+                    "year",
+                    "int",
+                    "reference_year",
+                    "Teema aasta (viite aasta)",
+                    expr=_matter_year(),
+                ),
                 Field(
                     "title", "text", "title", "Pealkiri (only to filter by a word)", groupable=False
                 ),
@@ -288,13 +320,20 @@ def _catalogue() -> dict[str, Entity]:
                     ),
                 ),
                 Field("lawyer", "text", "matter__owner__display_name", "Teema vastutaja"),
-                Field("matter_year", "int", "matter__reference_year", "Teema aasta"),
+                Field(
+                    "matter_year",
+                    "int",
+                    "matter__reference_year",
+                    "Teema aasta",
+                    expr=_matter_year("matter__"),
+                ),
                 Field(
                     "recipient",
                     "text",
-                    "recipients__name",
+                    "addressee_rows__organisation__name",
                     "Adressaat (organisatsioon)",
                     multi=True,
+                    joins=_addressee_rows,
                 ),
                 Field(
                     "policy_area", "text", "matter__policy_areas__name_et", "Valdkond", multi=True
@@ -313,9 +352,17 @@ def _catalogue() -> dict[str, Entity]:
                 Field("status", "enum", "status", "Olek", choices=_choices(FactStatus)),
                 Field("date", "date", "date_value", "Kuupäev"),
                 Field("lawyer", "text", "matter__owner__display_name", "Teema vastutaja"),
-                Field("matter_year", "int", "matter__reference_year", "Teema aasta"),
+                Field(
+                    "matter_year",
+                    "int",
+                    "matter__reference_year",
+                    "Teema aasta",
+                    expr=_matter_year("matter__"),
+                ),
             ),
             _important_dates,
+            note="Every recorded date is counted, a cancelled or replaced one too: filter on "
+            "status for the ones in force.",
         ),
         Entity(
             "engagements",
@@ -326,7 +373,13 @@ def _catalogue() -> dict[str, Entity]:
                 Field("occurred", "date", "occurred_on", "Kuupäev"),
                 Field("responses", "int", "response_count", "Vastuseid", numeric=True),
                 Field("lawyer", "text", "matter__owner__display_name", "Teema vastutaja"),
-                Field("matter_year", "int", "matter__reference_year", "Teema aasta"),
+                Field(
+                    "matter_year",
+                    "int",
+                    "matter__reference_year",
+                    "Teema aasta",
+                    expr=_matter_year("matter__"),
+                ),
             ),
             _engagements,
         ),
@@ -369,6 +422,8 @@ def _catalogue() -> dict[str, Entity]:
                 Field("lawyer", "text", "matter__owner__display_name", "Teema vastutaja"),
             ),
             _findings,
+            note="Findings the model judged unrelated to their matter are counted too: filter on "
+            "relevance to leave them out, as get_matter does.",
         ),
     ]
     return {entity.name: entity for entity in entities}
@@ -588,7 +643,11 @@ def _expression(f: Field) -> Any:
 def _condition(alias: str, flt: _Filter) -> Q:
     op, value = flt.op, flt.value
     if op == "is_null":
-        return Q(**{f"{alias}__isnull": value})
+        missing = Q(**{f"{alias}__isnull": True})
+        if flt.field.kind in ("text", "enum"):
+            # An unset choice or text is stored as "" as often as NULL: both are «none».
+            missing |= Q(**{f"{alias}__exact": ""})
+        return missing if value else ~missing
     if op == "contains":
         return Q(**{f"{alias}__icontains": value})
     lookup = {"eq": "exact", "in": "in", "gt": "gt", "gte": "gte", "lt": "lt", "lte": "lte"}
@@ -614,6 +673,8 @@ def _record_condition(model: Any, flt: _Filter) -> Q:
     """
     path, op, value = flt.field.path, flt.op, flt.value
     related = model._base_manager.filter(pk=OuterRef("pk"))
+    if flt.field.joins is not None:
+        related = related.annotate(**flt.field.joins())
     if op == "is_null":
         has_any = Exists(related.filter(**{f"{path}__isnull": False}))
         return ~Q(has_any) if value else Q(has_any)
@@ -686,6 +747,9 @@ def run(user: Any, spec: Mapping[str, Any]) -> dict[str, Any]:
     joined = {g.field for g in groups} | {m.field for m in metrics if m.field is not None}
     joined |= {flt.field for flt in filters if not flt.field.multi}
     queryset = entity.base(user, include_test)
+    for f in joined:
+        if f.joins is not None:
+            queryset = queryset.annotate(**f.joins())
     queryset = queryset.annotate(**{_alias(f): _expression(f) for f in joined})
     for flt in filters:
         if flt.field.multi:

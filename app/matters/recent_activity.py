@@ -93,6 +93,7 @@ from app.audit.models import ChangeEvent
 from app.core.dates import format_estonian_date, start_of_local_day
 from app.matters import work_items as wi
 from app.matters.activity import BASIS_LABELS, ActivityBasis, work_sources
+from app.matters.enums import MatterDataClass
 from app.matters.models import Matter
 from app.matters.timeline import DAY_DATED_ENTRY_KINDS, entry_plain_text
 from app.workflow.dates import format_at_precision, is_approximate
@@ -304,6 +305,8 @@ class Narrowing:
     closer_is_owner: bool = False
     #: The kinds (`ActivityBasis`) wanted; a source of another kind is not read at all.
     kinds: frozenset[str] | None = None
+    #: Whether Teemad made while developing the system are read too.
+    include_test_data: bool = True
 
     def wants(self, basis: str) -> bool:
         return self.kinds is None or basis in self.kinds
@@ -362,6 +365,8 @@ def _facts(
     sources = work_sources(user, today)
     visible = wi.full_matters(user)
     narrow = narrow or Narrowing()
+    if not narrow.include_test_data:
+        visible = visible.exclude(data_class=MatterDataClass.TEST)
     if matter is not None:
         owned = visible.filter(pk=matter.pk).values("pk")
         own_entries = Q(matter__in=owned)

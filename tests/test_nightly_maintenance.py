@@ -66,6 +66,8 @@ def test_the_cutoff_keeps_the_last_second_of_retention_and_deletes_the_one_befor
         "mcp_calls_deleted": 1,
         "sessions_deleted": 1,
         "failures_deleted": 0,
+        "connections_deleted": 0,
+        "sign_ins_deleted": 0,
         "lovable_parity_recorded": 0,  # no stored Lovable reading in this test
         "status": "ok",
     }
@@ -102,6 +104,8 @@ def test_the_command_ends_with_its_machine_line_and_succeeds():
         "mcp_calls_deleted": 1,
         "sessions_deleted": 0,
         "failures_deleted": 0,
+        "connections_deleted": 0,
+        "sign_ins_deleted": 0,
         "lovable_parity_recorded": 0,
     }
 
