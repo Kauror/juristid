@@ -486,9 +486,7 @@ class PptxParser:
         budget = TableBudget(limits)
 
         for number, slide in enumerate(presentation.slides, start=1):
-            visible = normalise(
-                "\n".join(_shape_texts(slide.shapes, budget, f"Slaidi {number} tabel"))
-            )
+            visible = normalise("\n".join(_shape_texts(slide.shapes, budget, f"slaid {number}")))
             if visible:
                 total += len(visible)
                 guard_character_budget(total, limits)

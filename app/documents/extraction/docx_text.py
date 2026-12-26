@@ -155,7 +155,7 @@ class DocxText:
         used = len(lines[0])
         # A note cannot refer to a note in Word; one that does is still read once.
         for note in pending:
-            text = self._container(note, total + used, "DOCX-i märkus", pending)
+            text = self._container(note, total + used, "DOCX-i tabel", pending)
             if text:
                 used += len(text) + 1
                 guard_character_budget(total + used, self._limits)
@@ -174,13 +174,15 @@ class DocxText:
                 note = self._notes.take(_NOTE_REFERENCES[child.tag], child.get(qn("w:id"), ""))
                 if note is not None:
                     notes.append(note)
-        text = normalise("".join(words))
+        lines = [normalise("".join(words))]
+        used = len(lines[0])
         for box in boxes:
-            inside = self._container(box, total + len(text), "DOCX-i tekstikast", notes)
+            inside = self._container(box, total + used, "DOCX-i tabel", notes)
             if inside:
-                text = f"{text}\n{inside}" if text else inside
-                guard_character_budget(total + len(text), self._limits)
-        return text
+                lines.append(inside)
+                used += len(inside) + 1
+                guard_character_budget(total + used, self._limits)
+        return "\n".join(line for line in lines if line)
 
     def _container(self, element: Any, total: int, where: str, notes: list[Any]) -> str:
         lines: list[str] = []
@@ -365,7 +367,5 @@ class HeaderFooterTexts:
             definition = (
                 part.header_part(relationship) if header else part.footer_part(relationship)
             )
-            self._texts[key] = self._reader.container(
-                definition.element, total, "DOCX-i päis" if header else "DOCX-i jalus"
-            )
+            self._texts[key] = self._reader.container(definition.element, total, "DOCX-i tabel")
         return self._texts[key]
