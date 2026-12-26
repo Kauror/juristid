@@ -481,7 +481,7 @@ def test_viewing_writes_nothing(client, cohort, reader, monkeypatch):
 
     before = fingerprint()
     monkeypatch.setattr(FakeLovable, "select", unreachable)
-    for view in ("ulevaade", "oised", "ajalugu", "ootel", "vaadeldud", "valmisolek"):
+    for view in ("ulevaade", "oised", "ajalugu", "ootel", "vaadeldud"):
         url = reverse("core:release_notes_lovable") + f"?vaade={view}"
         assert client.get(url).status_code == 200, view
     for view in ("oised", "ootel", "vaadeldud"):

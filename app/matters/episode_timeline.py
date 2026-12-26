@@ -13,9 +13,14 @@ newest first too, the current one open and the rest closed.
 **What has no period is not given one.** Work recorded before periods existed,
 and work done while the Matter had no `Hetkeseis`, carries no binding. It is
 placed by the moment it was recorded against the moments the periods began —
-both immutable system times, never a business date and never the current
-stage — and reads under «Varasem tegevus» before the first period, or under
-«Hetkeseis määramata» between two.
+both immutable system times, never a business date (one exception, below) and
+never the current stage — and reads under «Varasem tegevus» before the first
+period, or under «Hetkeseis määramata» between two.
+
+**An imported OneNote file is not the import's work.** Its row is placed by its
+own OneNote day, in the period that ran on that day, and not by the import's
+binding (owner, 2026-12-26; docs/adr/0131). A file whose source gives no day has
+only the import's moment and stays with it.
 
 **The boundary is not a row.** A stage move recorded inside a period's history
 would say, in the list, what the period heading already says; a move recorded
@@ -43,7 +48,10 @@ from app.matters.models import Entry, Matter, MatterStageEpisode, MatterWebsiteO
 from app.matters.stage_episodes import episodes_of, period_label
 from app.matters.timeline import (
     TIMELINE_FILTER_ALL,
+    TIMELINE_FILTER_ENTRIES,
     TimelineItem,
+    imported_document_versions,
+    imported_row_anchors,
     matter_timeline,
     records_dated_before_the_page,
 )
@@ -231,6 +239,14 @@ def _period_at(episodes: list[MatterStageEpisode], when: datetime) -> Any:
     return begun[-1].pk if begun else None
 
 
+def _period_running_on(episodes: list[MatterStageEpisode], when: datetime) -> Any:
+    """The period a source-dated row belongs to: begun by ``when`` and not yet ended."""
+    begun = [episode for episode in episodes if _opened_at(episode) <= when]
+    if not begun or (begun[-1].ended_at is not None and begun[-1].ended_at <= when):
+        return None
+    return begun[-1].pk
+
+
 def matter_episode_timeline(
     *,
     matter: Matter,
@@ -291,7 +307,11 @@ def matter_episode_timeline(
             bound.get(index) if (item.entry is not None or item.record is not None) else None
         )
         if episode_id is None and item.entry is None and item.record is None:
-            episode_id = _event_episode(item)
+            episode_id = (
+                _period_running_on(episodes, item.occurred_at)
+                if item.source_dated
+                else _event_episode(item)
+            )
         if episode_id is not None and episode_id in by_episode:
             by_episode[episode_id].append(item)
             continue
@@ -358,9 +378,22 @@ def matter_episode_timeline(
                 periods.get(index) or _period_at(episodes, record.created_at)
                 for index, record in enumerate(unread)
             }
-            for group in groups:
-                if group.episode is not None and group.episode.pk in holding:
-                    group.partial = True
+            _mark_holding(groups, holding)
+        # An imported file's row below the rows read, in a period that began
+        # before the oldest of them: only then is there anything to ask.
+        oldest = items[-1].occurred_at
+        if only != TIMELINE_FILTER_ENTRIES and any(
+            episode.pk in whole and _opened_at(episode) <= oldest for episode in episodes
+        ):
+            files = imported_document_versions(matter, user)
+            _mark_holding(
+                groups,
+                {
+                    _period_running_on(episodes, anchor)
+                    for anchor in imported_row_anchors(files)
+                    if anchor < oldest
+                },
+            )
 
     groups.reverse()
     # The current period is open; with none current — the stage was cleared —
@@ -368,6 +401,13 @@ def matter_episode_timeline(
     current = next((group for group in groups if group.is_current), None)
     (current or groups[0]).is_open = True
     return EpisodeTimeline(groups=groups, has_more=bool(more))
+
+
+def _mark_holding(groups: list[StageGroup], holding: set[Any]) -> None:
+    """Flag the periods in ``holding``: each has a row the read did not reach."""
+    for group in groups:
+        if group.episode is not None and group.episode.pk in holding:
+            group.partial = True
 
 
 def _mark_partial(

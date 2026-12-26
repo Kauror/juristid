@@ -29,6 +29,7 @@ stays.
 
 from __future__ import annotations
 
+import re
 import xml.etree.ElementTree as ET
 from collections.abc import Sequence
 from dataclasses import dataclass
@@ -89,6 +90,37 @@ class ContextRecord:
         return self.basis in ATTRIBUTED
 
 
+def _table_text(oe: ET.Element) -> str:
+    """What the cells of this element's tables say: one line per row, a tab
+    between cells, the paragraphs of one cell (a table inside it too) on one line.
+
+    The table stays one block, so no other block's ordinal, parent or neighbours
+    move, and a cell is never read as a dated note or as a file's comment. An
+    empty table has no text, as before."""
+
+    def said(container: ET.Element) -> list[str]:
+        out: list[str] = []
+        for inner in container.findall(f"{NS}OEChildren/{NS}OE"):
+            for own in inner.findall(f"{NS}T"):
+                # Tags go before the lines are put together; a break is a space.
+                raw = re.sub(r"(?i)<br\s*/?>", " ", "".join(own.itertext()))
+                out.append(" ".join(re.sub(r"<[^>]+>", "", raw).split()))
+            for table in inner.findall(f"{NS}Table"):
+                for row in table.findall(f"{NS}Row"):
+                    for cell in row.findall(f"{NS}Cell"):
+                        out.extend(said(cell))
+            out.extend(said(inner))
+        return [value for value in out if value]
+
+    lines = []
+    for table in oe.findall(f"{NS}Table"):
+        for row in table.findall(f"{NS}Row"):
+            cells = [" ".join(said(cell)) for cell in row.findall(f"{NS}Cell")]
+            if any(cells):
+                lines.append("\t".join(cells).rstrip("\t"))
+    return "\n".join(lines)
+
+
 def _kind(oe: ET.Element) -> tuple[BlockKind, str]:
     if oe.find(f"{NS}InsertedFile") is not None:
         return BlockKind.FILE, ""
@@ -99,7 +131,7 @@ def _kind(oe: ET.Element) -> tuple[BlockKind, str]:
     if oe.find(f"{NS}Image") is not None:
         return BlockKind.IMAGE, ""
     if oe.find(f"{NS}Table") is not None:
-        return BlockKind.TABLE, ""
+        return BlockKind.TABLE, _table_text(oe)
     own = [child.tag for child in oe if child.tag != f"{NS}OEChildren"]
     # D1 pilot: a file not yet fetched leaves an empty one:OE — or, in a bulleted
     # list, an OE holding only its one:List marker. Both may hide a file.
@@ -113,10 +145,8 @@ def blocks_from_desktop_xml(page_xml: str) -> list[Block]:
 
     Text is taken verbatim from ``one:T``; OneNote stores it as an HTML
     fragment, so tags are stripped only here, for matching — the capture keeps
-    the original.
+    the original. A table is one block whose text is its cells' (`_table_text`).
     """
-    import re
-
     root = ET.fromstring(page_xml)  # noqa: S314
     blocks: list[Block] = []
 
@@ -131,7 +161,7 @@ def blocks_from_desktop_xml(page_xml: str) -> list[Block]:
                     outline=outline,
                     depth=depth,
                     parent=parent,
-                    text=re.sub(r"<[^>]+>", "", text),
+                    text=text if kind is BlockKind.TABLE else re.sub(r"<[^>]+>", "", text),
                     object_id=oe.get("objectID", ""),
                     created=oe.get("creationTime", ""),
                     modified=oe.get("lastModifiedTime", ""),

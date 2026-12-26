@@ -5,19 +5,26 @@ Invented letters only.
 
 from __future__ import annotations
 
+import zipfile
+
 import pytest
 from django.urls import reverse
 
+from app.documents.extraction.orchestrator import extract_document_version
+from app.documents.models import Document
 from app.documents.services import remove_document
 from app.legacy_import import audit_corrections, opinion_links, postipoiss
 from app.legacy_import.opinion_binary import OpinionArchiveBinary, OpinionArchiveMatterLink
 from app.legacy_import.opinion_enums import ArchiveLinkBasis
 from app.legacy_import.postipoiss_models import PairingBasis, PairingState, PostipoissPairing
+from app.matters.closure_services import close_matter
 from app.submissions.enums import SubmissionStatus
 from app.submissions.models import Submission
 from app.submissions.services import void_mistaken_registration
 from tests import factories
+from tests import synthetic_corpus as corpus
 from tests.refusals import refused
+from tests.test_left_out_attachments import ASICE, EML, message, package
 from tests.test_postipoiss import PDF, _letter, _package, matter  # noqa: F401
 
 pytestmark = pytest.mark.django_db
@@ -172,6 +179,122 @@ def test_a_corrected_letter_leaves_no_link_behind_whatever_its_note(
         audit_corrections.AuditCorrectionReport(),
     )
     assert OpinionArchiveMatterLink.objects.get().matter.reference_number == 90
+
+
+# -- the letter's file under Dokumendid ---------------------------------------------------------
+
+
+def _on_the_teema(matter):  # noqa: F811
+    return set(Document.objects.filter(matter=matter, removed_at__isnull=True))
+
+
+def test_a_letter_taken_back_takes_its_file_off_the_teema(applied, matter, specialist):  # noqa: F811
+    document = applied.submission.final_version.document
+    close_matter(matter=matter, disposition="COMPLETED", actor=specialist)
+    _void(applied, specialist)
+    assert _on_the_teema(matter) == {document}
+
+    postipoiss.reopen(applied, actor=specialist)
+
+    assert _on_the_teema(matter) == set()
+    assert document.versions.count() == 1  # the row and the bytes stay
+
+    # Tied to the same Teema again, it gets a file that opens.
+    postipoiss.choose(applied, actor=specialist, reference="2014_85")
+    assert len(_on_the_teema(matter)) == 1
+
+
+def _another_letter_with_the_file(applied, matter, specialist):  # noqa: F811
+    from app.legacy_import.postipoiss_models import PostipoissLetter
+
+    letter = PostipoissLetter.objects.get()
+    file = letter.files.get()
+    for row in (letter, file):
+        row.pk = None
+        row._state.adding = True
+    letter.kirja_id = "V2014-0099"
+    letter.save()
+    file.letter = letter
+    file.save()
+    PostipoissPairing.objects.create(
+        letter=letter, state=PairingState.APPLIED, matter=matter, tier=applied.tier
+    )
+
+
+def _another_opinion_on_it(applied, matter, specialist):  # noqa: F811
+    factories.SubmissionFactory(
+        matter=matter,
+        status=SubmissionStatus.SENT,
+        sent_at=applied.submission.sent_at,
+        final_version=applied.submission.final_version,
+    )
+
+
+def _a_link_to_a_record(applied, matter, specialist):  # noqa: F811
+    from app.documents.links import DocumentLink
+
+    entry = factories.EntryFactory(matter=matter)
+    DocumentLink.objects.create(
+        document=applied.submission.final_version.document, entry=entry, created_by=specialist
+    )
+
+
+def _a_persons_own_upload(applied, matter, specialist):  # noqa: F811
+    from app.documents.models import DocumentVersion
+
+    DocumentVersion.objects.filter(pk=applied.submission.final_version_id).update(
+        source_identifier=""
+    )
+
+
+@pytest.mark.parametrize(
+    "held_by",
+    [
+        _another_letter_with_the_file,
+        _another_opinion_on_it,
+        _a_link_to_a_record,
+        _a_persons_own_upload,
+    ],
+)
+def test_a_file_something_else_uses_stays(applied, matter, specialist, held_by):  # noqa: F811
+    document = applied.submission.final_version.document
+    held_by(applied, matter, specialist)
+    _void(applied, specialist)
+
+    postipoiss.reopen(applied, actor=specialist)
+
+    assert document in _on_the_teema(matter)
+
+
+@pytest.mark.parametrize("carried_twice", [False, True])
+def test_a_letter_filed_as_a_signed_container_takes_the_letter_inside_it_along(
+    tmp_path,
+    matter,  # noqa: F811
+    specialist,
+    capture_evidence,
+    carried_twice,
+):
+    letter = corpus.government_pdf()
+    signed = package({"mimetype": ASICE.encode(), "kiri.pdf": letter}, method=zipfile.ZIP_STORED)
+    row = _letter(ID, reference="2014_85", tier="B", files=(signed,))
+    row["files"][0]["filename"] = "arvamus.asice"
+    postipoiss.load(_package(tmp_path, [row], blobs=(signed,)), write=True)
+    pairing = PostipoissPairing.objects.get()
+    postipoiss.accept(pairing, actor=specialist)
+    pairing.refresh_from_db()
+    extract_document_version(pairing.submission.final_version)
+    inside = Document.objects.get(matter=matter, title="kiri.pdf")
+    assert _on_the_teema(matter) == {pairing.submission.final_version.document, inside}
+    kept = set()
+    if carried_twice:
+        mail = capture_evidence(matter, message({"kiri.pdf": letter}), "saabunud.eml", EML)
+        extract_document_version(mail)
+        kept = {mail.document, inside}
+    _void(pairing, specialist)
+
+    postipoiss.reopen(pairing, actor=specialist)
+
+    assert _on_the_teema(matter) == kept
 
 
 # -- references --------------------------------------------------------------------------------

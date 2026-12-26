@@ -33,7 +33,6 @@ from tests.lovable_observability_support import (
 pytestmark = pytest.mark.django_db
 
 LATER = night_at(2) + dt.timedelta(hours=2)
-PAGE = "core:release_notes_lovable"
 DISPOSITION = "COMPLETED"
 WRITE_PATHS = (
     "apply_matter",
@@ -393,30 +392,3 @@ def test_a_closed_teema_says_its_step_and_request_are_not_written(cases, reader)
     for name in lovable_sync.CLOSED_NOT_WRITTEN:
         assert automatic[name] is False, name
     assert automatic["stage"] and automatic["title"] and automatic["former_owner"]
-
-
-def test_the_page_says_what_automatic_means_and_reads_no_source(cases, reader, client, monkeypatch):
-    from django.urls import reverse
-
-    from app.core import views as core_views
-    from app.legacy_import import lovable_source
-
-    def no_network(*args, **kwargs):
-        raise AssertionError("the readiness page contacted Lovable")
-
-    monkeypatch.setattr("urllib.request.OpenerDirector.open", no_network)
-    monkeypatch.setattr(lovable_source, "take_snapshot", no_network)
-    monkeypatch.setattr(lovable_source, "access_probe", no_network)
-    monkeypatch.setattr(core_views, "_lovable_now", lambda: LATER)
-    client.force_login(reader)
-
-    response = client.get(reverse(PAGE) + "?vaade=valmisolek")
-
-    assert response.status_code == 200
-    body = response.content.decode()
-    assert "Kustutatud teemale ei kirjutata midagi." in body
-    assert "Suletud ja ajaloolisel teemal kehtib sama, välja arvatud" in body
-    table = body.split('id="lov-valjad"', 1)[1].split("</table>", 1)[0]
-    # 15 fields under source authority say «jah»; only the operational scope «ei».
-    assert table.count("<td>jah</td>") == len(lovable_sync.AUTHORITATIVE_FIELDS)
-    assert table.count("<td>ei</td>") == 1

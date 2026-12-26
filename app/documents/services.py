@@ -17,7 +17,7 @@ import hashlib
 import logging
 import posixpath
 import uuid
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
 from datetime import timedelta
 from typing import Any
 
@@ -1443,7 +1443,6 @@ def remove_files_of_deleted_opinion(*, submission: Any, matter: Any, actor: Any)
     deleting the opinion is itself allowed.
     """
     from app.audit.models import ChangeEvent
-    from app.documents.links import DocumentLink
 
     sends = ChangeEvent.objects.filter(
         matter=matter,
@@ -1471,6 +1470,44 @@ def remove_files_of_deleted_opinion(*, submission: Any, matter: Any, actor: Any)
         .distinct()
         .order_by("pk")
     )
+    return _take_off_what_nothing_else_uses(
+        candidates, submission=submission, matter=matter, actor=actor
+    )
+
+
+def remove_files_of_letter_taken_back(
+    *, submission: Any, matter: Any, sha256s: set[str], imported_as: str, actor: Any
+) -> list[Document]:
+    """The files the import of an old letter put on a Matter leave with the letter.
+
+    Owner's choice of 26.12.2026: its opinion is deleted already, and the letter
+    itself is now taken back. Only a file the import stored (its version's source
+    starts with ``imported_as``), and only while nothing else there uses it, by the
+    same tests as `remove_files_of_deleted_opinion`. Called under the Matter's lock,
+    on a closed Matter too: old letters mostly stand on closed ones.
+    """
+    candidates = (
+        Document.objects.filter(
+            matter=matter,
+            removed_at__isnull=True,
+            versions__in=DocumentVersion.objects.filter(
+                sha256__in=sha256s, source_identifier__startswith=imported_as
+            ),
+        )
+        .distinct()
+        .order_by("pk")
+    )
+    return _take_off_what_nothing_else_uses(
+        candidates, submission=submission, matter=matter, actor=actor
+    )
+
+
+def _take_off_what_nothing_else_uses(
+    candidates: Iterable[Document], *, submission: Any, matter: Any, actor: Any
+) -> list[Document]:
+    """Remove those of ``candidates`` that only the deleted ``submission`` used."""
+    from app.documents.links import DocumentLink
+
     leaving: list[Document] = []
     waiting = list(candidates)
     seen = {document.pk for document in waiting}

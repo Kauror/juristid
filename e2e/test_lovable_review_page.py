@@ -36,7 +36,6 @@ VIEW_TABS = (
     "Lovable'i muutmisajalugu",
     "Ülevaatust ootavad muudatused",
     "Vaadeldud muudatused",
-    "Valmisolek",
 )
 
 
