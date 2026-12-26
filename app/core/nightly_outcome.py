@@ -192,6 +192,7 @@ def _supervised(found: StepOutcome, rc: int) -> StepOutcome:
 def _lovable(since: dt.datetime, rc: int, *, manual: bool = False) -> StepOutcome:
     from django.utils import timezone
 
+    from app.core import outbound
     from app.legacy_import import lovable_sync
     from app.legacy_import.lovable_sync_models import (
         LovableSyncRun,
@@ -212,6 +213,9 @@ def _lovable(since: dt.datetime, rc: int, *, manual: bool = False) -> StepOutcom
         .first()
     )
     if run is None:
+        if outbound.is_closed():
+            # The host's script ends at once there, without a record (docs/adr/0271 §8).
+            return StepOutcome(step, SKIPPED_DELIBERATE, "not the live instance")
         ctl = lovable_sync.control()
         if ctl.cut_over:
             return StepOutcome(step, SKIPPED_DELIBERATE, "cut over: the nightly sync has ended")

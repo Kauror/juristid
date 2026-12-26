@@ -295,6 +295,8 @@ def _system(request: HttpRequest) -> Signal:
         problems.append(f"failitöötlusel {failed} viga")
     if problems:
         return Signal("Süsteemi seis", PROBLEM, "; ".join(problems).capitalize() + ".", url)
+    if freshness is None or None in errors.values():
+        return Signal("Süsteemi seis", UNKNOWN, "Seisu ei õnnestunud lugeda.", url)
     return Signal("Süsteemi seis", OK, "Korras", url)
 
 

@@ -181,6 +181,10 @@ def overview(*, now: dt.datetime | None = None) -> Overview:
     except OSError as error:
         logger.warning("db connection log unreadable: %s", type(error).__name__)
         return Overview(True, "Andmebaasi logi ei õnnestunud lugeda.", [], 0, 0, [], 0)
+    if directory.is_dir() and not events:
+        # The application itself connects every minute, so a log with nothing in it was not
+        # read; it is not a day without refusals.
+        return Overview(True, "Andmebaasi logi ei õnnestunud lugeda.", [], 0, 0, [], 0)
     moment = now or timezone.now()
     day, week = moment - dt.timedelta(days=1), moment - dt.timedelta(days=7)
     refused = [e for e in events if e.kind == REFUSED and e.at is not None]

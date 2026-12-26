@@ -277,6 +277,27 @@ def watch_problem(reading: WatchReading | None, now: dt.datetime | None = None) 
     return ""
 
 
+def _image_updates(data: dict[str, Any]) -> list[dict[str, str]]:
+    """The server images with something newer, one line each, a newer version before a
+    rebuild of the same one."""
+    newer = {i["image"]: i["detail"] for i in data.get("images", []) if i["kind"] == "newer tag"}
+    tags = {
+        entry.get("name", ""): entry.get("current", "")
+        for entry in data.get("inventory", [])
+        if entry.get("kind") == "image"
+    }
+    names = dict.fromkeys(i["image"] for i in data.get("images", []) if i["image"])
+    return [
+        {
+            "package": name,
+            "current": tags.get(name, ""),
+            "newest": newer.get(name, ""),
+            "kind": "",
+        }
+        for name in names
+    ]
+
+
 def overview(now: dt.datetime | None = None) -> Overview:
     reading = latest()
     problem = watch_problem(reading, now)
@@ -329,7 +350,8 @@ def overview(now: dt.datetime | None = None) -> Overview:
                 "kind": v["kind"],
             }
             for v in data.get("vendored", [])
-        ],
+        ]
+        + _image_updates(data),
         held=list(data.get("held", [])),
         errors=list(data.get("errors", [])),
         problem=problem,
@@ -350,4 +372,6 @@ def signal_text(now: dt.datetime | None = None) -> tuple[str, str]:
             f" ({', '.join(names)}{'…' if reading.updates > len(names) else ''})" if names else ""
         )
         return "problem", f"Uuendusi saadaval {reading.updates}{named}; turvateateid pole."
+    if reading.data.get("errors"):
+        return "unknown", "Ei õnnestunud kontrollida."
     return "ok", "Kõik komponendid on uusimad; turvateateid pole."

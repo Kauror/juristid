@@ -41,6 +41,7 @@ from django.views.decorators.http import require_http_methods
 from app.accounts import admin_session
 from app.core.client_ip import client_ip
 from app.core.errors import DomainError
+from app.core.request_params import digits_or_none
 from app.haldus.sections import visible_sections
 from app.legacy_import import sync_admin
 from app.legacy_import.lovable_sync_models import SyncMode
@@ -192,10 +193,16 @@ def onenote(request: HttpRequest) -> HttpResponse:
 @require_http_methods(["POST"])
 def check(request: HttpRequest) -> HttpResponse:
     """«Kontrolli muudatusi»: the existing report-only CHECK, from this page."""
+    _require(request)
+    request_check(request)
+    return redirect("haldus:data_sync")
+
+
+def request_check(request: HttpRequest) -> None:
+    """Run the CHECK for the person who asked, record it, and say what came of it."""
     from app.legacy_import.lovable_sync import SyncRefused, run_sync
     from app.legacy_import.lovable_sync_models import SyncRunStatus, SyncTrigger
 
-    _require(request)
     actor = _actor(request)
     try:
         run = run_sync(trigger=SyncTrigger.CHECK)
@@ -213,7 +220,6 @@ def check(request: HttpRequest) -> HttpResponse:
                 "Kontroll tehtud: viimati loetud Lovable'i seisu võrreldi eelnõude töölauaga"
                 f" ({run.counts.get('checked', 0)} teemat). Ühtegi teemat ei muudetud.",
             )
-    return redirect("haldus:data_sync")
 
 
 @never_cache
@@ -362,9 +368,10 @@ def release_hold(request: HttpRequest) -> HttpResponseBase:
     source = request.POST if request.method == "POST" else request.GET
     reference = str(source.get("viide", "")).strip()
     year, _sep, number = reference.partition("_")
+    chosen_year, chosen_number = digits_or_none(year), digits_or_none(number)
     matter = (
-        Matter.objects.filter(reference_year=int(year), reference_number=int(number)).first()
-        if year.isdigit() and number.isdigit()
+        Matter.objects.filter(reference_year=chosen_year, reference_number=chosen_number).first()
+        if chosen_year is not None and chosen_number is not None
         else None
     )
     preview = release_preview(matter) if matter is not None else None
