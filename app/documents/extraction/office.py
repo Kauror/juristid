@@ -42,6 +42,7 @@ from app.documents.extraction.limits import (
     current_limits,
     guard_character_budget,
     guard_office_container,
+    unless_damaged,
 )
 
 #: How many paragraphs share one DOCX fragment. Small enough that a locator is
@@ -126,7 +127,8 @@ class DocxParser:
             )
 
         budget = TableBudget(limits)
-        reader = DocxText(NoteTexts(document), budget, limits)
+        unread: list[str] = []
+        reader = DocxText(NoteTexts(document, unread), budget, limits, unread)
         first_index = 1
         buffer: list[str] = []
         buffered = 0
@@ -158,7 +160,11 @@ class DocxParser:
 
         tables = [block for block in blocks(body_element) if block.tag == TBL]
         for number, table in enumerate(tables, start=1):
-            body = reader.table(table, total, f"DOCX-i tabel {number}")
+            label = f"DOCX-i tabel {number}"
+            if table.getparent() is body_element:
+                body = reader.table(table, total, label)
+            else:
+                body = reader.part("table", reader.table, table, total, label)
             if not body:
                 continue
             total += len(body)
@@ -207,6 +213,7 @@ class DocxParser:
                         # Said explicitly so nobody later reads the absence of a
                         # page locator as a parser that forgot.
                         "pagination": "not-available-in-format",
+                        **({"unread_parts": unread} if unread else {}),
                     },
                 ),
             )
@@ -328,14 +335,16 @@ class XlsxParser:
                 "unreadable_xlsx", "XLSX-i ei õnnestunud avada; fail võib olla rikutud."
             ) from error
 
-        fragments: list[Fragment] = []
-        total = 0
-        # One walk budget for the whole workbook: a thousand sheets of ten
-        # thousand blank cells cost the same as one sheet of ten million.
-        budget = TableBudget(limits)
+        by_record = False
         try:
-            for sheet in workbook.worksheets:
-                total = self._read_sheet(sheet, fragments, total, limits, budget)
+            try:
+                fragments = self._read_sheets(workbook, limits, past_record=True)
+            except Exception:
+                # What lies past a sheet's size record is extra: a stray cell a
+                # million rows down, or damage there, must not cost the text the
+                # record does cover. Whatever is wrong with that is raised here.
+                by_record = True
+                fragments = self._read_sheets(workbook, limits, past_record=False)
         finally:
             workbook.close()
 
@@ -350,10 +359,24 @@ class XlsxParser:
                         "sheet_count": len(workbook.sheetnames),
                         "sheets": list(workbook.sheetnames),
                         "formula_values": "cached-only",
+                        **({"read_to": "recorded-size"} if by_record else {}),
                     },
                 ),
             )
         )
+
+    def _read_sheets(self, workbook: Any, limits: Limits, *, past_record: bool) -> list[Fragment]:
+        fragments: list[Fragment] = []
+        total = 0
+        # One walk budget for the whole workbook: a thousand sheets of ten
+        # thousand blank cells cost the same as one sheet of ten million.
+        budget = TableBudget(limits)
+        past = _PastRecord()
+        for sheet in workbook.worksheets:
+            total = self._read_sheet(
+                sheet, fragments, total, limits, budget, past if past_record else None
+            )
+        return fragments
 
     def _read_sheet(
         self,
@@ -362,6 +385,7 @@ class XlsxParser:
         total: int,
         limits: Limits,
         budget: TableBudget,
+        past: _PastRecord | None,
     ) -> int:
         """One sheet, grouped into bounded row blocks.
 
@@ -375,17 +399,37 @@ class XlsxParser:
         whether a cell holds anything or not, and a declared range the budget
         could never afford is refused before the first row is read
         (csf_a74bfe6e, docs/adr/0176).
+
+        openpyxl stops at the recorded size, so a record that is too small hides
+        the rest of the sheet. With ``past`` every stored row is read, and what
+        lies past the record is charged to that smaller budget as well.
         """
         where = f'Tööleht "{sheet.title}"'  # type: ignore[attr-defined]
         # After a read-only load these are the worksheet's own dimension
         # record: a claim rather than a count, and absent on some generators'
         # files — which is why every row is charged again as it is read.
         budget.declared(sheet.max_row, sheet.max_column, where)  # type: ignore[attr-defined]
-        declared_width = sheet.max_column or 0  # type: ignore[attr-defined]
-        # openpyxl stops at the recorded size, so a record that is too small
-        # would hide the rest of the sheet. Without it every stored row is read;
-        # a row is still charged at least the width the record gives.
-        sheet.reset_dimensions()  # type: ignore[attr-defined]
+        recorded: tuple[int | None, int | None] = (sheet.max_row, sheet.max_column)  # type: ignore[attr-defined]
+        rows, columns = recorded
+        if past is not None:
+            sheet.reset_dimensions()  # type: ignore[attr-defined]
+        try:
+            return self._read_rows(sheet, fragments, total, limits, budget, past, rows, columns)
+        finally:
+            sheet._max_row, sheet._max_column = recorded  # type: ignore[attr-defined]
+
+    def _read_rows(
+        self,
+        sheet: object,
+        fragments: list[Fragment],
+        total: int,
+        limits: Limits,
+        budget: TableBudget,
+        past: _PastRecord | None,
+        rows: int | None,
+        columns: int | None,
+    ) -> int:
+        where = f'Tööleht "{sheet.title}"'  # type: ignore[attr-defined]
 
         rows_per_block = 50
         block: list[str] = []
@@ -394,7 +438,11 @@ class XlsxParser:
         row_number = 0
 
         for row_number, row in enumerate(sheet.iter_rows(values_only=True), start=1):  # type: ignore[attr-defined]
-            budget.visit(row_number, max(len(row), declared_width), where)
+            if past is None or rows is None or row_number <= rows:
+                # Up to the record a row costs its recorded width at least.
+                budget.visit(row_number, max(len(row), columns or 0), where)
+            if past is not None and rows is not None:
+                past.visit(row_number > rows, len(row) - (columns or 0))
             line = " | ".join(
                 budget.cell(text, where)
                 for text in (_cell_text(value) for value in row if value is not None)
@@ -448,6 +496,28 @@ class XlsxParser:
         return total, produced + 1
 
 
+class _PastRecord:
+    """What a workbook may cost past its sheets' recorded sizes: a few seconds' work.
+
+    Only ends the attempt to read there; the text the records cover is then read
+    without it, so nothing is refused by this.
+    """
+
+    LIMIT = 10_000_000
+
+    def __init__(self) -> None:
+        self.cells = 0
+
+    def visit(self, below: bool, wider_by: int) -> None:
+        self.cells += max(wider_by, 0) + int(below)
+        if self.cells > self.LIMIT:
+            raise _PastRecordTooLarge
+
+
+class _PastRecordTooLarge(Exception):
+    pass
+
+
 def _cell_text(value: object) -> str:
     if value is None:
         return ""
@@ -484,9 +554,11 @@ class PptxParser:
         total = 0
         notes_found = 0
         budget = TableBudget(limits)
+        unread: list[str] = []
 
         for number, slide in enumerate(presentation.slides, start=1):
-            visible = normalise("\n".join(_shape_texts(slide.shapes, budget, f"slaid {number}")))
+            texts = _shape_texts(slide.shapes, budget, f"slaid {number}", unread)
+            visible = normalise("\n".join(texts))
             if visible:
                 total += len(visible)
                 guard_character_budget(total, limits)
@@ -527,14 +599,18 @@ class PptxParser:
                     metadata={
                         "slide_count": len(presentation.slides._sldIdLst),
                         "slides_with_notes": notes_found,
+                        **({"unread_parts": unread} if unread else {}),
                     },
                 ),
             )
         )
 
 
-def _shape_texts(shapes: Any, budget: TableBudget, where: str) -> Iterator[str]:
-    """The text of every shape in order: text boxes, tables, and what groups hold."""
+def _shape_texts(shapes: Any, budget: TableBudget, where: str, unread: list[str]) -> Iterator[str]:
+    """The text of every shape in order: text boxes, tables, and what groups hold.
+
+    A damaged table is left out and named in ``unread``; the slide is still read.
+    """
     stack = [iter(shapes)]
     while stack:
         shape = next(stack[-1], None)
@@ -543,13 +619,19 @@ def _shape_texts(shapes: Any, budget: TableBudget, where: str) -> Iterator[str]:
         elif getattr(shape, "has_text_frame", False):
             yield shape.text_frame.text
         elif getattr(shape, "has_table", False):
-            for row_number, row in enumerate(shape.table.rows, start=1):
-                cells = list(row.cells)
-                budget.visit(row_number, len(cells), where)
-                texts = (normalise(cell.text_frame.text) for cell in cells)
-                yield " | ".join(text for text in texts if text)
+            yield unless_damaged(unread, "table", _slide_table, shape, budget, where)
         elif hasattr(shape, "shapes"):  # a group
             stack.append(iter(shape.shapes))
+
+
+def _slide_table(shape: Any, budget: TableBudget, where: str) -> str:
+    lines: list[str] = []
+    for row_number, row in enumerate(shape.table.rows, start=1):
+        cells = list(row.cells)
+        budget.visit(row_number, len(cells), where)
+        texts = (normalise(cell.text_frame.text) for cell in cells)
+        lines.append(" | ".join(text for text in texts if text))
+    return "\n".join(lines)
 
 
 def _slide_notes(slide: object) -> str:

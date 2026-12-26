@@ -26,6 +26,7 @@ import re
 import struct
 import warnings
 import zipfile
+from collections.abc import Callable
 from dataclasses import dataclass
 from typing import IO, Any
 
@@ -352,6 +353,22 @@ class CharacterBudget:
         for text in texts:
             self.charge(text)
         return texts
+
+
+def unless_damaged(unread: list[str], part: str, read: Callable[..., str], *args: Any) -> str:
+    """One part's text, or ``""`` and its name in ``unread`` when it is damaged.
+
+    For the parts around a file's own text: damage in one must not cost the
+    rest. A limit is still a refusal, as everywhere (docs/adr/0176).
+    """
+    try:
+        return read(*args)
+    except ExtractionFailed:
+        raise
+    except Exception:
+        if part not in unread:
+            unread.append(part)
+        return ""
 
 
 class TableBudget:

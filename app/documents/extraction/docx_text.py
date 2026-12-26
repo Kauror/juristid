@@ -23,7 +23,7 @@ they are expanded, and text to the character budget before it is joined.
 
 from __future__ import annotations
 
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from typing import Any
 
 from docx.opc.constants import RELATIONSHIP_TYPE as RT
@@ -31,7 +31,12 @@ from docx.oxml.ns import qn
 from docx.oxml.parser import parse_xml
 
 from app.documents.extraction.base import normalise
-from app.documents.extraction.limits import Limits, TableBudget, guard_character_budget
+from app.documents.extraction.limits import (
+    Limits,
+    TableBudget,
+    guard_character_budget,
+    unless_damaged,
+)
 
 _MC = "{http://schemas.openxmlformats.org/markup-compatibility/2006}"
 _ALTERNATE, _CHOICE, _FALLBACK = f"{_MC}AlternateContent", f"{_MC}Choice", f"{_MC}Fallback"
@@ -105,37 +110,56 @@ def _is_on(element: Any) -> bool:
 
 
 class NoteTexts:
-    """The document's footnotes and endnotes, each handed out once."""
+    """The document's footnotes and endnotes, each handed out once.
 
-    def __init__(self, document: Any) -> None:
+    A notes part that is damaged gives no notes, and is named in ``unread``: the
+    body is read without it.
+    """
+
+    def __init__(self, document: Any, unread: list[str]) -> None:
         self._notes: dict[tuple[str, str], Any] = {}
         for kind, relationship in (("footnote", RT.FOOTNOTES), ("endnote", RT.ENDNOTES)):
             for related in document.part.rels.values():
                 if related.reltype != relationship or related.is_external:
                     continue
-                part = related.target_part
-                # A part not declared XML was not charged to the XML budget
-                # (`office.guard_office_xml_parts`), so it is not parsed.
-                if not str(part.content_type).lower().split(";")[0].strip().endswith("xml"):
-                    continue
-                root = getattr(part, "element", None)
-                if root is None:
-                    root = parse_xml(part.blob)
-                for note in root.iterchildren(qn(f"w:{kind}")):
-                    if note.get(qn("w:type"), "normal") == "normal":
-                        self._notes.setdefault((kind, note.get(qn("w:id"), "")), note)
+                try:
+                    self._add(kind, related.target_part)
+                except Exception:
+                    unread.append(f"{kind}s")
+
+    def _add(self, kind: str, part: Any) -> None:
+        # A part not declared XML was not charged to the XML budget
+        # (`office.guard_office_xml_parts`), so it is not parsed.
+        if not str(part.content_type).lower().split(";")[0].strip().endswith("xml"):
+            return
+        root = getattr(part, "element", None)
+        if root is None:
+            root = parse_xml(part.blob)
+        for note in root.iterchildren(qn(f"w:{kind}")):
+            if note.get(qn("w:type"), "normal") == "normal":
+                self._notes.setdefault((kind, note.get(qn("w:id"), "")), note)
 
     def take(self, kind: str, number: str) -> Any:
         return self._notes.pop((kind, number), None)
 
 
 class DocxText:
-    """Reads blocks of one document within one set of budgets."""
+    """Reads blocks of one document within one set of budgets.
 
-    def __init__(self, notes: NoteTexts | None, budget: TableBudget, limits: Limits) -> None:
+    Damage in a note, a text box or a table inside another part leaves that part
+    out and names it in ``unread``; the rest of the document is still read.
+    """
+
+    def __init__(
+        self, notes: NoteTexts | None, budget: TableBudget, limits: Limits, unread: list[str]
+    ) -> None:
         self._notes = notes
         self._budget = budget
         self._limits = limits
+        self._unread = unread
+
+    def part(self, name: str, read: Callable[..., str], *args: Any) -> str:
+        return unless_damaged(self._unread, name, read, *args)
 
     def paragraph(self, element: Any, total: int) -> str:
         """A paragraph, then its text boxes, then the notes it refers to."""
@@ -155,7 +179,7 @@ class DocxText:
         used = len(lines[0])
         # A note cannot refer to a note in Word; one that does is still read once.
         for note in pending:
-            text = self._container(note, total + used, "DOCX-i tabel", pending)
+            text = self.part("note", self._container, note, total + used, "DOCX-i tabel", pending)
             if text:
                 used += len(text) + 1
                 guard_character_budget(total + used, self._limits)
@@ -177,7 +201,9 @@ class DocxText:
         lines = [normalise("".join(words))]
         used = len(lines[0])
         for box in boxes:
-            inside = self._container(box, total + used, "DOCX-i tabel", notes)
+            inside = self.part(
+                "text box", self._container, box, total + used, "DOCX-i tabel", notes
+            )
             if inside:
                 lines.append(inside)
                 used += len(inside) + 1
@@ -191,7 +217,7 @@ class DocxText:
             if block.tag == P:
                 line = self._paragraph(block, total + used, notes)
             else:
-                line = self._table(block, total + used, where, notes)
+                line = self.part("table", self._table, block, total + used, where, notes)
             lines.append(line)
             used += len(line) + 1
             if line:
@@ -306,8 +332,12 @@ class HeaderFooterTexts:
         self._position = {element: index for index, element in enumerate(self._order)}
         self._owner: dict[tuple[Any, bool, Any], Any] = {}
         self._texts: dict[tuple[str, bool], str] = {}
-        settings = document.settings.element
-        self._even = _is_on(settings.find(qn("w:evenAndOddHeaders")))
+        try:
+            even = document.settings.element.find(qn("w:evenAndOddHeaders"))
+        except Exception:
+            # Damaged settings: only the ordinary headers, as without the setting.
+            even = None
+        self._even = _is_on(even)
         self._kinds = WD_HEADER_FOOTER
 
     def _preceding(self, sectPr: Any) -> Any:
@@ -355,12 +385,18 @@ class HeaderFooterTexts:
             if owner is None:
                 # python-docx would add an empty definition here; its text is "".
                 continue
-            text = self._definition(self._reference(owner, header, kind).rId, header, total)
+            where = (self._reference(owner, header, kind), header, total)
+            if kind == self._kinds.PRIMARY:
+                text = self._definition(*where)
+            else:
+                # The ordinary one is the document's own; the others are extra.
+                text = self._reader.part("header or footer", self._definition, *where)
             if text and text not in found:
                 found.append(text)
         return "\n".join(found)
 
-    def _definition(self, relationship: str, header: bool, total: int) -> str:
+    def _definition(self, reference: Any, header: bool, total: int) -> str:
+        relationship = reference.rId
         key = (relationship, header)
         if key not in self._texts:
             part = self._document.part
