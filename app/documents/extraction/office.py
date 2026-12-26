@@ -23,6 +23,7 @@ Locators differ per format because the formats genuinely know different things:
 from __future__ import annotations
 
 import io
+from collections.abc import Iterator
 from typing import IO, Any
 
 from app.documents.enums import LocatorKind
@@ -303,7 +304,8 @@ def _charge_xml_part(size: int, limits: Limits) -> None:
 
 class XlsxParser:
     name = "xlsx"
-    version = "1"
+    # 2: a sheet is read to its end, whatever its size record says.
+    version = "2"
     mime_types = frozenset({"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"})
 
     def parse(self, source: SourceFile) -> ParseResult:
@@ -379,6 +381,11 @@ class XlsxParser:
         # record: a claim rather than a count, and absent on some generators'
         # files — which is why every row is charged again as it is read.
         budget.declared(sheet.max_row, sheet.max_column, where)  # type: ignore[attr-defined]
+        declared_width = sheet.max_column or 0  # type: ignore[attr-defined]
+        # openpyxl stops at the recorded size, so a record that is too small
+        # would hide the rest of the sheet. Without it every stored row is read;
+        # a row is still charged at least the width the record gives.
+        sheet.reset_dimensions()  # type: ignore[attr-defined]
 
         rows_per_block = 50
         block: list[str] = []
@@ -387,7 +394,7 @@ class XlsxParser:
         row_number = 0
 
         for row_number, row in enumerate(sheet.iter_rows(values_only=True), start=1):  # type: ignore[attr-defined]
-            budget.visit(row_number, len(row), where)
+            budget.visit(row_number, max(len(row), declared_width), where)
             line = " | ".join(
                 budget.cell(text, where)
                 for text in (_cell_text(value) for value in row if value is not None)
@@ -451,7 +458,8 @@ def _cell_text(value: object) -> str:
 
 class PptxParser:
     name = "pptx"
-    version = "1"
+    # 2: tables and grouped shapes are read.
+    version = "2"
     mime_types = frozenset(
         {"application/vnd.openxmlformats-officedocument.presentationml.presentation"}
     )
@@ -475,14 +483,11 @@ class PptxParser:
         fragments: list[Fragment] = []
         total = 0
         notes_found = 0
+        budget = TableBudget(limits)
 
         for number, slide in enumerate(presentation.slides, start=1):
             visible = normalise(
-                "\n".join(
-                    shape.text_frame.text
-                    for shape in slide.shapes
-                    if getattr(shape, "has_text_frame", False)
-                )
+                "\n".join(_shape_texts(slide.shapes, budget, f"Slaidi {number} tabel"))
             )
             if visible:
                 total += len(visible)
@@ -528,6 +533,25 @@ class PptxParser:
                 ),
             )
         )
+
+
+def _shape_texts(shapes: Any, budget: TableBudget, where: str) -> Iterator[str]:
+    """The text of every shape in order: text boxes, tables, and what groups hold."""
+    stack = [iter(shapes)]
+    while stack:
+        shape = next(stack[-1], None)
+        if shape is None:
+            stack.pop()
+        elif getattr(shape, "has_text_frame", False):
+            yield shape.text_frame.text
+        elif getattr(shape, "has_table", False):
+            for row_number, row in enumerate(shape.table.rows, start=1):
+                cells = list(row.cells)
+                budget.visit(row_number, len(cells), where)
+                texts = (normalise(cell.text_frame.text) for cell in cells)
+                yield " | ".join(text for text in texts if text)
+        elif hasattr(shape, "shapes"):  # a group
+            stack.append(iter(shape.shapes))
 
 
 def _slide_notes(slide: object) -> str:
