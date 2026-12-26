@@ -3,7 +3,7 @@
 Date: 2026-12-25 · Status: **Accepted** (owner's request and approval of 25.12.2026; the wishes about the layout: «up to
 in 3 rows. It has to be masonry, so it fills out the empty areas. The user can say if it's wide, or if it's 3 out of 3,
 2 or 2/3, 1/3 … The titles have to be changeable»). **Additive migrations** `reporting.0007` and, for
-the amendment below, `reporting.0008`.
+the amendments below, `reporting.0008` and `reporting.0009`.
 
 ## Context
 
@@ -12,7 +12,7 @@ each. The owner wants one page of a person's own choosing.
 
 ## Decision
 
-1. **A tab, «Minu statistika töölaud»**, last on Statistika (`/statistika/toolaud/`). One board per person, seen by
+1. **A tab, «Minu statistika töölaud»**, last on Statistika (`/statistika/toolaud/`); moved by §17. One board per person, seen by
    nobody else. No route has a parameter that names a person, and another person's tile is a 404.
 2. **A tile keeps the question, never the answer.** `reporting.BoardTile` holds a block's key, its filters in the
    page's own form, a name, a view, a width and a place. The figures are read when the board is opened, as the person
@@ -113,3 +113,27 @@ Owner's word of 26.12.2026. No migration.
       refuses the move and the page is read again. Escape puts it back. «Liiguta üles» and «Liiguta alla» do the same
       from the keyboard.
     - A suggestion and a tile of the person's own figures no longer say «Minu statistika»: the name does.
+
+## Amendment, 2026-12-26: the board is «Minu statistika»
+
+Owner's word of 26.12.2026: «let's move minu statistika töölaud from under statistika to minu asjad … So minu statistika
+under minu asjad … will become the new minu statistika töölaud». **Additive migration** `reporting.0009`.
+
+17. **The board is the page «Minu statistika» under Minu asjad** (`matters:my_board`, `/minu-asjad/statistika/`), and no
+    longer a tab of Statistika.
+    - The page of ADR 0223 stands one step below it (`matters:my_statistics`, `/minu-asjad/statistika/arvud/`) and loses
+      nothing: a panel's number opens it with that figure's chart and records. It has no tab of its own.
+    - Old addresses lead on: `/statistika/toolaud/` to the board, and the board's own address with a figure or a period
+      of ADR 0223 in it to that figure. The addresses that change a tile stay where they were.
+    - **It starts with every figure of the person's own**, in that page's order. They are not stored until the person
+      changes something: opening the board writes nothing. Their ids are made from the person and the figure, so the
+      change finds the panel it was made on. `BoardSettings.started` remembers that a board has been changed, so one its
+      person emptied stays empty. A board that held tiles before this keeps them, and nothing is added to it.
+    - The eight figures count among the twelve tiles.
+    - Places at most 32 pixels apart in height count as one height, and a tile takes the leftmost of them: a tile one
+      line shorter than its neighbours no longer draws the next one under itself and leaves a hole in the row.
+    - The tiles of the person's own figures are **one read**: the first of them asks for all and its answer carries the
+      others to their places. Read one after another they took 4.1 s on 4640 Teemad; together they take what the page
+      of ADR 0223 takes (0.5 s). If that answer fails, each of the others asks for itself.
+    - That page can be reached whatever is on the board: on Minu asjad «SEL KUUL» and «SEL AASTAL» open its month and
+      its year.

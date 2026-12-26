@@ -252,3 +252,9 @@ Minu statistika). Revisit option 2 (sender for past periods) when Juristid's own
 full year (owner recommendation, 2027). Sent opinions themselves: ADR 0214 amendment of the
 same day (oral answers are not opinions; a mistaken registration corrected with an audited
 record leaves every figure).
+
+## Amendment, 2026-12-26: one step below the board
+
+Owner's word of 26.12.2026. The tab «Minu statistika» now opens the person's own board (ADR 0281 §17). This page keeps
+every rule above and stands at `/minu-asjad/statistika/arvud/`; a panel's number leads to it. Old links with a figure or
+a period lead here.

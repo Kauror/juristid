@@ -38,6 +38,12 @@ TODAY = dt.date(2026, 12, 25)
 _REAL_LOCALDATE = timezone.localdate
 
 
+@pytest.fixture(autouse=True)
+def empty_board(monkeypatch):
+    """A board starts with nothing here; what it does start with: `test_minu_statistika_board`."""
+    monkeypatch.setattr(board, "first_tiles", lambda person: [])
+
+
 @pytest.fixture
 def clock(monkeypatch):
     """Today is what the test says; `clock(date)` moves it."""
@@ -205,7 +211,7 @@ def test_an_answer_goes_to_the_board_and_the_button_says_so(client, specialist, 
     assert "Küsi · Käesolev aasta · Seisuga" in text
     assert "Kuidas see arvutati" not in text
 
-    menu = client.get(reverse("reporting:board")).content.decode()
+    menu = client.get(reverse("matters:my_board")).content.decode()
     menu = _text(menu[menu.index("board__menubody") : menu.index("board__body")])
     assert "Kuidas see arvutati" in menu and "Loeb teemasid saabumise järgi." in menu
     assert "Küsitud 25.12.2026" in menu
@@ -224,7 +230,7 @@ def test_without_a_script_the_button_leads_to_the_board(client, specialist, teem
     client.force_login(specialist)
     response = client.post(reverse("stats_chat:pin", args=[question.pk, 1]))
     assert response.status_code == 302
-    assert response["Location"].startswith(reverse("reporting:board"))
+    assert response["Location"].startswith(reverse("matters:my_board"))
 
 
 def test_a_full_board_takes_no_more(client, specialist, teemad):
@@ -506,7 +512,7 @@ def test_a_recipe_that_no_longer_fits_shows_the_text_and_no_number(
     BoardTile.objects.filter(pk=tile.pk).update(recipe={**tile.recipe, "read": read})
     body = _body(client, tile)
     assert board_reading.GONE in body and not _figures(body)
-    assert client.get(reverse("reporting:board")).status_code == 200
+    assert client.get(reverse("matters:my_board")).status_code == 200
 
 
 @pytest.mark.parametrize(
@@ -516,7 +522,7 @@ def test_a_recipe_that_is_no_read_at_all_is_only_outdated(client, specialist, te
     tile = _pinned(client, _count(specialist))
     BoardTile.objects.filter(pk=tile.pk).update(recipe=recipe)
     assert board_reading.GONE in _body(client, tile)
-    assert client.get(reverse("reporting:board")).status_code == 200
+    assert client.get(reverse("matters:my_board")).status_code == 200
 
 
 def test_every_value_a_tile_keeps_is_a_text(client, specialist, teemad):
@@ -546,7 +552,7 @@ def test_a_tile_never_asks_the_model_and_works_with_kusi_off(client, specialist,
     before = Question.objects.count()
     on.STATS_CHAT_ENABLED = False
     assert _figures(_body(client, tile)) == ["1", "1", "1"]
-    assert client.get(reverse("reporting:board")).status_code == 200
+    assert client.get(reverse("matters:my_board")).status_code == 200
     assert Question.objects.count() == before
 
 
@@ -572,7 +578,7 @@ def test_an_answer_saved_the_next_year_keeps_its_own_year(client, specialist, te
 def test_the_boards_period_and_the_tiles_own(client, specialist, teemad):
     tile = _pinned(client, _count(specialist, *_between("2025-01-01", "2025-12-31")))
     assert tile.period == "2025" and _figures(_body(client, tile)) == ["2"]
-    page = client.get(reverse("reporting:board")).content.decode()
+    page = client.get(reverse("matters:my_board")).content.decode()
     assert "Järgi töölaua perioodi" in page and "Periood: 2025" in _text(page)
 
     BoardSettings.objects.update_or_create(person=specialist, defaults={"period": "koik"})
@@ -614,7 +620,7 @@ def test_only_ones_own_saved_answer_has_a_period(client, specialist, other_speci
     assert _choose(client, theirs, periood="koik") == 404
     plain, _new = board.add(specialist, "BLOCK", "MATTERS_TOTAL", {})
     assert _choose(client, plain, periood="koik") == 400
-    assert "Järgi töölaua perioodi" not in client.get(reverse("reporting:board")).content.decode()
+    assert "Järgi töölaua perioodi" not in client.get(reverse("matters:my_board")).content.decode()
 
 
 def test_a_one_sided_question_keeps_its_span_and_says_it(client, specialist, teemad):
@@ -631,7 +637,7 @@ def test_a_count_of_now_has_no_period_to_choose(client, specialist, teemad):
     tile = _pinned(client, _count(specialist))
     text = _text(_body(client, tile))
     assert "Küsi · Hetkeseis" in text
-    assert "Järgi töölaua perioodi" not in client.get(reverse("reporting:board")).content.decode()
+    assert "Järgi töölaua perioodi" not in client.get(reverse("matters:my_board")).content.decode()
     assert _choose(client, tile, periood="2025") == 400
 
 

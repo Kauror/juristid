@@ -52,6 +52,7 @@ TEEMA_PAGE = "Teema leht"
 #: The other pages people work on, by their own names; the rest show the route name.
 PAGES = {
     "matters:my_work": "Minu asjad",
+    "matters:my_board": "Minu statistika",
     "matters:my_statistics": "Minu statistika",
     "matters:my_deadlines": "Minu tähtajad",
     "matters:department": "Osakond",

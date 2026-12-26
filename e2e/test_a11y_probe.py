@@ -333,6 +333,7 @@ def test_every_button_is_at_least_24px(page, base_url):
     for path in (
         "/minu-asjad/",
         "/minu-asjad/statistika/",
+        "/minu-asjad/statistika/arvud/",
         "/minu-asjad/tahtajad/",
         "/osakond/",
         "/teemad/?olek=koik",

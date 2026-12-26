@@ -66,6 +66,6 @@ def board_button(context: Any, key: str, *, card: bool = False) -> dict[str, Any
         "label": block.label,
         "recipe": recipe,
         "tile": _standing(request).get((kind.value, key, frozenset(recipe.items()))),
-        "board_url": reverse("reporting:board"),
+        "board_url": reverse("matters:my_board"),
         "csrf_token": context.get("csrf_token"),
     }

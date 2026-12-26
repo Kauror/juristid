@@ -371,7 +371,7 @@ def test_the_deadlines_page_renders_for_the_signed_in_person(client, specialist)
     assert "Minu oluline tähtaeg" in body
     assert "3 päeva pärast" in body
     assert 'aria-current="page">Minu tähtajad' in body
-    assert reverse("matters:my_statistics") in body
+    assert reverse("matters:my_board") in body
     assert "css/my-dates.css" in body
 
 
