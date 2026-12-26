@@ -367,7 +367,41 @@ class TimelineStepsForm(forms.Form):
                         del merged[name]
             else:
                 both.update(names)
+        # A step somebody else has just renamed or dated is not removed unseen:
+        # it comes back with their answer beside it, to be removed again or kept.
+        for row in self.added:
+            prefix = self._prefix_for(row)
+            seen = [name for name in held if name in (f"{prefix}__title", *self._period_of(prefix))]
+            if merged.get(f"{prefix}__remove") and any(
+                name in base and base[name] != held[name] for name in seen
+            ):
+                del merged[f"{prefix}__remove"]
+                both.update(name for name in seen if base.get(name) != held[name])
         return merged, frozenset(both)
+
+    @staticmethod
+    def _period_of(prefix: str) -> tuple[str, ...]:
+        return tuple(
+            f"{prefix}_{part}" for part in ("precision", "date", "month", "quarter", "year")
+        )
+
+    def _their_answers(self, row: Any) -> list[str]:
+        """What a step holds now, for each answer somebody else changed too.
+
+        In the words the controls and the phases' own note already use.
+        """
+        prefix = self._prefix_for(row)
+        notes: list[str] = []
+        if f"{prefix}__title" in self.both_changed:
+            notes.append(f"{self.fields[f'{prefix}__title'].label}: {row.title}")
+        if self.both_changed.intersection(self._period_of(prefix)):
+            notes.append(f"Eeldatav: {row.display_date if row.occurs_on else '—'}")
+        if f"{prefix}__after" in self.both_changed:
+            place = self.fields[f"{prefix}__after"]
+            drawn = dict(self._position_choices())
+            where = drawn.get(self.placed_after.get(row.rail_key, row.after_key), "—")
+            notes.append(f"{place.label}: {where}")
+        return notes
 
     def _answers(self, held: dict[str, str]) -> list[list[str]]:
         """The controls by answer: the five boxes of one `Täpsus` are one date."""
@@ -457,6 +491,7 @@ class TimelineStepsForm(forms.Form):
                     "title_field": self[f"{prefix}__title"],
                     "after_field": self[f"{prefix}__after"],
                     "remove_field": self[f"{prefix}__remove"],
+                    "their_answers": self._their_answers(row),
                     "has_errors": any(
                         name.startswith(prefix)
                         for name in (*(self.errors if self.is_bound else ()), *self.both_changed)

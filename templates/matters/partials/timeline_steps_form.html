@@ -125,6 +125,9 @@ audit row — whatever mix of phases and steps a person changed together.
               <span class="kulgform__stepmuuda">Muuda</span>
             </summary>
             {% include "matters/partials/timeline_step_fields.html" with title_field=step.title_field chips=step.chips date_field=step.date_field month_field=step.month_field quarter_field=step.quarter_field year_field=step.year_field after_field=step.after_field only %}
+            {% for answer in step.their_answers %}
+              <p class="kulgform__protected">{{ answer }}</p>
+            {% endfor %}
             <label class="chip kulgform__remove">
               {{ step.remove_field }}
               <span class="chip__name">Kustuta samm</span>

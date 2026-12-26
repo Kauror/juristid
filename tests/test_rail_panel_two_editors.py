@@ -8,9 +8,11 @@ from html.parser import HTMLParser
 import pytest
 from django.urls import reverse
 
+from app.matters.closure_services import change_stage
 from app.matters.models import MatterTimelineStep
-from app.matters.process_phases import PHASE_RIIGIKOGU, PHASE_VALITSUS
+from app.matters.process_phases import PHASE_KOOSKOLASTUS, PHASE_RIIGIKOGU, PHASE_VALITSUS
 from app.taxonomy.models import LegalInstrumentType
+from app.workflow.models import StageVocabulary
 from tests import factories
 
 pytestmark = pytest.mark.django_db
@@ -112,3 +114,66 @@ def test_a_step_somebody_else_added_and_dated_survives(signed_in, matter):
         ("Komisjoni istung", date(2027, 3, 10)),
         ("Teine ring", None),
     }
+
+
+@pytest.fixture
+def step(signed_in, matter, specialist):
+    change_stage(
+        matter=matter, stage=StageVocabulary.objects.get(key="consultation"), actor=specialist
+    )
+    signed_in.post(
+        _url(matter),
+        {
+            **_open(signed_in, matter),
+            f"{PHASE_KOOSKOLASTUS}__date": "01.02.2027",
+            f"{PHASE_VALITSUS}__date": "01.03.2027",
+            f"{PHASE_RIIGIKOGU}__date": "01.04.2027",
+            "uus__title": "Komisjoni istung",
+            "uus_date": "10.03.2027",
+            "uus__after": PHASE_VALITSUS,
+        },
+    )
+    return MatterTimelineStep.objects.get(matter=matter, phase_key="")
+
+
+@pytest.mark.parametrize(
+    ("part", "theirs", "mine", "shown"),
+    [
+        ("_date", "11.03.2027", "12.03.2027", "Eeldatav: 11.3.2027"),
+        ("_date", "", "12.03.2027", "Eeldatav: —"),
+        ("__title", "Kolleegi nimetus", "Minu nimetus", "Nimetus: Kolleegi nimetus"),
+        ("__after", PHASE_RIIGIKOGU, PHASE_KOOSKOLASTUS, "Asukoht: Pärast: Riigikogus 1.4.2027"),
+    ],
+)
+def test_an_added_steps_answer_both_changed_is_shown(
+    signed_in, matter, step, part, theirs, mine, shown
+):
+    name = f"samm{step.pk.hex}{part}"
+    first, second = _open(signed_in, matter), _open(signed_in, matter)
+    assert signed_in.post(_url(matter), {**first, name: theirs}).status_code == 200
+
+    refused = signed_in.post(_url(matter), {**second, name: mine})
+    page = refused.content.decode()
+
+    assert refused.status_code == 409
+    assert _posted(page)[name].replace(".03.", ".3.") == mine.replace(".03.", ".3.")
+    assert f">{shown}<" in page
+
+
+def test_a_step_a_colleague_just_renamed_is_not_removed_unseen(signed_in, matter, step):
+    prefix = f"samm{step.pk.hex}"
+    first, second = _open(signed_in, matter), _open(signed_in, matter)
+    signed_in.post(_url(matter), {**first, f"{prefix}__title": "Kolleegi nimetus"})
+
+    refused = signed_in.post(_url(matter), {**second, f"{prefix}__remove": "on"})
+    page = refused.content.decode()
+    assert ">Nimetus: Kolleegi nimetus<" in page
+
+    assert signed_in.post(_url(matter), _posted(page)).status_code == 200
+    step.refresh_from_db()
+    assert step.title == "Kolleegi nimetus"
+
+    # Asked again on the page that shows it, the removal goes through.
+    again = {**_open(signed_in, matter), f"{prefix}__remove": "on"}
+    assert signed_in.post(_url(matter), again).status_code == 200
+    assert not MatterTimelineStep.objects.filter(pk=step.pk).exists()
