@@ -103,7 +103,8 @@ def _selection(request: HttpRequest, back_query: str) -> tuple[list[Matter], int
         population, _echo = selection.filtered(selection.searched(population))
         population = distinct_if_fans_out(population)
     else:
-        chosen = request.POST.getlist("teemad")[:HANDOVER_LIMIT]
+        # Cut below, with the count, so the answer says how many were left out.
+        chosen = request.POST.getlist("teemad")
         population = population.filter(pk__in=[value for value in chosen if _is_uuid(value)])
     population = population.filter(deleted_at__isnull=True).order_by("title", "pk")
     return list(population.select_related("owner")[:HANDOVER_LIMIT]), population.count()
