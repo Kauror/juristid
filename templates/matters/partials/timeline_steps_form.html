@@ -36,6 +36,7 @@ audit row — whatever mix of phases and steps a person changed together.
     `timeline_steps_revision_token`).
   {% endcomment %}
   {{ timeline_steps_form.revision }}
+  {{ timeline_steps_form.base }}
 
   {% if timeline_steps_error %}
     <p class="formerror" role="alert">{{ timeline_steps_error }}</p>

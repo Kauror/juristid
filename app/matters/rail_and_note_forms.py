@@ -12,6 +12,7 @@ from datetime import date
 from typing import Any, cast
 
 from django import forms
+from django.core import signing
 from django.utils import timezone
 
 from app.core.dates import format_estonian_date
@@ -187,6 +188,10 @@ class _AnchorField(forms.ChoiceField):
         return isinstance(value, str) and len(value) <= 80
 
 
+#: Signs what `Muuda kulgu` held when it was opened (`TimelineStepsForm.merged_post`).
+STEPS_BASE_SALT = "matters.timeline_steps.base"
+
+
 class TimelineStepsForm(forms.Form):
     """`Muuda kulgu` — which phases this file's rail shows, and when.
 
@@ -223,6 +228,8 @@ class TimelineStepsForm(forms.Form):
     #: rather than posted over somebody else's (`timeline_steps_revision_token`).
     #: `required=False` for the reason every other revision field here gives.
     revision = forms.CharField(required=False, widget=forms.HiddenInput())
+    #: What every control held when the panel was opened, signed (`merge`).
+    base = forms.CharField(required=False, widget=forms.HiddenInput())
 
     #: The prefix of `+ Lisa samm`'s own fields.
     NEW_PREFIX = "uus"
@@ -310,6 +317,66 @@ class TimelineStepsForm(forms.Form):
                 widget=EstonianDateInput(),
                 initial=row.occurs_on if row is not None else None,
             )
+        #: The answers changed both here and by somebody else (`merge`).
+        self.both_changed: frozenset[str] = frozenset()
+        self.initial["base"] = signing.dumps(self._held(), salt=STEPS_BASE_SALT, compress=True)
+
+    def _held(self) -> dict[str, str]:
+        """Every control's stored value, spelled as an untouched page posts it."""
+        held: dict[str, str] = {}
+        for name, field in self.fields.items():
+            if name in ("revision", "base") or field.disabled:
+                continue
+            value = self.get_initial_for_field(field, name)
+            if isinstance(field, forms.BooleanField):
+                held[name] = "on" if value else ""
+            elif isinstance(field, EstonianDateField):
+                held[name] = str(field.widget.format_value(value) or "")
+            else:
+                held[name] = str(value or "")
+        return held
+
+    def merged_post(self, post: Any) -> tuple[Any, frozenset[str]]:
+        """``post`` with everybody else's changes taken over, and what both changed.
+
+        Called on an unbound panel read from the rail as it is now. An answer
+        this person left as it was opened takes the present value; one they
+        changed stays as typed, and is named when somebody else changed it too,
+        so the panel can show the other value beside it. A page without a
+        readable `base` keeps everything it posted.
+        """
+        merged = post.copy()
+        merged["base"] = self.initial["base"]
+        try:
+            base = signing.loads(post.get("base") or "", salt=STEPS_BASE_SALT)
+        except signing.BadSignature:
+            return merged, frozenset()
+        both: set[str] = set()
+        held = self._held()
+        for names in self._answers(held):
+            now = [held[name] for name in names]
+            was = [base.get(name) for name in names]
+            posted = [str(post.get(name) or "").strip() for name in names]
+            if now == was or posted == now:
+                continue
+            if None in was or posted == was:
+                for name, value in zip(names, now, strict=True):
+                    merged[name] = value
+                    if not value:
+                        del merged[name]
+            else:
+                both.update(names)
+        return merged, frozenset(both)
+
+    def _answers(self, held: dict[str, str]) -> list[list[str]]:
+        """The controls by answer: the five boxes of one `Täpsus` are one date."""
+        groups: dict[str, list[str]] = {}
+        for name in held:
+            prefix, _, part = name.rpartition("_")
+            period = part in ("precision", "date", "month", "quarter", "year")
+            whole = period and f"{prefix}_precision" in held
+            groups.setdefault(f"{prefix}_period" if whole else name, []).append(name)
+        return list(groups.values())
 
     def _position_choices(self, *, without: str = "") -> list[tuple[str, str]]:
         """`Asukoht`'s options: the start, then «pärast» every drawn item."""
@@ -390,7 +457,8 @@ class TimelineStepsForm(forms.Form):
                     "after_field": self[f"{prefix}__after"],
                     "remove_field": self[f"{prefix}__remove"],
                     "has_errors": any(
-                        name.startswith(prefix) for name in (self.errors if self.is_bound else {})
+                        name.startswith(prefix)
+                        for name in (*(self.errors if self.is_bound else ()), *self.both_changed)
                     ),
                 }
             )
@@ -633,10 +701,16 @@ class TimelineStepsForm(forms.Form):
         return answers
 
     def _period_note(self, key: str) -> str:
-        """*II kvartal 2027* for a phase stored as a period; ``""`` for a day."""
+        """*II kvartal 2027* for a phase stored as a period; ``""`` for a day.
+
+        A date somebody else changed while this panel was open is stated
+        whatever its precision: the box holds this person's own.
+        """
         from app.workflow.dates import is_approximate
 
         row = self._stored_rows.get(key)
+        if f"{key}__date" in self.both_changed:
+            return row.display_date if row is not None and row.occurs_on else "—"
         if row is None or row.occurs_on is None or not is_approximate(row.occurs_on_precision):
             return ""
         return row.display_date
