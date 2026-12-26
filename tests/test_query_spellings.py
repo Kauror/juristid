@@ -58,3 +58,38 @@ def test_an_excluded_phrase_is_excluded_as_a_phrase(titled, found) -> None:
     assert "Töölepingu seaduse muutmine" not in kept
     assert "Muutmine: seaduse tekst ja töölepingu vorm" in kept
     assert found("muutmine -„töölepingu seaduse“") == kept
+
+
+TITLE = "Töölepingu seaduse muutmise eelnõu"
+
+
+@pytest.mark.parametrize(
+    "query",
+    [
+        '"Töölepingu seaduse muutmise eelnou',
+        "Töölepingu seaduse muutmise eelnou“",
+        "„Töölepingu seaduse muutmise eelnou",
+        "«Töölepingu seaduse muutmise eelnou",
+        "Töölepingu seaduse muutmise eelnou",
+        "„Töölepingu seadse“ muutmise eelnõu",
+        '"Töölepingu seadse" muutmise eelnõu',
+        "Töölepingu «seadse muutmise» eelnõu",
+    ],
+)
+def test_a_pasted_title_with_quotes_still_finds_near_spellings(titled, found, query) -> None:
+    titled(TITLE)
+    assert found(query) == [TITLE]
+
+
+@pytest.mark.parametrize(
+    "query", ['"töölepingu seadse"', "„töölepingu seadse“", '  "seaduse töölepingu" ']
+)
+def test_nothing_but_a_quoted_phrase_is_asked_for_exactly(titled, found, query) -> None:
+    titled(TITLE)
+    assert found(query) == []
+
+
+@pytest.mark.parametrize("mark", ["„", "“", "”", "«"])
+def test_a_stray_mark_leaves_the_words_ordinary(titled, found, mark) -> None:
+    titled("Riigihanke tähtaeg ja vaidlustamine")
+    assert found(f"{mark}tahtaeg vaidlusta") == ["Riigihanke tähtaeg ja vaidlustamine"]

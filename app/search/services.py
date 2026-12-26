@@ -433,6 +433,8 @@ _LITERAL_ONLY = re.compile(r"(?=.*[+=*<>^~|&])[\W\d_]+")
 #: ``'maks' <-> 'tulu'``), so `_excluded` drops quoted segments first.
 _EXCLUDED_WORD = re.compile(r"(?:^|\s)-(\w+)")
 _QUOTED = re.compile(r'"[^"]*"?')
+#: Nothing but one closed quoted phrase.
+_ONLY_QUOTED = re.compile(r'\s*"[^"]*\w[^"]*"\s*')
 #: „…“, “…” and «…» quote a phrase as "…" does; `websearch_to_tsquery` knows only
 #: the last. Read by the word tiers alone: a title written with such quotes is
 #: still compared as typed.
@@ -838,7 +840,9 @@ def _reference_condition(term: str) -> Q | None:
 
 
 def _straight_quotes(term: str) -> str:
-    return term.translate(_QUOTE_MARKS)
+    """Closed „…“, “…” and «…» as "…"; a mark with no pair is left as typed, a non-word."""
+    straight = term.translate(_QUOTE_MARKS)
+    return term if straight.count('"') % 2 else straight
 
 
 def _plain_words(term: str) -> tuple[str, ...]:
@@ -1096,9 +1100,10 @@ def _build(term: str) -> tuple[Q, Expression, Expression]:
         & (Q(title__trigram_word_similar=term) | Q(identifiers__trigram_word_similar=term))
         & Q(title_similarity__gte=TRIGRAM_THRESHOLD)
     )
-    if '"' in asked:
-        # A quoted phrase is asked for as written; near spellings do not see the
-        # quotes and brought back titles with the words in another order.
+    if _ONLY_QUOTED.fullmatch(asked):
+        # Nothing but a quoted phrase is asked for as written; near spellings do
+        # not see the quotes and brought back titles with the words in another
+        # order. A title pasted with quotes in it, or with a stray one, keeps them.
         fuzzy = Q(pk__in=[])
 
     matched = (
