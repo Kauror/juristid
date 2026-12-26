@@ -106,6 +106,18 @@ class ClaimLost(RuntimeError):
     """
 
 
+class EvidenceUnreadable(RuntimeError):
+    """The store has this file and could not hand it over (a disk read error).
+
+    A name of its own, so that no other `OSError` of a reading pass can be taken
+    for a verdict on the file.
+    """
+
+
+class RemovedMeanwhile(RuntimeError):
+    """The document left its Matter before this pass could publish; nothing is written."""
+
+
 def derivative_storage() -> Any:
     return storages[settings.DERIVATIVE_STORAGE_ALIAS]
 
@@ -164,6 +176,9 @@ def claim_version(version_id: Any, *, force: bool = False) -> DocumentVersion | 
         )
     return locked
 
+
+#: The error code of a file whose bytes are not in the store.
+EVIDENCE_MISSING = "evidence_missing"
 
 #: The error code a file gets when its claims keep dying (AUD-045).
 ATTEMPTS_EXHAUSTED = "attempts_exhausted"
@@ -343,7 +358,7 @@ def parse_source(
         return ParseOutcome(
             state=ExtractionState.FAILED,
             note="Tõendi baite ei leitud hoidlast.",
-            error_code="evidence_missing",
+            error_code=EVIDENCE_MISSING,
         )
 
     source = SourceFile(content=content, filename=filename, mime_type=mime_type)
@@ -393,16 +408,17 @@ def _run(version: DocumentVersion, *, fence: Any, started: float) -> ExtractionR
             filename=version.original_filename,
             # The column, except for files stored untyped: their name or their bytes
             # say what they are (`app.documents.containers`).
-            mime_type=parsing_mime_type(version),
-            load=lambda: _read_evidence(version),
+            mime_type=_from_store(lambda: parsing_mime_type(version)),
+            load=lambda: _from_store(lambda: _read_evidence(version)),
             reference=f"version {version.pk}",
         )
     except ParserUnavailable:
         return _hand_back(version, fence=fence, started=started)
-    except OSError as error:
-        # The store has the file and could not hand it over (a disk read error).
+    except EvidenceUnreadable as error:
+        logger.error("evidence unreadable version=%s (%s)", version.pk, error)
+        if _store_is_down(version):
+            return _hand_back(version, fence=fence, started=started)
         # Recorded on this file, so the ones behind it are still read.
-        logger.error("evidence unreadable version=%s (%s)", version.pk, type(error).__name__)
         return _record_failure(
             version,
             code="evidence_unreadable",
@@ -410,6 +426,10 @@ def _run(version: DocumentVersion, *, fence: Any, started: float) -> ExtractionR
             started=started,
             fence=fence,
         )
+
+    if outcome.error_code == EVIDENCE_MISSING and _store_is_down(version):
+        # A store that is not mounted has no files at all.
+        return _hand_back(version, fence=fence, started=started)
 
     if outcome.failed:
         return _record_failure(
@@ -435,17 +455,7 @@ def _run(version: DocumentVersion, *, fence: Any, started: float) -> ExtractionR
     if outcome.result.attachments and _taken_off(version):
         # Removed while it was being read, or read by an operator's --force:
         # its attachments must not arrive on the Matter it was taken off.
-        _release(version, fence=fence)
-        return ExtractionReport(
-            version_id=version.pk,
-            state=CLAIM_LOST,
-            derivatives=0,
-            fragments=0,
-            attachments=0,
-            seconds=time.monotonic() - started,
-            note=DOCUMENT_ALREADY_REMOVED,
-            error_code="document_removed",
-        )
+        return _leave_removed(version, fence=fence, started=started)
 
     try:
         return _publish(
@@ -454,6 +464,8 @@ def _run(version: DocumentVersion, *, fence: Any, started: float) -> ExtractionR
     except ParserUnavailable:
         # Asked again while deciding about a message's pictures.
         return _hand_back(version, fence=fence, started=started)
+    except RemovedMeanwhile:
+        return _leave_removed(version, fence=fence, started=started)
     except ClaimLost:
         # Not a failure of this file. Somebody else owns the row and will write
         # its outcome; the publish transaction has already rolled back, so this
@@ -481,8 +493,12 @@ def _run(version: DocumentVersion, *, fence: Any, started: float) -> ExtractionR
 
 
 def _hand_back(version: DocumentVersion, *, fence: Any, started: float) -> ExtractionReport:
-    """The parser boundary could not be reached: no verdict on the file."""
-    logger.warning("parser boundary unavailable; version=%s handed back", version.pk)
+    """The parser boundary or the store could not be reached: no verdict on the file.
+
+    One report for both, because every loop answers it the right way: it stops,
+    and the files behind this one keep their place.
+    """
+    logger.warning("parser boundary or store unavailable; version=%s handed back", version.pk)
     _release(version, fence=fence)
     return ExtractionReport(
         version_id=version.pk,
@@ -499,6 +515,73 @@ def _hand_back(version: DocumentVersion, *, fence: Any, started: float) -> Extra
 def _taken_off(version: DocumentVersion) -> bool:
     """Whether the file has been removed from its Matter, asked of the row as it is now."""
     return Document.objects.filter(pk=version.document_id, removed_at__isnull=False).exists()
+
+
+def _leave_removed(version: DocumentVersion, *, fence: Any, started: float) -> ExtractionReport:
+    _release(version, fence=fence)
+    return ExtractionReport(
+        version_id=version.pk,
+        state=CLAIM_LOST,
+        derivatives=0,
+        fragments=0,
+        attachments=0,
+        seconds=time.monotonic() - started,
+        note=DOCUMENT_ALREADY_REMOVED,
+        error_code="document_removed",
+    )
+
+
+def _refuse_if_removed(version: DocumentVersion) -> None:
+    """The same question under the locks a removal takes, so the two take turns.
+
+    `Matter → Document`, before anything of this version is written
+    (`app/matters/locks.py`). The Matter is locked whatever its state: a message
+    on a closed one is still read.
+    """
+    from app.matters.models import Matter
+
+    matters = Matter._base_manager.select_for_update(no_key=True)
+    matters.filter(pk=version.document.matter_id).first()
+    document = Document._base_manager.select_for_update(no_key=True).get(pk=version.document_id)
+    if document.removed_at is not None:
+        raise RemovedMeanwhile
+
+
+def _from_store[T](read: Callable[[], T]) -> T:
+    """What ``read`` takes from the evidence store. A missing file keeps its own name."""
+    try:
+        return read()
+    except FileNotFoundError:
+        raise
+    except OSError as error:
+        raise EvidenceUnreadable(type(error).__name__) from error
+
+
+def _store_is_down(version: DocumentVersion) -> bool:
+    """Whether the store fails for other files too, rather than for this one.
+
+    Asked only after a failed read, of a few of the oldest and the newest other
+    files: one that opens is a store that works. With no other file to ask,
+    the failure is this file's.
+    """
+    others = DocumentVersion.objects.exclude(pk=version.pk).order_by("created_at")
+    keys = [
+        *others.values_list("storage_key", flat=True)[:STORE_PROBES],
+        *others.reverse().values_list("storage_key", flat=True)[:STORE_PROBES],
+    ]
+    storage = evidence_storage()
+    for key in dict.fromkeys(keys):
+        try:
+            with storage.open(key, "rb") as handle:
+                handle.read(1)
+        except OSError:
+            continue
+        return False
+    return bool(keys)
+
+
+#: How many other files, from each end, answer for the store (`_store_is_down`).
+STORE_PROBES = 3
 
 
 def _read_evidence(version: DocumentVersion) -> bytes:
@@ -665,6 +748,9 @@ def _publish(
     )
 
     with transaction.atomic():
+        if result.attachments:
+            # Deciding about the pictures may have taken seconds.
+            _refuse_if_removed(version)
         # First, not last. Two things follow from re-asserting the claim before
         # any of the writing rather than after it. A pass that already lost its
         # claim does none of the work — which matters because

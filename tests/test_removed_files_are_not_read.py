@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import pytest
+from django.db import connection
+from django.test.utils import CaptureQueriesContext
 
 from app.documents.enums import ExtractionState
 from app.documents.extraction import orchestrator
@@ -85,3 +87,39 @@ def test_a_file_removed_while_it_is_read_adds_nothing(
     assert _live(normal_matter) == []
     version.refresh_from_db()
     assert version.extraction_state == ExtractionState.PENDING
+
+
+def test_a_file_removed_while_its_pictures_are_looked_at_adds_nothing(
+    normal_matter, capture_evidence, specialist, monkeypatch
+) -> None:
+    from app.documents import email_intake
+
+    version = capture_evidence(normal_matter, _mail(), "kiri.eml", EML)
+
+    def removed_meanwhile(**kwargs):
+        remove_document(document=version.document, actor=specialist)
+        return ""
+
+    monkeypatch.setattr(email_intake, "pictures_drawn_by", removed_meanwhile)
+
+    counts = nightly_read_documents.run(limit=10)
+
+    assert counts["status"] == "ok"
+    assert _live(normal_matter) == []
+    version.refresh_from_db()
+    assert version.extraction_state == ExtractionState.PENDING
+    assert not version.derivatives.exists()
+
+
+def test_the_removal_is_asked_under_matter_then_document_locks(
+    normal_matter, capture_evidence
+) -> None:
+    version = capture_evidence(normal_matter, _mail(), "kiri.eml", EML)
+    with CaptureQueriesContext(connection) as queries:
+        nightly_read_documents.run(limit=1)
+
+    locked = [q["sql"] for q in queries if "FOR NO KEY UPDATE" in q["sql"]]
+    assert 'FROM "matters_matter"' in locked[0]
+    assert 'FROM "documents_document"' in locked[1]
+    version.refresh_from_db()
+    assert version.extraction_state == ExtractionState.DONE
