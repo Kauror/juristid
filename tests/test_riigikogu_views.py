@@ -347,7 +347,6 @@ def test_a_work_victory_is_only_ever_a_candidate(client, world):
     assert response.status_code == 302
     victory = MatterWorkVictory.objects.get(matter=world["one"])
     assert victory.status == WorkVictoryStatus.CANDIDATE
-    assert dt.date.today()
 
 
 def test_reading_an_outcome_analysis_twice_never_doubles_or_relabels_official_rows(db):

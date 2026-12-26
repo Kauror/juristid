@@ -24,7 +24,14 @@ import pytest
 from playwright.sync_api import expect
 
 from app.core.management.commands.seed_e2e_data import OPEN_TITLE
-from e2e.conftest import SANDRA, document_overflows, open_add_panel, sign_in
+from e2e.conftest import (
+    SANDRA,
+    create_matter,
+    document_overflows,
+    open_add_panel,
+    sign_in,
+    unique_title,
+)
 
 pytestmark = pytest.mark.e2e
 
@@ -806,14 +813,13 @@ def test_an_overdue_deadline_is_coloured_and_a_passed_review_is_not(page, base_u
             };
         }"""
     )
-    if colours["overdue"]:
-        assert colours["overdue"] != colours["neutral"], (
-            "an overdue deadline renders in the ordinary text colour"
-        )
-    if colours["review"] and colours["overdue"]:
-        assert colours["review"] != colours["overdue"], (
-            "a passed review date renders as though it were late"
-        )
+    assert colours["overdue"] and colours["review"], "the seeded world needs one of each"
+    assert colours["overdue"] != colours["neutral"], (
+        "an overdue deadline renders in the ordinary text colour"
+    )
+    assert colours["review"] != colours["overdue"], (
+        "a passed review date renders as though it were late"
+    )
 
 
 def test_a_restricted_matter_says_so_in_words(page, base_url):
@@ -976,12 +982,10 @@ def test_the_intelligence_sections_do_not_render_when_they_are_empty(page, base_
     (Teema redesign §3, §24).
     """
     sign_in(page, base_url, SANDRA)
-    open_first_matter(page, base_url)
+    create_matter(page, base_url, unique_title("Tühjad jaotised"))
 
-    for section in page.locator(".factsection").all():
-        assert section.locator(".factsection__none").count() == 0, (
-            "an empty fact section is still being rendered"
-        )
+    expect(page.locator("#teema-vaade")).to_have_count(1)
+    expect(page.locator(".factsection")).to_have_count(0)
 
 
 # ---------------------------------------------------------------------------
