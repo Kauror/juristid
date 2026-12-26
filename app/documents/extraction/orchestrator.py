@@ -60,11 +60,12 @@ from app.documents.extraction.errors import ExtractionFailed, ExtractionNotAppli
 from app.documents.extraction.isolation import BATCH, ParserUnavailable, parse_isolated
 from app.documents.extraction.limits import current_limits, guard_parse_result
 from app.documents.models import (
+    Document,
     DocumentDerivative,
     DocumentTextFragment,
     DocumentVersion,
 )
-from app.documents.services import evidence_storage
+from app.documents.services import DOCUMENT_ALREADY_REMOVED, evidence_storage
 
 logger = logging.getLogger(__name__)
 
@@ -211,6 +212,10 @@ def pending_versions() -> Any:
     subsystem it belonged to (docs/adr/0066 §Superseded, docs/adr/0072). What
     it filtered on — `malware_scan_state` — is a column nothing writes and
     nothing reads.
+
+    **A file taken off its Matter waits.** Reading a removed message would add
+    its attachments to the Matter it was removed from. The row stays PENDING,
+    so a file that is ever put back is read then.
     """
     stale_before = timezone.now() - timedelta(minutes=settings.EXTRACTION_STALE_CLAIM_MINUTES)
     return (
@@ -220,7 +225,8 @@ def pending_versions() -> Any:
                 extraction_state=ExtractionState.PROCESSING,
                 extraction_claimed_at__lt=stale_before,
             )
-            | Q(extraction_state=ExtractionState.PROCESSING, extraction_claimed_at__isnull=True)
+            | Q(extraction_state=ExtractionState.PROCESSING, extraction_claimed_at__isnull=True),
+            document__removed_at__isnull=True,
         )
         .select_related("document", "document__matter")
         .order_by("created_at")
@@ -426,6 +432,21 @@ def _run(version: DocumentVersion, *, fence: Any, started: float) -> ExtractionR
             fence=fence,
         )
 
+    if outcome.result.attachments and _taken_off(version):
+        # Removed while it was being read, or read by an operator's --force:
+        # its attachments must not arrive on the Matter it was taken off.
+        _release(version, fence=fence)
+        return ExtractionReport(
+            version_id=version.pk,
+            state=CLAIM_LOST,
+            derivatives=0,
+            fragments=0,
+            attachments=0,
+            seconds=time.monotonic() - started,
+            note=DOCUMENT_ALREADY_REMOVED,
+            error_code="document_removed",
+        )
+
     try:
         return _publish(
             version, parser=outcome.parser, result=outcome.result, started=started, fence=fence
@@ -454,6 +475,11 @@ def _run(version: DocumentVersion, *, fence: Any, started: float) -> ExtractionR
             started=started,
             fence=fence,
         )
+
+
+def _taken_off(version: DocumentVersion) -> bool:
+    """Whether the file has been removed from its Matter, asked of the row as it is now."""
+    return Document.objects.filter(pk=version.document_id, removed_at__isnull=False).exists()
 
 
 def _read_evidence(version: DocumentVersion) -> bytes:

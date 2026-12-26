@@ -167,9 +167,13 @@ def collect(now: dt.datetime | None = None) -> Health:
             continue
         kind = failure_kind(note or "")
         failures[kind] = failures.get(kind, 0) + 1
-    oldest = DocumentVersion.objects.filter(extraction_state=ExtractionState.PENDING).aggregate(
-        first=Min("created_at")
-    )["first"]
+    # A file taken off its Matter is not read (`pending_versions`), so it is not waiting.
+    waiting = DocumentVersion.objects.filter(
+        extraction_state=ExtractionState.PENDING, document__removed_at__isnull=True
+    )
+    waiting_now = waiting.aggregate(first=Min("created_at"), n=Count("pk"))
+    oldest = waiting_now["first"]
+    counts[ExtractionState.PENDING.value] = waiting_now["n"]
     not_applicable = DocumentVersion.objects.filter(extraction_state=ExtractionState.NOT_APPLICABLE)
     signed = not_applicable.filter(mime_type=SIGNED_CONTAINER_MIME_TYPE).count()
     reader = heartbeat.INTAKE_READER
