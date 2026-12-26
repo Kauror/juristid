@@ -2999,7 +2999,6 @@ fieldset.field > legend {
     flex-wrap: wrap;
     height: auto;
     padding: var(--spacing-2) var(--spacing-3);
-    gap: var(--spacing-3);
     position: static;
   }
 
@@ -3015,9 +3014,7 @@ fieldset.field > legend {
     min-width: 0;
   }
 
-  /* Shrink, never grow: where the links fit, the row keeps its own width. */
   .topnav {
-    flex: 0 1 auto;
     max-width: 100%;
   }
 
@@ -3306,13 +3303,6 @@ fieldset.field > legend {
   border-left: 2px solid var(--accent-border);
   background: var(--surface-panel);
   border-radius: var(--radius-sm);
-}
-
-.casefile__label {
-  color: var(--text-muted);
-  font-size: var(--typography-size-label);
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
 }
 
 .casefile__name {
@@ -3650,14 +3640,6 @@ button.personaoption:focus-visible {
   color: var(--text-primary);
 }
 
-.personaoption__avatar--none {
-  background: none;
-  border-style: dashed;
-  border-color: var(--border-strong);
-  color: var(--text-muted);
-  font-size: var(--typography-size-meta-sm);
-}
-
 .personaoption__name {
   min-width: 0;
   overflow: hidden;
@@ -3863,14 +3845,6 @@ button.personarow:focus-visible .personarow__action {
 .personarow__avatar--current {
   border-color: var(--border-strong);
   color: var(--text-primary);
-}
-
-.personarow__avatar--none {
-  background: none;
-  border-style: dashed;
-  border-color: var(--border-strong);
-  color: var(--text-muted);
-  font-size: var(--typography-size-row);
 }
 
 .personarow__name {
@@ -4385,16 +4359,8 @@ a.barchart__row:hover {
   font-weight: var(--typography-weight-semibold);
 }
 
-/* The year row: the years on the left, the page's own actions («Laadi CSV», a
-   list link) at its right end as bold text links (owner, 2026-12-16: «It just
-   needs to be a bold text link»). */
-.statspage__yearrow {
-  display: flex;
-  align-items: baseline;
-  flex-wrap: wrap;
-  gap: var(--spacing-2) var(--spacing-4);
-}
-
+/* The page's own actions («Laadi CSV», a list link) as bold text links (owner,
+   2026-12-16: «It just needs to be a bold text link»). */
 .statspage__actions {
   display: flex;
   gap: var(--spacing-4);
@@ -4634,11 +4600,6 @@ a.barchart__row:hover {
   margin: 0;
   font-size: var(--typography-size-lg);
   font-weight: var(--typography-weight-bold);
-}
-
-.reportpreview__period {
-  margin: 0 0 var(--spacing-2);
-  color: var(--text-secondary);
 }
 
 .reportpreview__table td {
@@ -6768,11 +6729,6 @@ fieldset,
 /* Wide enough for a search term or a sentence, and still a grid cell. */
 .field--wide {
   grid-column: span 2;
-}
-
-.form__hint {
-  font-size: var(--typography-size-meta);
-  color: var(--text-muted);
 }
 
 .pager {
@@ -14326,14 +14282,6 @@ section:has(.pw-more[open]) tbody.uxextra {
   margin: 0 0 var(--spacing-3);
 }
 
-/* `+ Lisa tegevus` — the same editor, on a file with no open step.
- * It sits under the «Järgmine samm on määramata» line (or the milestone or
- * waits drawn there) rather than beside a task, so it takes a little air above
- * and none below: it is the last thing in the zone (docs/adr/0126 §1). */
-.teemamain .curact__set {
-  margin: var(--spacing-15) 0 0;
-}
-
 /* `Muuda` inside the task's own row adds no space under it: as a flex item its
  * bottom margin made the whole row taller and pushed `+ Lisa tegevus` away from
  * the task (owner's compact round, 2026-10-07). */
@@ -14392,16 +14340,6 @@ section:has(.pw-more[open]) tbody.uxextra {
   cursor: pointer;
   color: var(--text-body);
   font-weight: var(--typography-weight-semibold);
-}
-
-#teema-vaade-wrap .curact__task > .curact__donepanel {
-  display: none;
-}
-
-#teema-vaade-wrap .addpick:checked + .curact__donechip + .curact__donepanel {
-  display: block;
-  flex: 1 1 100%;
-  order: 1;
 }
 
 /* `Millal?`'s quick spans and the calendar box on one line (docs/adr/0140 §4):
@@ -15278,14 +15216,6 @@ section:has(.pw-more[open]) tbody.uxextra {
   font-weight: var(--typography-weight-semibold);
 }
 
-/* «Rakenduse versioon» under the Rakendus links: its own divider, so it does
- * not read as the last link's description (owner, 2026-11-23). */
-.acctsection__title--split {
-  margin-top: var(--spacing-4);
-  padding-top: var(--spacing-3);
-  border-top: 1px solid var(--border-subtle);
-}
-
 .acctactions {
   display: flex;
   flex-wrap: wrap;
@@ -15411,15 +15341,6 @@ section:has(.pw-more[open]) tbody.uxextra {
   background: var(--surface-panel);
   font-size: var(--typography-size-base);
   user-select: all;
-}
-
-/* The avatar on the bar becomes a link to «Minu konto» under personal sign-in. */
-.avatar--link {
-  text-decoration: none;
-}
-
-.avatar--link:hover {
-  border-color: var(--accent-border);
 }
 
 /* ====================================================================
@@ -17156,10 +17077,6 @@ a.jcal__daynum {
   font-size: var(--typography-size-meta);
 }
 
-.lovnight__more {
-  margin-top: var(--spacing-4);
-}
-
 /* ====================================================================
  * Muudatused (docs/adr/0159, amendment of 2026-10-30): the KPI cards, the
  * category links that are the «Liik» filter, the filter form, and the two
@@ -17920,11 +17837,6 @@ a.jcal__daynum {
   border-color: var(--accent-link);
   color: var(--text-primary);
   font-weight: var(--typography-weight-semibold);
-}
-
-.statdash__menu {
-  max-height: 18rem;
-  overflow-y: auto;
 }
 
 .statdash__custom {
