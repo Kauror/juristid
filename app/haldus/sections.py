@@ -582,6 +582,7 @@ GROUPS: tuple[Group, ...] = (
                     "account_admin:create",
                     "account_admin:detail",
                     "account_admin:send_link",
+                    "account_admin:approve_and_activate",
                     "account_admin:cancel_invitation",
                     "account_admin:deactivate",
                     "account_admin:reactivate",

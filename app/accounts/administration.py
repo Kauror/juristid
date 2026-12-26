@@ -590,7 +590,8 @@ def create_account(
 
     Creation is never activation. The account becomes usable only when it has
     been approved and invited, and its owner has set their own password through
-    the one-time link.
+    the one-time link — or, while the shared password is the way in, when an
+    administrator approves and switches it on (`approve_and_activate`).
     """
     actor = _begin(actor, Capability.MANAGE_ACCOUNTS, action="create_account")
     name = " ".join((display_name or "").split())
@@ -771,6 +772,59 @@ def send_setup_link(*, actor: Actor, user: User) -> LinkOutcome:
             detail={"delivered": delivery.delivered, "outcome": delivery.reason},
         )
     return outcome
+
+
+def may_activate_without_password(user: User) -> bool:
+    """Whether approval alone may make this account usable (docs/adr/0145, 26.12.2026).
+
+    Only behind the shared gate, where everybody proves the department's password
+    and nobody a personal one; only an account still waiting for approval; and
+    never one with any administrative power, which needs its owner's own proof.
+    """
+    return (
+        _mode() == AuthMode.SHARED_GATE
+        and user.provisioning_state == ProvisioningState.PENDING
+        and not (user.is_staff or user.is_superuser or _touches_administration(user))
+    )
+
+
+@transaction.atomic
+def approve_and_activate(*, actor: Actor, user: User) -> User:
+    """Approve a waiting account and switch it on in one step, with no password set.
+
+    The account keeps its unusable password, so under personal sign-in it opens
+    nothing until its owner has set one through a link (`send_setup_link`).
+    """
+    actor = _begin(actor, Capability.MANAGE_ACCOUNTS, subject=user, action="approve_and_activate")
+    user = User.objects.select_for_update().get(pk=user.pk)
+    if user.provisioning_state == ProvisioningState.ACTIVATED:
+        raise AdministrationRefused(NOT_PENDING)
+    if user.provisioning_state == ProvisioningState.INVITED or _mode() != AuthMode.SHARED_GATE:
+        raise AdministrationRefused(NOT_ACTIVATED)
+    if not may_activate_without_password(user):
+        raise PrivilegeRefused(NOT_ACTIVATED, action="approve_and_activate", subject=user)
+    if user.approved_at is None:
+        user.approved_at = timezone.now()
+        user.approved_by = actor
+    user.provisioning_state = ProvisioningState.ACTIVATED
+    user.is_active = True
+    user.save(
+        update_fields=[
+            "approved_at",
+            "approved_by",
+            "provisioning_state",
+            "is_active",
+            "updated_at",
+        ]
+    )
+    _bump_epoch(user)
+    record_security_event(
+        event_type=SecurityEventType.ACCOUNT_ACTIVATED,
+        actor=actor,
+        subject=user,
+        detail={"password_set": False},
+    )
+    return user
 
 
 @transaction.atomic

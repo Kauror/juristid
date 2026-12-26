@@ -111,6 +111,7 @@ NOT_MATTER_DATA = {
     # Accounts, 404 in every mode but local_password (tests/test_local_auth_*).
     "account_admin:detail": "accounts",
     "account_admin:send_link": "accounts",
+    "account_admin:approve_and_activate": "accounts",
     "account_admin:cancel_invitation": "accounts",
     "account_admin:deactivate": "accounts",
     "account_admin:reactivate": "accounts",
