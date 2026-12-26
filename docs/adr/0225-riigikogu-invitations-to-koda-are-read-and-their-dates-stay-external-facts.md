@@ -74,7 +74,8 @@ anybody's work by itself.
    never resolved), or none. An invitation on a bill no Teema follows enriches that bill's
    «Uued eelnõud» candidate, or makes one, marked «Riigikogu kutsus koda arvamust
    avaldama», and is always «worth telling» whatever the model says; no Teema is created or
-   reopened by it.
+   reopened by it. *(Amended 2026-12-26, owner's decision: a candidate dismissed earlier waits
+   again, once per invitation — ADR 0218, amendment of the same day.)*
 7. **Notices.** A new invitation, or a material change of its date, tells the Teema's owner
    once (`RegisterNotice.invitations`, added to the Teema's unread notice) or, with no
    followed Teema or no active owner, the department head and the Monitooring audience

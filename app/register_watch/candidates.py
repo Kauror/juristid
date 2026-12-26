@@ -529,7 +529,7 @@ def _belongs_to_a_teema(source: WatchSource, item: Item, marks: set[tuple[int, s
 
 
 def _reopen_if_it_moved(candidate: TopicCandidate, source: WatchSource) -> bool:
-    """A dismissed draft comes back once: when it reaches the Riigikogu (ADR 0218 §5).
+    """A dismissed draft comes back when it reaches the Riigikogu (ADR 0218 §5).
 
     One still waiting but folded is judged again then, as the bill it has become.
     """
@@ -547,10 +547,27 @@ def _reopen_if_it_moved(candidate: TopicCandidate, source: WatchSource) -> bool:
         candidate.listed_at = now
         candidate.save(update_fields=["strength", "reason", "listed_at", "updated_at"])
         return True
+    candidate.reopened_at = now
+    _back_on_the_list(candidate, now)
+    return True
+
+
+def reopen_for_an_invitation(candidate: TopicCandidate) -> TopicCandidate:
+    """A dismissed draft koda is now invited to comment on waits again (ADR 0218 §5).
+
+    The caller asks once per invitation. A draft that became a Teema or joined one
+    stays decided. ``reopened_at`` is left alone: the row reads it as «jõudis Riigikokku».
+    """
+    locked = TopicCandidate.objects.select_for_update().get(pk=candidate.pk)
+    if locked.status == CandidateStatus.DISMISSED:
+        _back_on_the_list(locked, timezone.now())
+    return locked
+
+
+def _back_on_the_list(candidate: TopicCandidate, now: dt.datetime) -> None:
     candidate.status = CandidateStatus.NEW
     candidate.strength = Strength.UNJUDGED
     candidate.listed_at = now
-    candidate.reopened_at = now
     candidate.decided_by = None
     candidate.decided_at = None
     candidate.save(
@@ -564,7 +581,6 @@ def _reopen_if_it_moved(candidate: TopicCandidate, source: WatchSource) -> bool:
             "updated_at",
         ]
     )
-    return True
 
 
 def store(
@@ -780,7 +796,8 @@ def _decide(candidate: TopicCandidate, status: CandidateStatus, actor: Any, matt
 
 @transaction.atomic
 def dismiss(candidate: TopicCandidate, *, actor: Any) -> TopicCandidate:
-    """«Märgi loetuks». It returns only if the draft later reaches the Riigikogu."""
+    """«Märgi loetuks». It returns only if the draft later reaches the
+    Riigikogu, or the Riigikogu later invites koda to comment on it."""
     locked = _lock_new(candidate)
     _decide(locked, CandidateStatus.DISMISSED, actor, None)
     return locked
