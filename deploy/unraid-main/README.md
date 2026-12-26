@@ -391,13 +391,13 @@ docker compose -p juristid-main -f deploy/unraid-main/compose.yml run --rm \
 ```
 
 **What waits for it, and how you see it.** A canonical document version waits
-in `PENDING` («Järjekorras» on Statistika) until this command reaches it. That
+in `PENDING` («Järjekorras» on Statistika) until the night or this command reaches it. That
 includes imported material, files attached through `Saabunud` and the Teema
 panels, and — while intake suggestions are switched off (ADR 0088) — files read
 on `Uus teema`. Those are promoted `PENDING` rather than as already read,
 because nothing they yielded went onto the form (docs/adr/0072, amendment of
-2026-10-10). Nothing deployed drains the queue: this is a deliberate operator
-run. `deployment_readiness` prints the backlog as a warning on every run —
+2026-10-10). The nightly `documents` step reads the queue, oldest first and at
+most 400 a night; this command is for not waiting for it. `deployment_readiness` prints the backlog as a warning on every run —
 how many versions wait and when the oldest was filed — so it is never silent,
 and it does not fail a release. A file that keeps killing the worker is settled
 `FAILED` after `EXTRACTION_MAX_ATTEMPTS` (3) claims, with its reason on the

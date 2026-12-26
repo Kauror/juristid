@@ -302,6 +302,9 @@ services:
     image: juristid-main-web:${JURISTID_IMAGE_TAG:-local}
     container_name: juristid-main-web
     restart: unless-stopped
+    # gunicorn finishes what is under way for up to 30 s before it stops; Docker's own 10 s
+    # would cut an upload off in the middle of a release.
+    stop_grace_period: 35s
     logging: *bounded-logs
     # A memory ceiling (security audit H-02, docs/adr/0258): ≈370 MB used; the room is for
     # exports, uploads and the nightly jobs run in this container. Its root filesystem stays
@@ -429,8 +432,8 @@ services:
     # The hardening the MCP services already run with (security review
     # 2026-10-29, D-01): no capability, no privilege gain through a setuid
     # binary, a bounded process table. The same image already runs this way as
-    # `mcp`. A memory limit and a read-only root are left to the owner's sizing
-    # decision and are deliberately not set here.
+    # `mcp`. The memory limit is above; a read-only root is left to the
+    # owner's sizing decision and is deliberately not set here.
     security_opt:
       - no-new-privileges:true
     cap_drop:
@@ -554,8 +557,8 @@ services:
     # The hardening the MCP services already run with (security review
     # 2026-10-29, D-01): no capability, no privilege gain through a setuid
     # binary, a bounded process table. The same image already runs this way as
-    # `mcp`. A memory limit and a read-only root are left to the owner's sizing
-    # decision and are deliberately not set here.
+    # `mcp`. The memory limit is above; a read-only root is left to the
+    # owner's sizing decision and is deliberately not set here.
     security_opt:
       - no-new-privileges:true
     cap_drop:
@@ -667,8 +670,8 @@ services:
     # The hardening the MCP services already run with (security review
     # 2026-10-29, D-01): no capability, no privilege gain through a setuid
     # binary, a bounded process table. The same image already runs this way as
-    # `mcp`. A memory limit and a read-only root are left to the owner's sizing
-    # decision and are deliberately not set here.
+    # `mcp`. The memory limit is above; a read-only root is left to the
+    # owner's sizing decision and is deliberately not set here.
     security_opt:
       - no-new-privileges:true
     cap_drop:
@@ -743,8 +746,8 @@ services:
     # The hardening the MCP services already run with (security review
     # 2026-10-29, D-01): no capability, no privilege gain through a setuid
     # binary, a bounded process table. The same image already runs this way as
-    # `mcp`. A memory limit and a read-only root are left to the owner's sizing
-    # decision and are deliberately not set here.
+    # `mcp`. The memory limit is above; a read-only root is left to the
+    # owner's sizing decision and is deliberately not set here.
     security_opt:
       - no-new-privileges:true
     cap_drop:
@@ -911,8 +914,8 @@ services:
     # The hardening the MCP services already run with (security review
     # 2026-10-29, D-01): no capability, no privilege gain through a setuid
     # binary, a bounded process table. The same image already runs this way as
-    # `mcp`. A memory limit and a read-only root are left to the owner's sizing
-    # decision and are deliberately not set here.
+    # `mcp`. The memory limit is above; a read-only root is left to the
+    # owner's sizing decision and is deliberately not set here.
     security_opt:
       - no-new-privileges:true
     cap_drop:

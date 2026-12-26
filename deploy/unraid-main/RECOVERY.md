@@ -1060,8 +1060,8 @@ files, by `mcp_db_role` / `mcp_writer_db_role --apply --password-stdin`
 ([`docs/mcp/OPERATIONS.md`](../../docs/mcp/OPERATIONS.md)), and only if AI access
 is started again. A cluster that was kept (the database alone dropped and
 recreated) still has them. After the database-role cutover `web` can no
-longer `--apply` (it refuses by name): pipe `--print-sql --owner
-juristid_owner --password-stdin` into psql as the superuser instead
+longer `--apply` (it refuses by name): `juristid-role-sql.sh` generates and
+applies `--print-sql --owner juristid_owner --password-stdin` instead
 ([`DATABASE-ROLE-CUTOVER.md`](DATABASE-ROLE-CUTOVER.md), «Administrative
 commands after the split»).
 

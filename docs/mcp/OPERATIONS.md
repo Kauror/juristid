@@ -39,7 +39,7 @@ the matters a colleague is responsible for or Koda is waiting on an organisation
 for (`list_matters`) — and, since docs/adr/0201 §9, how the Lovable synchronisation
 stands and what changed in Lovable's register, from Juristid's own records
 (five `get_lovable_*` tools, [`LOVABLE-TOOLS.md`](LOVABLE-TOOLS.md); Lovable
-itself is never contacted). Thirteen tools, every one read-only, every answer carrying links back to the records.
+itself is never contacted). Every tool is read-only, and every answer carries links back to the records.
 Every call runs **as the person who connected**, through the same visibility
 rules as the browser (ADR 0181): nothing they could not open in Juristid comes
 back, and an unknown id and a forbidden one look the same.
@@ -337,12 +337,16 @@ docker compose -p juristid-main -f deploy/unraid-main/compose.yml up -d --no-bui
 > **After the database-role cutover** ([`deploy/unraid-main/DATABASE-ROLE-CUTOVER.md`](../../deploy/unraid-main/DATABASE-ROLE-CUTOVER.md)):
 > `web` connects as `juristid_app`, which owns nothing and cannot create roles, so every
 > `exec -T web … mcp_db_role --apply` / `mcp_writer_db_role --apply` below refuses by name before
-> any SQL («… not a superuser … Nothing was changed»). The same work is then done by printing the
-> statements with the owner named and piping them to the superuser over the `db` container's
-> local socket; the password reaches the SQL only as its SCRAM-SHA-256 verifier:
+> any SQL («… not a superuser … Nothing was changed»). The same work is then done by writing the
+> statements, with the owner named, to a file and applying the complete file as one transaction
+> over the `db` container's local socket (never by a pipe into `psql`, which commits whatever
+> arrived before a generator stopped); the password reaches the SQL only as its SCRAM-SHA-256 verifier:
 >
 > ```bash
-> sed -n 's/^POSTGRES_PASSWORD=//p' /mnt/user/appdata/juristid-main/config/juristid-mcp.env | docker compose -p juristid-main -f deploy/unraid-main/compose.yml run --rm --no-deps -T web python manage.py mcp_db_role --print-sql --owner juristid_owner --password-stdin | docker exec -i juristid-main-db psql -X -v ON_ERROR_STOP=1 -1 -U juristid -d juristid
+> mkdir -m 700 /mnt/user/appdata/juristid-main/config/cutover-stage
+> sed -n 's/^POSTGRES_PASSWORD=//p' /mnt/user/appdata/juristid-main/config/juristid-mcp.env | scripts/deploy/juristid-role-sql.sh generate /mnt/user/appdata/juristid-main/config/cutover-stage/mcp.sql -- docker compose -p juristid-main -f deploy/unraid-main/compose.yml run --rm --no-deps -T web python manage.py mcp_db_role --print-sql --owner juristid_owner --password-stdin
+> scripts/deploy/juristid-role-sql.sh apply /mnt/user/appdata/juristid-main/config/cutover-stage/mcp.sql
+> scripts/deploy/juristid-role-sql.sh cleanup /mnt/user/appdata/juristid-main/config/cutover-stage
 > ```
 >
 > `mcp_writer_db_role` the same, with `juristid-mcp-writer.env`. Without `--password-stdin` the
