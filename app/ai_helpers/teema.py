@@ -136,11 +136,16 @@ def tab_badge(user: Any, matter: Any, on: list[str] | None = None) -> int | None
     anything = False
     rows: Any
     if Helper.VALDKOND in helpers:
-        rows = ValdkondProposal.objects.filter(matter=matter).exclude(
-            status=ProposalStatus.REJECTED
+        from app.ai_helpers import valdkond
+
+        rows = ValdkondProposal.objects.filter(matter=matter)
+        asks = valdkond.waiting(rows).count()
+        waiting += asks
+        # One the Teema no longer needs is nothing to show.
+        anything = (
+            bool(asks)
+            or rows.filter(status__in=[ProposalStatus.ACCEPTED, ProposalStatus.DISMISSED]).exists()
         )
-        waiting += rows.filter(status=ProposalStatus.PENDING).count()
-        anything = anything or rows.exists()
     if Helper.SURVEY_MATCH in helpers:
         rows = SurveyMatch.objects.filter(engagement__in=_engagements(user, matter)).exclude(
             status=ProposalStatus.REJECTED
@@ -165,7 +170,6 @@ def panels(user: Any, matter: Any) -> list[dict[str, Any]]:
     """One section per switched-on helper, with this Teema's own findings."""
     from app.ai_helpers import bill_changes, register_drafts, survey_match, valdkond
     from app.taxonomy.vocabulary import selectable_policy_areas
-    from app.workflow.enums import Track
 
     out: list[dict[str, Any]] = []
     on = switched_on()
@@ -179,15 +183,7 @@ def panels(user: Any, matter: Any) -> list[dict[str, Any]]:
             {
                 "key": Helper.VALDKOND,
                 "label": Helper(Helper.VALDKOND).label,
-                "pending": [
-                    {
-                        "proposal": p,
-                        "areas": [areas.get(k, k) for k in p.policy_area_keys],
-                        "track": Track(p.track).label if p.track in Track.values else "",
-                        "confidence": valdkond.CONFIDENCE.get(p.confidence, p.confidence),
-                    }
-                    for p in rows.filter(status=ProposalStatus.PENDING)
-                ],
+                "pending": [valdkond.row_for(p, areas) for p in valdkond.waiting(rows)],
                 "decided": list(
                     rows.filter(
                         status__in=[ProposalStatus.ACCEPTED, ProposalStatus.DISMISSED]

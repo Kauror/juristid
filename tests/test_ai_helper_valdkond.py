@@ -8,6 +8,7 @@ No external model is called: every request goes to a fake client.
 from __future__ import annotations
 
 import json
+from typing import Any
 
 import pytest
 from django.urls import reverse
@@ -178,3 +179,97 @@ def test_the_administrator_confirms_on_the_page(client):
 def test_the_runner_finds_the_helper():
     runner._load()
     assert Helper.VALDKOND in runner.RUNNERS and Helper.VALDKOND in runner.PANELS
+
+
+# -- a Teema that has its fields already asks nothing (owner, 26.12.2026) ---------------
+
+
+def _proposed(**teema: Any) -> tuple[Any, ValdkondProposal]:
+    """A Teema with a proposal of both a Valdkond and a Menetlusliik waiting."""
+    matter = factories.MatterFactory(**teema)
+    valdkond.run(_on(), 20, False, _answer([matter]))
+    return matter, ValdkondProposal.objects.get(matter=matter)
+
+
+def _other_area() -> Any:
+    return selectable_policy_areas()[1]
+
+
+def _waiting() -> list[ValdkondProposal]:
+    return list(valdkond.waiting(ValdkondProposal.objects.all()))
+
+
+@pytest.mark.django_db
+def test_a_proposal_waits_only_while_the_teema_lacks_something_it_proposes():
+    matter, proposal = _proposed()
+    assert _waiting() == [proposal]
+    matter.policy_areas.add(_other_area())
+    assert _waiting() == [proposal]  # the Menetlusliik is still missing
+    matter.track = Track.OTHER
+    matter.save(update_fields=["track"])
+    assert _waiting() == []
+    proposal.refresh_from_db()
+    assert proposal.status == ProposalStatus.PENDING and proposal.decided_by is None
+    matter.policy_areas.clear()  # emptied later: it asks again
+    assert _waiting() == [proposal]
+
+
+@pytest.mark.django_db
+def test_a_missing_field_the_proposal_does_not_fill_keeps_nothing_waiting():
+    matter, proposal = _proposed()
+    ValdkondProposal.objects.filter(pk=proposal.pk).update(track="")
+    matter.policy_areas.add(_other_area())
+    assert _waiting() == []
+
+
+@pytest.mark.django_db
+def test_confirming_fills_only_the_missing_field():
+    matter, proposal = _proposed()
+    held = _other_area()
+    matter.policy_areas.add(held)
+    valdkond.accept(proposal, actor=factories.UserFactory())
+    matter.refresh_from_db()
+    assert matter.track == Track.DOMESTIC and list(matter.policy_areas.all()) == [held]
+
+
+@pytest.mark.django_db
+def test_confirming_on_a_teema_filled_meanwhile_changes_nothing():
+    matter, proposal = _proposed(track=Track.OTHER)
+    held = _other_area()
+    matter.policy_areas.add(held)
+    with refused(valdkond.NOTHING):
+        valdkond.accept(proposal, actor=factories.UserFactory())
+    assert list(matter.policy_areas.all()) == [held]
+
+
+@pytest.mark.django_db
+def test_haldus_lists_and_counts_only_what_still_asks():
+    matter, proposal = _proposed()
+    panel = valdkond.panel()
+    assert (
+        panel["counts"]["pending"] == 1 and panel["rows"][0]["areas"] and panel["rows"][0]["track"]
+    )
+    matter.policy_areas.add(_other_area())
+    (row,) = valdkond.panel()["rows"]
+    assert row["proposal"] == proposal and row["areas"] == [] and row["track"]
+    matter.track = Track.OTHER
+    matter.save(update_fields=["track"])
+    panel = valdkond.panel()
+    assert panel["rows"] == [] and panel["counts"]["pending"] == 0
+
+
+@pytest.mark.django_db
+def test_the_teemas_tab_shows_and_counts_only_what_still_asks(specialist):
+    from app.ai_helpers import teema as ai_teema
+
+    matter, _proposal = _proposed()
+    assert ai_teema.tab_badge(specialist, matter) == 1
+    matter.policy_areas.add(_other_area())
+    (section,) = ai_teema.panels(specialist, matter)
+    assert section["pending"][0]["areas"] == [] and section["pending"][0]["track"]
+    matter.track = Track.OTHER
+    matter.save(update_fields=["track"])
+    (section,) = ai_teema.panels(specialist, matter)
+    assert section["pending"] == []
+    # Nothing waits and nothing was decided: no tab for it.
+    assert ai_teema.tab_badge(specialist, matter) is None

@@ -290,3 +290,16 @@ could only answer with a line that says nothing.
   stays empty. The note is told by the mark in the version's `source_identifier`
   (`MISSING_FILE_MARK`), never by its words, so a letter that uses the same words is read.
 - When a file was sent beside the note, the opinion is read as any other.
+
+## Amendment 26.12.2026: a Valdkond proposal the Teema no longer needs stops asking
+
+A proposal stayed «Ootab otsust» after somebody filled the fields in by hand (102 of the 182 waiting on 26.12.2026).
+Owner, 26.12.2026, asked whether those should stop asking: «yes».
+
+- A proposal waits only while the Teema lacks something it proposes: a Valdkond when it proposes one, or a Menetlusliik
+  when it proposes one (`valdkond.waiting`). Where one of the two is filled in, it keeps waiting for the other, and
+  only the missing one is shown.
+- It is read from the Teema's present values each time and nothing is stored: the row stays PENDING, nobody is
+  recorded as having decided it, and a field emptied later makes it wait again. Haldus and the Teema's «AI» tab with
+  its number use the same rule.
+- «Kinnita» fills only the missing field. Before, it also added the proposed Valdkonnad beside the ones chosen by hand.
