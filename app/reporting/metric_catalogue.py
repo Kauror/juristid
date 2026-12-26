@@ -301,7 +301,8 @@ _DEFINITIONS: tuple[MetricDefinition, ...] = (
         "Teemad vastutaja järgi",
         (
             "Portfelli jaotus vastutaja järgi, nii nagu allikas teda nimetab: "
-            "registri VASTUTAJA tekst, selle puudumisel kanooniline vastutaja. "
+            "registri VASTUTAJA tekst; kui teema on Juristidis üle antud või "
+            "registris nime ei ole, praegune vastutaja. "
             "See on inventuur, mitte töökoormus, tulemuslikkus ega juristide "
             "järjestus."
         ),
@@ -1224,8 +1225,9 @@ _DEFINITIONS: tuple[MetricDefinition, ...] = (
         minimum_coverage=0.0,
         respects_period=False,
         source_era_limitations_et=(
-            "Vastutaja on registri VASTUTAJA tekst, selle puudumisel kanooniline "
-            "vastutaja. Ajaloolist nime ei asendata praeguse töötajaga."
+            "Vastutaja on registri VASTUTAJA tekst; kui teema on Juristidis üle "
+            "antud või registris nime ei ole, praegune vastutaja. Ajaloolist nime "
+            "ei asendata praeguse töötajaga."
         ),
         notes_et=(
             "Arhiivi inventuur, mitte juristide võrdlus ega tulemuslikkus. "
