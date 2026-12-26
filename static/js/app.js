@@ -4738,45 +4738,6 @@
     });
   });
 
-  /* ---- Narrowing a long list of chips ------------------------------------
-   * One search box over one already-rendered checkbox list. No request, no
-   * store: the choices are in the page and this only hides the ones that do
-   * not match, which is why a ticked option that scrolls out of the filter
-   * still submits — hiding a checkbox does not clear it.
-   *
-   * Progressive enhancement. With scripting off every choice is visible and
-   * tickable, which is what the multiple select it replaced offered anyway.
-   */
-  function bindChoiceFilters(scope) {
-    (scope || document).querySelectorAll("[data-choicefilter]").forEach(function (holder) {
-      if (!once(holder, "ChoiceFilter")) {
-        return;
-      }
-      var list = document.getElementById(holder.getAttribute("data-choicefilter"));
-      var box = holder.querySelector("input");
-      if (!list || !box) {
-        return;
-      }
-      var apply = function () {
-        var needle = box.value.trim().toLowerCase();
-        /* `.chip` is Uus teema's control, `.checkitem` the one every other
-           surface still uses. One selector rather than two bindings, because
-           the rule — hide what does not match, never hide what is ticked — is
-           the same on both. */
-        list.querySelectorAll(".chip, .checkitem").forEach(function (item) {
-          var name = (item.textContent || "").trim().toLowerCase();
-          var checked = item.querySelector("input:checked");
-          /* A ticked choice never hides. Somebody who types after choosing
-             should still be able to see — and untick — what they chose. */
-          item.hidden = !checked && needle !== "" && name.indexOf(needle) === -1;
-        });
-      };
-      box.addEventListener("input", apply);
-      list.addEventListener("change", apply);
-      apply();
-    });
-  }
-
   /* ---- Choosing a chip clears the name typed beside it -------------------
    * Adressaat can be answered twice on one form: by picking an institution
    * that exists, or by typing one that does not. The server resolves that with
@@ -7284,7 +7245,6 @@
         bindLiveSearch,
         bindPeriodFields,
         bindDatePickers,
-        bindChoiceFilters,
         bindExclusiveName,
         bindOrganisationPickers,
         bindChipCounts,
@@ -7316,7 +7276,6 @@
       [
         bindPeriodFields,
         bindDatePickers,
-        bindChoiceFilters,
         bindExclusiveName,
         bindOrganisationPickers,
         bindChipCounts,

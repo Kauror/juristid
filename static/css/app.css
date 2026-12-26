@@ -5795,14 +5795,12 @@ a.barchart__row:hover {
   max-width: 100%;
 }
 
-/* The rule that made the search box work.
+/* The rule that makes a hidden chip leave the screen.
  *
- * `bindChoiceFilters` narrows a rendered list by setting `hidden` on the chips
- * that do not match, and `display: inline-flex` above is an author rule — it
- * beats the user agent's `[hidden] { display: none }`, so every chip stayed
- * exactly where it was and typing into «Otsi asutust nime järgi» did nothing at
- * all. The filter has been there since the disclosure was; it has never once
- * removed a chip from the screen.
+ * The organisation picker narrows its chips by setting `hidden` on those that
+ * do not match, and `display: inline-flex` above is an author rule — it beats
+ * the user agent's `[hidden] { display: none }`, so without this every chip
+ * would stay exactly where it was.
  *
  * `.checkitem` is the same control on every surface that is not Uus teema and
  * has the same `display`, so it has the same rule (static/js/app.js). */
