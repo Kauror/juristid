@@ -121,8 +121,8 @@ class EstonianDateField(forms.DateField):
                 # QA-03 / F-05: «31.11.2026» is in the right form and not a day.
                 impossible = impossible_date_message(value)
                 raise ValidationError(impossible or self.error_messages["invalid"], code="invalid")
-            if reading.value is not None:
-                return reading.value
+            # Nothing typed, a lone space included, is no date.
+            return reading.value
         return super().to_python(value)
 
 
