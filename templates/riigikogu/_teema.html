@@ -1,4 +1,4 @@
-{% load disclosures %}
+{% load counts disclosures %}
 {% comment %}
 The Teema's Riigikogu sections on «Registritest» (docs/adr/0226 §3): only what is
 tied to this Teema's own followed bills, nothing guessed. Invitations and dates
@@ -66,7 +66,7 @@ labelled as such, and a «Näidis» when the model was simulated. `parliament` i
   {% with positions=parliament.analyses.POSITIONS versions=parliament.analyses.VERSION_CHANGES outcomes=parliament.analyses.PROPOSAL_OUTCOMES %}
     {% if parliament.opinions or positions %}
       <details class="regwatch__unrelated" {% disclosure "teema.riigikogu.positions" %}>
-        <summary>Teiste seisukohad ({{ parliament.opinions|length }} arvamust)</summary>
+        <summary>Teiste seisukohad ({{ parliament.opinions|length|counted:"arvamus,arvamust" }})</summary>
         {% if positions %}{% include "riigikogu/_positions.html" with analysis=positions.0 %}{% endif %}
         <ul class="regwatch__list">
           {% for opinion in parliament.opinions %}

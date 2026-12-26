@@ -1636,7 +1636,10 @@
    * (app/core/keyboard_shortcuts.py), not on the list itself.
    */
   function workRows() {
-    return Array.prototype.slice.call(document.querySelectorAll("[data-workrow]"));
+    /* Not the rows the page's own filter has put away (work-filter.js). */
+    return Array.prototype.filter.call(document.querySelectorAll("[data-workrow]"), function (row) {
+      return !row.closest("[hidden]");
+    });
   }
 
   /* Marks a row as the selected one. Visual state only: focus is moved by
@@ -1644,9 +1647,13 @@
      sent every Tab from a row's link to its ⋯ straight back to the link, so a
      keyboard user never got past the first row (audit 2026-10-17 JUX-002). */
   function markRow(rows, index) {
-    rows.forEach(function (row, position) {
-      row.classList.toggle("is-selected", position === index);
+    /* Every row, so one filtered away does not keep an earlier selection. */
+    document.querySelectorAll("[data-workrow].is-selected").forEach(function (row) {
+      row.classList.remove("is-selected");
     });
+    if (rows[index]) {
+      rows[index].classList.add("is-selected");
+    }
   }
 
   function selectRow(rows, index) {
@@ -2268,7 +2275,12 @@
             return response.ok ? response.json() : null;
           })
           .then(function (answer) {
-            if (mine !== sequence || !answer || answer.url !== address.value.trim()) {
+            if (mine !== sequence) {
+              return;
+            }
+            if (!answer || answer.url !== address.value.trim()) {
+              /* Nothing to fill in, and nothing is being read any more. */
+              say("");
               return;
             }
             chooseKind(answer.kind || "");
@@ -3263,11 +3275,13 @@
   });
 
   /* ---- Search filters apply as they change ------------------------------
-   * templates/search/results.html: the selects and the «Ainult minu teemad»
-   * box submit the filter form at once; «Näita» stays for anyone without this. */
+   * templates/search/results.html: the «Ainult minu teemad» box submits the
+   * filter form at once, and the selects carry `data-autosubmit` (app.js), which
+   * waits for a choice made with the arrow keys; «Näita» stays for anyone
+   * without this. */
   document.addEventListener("change", function (event) {
     var form = event.target && event.target.closest ? event.target.closest("[data-search-filters]") : null;
-    if (form && (event.target.tagName === "SELECT" || event.target.type === "checkbox")) {
+    if (form && event.target.type === "checkbox") {
       if (typeof form.requestSubmit === "function") {
         form.requestSubmit();
       } else {

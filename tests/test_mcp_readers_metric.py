@@ -163,7 +163,7 @@ def test_a_matrix_is_carried_when_the_page_has_one(specialist):
         for key in sorted(CATALOGUE)
         if services.compute(key, _context(specialist)).matrix is not None
     ]
-    if not matrix_keys:  # pragma: no cover - the catalogue has matrices today
-        pytest.skip("no metric of the catalogue carries a matrix on this data")
+    assert matrix_keys, "no metric of the catalogue carries a matrix on this data"
     answer = readers.metric(specialist, metric=matrix_keys[0], period="all")
-    assert answer["matrix"] is None or answer["matrix"]["grand_total"] >= 0
+    assert answer["matrix"] is not None
+    assert answer["matrix"]["grand_total"] >= 1

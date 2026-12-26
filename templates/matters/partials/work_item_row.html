@@ -95,7 +95,7 @@ control on this row: the row itself is the link.
       <div class="rownotice">
         {% if notices %}
           <button type="button" class="rownotice__mark" aria-describedby="rownotice-{{ item.source_type }}-{{ item.object_id }}">!<span class="visually-hidden">Lugemata teavitus: {{ item.matter.title }}</span></button>
-          <div class="rownotice__panel" id="rownotice-{{ item.source_type }}-{{ item.object_id }}" role="tooltip">
+          <div class="rownotice__panel" id="rownotice-{{ item.source_type }}-{{ item.object_id }}">
             {% for notice in notices %}
               <div class="rownotice__item">
                 <span class="rownotice__label">{{ notice.label }}</span>

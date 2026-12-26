@@ -235,8 +235,4 @@
     flex: 1 1 100%;
     max-width: none;
   }
-
-  .topbar__account {
-    margin-left: auto;
-  }
 }

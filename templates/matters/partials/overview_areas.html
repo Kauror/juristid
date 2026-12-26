@@ -17,31 +17,37 @@ department governs.
 {% endcomment %}
 
 <section class="ovsection" aria-label="Valdkonnad">
-  <div class="areatable" role="table">
-    <div class="areatable__head" role="row">
-      <span role="columnheader">Valdkond</span>
-      <span role="columnheader" class="areatable__num">Avatud</span>
-      <span role="columnheader" class="areatable__num">Üle tähtaja</span>
-      <span role="columnheader" class="areatable__num">Tegevuseta</span>
-      <span role="columnheader">Vastutajad</span>
+  {% comment %}
+    A list of disclosures drawn in columns, not a table: a summary given a table
+    row's role stops being announced as something that opens. So each figure
+    carries its column's name for a screen reader, and the row of names above is
+    for the eye.
+  {% endcomment %}
+  <div class="areatable">
+    <div class="areatable__head" aria-hidden="true">
+      <span>Valdkond</span>
+      <span class="areatable__num">Avatud</span>
+      <span class="areatable__num">Üle tähtaja</span>
+      <span class="areatable__num">Tegevuseta</span>
+      <span>Vastutajad</span>
     </div>
 
     {% for row in page.areas %}
       <details class="arearow"{% if forloop.first %} open{% endif %}>
-        <summary class="arearow__summary" role="row">
+        <summary class="arearow__summary">
           <span class="arearow__name">
             <span class="arearow__caret" aria-hidden="true"></span>
             {{ row.name }}
             {% if row.is_legacy %}<span class="badge badge--quiet">varasem</span>{% endif %}
           </span>
           <span class="areatable__num">
-            {% if row.open_count %}<a href="{{ row.url }}">{{ row.open_count }}</a>{% else %}<span class="areatable__zero">—</span>{% endif %}
+            <span class="visually-hidden">Avatud </span>{% if row.open_count %}<a href="{{ row.url }}">{{ row.open_count }}</a>{% else %}<span class="areatable__zero">—</span>{% endif %}
           </span>
           <span class="areatable__num">
-            {% if row.overdue %}<a class="areatable__danger" href="{{ row.overdue_url }}">{{ row.overdue }}</a>{% else %}<span class="areatable__zero">—</span>{% endif %}
+            <span class="visually-hidden">Üle tähtaja </span>{% if row.overdue %}<a class="areatable__danger" href="{{ row.overdue_url }}">{{ row.overdue }}</a>{% else %}<span class="areatable__zero">—</span>{% endif %}
           </span>
           <span class="areatable__num">
-            {% if row.no_action %}<a class="areatable__warning" href="{{ row.no_action_url }}">{{ row.no_action }}</a>{% else %}<span class="areatable__zero">—</span>{% endif %}
+            <span class="visually-hidden">Tegevuseta </span>{% if row.no_action %}<a class="areatable__warning" href="{{ row.no_action_url }}">{{ row.no_action }}</a>{% else %}<span class="areatable__zero">—</span>{% endif %}
           </span>
           <span class="arearow__owners">
             {% if row.owners %}

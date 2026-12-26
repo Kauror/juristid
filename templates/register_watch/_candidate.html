@@ -1,4 +1,4 @@
-<li class="regwatch__row">
+<li class="regwatch__row" id="kandidaat-{{ candidate.pk }}">
   <span class="regwatch__strength regwatch__strength--{{ candidate.strength|default:'unjudged'|lower }}" data-instant-tip="{{ candidate.strength_tip }}">{{ candidate.get_strength_display }}</span>
   <div class="regwatch__body">
     <span class="regwatch__title">{{ candidate.title }}</span>

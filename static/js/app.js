@@ -169,7 +169,8 @@
    * cannot disagree about the save that just happened (docs/adr/0074 §10), and
    * that stays. What changes is that each place a lawyer types into is marked
    * as a draft host (`data-draft-host`, with an id), and before a swap lands
-   * every host that holds unsaved input — other than the one that sent the
+   * every host that holds unsaved input, or text the server refused and drew
+   * again as the field's own value — other than the one that sent the
    * request, whose answer is the server's to give — is carried across it with
    * htmx's own `hx-preserve`: the element itself moves, so its text, cursor,
    * chosen files and listeners move with it. Nothing is written to browser
@@ -204,6 +205,19 @@
     "upload-too-large": "Valitud faile oli korraga liiga palju või need olid kokku liiga suured.",
     other: "",
   };
+
+  /* A plain `fetch` follows the redirect to the sign-in page and gets that page
+   * as a 200. None of the addresses fetched here redirects otherwise, so a
+   * redirected answer is a signed-out one, never a fragment for this page. */
+  function signedOut(response) {
+    return response.redirected;
+  }
+
+  function failedAs(kind) {
+    var error = new Error(kind);
+    error.failure = kind;
+    return error;
+  }
 
   function failureKind(xhr) {
     var status = xhr ? xhr.status : 0;
@@ -257,7 +271,16 @@
     return elt.closest("form") || elt;
   }
 
-  function clearFailure(elt) {
+  /* `place`: a control in a long form whose failure belongs beside it, not
+   * after the form's last field. The notice is then `place`'s next sibling. */
+  function clearFailure(elt, place) {
+    if (place) {
+      var beside = place.nextElementSibling;
+      if (beside && beside.hasAttribute("data-request-failure")) {
+        beside.remove();
+      }
+      return;
+    }
     if (inBackground(elt)) {
       var told = document.querySelector("[data-background-failure]");
       if (told) {
@@ -278,7 +301,7 @@
     }
   }
 
-  function showFailure(elt, kind, method, xhr) {
+  function showFailure(elt, kind, method, xhr, place) {
     var writes = String(method || "").toUpperCase() !== "GET";
     var notice = document.createElement("div");
     notice.className = "reqfail";
@@ -317,9 +340,13 @@
       notice.appendChild(reload);
     }
 
-    clearFailure(elt);
-    var background = inBackground(elt);
-    var host = background ? null : failureHost(elt);
+    clearFailure(elt, place);
+    var background = !place && inBackground(elt);
+    var host = background || place ? null : failureHost(elt);
+    if (place) {
+      place.insertAdjacentElement("afterend", notice);
+      return;
+    }
     if (background) {
       notice.setAttribute("data-background-failure", "");
     }
@@ -470,7 +497,7 @@
   function unsavedLines(host) {
     var lines = [];
     host.querySelectorAll("input, textarea, select").forEach(function (control) {
-      if (!controlChanged(control)) {
+      if (!controlChanged(control) && !(control.closest("[data-draft-refused]") && isTypedText(control))) {
         return;
       }
       var type = (control.type || "").toLowerCase();
@@ -593,7 +620,11 @@
     var hosts = Array.prototype.filter.call(
       target.querySelectorAll("[data-draft-host][id]"),
       function (host) {
-        return host !== target && !(requester && host.contains(requester)) && holdsUnsavedInput(host);
+        return (
+          host !== target &&
+          !(requester && host.contains(requester)) &&
+          (holdsUnsavedInput(host) || holdsRefusedText(host))
+        );
       },
     );
     if (!hosts.length) {
@@ -1151,6 +1182,24 @@
     });
   }
 
+  var TYPED_CONTROLS =
+    "textarea, input:not([type]), " +
+    'input[type="text"], input[type="search"], input[type="number"], input[type="tel"], ' +
+    'input[type="url"], input[type="email"], input[type="file"]';
+
+  function isTypedText(control) {
+    if (!control.matches(TYPED_CONTROLS) || control.disabled || control.readOnly) {
+      return false;
+    }
+    if (control.type === "file") {
+      return !!(control.files && control.files.length);
+    }
+    if (control.hasAttribute("data-datepicker") || control.classList.contains("dateinput")) {
+      return false;
+    }
+    return control.value.trim() !== "";
+  }
+
   /* What a refused host still holds of the person's own: words in a box (not
      a date the form fills in by itself, a hidden token or a read-only line),
      a chosen file, or a choice they made before the save that is still made. */
@@ -1159,23 +1208,7 @@
       ? [host]
       : Array.prototype.slice.call(host.querySelectorAll("[data-draft-refused]"));
     return refused.some(function (place) {
-      var controls = place.querySelectorAll(
-        "textarea, input:not([type]), " +
-          'input[type="text"], input[type="search"], input[type="number"], input[type="tel"], ' +
-          'input[type="url"], input[type="email"], input[type="file"]'
-      );
-      var typed = Array.prototype.some.call(controls, function (control) {
-        if (control.disabled || control.readOnly) {
-          return false;
-        }
-        if (control.type === "file") {
-          return !!(control.files && control.files.length);
-        }
-        if (control.hasAttribute("data-datepicker") || control.classList.contains("dateinput")) {
-          return false;
-        }
-        return control.value.trim() !== "";
-      });
+      var typed = Array.prototype.some.call(place.querySelectorAll("textarea, input"), isTypedText);
       return (
         typed ||
         (place.refusedChoices || []).some(function (choice) {
@@ -1842,6 +1875,12 @@
     });
   }
 
+  /* The same day as a `Date`, for the calendar; the computer's own day only
+   * where the browser cannot tell the time in Tallinn. */
+  function tallinnDate() {
+    return parseEstonian(tallinnToday()) || new Date();
+  }
+
   document.addEventListener("change", function (event) {
     var pick = event.target;
     if (pick && pick.matches && pick.matches("input[data-addpick]") && pick.checked) {
@@ -2329,7 +2368,7 @@
             credentials: "same-origin",
           })
             .then(function (response) {
-              if (!response.ok) {
+              if (!response.ok || signedOut(response)) {
                 throw new Error("status");
               }
               return response.text();
@@ -2438,7 +2477,7 @@
                 throw refused;
               });
             }
-            if (!response.ok && response.status !== 400) {
+            if (signedOut(response) || (!response.ok && response.status !== 400)) {
               throw new Error("stage");
             }
             return response.text();
@@ -2637,12 +2676,16 @@
         data.append("fail", button.getAttribute("data-intake-remove"));
         fetch(removeUrl, { method: "POST", body: data, credentials: "same-origin" })
           .then(function (response) {
+            if (signedOut(response)) {
+              throw failedAs("sign-in");
+            }
             if (!response.ok) {
-              throw new Error("remove");
+              throw failedAs(response.status >= 500 ? "server" : "other");
             }
             return response.text();
           })
           .then(function (html) {
+            clearFailure(button, document.getElementById("intake-failid"));
             /* The server decides what is left, what it now suggests and what
                `Loo teema` would file, all from one read — so the list and the
                suggestions cannot end up disagreeing about a file that is half
@@ -2651,7 +2694,14 @@
             applyFragment(html, { keepWarning: true });
             schedule();
           })
-          .catch(function () {});
+          .catch(function (error) {
+            /* The file is still in the list, so the page says it was not
+               taken off rather than leaving a × that seems to do nothing. */
+            var list = document.getElementById("intake-failid");
+            if (list) {
+              showFailure(button, (error && error.failure) || "network", "POST", null, list);
+            }
+          });
       });
 
       createForm.addEventListener("click", function (event) {
@@ -2924,6 +2974,17 @@
    *
    * Delegated, so it costs nothing per editor and survives every HTMX swap.
    */
+  /* The form's one submit button, when that button's own name and value say what
+   * is being saved: a save without it would arrive without its answer. With
+   * several, no one of them is the save, and the form is sent as before. */
+  function namedSubmitOf(form, from) {
+    var submits = Array.prototype.filter.call(form.elements, function (control) {
+      return control.type === "submit";
+    });
+    var only = submits.length === 1 ? submits[0] : null;
+    return only && only.name && !only.disabled && from.matches("input, select, textarea") ? only : undefined;
+  }
+
   document.addEventListener("keydown", function (event) {
     if (!event.target.closest) {
       return;
@@ -2939,7 +3000,7 @@
         return;
       }
       event.preventDefault();
-      form.requestSubmit();
+      form.requestSubmit(namedSubmitOf(form, event.target));
       return;
     }
     /* Escape that something inside the form has already handled — the
@@ -3869,7 +3930,7 @@
     var lead = mondayIndex(first);
     var days = daysInMonth(visible.getFullYear(), visible.getMonth());
     var selected = parseEstonian(input.value);
-    var today = new Date();
+    var today = tallinnDate();
     var inMonth = function (date) {
       return Boolean(
         date &&
@@ -4620,7 +4681,7 @@
          chosen one, else today — as the dialog pattern does (JUX-008). */
       trigger.addEventListener("click", function () {
         if (panel.hidden) {
-          buildCalendar(panel, input, parseEstonian(input.value) || new Date());
+          buildCalendar(panel, input, parseEstonian(input.value) || tallinnDate());
           panel.hidden = false;
           placePanel(panel);
           trigger.setAttribute("aria-expanded", "true");
@@ -4676,45 +4737,6 @@
       }
     });
   });
-
-  /* ---- Narrowing a long list of chips ------------------------------------
-   * One search box over one already-rendered checkbox list. No request, no
-   * store: the choices are in the page and this only hides the ones that do
-   * not match, which is why a ticked option that scrolls out of the filter
-   * still submits — hiding a checkbox does not clear it.
-   *
-   * Progressive enhancement. With scripting off every choice is visible and
-   * tickable, which is what the multiple select it replaced offered anyway.
-   */
-  function bindChoiceFilters(scope) {
-    (scope || document).querySelectorAll("[data-choicefilter]").forEach(function (holder) {
-      if (!once(holder, "ChoiceFilter")) {
-        return;
-      }
-      var list = document.getElementById(holder.getAttribute("data-choicefilter"));
-      var box = holder.querySelector("input");
-      if (!list || !box) {
-        return;
-      }
-      var apply = function () {
-        var needle = box.value.trim().toLowerCase();
-        /* `.chip` is Uus teema's control, `.checkitem` the one every other
-           surface still uses. One selector rather than two bindings, because
-           the rule — hide what does not match, never hide what is ticked — is
-           the same on both. */
-        list.querySelectorAll(".chip, .checkitem").forEach(function (item) {
-          var name = (item.textContent || "").trim().toLowerCase();
-          var checked = item.querySelector("input:checked");
-          /* A ticked choice never hides. Somebody who types after choosing
-             should still be able to see — and untick — what they chose. */
-          item.hidden = !checked && needle !== "" && name.indexOf(needle) === -1;
-        });
-      };
-      box.addEventListener("input", apply);
-      list.addEventListener("change", apply);
-      apply();
-    });
-  }
 
   /* ---- Choosing a chip clears the name typed beside it -------------------
    * Adressaat can be answered twice on one form: by picking an institution
@@ -5970,13 +5992,21 @@
           signal: controller.signal
         })
           .then(function (response) {
+            if (signedOut(response)) {
+              throw failedAs("sign-in");
+            }
             return response.ok ? response.text() : "";
           })
           .then(function (html) {
+            clearFailure(box, found);
             found.innerHTML = html;
           })
-          .catch(function () {
+          .catch(function (error) {
             /* Aborted by a newer search, or offline: the box keeps its text. */
+            if (error && error.failure) {
+              found.innerHTML = "";
+              showFailure(box, error.failure, "GET", null, found);
+            }
           });
       };
 
@@ -7215,7 +7245,6 @@
         bindLiveSearch,
         bindPeriodFields,
         bindDatePickers,
-        bindChoiceFilters,
         bindExclusiveName,
         bindOrganisationPickers,
         bindChipCounts,
@@ -7247,7 +7276,6 @@
       [
         bindPeriodFields,
         bindDatePickers,
-        bindChoiceFilters,
         bindExclusiveName,
         bindOrganisationPickers,
         bindChipCounts,

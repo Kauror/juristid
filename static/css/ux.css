@@ -1269,14 +1269,6 @@ a.uxstat__row:hover {
   min-width: 0;
 }
 
-/* Muudatused only: the row's change (`.uxdg__change`) is what the row is for,
-   so it wraps rather than being cut by the digest's one-line ellipsis. Tehtud
-   does not carry the modifier and is unchanged. */
-.uxdg__text--wrap {
-  white-space: normal;
-  overflow-wrap: anywhere;
-}
-
 /* Muudatused' custom-range form, drawn in the flow under a refused range's
    message rather than in a popover over it. */
 .uxdg__periodinline form {

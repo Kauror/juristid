@@ -332,7 +332,7 @@ localStorage (Stage-2E.1 brief 12).
           «Viimane tegevus» is the last piece of work; «Kirjet muudetud» the
           last save for any reason (app/matters/activity.py).
         {% endcomment %}
-        <fieldset class="filtergroup">
+        <fieldset class="filtergroup"{% if filters.vahemik_viga or filters.kuupaev_viga %} aria-describedby="{% if filters.vahemik_viga %}filter-vahemik-viga{% endif %}{% if filters.vahemik_viga and filters.kuupaev_viga %} {% endif %}{% if filters.kuupaev_viga %}filter-kuupaev-viga{% endif %}"{% endif %}>
           <legend class="filtergroup__title">Kuupäevad</legend>
           <div class="filtergroup__dates">
             {% comment %}
@@ -343,9 +343,9 @@ localStorage (Stage-2E.1 brief 12).
             <label class="field">
               <span class="field__label">Aruandlusaasta</span>
               <input class="field__input" type="text" name="aasta" value="{{ filters.aasta }}"
-                     inputmode="numeric" placeholder="2024 või 2018-2024">
+                     inputmode="numeric" placeholder="2024 või 2018-2024"{% if filters.aasta_viga %} aria-invalid="true" aria-describedby="filter-aasta-viga"{% endif %}>
               {% if filters.aasta_viga %}
-                <span class="field__error">{{ filters.aasta_viga }}</span>
+                <span class="field__error" id="filter-aasta-viga">{{ filters.aasta_viga }}</span>
               {% endif %}
             </label>
             {% for range in date_ranges %}
@@ -363,10 +363,10 @@ localStorage (Stage-2E.1 brief 12).
             {% endfor %}
           </div>
           {% if filters.vahemik_viga %}
-            <p class="field__error filterpanel__error" role="alert">{{ filters.vahemik_viga }}</p>
+            <p class="field__error filterpanel__error" id="filter-vahemik-viga" role="alert">{{ filters.vahemik_viga }}</p>
           {% endif %}
           {% if filters.kuupaev_viga %}
-            <p class="field__error filterpanel__error" role="alert">{{ filters.kuupaev_viga }}</p>
+            <p class="field__error filterpanel__error" id="filter-kuupaev-viga" role="alert">{{ filters.kuupaev_viga }}</p>
           {% endif %}
         </fieldset>
 

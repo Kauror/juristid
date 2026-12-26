@@ -209,11 +209,9 @@ def test_the_rest_of_the_sender_catalogue_accepts_several(page, base_url):
     sign_in(page, base_url, MARTIN)
     open_create(page, base_url)
 
-    other = page.locator('input[type="checkbox"][name="source_organisations_other"]')
     # The seeded world may hold no body outside the shortlist chips, which is a
     # legitimate state for this control: what must not exist is the select.
     expect(page.locator("select#id_source_organisations_other")).to_have_count(0)
-    assert other.count() >= 0
 
 
 def test_several_policy_areas_can_be_ticked(page, base_url):
