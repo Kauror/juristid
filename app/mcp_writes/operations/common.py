@@ -136,8 +136,9 @@ def resolve_matter(user: Any, reference: str) -> Any:
 
     The read tools' resolver (`app.mcp_server.readers.resolve_matter`), so a
     reference that `get_matter` answers is exactly a reference a write accepts.
+    A «Piiratud» Teema is refused with the read tools' own sentence (docs/adr/0282).
     """
-    from app.mcp_server.readers import InvalidArgument, NotFound
+    from app.mcp_server.readers import InvalidArgument, NotFound, RestrictedRecord
     from app.mcp_server.readers import resolve_matter as read_resolve
 
     if not may_read_business_content(user):
@@ -146,6 +147,8 @@ def resolve_matter(user: Any, reference: str) -> Any:
         return read_resolve(user, reference)
     except NotFound:
         raise OperationRefused("not_found", NOT_FOUND) from None
+    except RestrictedRecord as refusal:
+        raise OperationRefused("not_found", str(refusal)) from None
     except InvalidArgument as refusal:
         raise OperationRefused("invalid_argument", str(refusal)) from None
 

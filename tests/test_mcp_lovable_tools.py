@@ -29,6 +29,7 @@ from django.db import connection, connections
 from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 
+from app.core.authorization import without_restricted
 from app.core.enums import Visibility
 from app.legacy_import import lovable_observability as obs
 from app.legacy_import.lovable_observation_models import MappingStatus
@@ -385,14 +386,14 @@ def test_a_restricted_teema_is_absent_from_every_answer(mcp, world, monkeypatch)
     assert answers["pilot"]["items"][0]["hidden"] == 1
     assert answers["wider"]["items"][0]["hidden"] == 1
     assert answers["observed"]["hidden"] == 1
+    # Asked for by its reference: that it is «Piiratud», whom to ask, and nothing of it (ADR 0282).
     refused = mcp.refused(narrowed, "get_lovable_sync_matter_changes", {"matter": "2026_502"})
-    assert refused == mcp_server.NOT_FOUND_TEXT
+    assert "«Piiratud»" in refused and "Mari Näidis" in refused
+    assert HIDDEN_TITLE not in refused and HIDDEN_VALUE not in refused
 
 
-def test_unknown_invisible_and_non_pilot_teemad_answer_alike(mcp, world, reader, monkeypatch):
-    narrowed = narrowed_reader(monkeypatch)
+def test_unknown_and_non_pilot_teemad_answer_alike(mcp, world, reader):
     outsider = factories.MatterFactory(reference_year=2026, reference_number=600)
-    hidden_id = world.states["2026_502"].matter_id
     answers = {
         "unknown reference": mcp.refused(
             reader, "get_lovable_sync_matter_changes", {"matter": "2026_999"}
@@ -409,19 +410,14 @@ def test_unknown_invisible_and_non_pilot_teemad_answer_alike(mcp, world, reader,
         "non-pilot id": mcp.refused(
             reader, "get_lovable_sync_matter_changes", {"matter": f"matter:{outsider.pk}"}
         ),
-        "invisible reference": mcp.refused(
-            narrowed, "get_lovable_sync_matter_changes", {"matter": "2026_502"}
-        ),
-        "invisible id": mcp.refused(
-            narrowed, "get_lovable_sync_matter_changes", {"matter": str(hidden_id)}
-        ),
     }
     assert set(answers.values()) == {mcp_server.NOT_FOUND_TEXT}, answers
-    # The same Teema, for a reader who may open it, by reference and by either id form.
-    by_reference = mcp.ok(reader, "get_lovable_sync_matter_changes", {"matter": "2026/502"})
-    by_id = mcp.ok(reader, "get_lovable_sync_matter_changes", {"matter": f"matter:{hidden_id}"})
+    # A pilot Teema, by reference and by either id form.
+    pilot_id = world.states["2026_501"].matter_id
+    by_reference = mcp.ok(reader, "get_lovable_sync_matter_changes", {"matter": "2026/501"})
+    by_id = mcp.ok(reader, "get_lovable_sync_matter_changes", {"matter": f"matter:{pilot_id}"})
     assert by_reference == by_id
-    assert by_reference["title"] == HIDDEN_TITLE
+    assert by_reference["reference"] == "2026_501"
 
 
 # -- the answers are the service's ---------------------------------------------------------
@@ -440,6 +436,12 @@ def _without_bounds(answer: dict[str, Any]) -> dict[str, Any]:
 
 
 def test_every_answer_is_the_services_own(mcp, world, reader):
+    """The service asked the way the connector asks it: without «Piiratud» (ADR 0282)."""
+    with without_restricted():
+        _compare_every_answer_with_the_service(mcp, world, reader)
+
+
+def _compare_every_answer_with_the_service(mcp, world, reader):
     status = mcp.ok(reader, "get_lovable_sync_status")
     expected = obs.status(reader)
     assert status["mode"] == expected.mode == SyncMode.COMPARE
@@ -456,7 +458,6 @@ def test_every_answer_is_the_services_own(mcp, world, reader):
     assert {t["reference"] for t in history["items"][0]["topics"]} == {
         "2026_243",
         "2026_501",
-        "2026_502",
     }
     review = mcp.ok(reader, "get_lovable_sync_history", {"outcome": "REVIEW"})
     assert (
@@ -467,7 +468,7 @@ def test_every_answer_is_the_services_own(mcp, world, reader):
     observed_page = _without_bounds(mcp.ok(reader, "get_lovable_observed_changes"))
     assert observed_page.pop("has_more") is False
     assert observed_page == _service(obs.observed_changes(reader))
-    assert observed_page["totals"]["mapping"] == {"PILOT_LINKED": 2}
+    assert observed_page["totals"]["mapping"] == {"PILOT_LINKED": 1}
     # The unlinked topic is only counted (docs/adr/0201 §6, AGGREGATE).
     assert observed_page["unlinked"]["total"] == 1
     assert observed_page["unlinked"]["mapping"] == {"UNMATCHED": 1}
@@ -516,7 +517,7 @@ def test_a_page_past_the_end_is_empty_rather_than_the_last_again(mcp, world, rea
     assert (beyond["page"], beyond["items"], beyond["has_more"]) == (5, [], False)
     assert beyond["total"] == first["total"]
     beyond = mcp.ok(reader, "get_lovable_observed_changes", {"page": 100})
-    assert (beyond["page"], beyond["items"], beyond["total"]) == (100, [], 2)
+    assert (beyond["page"], beyond["items"], beyond["total"]) == (100, [], 1)
 
 
 def test_a_large_answer_is_cut_from_the_end_and_says_so(world, reader, monkeypatch, settings):
@@ -598,7 +599,7 @@ def test_the_call_log_names_the_tool_and_counts_never_the_content(mcp, world, re
     lines = [r.getMessage() for r in caplog.records if r.name == "app.mcp_server.calls"]
     logged = [json.loads(line.split(" ", 1)[1]) for line in lines]
     assert [(e["tool"], e["outcome"], e["result_count"]) for e in logged] == [
-        ("get_lovable_observed_changes", "ok", 2),
+        ("get_lovable_observed_changes", "ok", 1),
         ("get_lovable_sync_matter_changes", "not_found", None),
     ]
     assert "2026_" not in " ".join(lines)

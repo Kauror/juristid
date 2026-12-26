@@ -91,6 +91,7 @@ from starlette.responses import JSONResponse, PlainTextResponse, Response
 from starlette.routing import Route
 from starlette.types import ASGIApp, Receive, Scope, Send
 
+from app.core.authorization import without_restricted
 from app.mcp_server import listen, write_client
 from app.mcp_server.auth import (
     JuristidTokenVerifier,
@@ -1063,6 +1064,9 @@ async def run_reader(
     authorization and budget. ``reader_for`` names the account, in the reader's
     thread, a moment before the read; ``None`` answers ``refused()``. Any exception
     that is not a reader's own refusal propagates to the caller's catch-all.
+
+    Both are ChatGPT, so the read runs inside `without_restricted`: nothing
+    «Piiratud» is found, counted or named, whoever connected (docs/adr/0282).
     """
     readers = importlib.import_module(READERS_MODULE)
 
@@ -1070,7 +1074,9 @@ async def run_reader(
         user = reader_for()
         if user is None:
             raise _NoReader()
-        return read_labelled(spec, readers, user, arguments)
+        # Here and not around `runtime.run`: this is the thread the queries run in.
+        with without_restricted():
+            return read_labelled(spec, readers, user, arguments)
 
     try:
         answer = await runtime.run(read_as_the_reader)

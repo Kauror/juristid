@@ -39,12 +39,13 @@ record id (`app.mcp_server.links`).
 
 from __future__ import annotations
 
+import contextlib
 import html
 import json
 import re
 import uuid
 from collections import Counter
-from collections.abc import Callable, Iterable, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 from typing import Any
@@ -92,6 +93,24 @@ class NotFound(ReaderError):
 
 class InvalidArgument(ReaderError):
     """A malformed id, date, page or filter. Says what was wrong, not what exists."""
+
+
+class RestrictedRecord(ReaderError):
+    """The Teema asked for by its number or id is «Piiratud», and this read leaves those out.
+
+    Only inside `app.core.authorization.without_restricted` (docs/adr/0282), and only when a
+    caller named that very Teema: «no such record» would have a colleague told that a Teema they
+    know does not exist. Says that the data is limited and who to ask; never a title, a date or
+    anything else the Teema holds.
+    """
+
+    def __init__(self, matter: Any) -> None:
+        name = _person(matter.owner) or matter.former_owner_name
+        ask = f"the responsible person, {name}" if name else "Koda's legal department"
+        super().__init__(
+            "This Teema is «Piiratud»: its data is limited and is not available here. Say so "
+            f"briefly. The user can sign in to Juristid ({links.absolute('/')}) or contact {ask}."
+        )
 
 
 # ---------------------------------------------------------------------------
@@ -304,7 +323,8 @@ def resolve_matter(user: Any, matter: Any) -> Any:
 
     Read through ``Matter.objects.visible_to(user)``, whose manager already
     leaves deleted Matters out — so a tombstone, a Matter this reader may not
-    see and a Matter that never existed are the same `NotFound`.
+    see and a Matter that never existed are the same `NotFound`. A «Piiratud» one that this
+    read leaves out is `RestrictedRecord`, which names the person to ask.
     """
     if not isinstance(matter, str) or not matter.strip():
         raise InvalidArgument("matter must be a Matter id or a reference such as 2026_225.")
@@ -318,14 +338,14 @@ def resolve_matter(user: Any, matter: Any) -> Any:
         source = _parse_id(value)
         if source.ordinal is not None:
             raise InvalidArgument("A Matter id takes no continuation here.")
-        found = queryset.filter(pk=source.pk).first()
+        lookup: dict[str, Any] = {"pk": source.pk}
     else:
         try:
             pk = uuid.UUID(value)
         except ValueError:
             pk = None
         if pk is not None:
-            found = queryset.filter(pk=pk).first()
+            lookup = {"pk": pk}
         else:
             # Lovable's «2026_225» or Juristid's own «J-2026-001» (docs/adr/0241).
             native = Matter.parse_native_reference(value)
@@ -338,14 +358,30 @@ def resolve_matter(user: Any, matter: Any) -> Any:
             if not (1 <= year <= 9999 and 1 <= number <= 2_000_000_000):
                 raise NotFound()
             if native is not None:
-                found = queryset.filter(
-                    native_reference_year=year, native_reference_number=number
-                ).first()
+                lookup = {"native_reference_year": year, "native_reference_number": number}
             else:
-                found = queryset.filter(reference_year=year, reference_number=number).first()
+                lookup = {"reference_year": year, "reference_number": number}
+    found = queryset.filter(**lookup).first()
     if found is None:
+        _refuse_if_restricted(user, lookup)
         raise NotFound()
     return found
+
+
+def _refuse_if_restricted(user: Any, lookup: Mapping[str, Any]) -> None:
+    """Raise `RestrictedRecord` when ``lookup`` names a Teema this read leaves out as «Piiratud».
+
+    Somebody who reads no business content is told nothing: for them it is `NotFound`.
+    """
+    from app.core.authorization import restricted_is_left_out
+    from app.matters.models import Matter
+
+    if not restricted_is_left_out() or not may_read_business_content(user):
+        return
+    # The one read here that does not go through the scope: it answers with the name to ask.
+    matter = Matter.objects.filter(**lookup).select_related("owner").first()
+    if matter is not None:
+        raise RestrictedRecord(matter)
 
 
 # ---------------------------------------------------------------------------
@@ -975,11 +1011,9 @@ def _candidate_hits(
     user: Any, words: list[str], first_day: date | None, last_day: date | None, newest: bool
 ) -> list[dict[str, Any]]:
     """Draft candidates whose title holds every word, in the Monitooring page's own audience."""
-    from app.register_watch.models import TopicCandidate
-
     if not words or not access.may_read_candidates(user):
         return []
-    queryset = TopicCandidate.objects.all()
+    queryset = access.candidates()
     for word in words:
         queryset = queryset.filter(title__icontains=word)
     day = Coalesce(Max("items__occurred_on"), TruncDate("listed_at"), output_field=DateField())
@@ -1064,11 +1098,9 @@ def _invitation_hits(
     user: Any, words: list[str], first_day: date | None, last_day: date | None, newest: bool
 ) -> list[dict[str, Any]]:
     """Riigikogu invitations to comment, in the Monitooring «Riigikogu» page's own audience."""
-    from app.riigikogu.models import Invitation
-
     if not words or not access.may_read_candidates(user):
         return []
-    queryset = Invitation.objects.select_related("document", "document__bill")
+    queryset = access.invitations().select_related("document", "document__bill")
     for word in words:
         queryset = queryset.filter(
             Q(document__title__icontains=word) | Q(document__bill__title__icontains=word)
@@ -3108,13 +3140,12 @@ def _filtered_candidates(
     from app.register_watch.models import (
         CandidateItem,
         CandidateStatus,
-        TopicCandidate,
         WatchSource,
     )
 
-    queryset = TopicCandidate.objects.all()
+    queryset = access.candidates()
     if status == "waiting":
-        queryset = candidates.waiting()
+        queryset = access.candidates(candidates.waiting())
     elif status == "added":
         queryset = queryset.filter(status=CandidateStatus.ADDED)
     elif status == "attached":
@@ -3318,7 +3349,7 @@ def draft_candidate(user: Any, candidate: Any) -> dict[str, Any]:
     own**: the Riigikogu committee's date is returned only when an invitation
     to koda exists, labelled external; otherwise only document dates.
     """
-    from app.register_watch.models import TopicCandidate, WatchSource
+    from app.register_watch.models import WatchSource
 
     _require_candidate_audience(user)
     try:
@@ -3328,7 +3359,8 @@ def draft_candidate(user: Any, candidate: Any) -> dict[str, Any]:
             "candidate must be a candidate id returned by list_draft_candidates."
         ) from None
     row = (
-        TopicCandidate.objects.filter(pk=key)
+        access.candidates()
+        .filter(pk=key)
         .select_related("decided_by")
         .prefetch_related("items")
         .first()
@@ -3405,6 +3437,7 @@ def _fetch_matter(user: Any, source: ids.SourceId) -> dict[str, Any]:
         .first()
     )
     if matter is None:
+        _refuse_if_restricted(user, {"pk": source.pk})
         raise NotFound()
     snapshot = _snapshot(user, matter, _today())
     return _answer(
@@ -4485,6 +4518,9 @@ def lovable_sync_matter_changes(user: Any, matter: Any) -> dict[str, Any]:
         value = value[len("matter:") :]
     changes = _lovable().matter_changes(user, value)
     if changes is None:
+        with contextlib.suppress(InvalidArgument):
+            # Raises `RestrictedRecord` for a Teema left out as «Piiratud»; otherwise nothing.
+            resolve_matter(user, value)
         raise NotFound()
     answer: dict[str, Any] = _absolute_links(changes.as_dict())
     return _fit(
@@ -4960,8 +4996,8 @@ def feedback_list(
     from app.feedback.models import FeedbackStatus, PageComment
 
     _require_reader(user)
-    queryset = PageComment.objects.defer("screenshot").select_related(
-        "author", "resolved_by", "matter"
+    queryset = access.comments(
+        PageComment.objects.defer("screenshot").select_related("author", "resolved_by", "matter")
     )
     wanted = (status or "open").lower()
     if wanted == "open":
@@ -5021,8 +5057,11 @@ def feedback_get(user: Any, comment: str) -> dict[str, Any]:
     _require_reader(user)
     number = _feedback_code(comment)
     found = (
-        PageComment.objects.defer("screenshot")
-        .select_related("author", "resolved_by", "matter")
+        access.comments(
+            PageComment.objects.defer("screenshot").select_related(
+                "author", "resolved_by", "matter"
+            )
+        )
         .filter(number=number)
         .first()
     )

@@ -14,14 +14,13 @@ actor with an audited break-glass grant. `Piiratud` is no longer an access
 boundary between those people. It is a label: the record says its material is
 sensitive, and the people reading it should treat it so.
 
-**And the ChatGPT connector (owner decision, 10 December 2026, audit A-27).** The
-old last sentence, "Väljapoole rakendust teema ei paista", stopped being true when
-the Koda ChatGPT workspace began reading Juristid through the MCP connector
-(docs/adr/0251, 0253): restricted content reaches that workspace too, by the
-owner's decision, and the connection does not tell which workspace member asked.
-The help now says so, and the connector labels each restricted record
-(`app.mcp_server.sensitivity`) rather than hiding it. Restricted content is a
-kept feature, not a planned one: nothing here narrows or removes it.
+**And the ChatGPT connector (owner decision, 26 December 2026, docs/adr/0282).** From
+10 December the Koda ChatGPT workspace read restricted content through the MCP
+connector, marked as restricted, and the help said so. The owner has since decided
+that the server hides it from ChatGPT, so the last sentence says that instead. Asked
+for such a Teema by its number, ChatGPT is told only that it is `Piiratud` and who is
+responsible for it. Restricted content is a kept feature: nothing here narrows what
+people read in the application.
 
 A lawyer deciding whether to mark confidential member feedback as `Piiratud`
 must not be promised a narrower audience than the system provides — the one
@@ -40,12 +39,11 @@ from __future__ import annotations
 
 #: The one explanation of `Piiratud`, and the only one.
 #:
-#: Three facts: what the mark is, who reads the record (every reader inside, and the
-#: Koda ChatGPT workspace through the connector), and that the connector marks it.
+#: Three facts: what the mark is, who reads the record (every reader inside), and that
+#: the Koda ChatGPT workspace does not.
 #: Nothing about how any of it is enforced.
 RESTRICTED_VISIBILITY_HELP = (
     "Piiratud on tundliku sisu märge, mitte ligipääsupiirang: teemat ja selle "
     "sissekandeid, arvamusi ja tõendeid saavad lugeda kõik rakenduse "
-    "lugemisõigusega kasutajad ja koja ChatGPT tööruumi kasutajad rakenduse "
-    "ühenduse kaudu. ChatGPT-sse jõuab see piiratuks märgituna."
+    "lugemisõigusega kasutajad. Koja ChatGPT piiratud sisu ei näe."
 )

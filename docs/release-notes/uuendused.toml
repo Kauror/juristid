@@ -57,6 +57,8 @@ changes = [
   "Statistika töölaud: seaded ja soovitused avab nüüd pliiats paremal üleval. Siis saab plokke ka lohistades ümber tõsta.",
   # PR 1116: tüübita salvestatud failid. Tõene pärast käsku `queue_newly_readable_files`. Kuupäev = paigalduse päev; tõsta õigesse kirjesse, kui see on hiljem.
   "17 saadetud arvamust, mille faili Juristid seni lugeda ei osanud, on nüüd loetavad ja otsinguga leitavad.",
+  # KO 26.12.2026 («Piiratud teemad, yes, it should hide them from ChatGPT»; tekst ootab KO kinnitust): ADR 0282. Kuupäev = paigalduse päev; tõsta õigesse kirjesse, kui see on hiljem.
+  "ChatGPT ei näe enam piiratud teemasid ega nende sisu. Kui küsida sealt piiratud teemat numbri järgi, ütleb see ainult, et teema on piiratud ja kes selle eest vastutab.",
 ]
 
 [[day]]

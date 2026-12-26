@@ -12,7 +12,9 @@ Four rules matter and are tested:
    and RESTRICTED alike. Everybody else reads nothing at all: no rows, no
    counts, no fragments. A scope is therefore all-or-nothing, and the
    NORMAL/RESTRICTED derivations below decide nothing between two people who
-   are both allowed in.
+   are both allowed in. What they do decide is what leaves the application:
+   a read for ChatGPT runs inside :func:`without_restricted` and sees the
+   NORMAL part only (docs/adr/0282).
 1. Technical administration is not business access. Neither ``is_superuser``
    nor the ADMINISTRATOR role grants sight of business content; a
    time-bounded, audited break-glass grant does.
@@ -349,9 +351,10 @@ class Scope:
     the same name: the shared-gate sentinel and an administrator without a
     grant are authenticated to Django and get a scope that reads nothing.
 
-    The participation and NORMAL-only halves of the builders stay — they are
-    what a hand-built scope still gets, and every one of them narrows — but no
-    request reaches them.
+    The NORMAL-only halves of the builders serve one caller: a read inside
+    :func:`without_restricted`, which is how ChatGPT reads (docs/adr/0282). The
+    participation halves are what a hand-built scope still gets; every one of
+    them narrows, and no request reaches them.
     """
 
     user: object | None
@@ -486,6 +489,50 @@ def no_scope() -> Scope:
     )
 
 
+#: Whether the read being served leaves everything «Piiratud» out (docs/adr/0282).
+#: Per thread and per async task, like the grants below: one call can never
+#: narrow, or widen, another's.
+_restricted_left_out: contextvars.ContextVar[bool] = contextvars.ContextVar(
+    "restricted_left_out", default=False
+)
+
+
+@contextlib.contextmanager
+def without_restricted() -> Iterator[None]:
+    """Read with nothing «Piiratud» in it, whoever reads (docs/adr/0282).
+
+    Inside this block :func:`scope_for_user` answers a scope that sees NORMAL
+    Matters and their NORMAL children only, for every role and for a
+    break-glass grant alike, and with no person in it: owning a restricted
+    Matter does not bring it back. Somebody who reads nothing still reads
+    nothing. It only ever narrows.
+
+    For content that leaves the application: the MCP connections ChatGPT uses.
+    It must be entered in the thread that runs the queries. A read that does
+    not go through a scope asks :func:`restricted_is_left_out` itself.
+    """
+    token = _restricted_left_out.set(True)
+    try:
+        yield
+    finally:
+        _restricted_left_out.reset(token)
+
+
+def restricted_is_left_out() -> bool:
+    """Whether this read is inside :func:`without_restricted`."""
+    return _restricted_left_out.get()
+
+
+def _normal_only_scope() -> Scope:
+    """What an authorized reader sees inside :func:`without_restricted`."""
+    return Scope(
+        user=None,
+        is_authenticated=True,
+        sees_restricted_by_role=False,
+        break_glass_grant_id=None,
+    )
+
+
 #: Grants already looked up during the request being served, by user id.
 #:
 #: ``None`` — the default, and what every management command, worker and test
@@ -595,6 +642,9 @@ def scope_for_user(user: object | None) -> Scope:
     any lookup; a business-read role sees everything with no lookup; any other
     acting role sees everything only through an active break-glass grant, and
     nothing otherwise.
+
+    Inside :func:`without_restricted` the two that see everything see the NORMAL
+    part of it instead (docs/adr/0282).
     """
     role = acting_role(user)
     if not role:
@@ -607,6 +657,8 @@ def scope_for_user(user: object | None) -> Scope:
         # No grant lookup: the role already answers the only question a grant
         # is consulted for, and `scope_for_user` runs once per `visible_to` —
         # over a hundred times on a statistics page (PERF-01).
+        if restricted_is_left_out():
+            return _normal_only_scope()
         return Scope(
             user=user,
             is_authenticated=True,
@@ -621,6 +673,8 @@ def scope_for_user(user: object | None) -> Scope:
         # access: not even NORMAL content (docs/adr/0181).
         return no_scope()
     _note_break_glass_use(user, grant_id)
+    if restricted_is_left_out():
+        return _normal_only_scope()
     return Scope(
         user=user,
         is_authenticated=True,

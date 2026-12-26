@@ -183,9 +183,9 @@ def _engagements(user: Any, include_test: bool) -> QuerySet[Any]:
 
 
 def _candidates(user: Any, include_test: bool) -> QuerySet[Any]:
-    from app.register_watch.models import TopicCandidate
+    from app.mcp_server import access
 
-    return TopicCandidate.objects.all()
+    return access.candidates()
 
 
 def _findings(user: Any, include_test: bool) -> QuerySet[Any]:

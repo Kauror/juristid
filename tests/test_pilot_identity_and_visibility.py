@@ -68,12 +68,10 @@ def test_the_wording_names_the_population_the_authorization_actually_uses():
     assert "ainult" not in RESTRICTED_VISIBILITY_HELP
 
 
-def test_the_wording_names_the_chatgpt_workspace_and_promises_no_outside_boundary():
-    """Owner decision 10.12.2026 (audit A-27): restricted content reaches the Koda ChatGPT
-    workspace through the connector, so the help says so and no longer promises that nothing
-    leaves the application."""
-    assert "koja ChatGPT tööruumi kasutajad" in RESTRICTED_VISIBILITY_HELP
-    assert "piiratuks märgituna" in RESTRICTED_VISIBILITY_HELP
+def test_the_wording_says_that_chatgpt_does_not_see_it_and_promises_nothing_wider():
+    """Owner decision 26.12.2026 (docs/adr/0282): the connector leaves restricted content out,
+    which `tests/test_mcp_restricted_hidden.py` holds. The help says that and no more."""
+    assert "Koja ChatGPT piiratud sisu ei näe." in RESTRICTED_VISIBILITY_HELP
     assert "Väljapoole rakendust" not in RESTRICTED_VISIBILITY_HELP
 
 
