@@ -109,7 +109,11 @@ from app.matters.models import (
     Matter,
 )
 from app.matters.procedural_link_forms import MatterLinkForm
-from app.matters.procedural_link_services import ProceduralLinkConflict, correct_procedural_link
+from app.matters.procedural_link_services import (
+    PROCEDURAL_LINK_CONFLICT_BOTH_SHOWN,
+    ProceduralLinkConflict,
+    correct_procedural_link,
+)
 from app.matters.removal import (
     remove_matter_record,
 )
@@ -388,7 +392,7 @@ def matter_edit(request: HttpRequest, pk: Any) -> HttpResponse:
         context = _edit_context(request, matter, form, link_form)
         context["conflict_changes"] = changes
         return render(request, "matters/matter_edit.html", context, status=409)
-    except ProceduralLinkConflict as conflict:
+    except ProceduralLinkConflict:
         # Somebody else corrected the same address between this page being
         # opened and being saved. Refused rather than overwritten, and the
         # refusal lands under the address box rather than at the top of a page
@@ -411,7 +415,7 @@ def matter_edit(request: HttpRequest, pk: Any) -> HttpResponse:
         typed = str(retry.get("menetlus-url") or "").strip()
         link_form = MatterLinkForm(retry, link=link, prefix="menetlus")
         link_form.is_valid()
-        link_form.add_error(None, str(conflict))
+        link_form.add_error("url", PROCEDURAL_LINK_CONFLICT_BOTH_SHOWN)
         context = _edit_context(request, matter, form, link_form)
         context["conflict_changes"] = [
             {

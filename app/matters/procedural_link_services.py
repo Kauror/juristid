@@ -52,6 +52,13 @@ PROCEDURAL_LINK_CONFLICT = (
     "Värskenda lehte ja vaata, mis seal nüüd kirjas on."
 )
 
+#: `Muuda teemat` alone says this: it shows both addresses, and its next save
+#: goes through (owner, 2026-12-26). `Paranda` keeps the sentence above.
+PROCEDURAL_LINK_CONFLICT_BOTH_SHOWN = (
+    "Kolleeg muutis vahepeal menetluse linki. "
+    "Mõlemad aadressid on näha; salvestades jääb kehtima sinu oma."
+)
+
 
 def normalize_procedural_link_url(value: str | None) -> str:
     """Trim it, require it, and refuse anything that is not a public web address.
