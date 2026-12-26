@@ -95,6 +95,12 @@ _ZIP_LITTER = frozenset({".ds_store", "thumbs.db", "desktop.ini"})
 #: A ZIP in a ZIP is looked into; one more level is refused.
 MAX_ZIP_DEPTH = 2
 
+#: How much of a member is unpacked at a time (`_read_member`).
+_PIECE = 64 * 1024
+#: The packing methods `zipfile` can unpack a piece at a time. The others it
+#: unpacks a whole block of packed data at once, however much that grows to.
+_PIECEWISE_METHODS = frozenset({zipfile.ZIP_STORED, zipfile.ZIP_DEFLATED})
+
 _ZIP = b"PK\x03\x04"
 #: The storage every legacy Office file with macros has, as its directory spells it.
 _VBA_STORAGE = "_VBA_PROJECT".encode("utf-16-le")
@@ -220,20 +226,34 @@ class _ZipCheck:
         mime_type = EXTENSION_MIME_TYPES.get(extension)
         if mime_type is None and extension not in ZIP_EXTRA_EXTENSIONS:
             return refused
-        if info.file_size > settings.MAX_EVIDENCE_UPLOAD_BYTES:
+        if (
+            info.file_size > settings.MAX_EVIDENCE_UPLOAD_BYTES
+            or info.compress_type not in _PIECEWISE_METHODS
+        ):
             return Refusal(RefusalReason.ZIP_UNREADABLE)
         if info.file_size == 0:
             return None
         if mime_type is None:
             with archive.open(info) as member:
                 return refused if is_program(member.read(64)) else None
-        content = archive.read(info)
+        content = _read_member(archive, info)
         if mime_type == ZIP_MIME_TYPE:
             return self.check(io.BytesIO(content), depth=depth + 1)
         found = true_type(mime_type, content)
         if found is None or look_inside(found, BytesBody(content)) is not None:
             return refused
         return None
+
+
+def _read_member(archive: zipfile.ZipFile, info: zipfile.ZipInfo) -> bytes:
+    """The member's bytes, unpacked a piece at a time.
+
+    The size a header states is only a claim, and one ``read()`` of the whole
+    member unpacks everything there is before `zipfile` cuts it to that size. In
+    pieces, memory stays with what the header stated.
+    """
+    with archive.open(info) as member:
+        return b"".join(iter(lambda: member.read(_PIECE), b""))
 
 
 def true_type(mime_type: str, content: bytes) -> str | None:
