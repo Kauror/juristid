@@ -354,6 +354,14 @@
       link.appendChild(picture);
       panel.appendChild(link);
     }
+    var error = el("p", "fbk-panel__error");
+    error.setAttribute("role", "alert");
+    error.hidden = true;
+    panel.appendChild(error);
+    function notDone() {
+      error.textContent = "Salvestamine ebaõnnestus.";
+      error.hidden = false;
+    }
     var actions = el("div", "fbk-panel__actions");
     if (comment.may_change) {
       var remove = button("Kustuta");
@@ -364,7 +372,7 @@
           });
           closePanel();
           drawMarkers();
-        });
+        }).catch(notDone);
       });
       actions.appendChild(remove);
     }
@@ -377,7 +385,7 @@
           });
           closePanel();
           drawMarkers();
-        });
+        }).catch(notDone);
       });
       actions.appendChild(fixed);
     }

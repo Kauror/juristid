@@ -206,6 +206,19 @@
     other: "",
   };
 
+  /* A plain `fetch` follows the redirect to the sign-in page and gets that page
+   * as a 200. None of the addresses fetched here redirects otherwise, so a
+   * redirected answer is a signed-out one, never a fragment for this page. */
+  function signedOut(response) {
+    return response.redirected;
+  }
+
+  function failedAs(kind) {
+    var error = new Error(kind);
+    error.failure = kind;
+    return error;
+  }
+
   function failureKind(xhr) {
     var status = xhr ? xhr.status : 0;
     var marked = xhr ? xhr.getResponseHeader("X-Juristid-Failure") : null;
@@ -258,7 +271,16 @@
     return elt.closest("form") || elt;
   }
 
-  function clearFailure(elt) {
+  /* `place`: a control in a long form whose failure belongs beside it, not
+   * after the form's last field. The notice is then `place`'s next sibling. */
+  function clearFailure(elt, place) {
+    if (place) {
+      var beside = place.nextElementSibling;
+      if (beside && beside.hasAttribute("data-request-failure")) {
+        beside.remove();
+      }
+      return;
+    }
     if (inBackground(elt)) {
       var told = document.querySelector("[data-background-failure]");
       if (told) {
@@ -279,7 +301,7 @@
     }
   }
 
-  function showFailure(elt, kind, method, xhr) {
+  function showFailure(elt, kind, method, xhr, place) {
     var writes = String(method || "").toUpperCase() !== "GET";
     var notice = document.createElement("div");
     notice.className = "reqfail";
@@ -318,9 +340,13 @@
       notice.appendChild(reload);
     }
 
-    clearFailure(elt);
-    var background = inBackground(elt);
-    var host = background ? null : failureHost(elt);
+    clearFailure(elt, place);
+    var background = !place && inBackground(elt);
+    var host = background || place ? null : failureHost(elt);
+    if (place) {
+      place.insertAdjacentElement("afterend", notice);
+      return;
+    }
     if (background) {
       notice.setAttribute("data-background-failure", "");
     }
@@ -2336,7 +2362,7 @@
             credentials: "same-origin",
           })
             .then(function (response) {
-              if (!response.ok) {
+              if (!response.ok || signedOut(response)) {
                 throw new Error("status");
               }
               return response.text();
@@ -2445,7 +2471,7 @@
                 throw refused;
               });
             }
-            if (!response.ok && response.status !== 400) {
+            if (signedOut(response) || (!response.ok && response.status !== 400)) {
               throw new Error("stage");
             }
             return response.text();
@@ -2644,12 +2670,16 @@
         data.append("fail", button.getAttribute("data-intake-remove"));
         fetch(removeUrl, { method: "POST", body: data, credentials: "same-origin" })
           .then(function (response) {
+            if (signedOut(response)) {
+              throw failedAs("sign-in");
+            }
             if (!response.ok) {
-              throw new Error("remove");
+              throw failedAs(response.status >= 500 ? "server" : "other");
             }
             return response.text();
           })
           .then(function (html) {
+            clearFailure(button, document.getElementById("intake-failid"));
             /* The server decides what is left, what it now suggests and what
                `Loo teema` would file, all from one read — so the list and the
                suggestions cannot end up disagreeing about a file that is half
@@ -2658,7 +2688,14 @@
             applyFragment(html, { keepWarning: true });
             schedule();
           })
-          .catch(function () {});
+          .catch(function (error) {
+            /* The file is still in the list, so the page says it was not
+               taken off rather than leaving a × that seems to do nothing. */
+            var list = document.getElementById("intake-failid");
+            if (list) {
+              showFailure(button, (error && error.failure) || "network", "POST", null, list);
+            }
+          });
       });
 
       createForm.addEventListener("click", function (event) {
@@ -5977,13 +6014,21 @@
           signal: controller.signal
         })
           .then(function (response) {
+            if (signedOut(response)) {
+              throw failedAs("sign-in");
+            }
             return response.ok ? response.text() : "";
           })
           .then(function (html) {
+            clearFailure(box, found);
             found.innerHTML = html;
           })
-          .catch(function () {
+          .catch(function (error) {
             /* Aborted by a newer search, or offline: the box keeps its text. */
+            if (error && error.failure) {
+              found.innerHTML = "";
+              showFailure(box, error.failure, "GET", null, found);
+            }
           });
       };
 

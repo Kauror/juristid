@@ -2268,7 +2268,12 @@
             return response.ok ? response.json() : null;
           })
           .then(function (answer) {
-            if (mine !== sequence || !answer || answer.url !== address.value.trim()) {
+            if (mine !== sequence) {
+              return;
+            }
+            if (!answer || answer.url !== address.value.trim()) {
+              /* Nothing to fill in, and nothing is being read any more. */
+              say("");
               return;
             }
             chooseKind(answer.kind || "");
