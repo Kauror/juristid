@@ -8,7 +8,6 @@ from __future__ import annotations
 import pytest
 from django.urls import reverse
 
-from app.core.errors import DomainError
 from app.documents.services import remove_document
 from app.legacy_import import audit_corrections, opinion_links, postipoiss
 from app.legacy_import.opinion_binary import OpinionArchiveBinary, OpinionArchiveMatterLink
@@ -18,6 +17,7 @@ from app.submissions.enums import SubmissionStatus
 from app.submissions.models import Submission
 from app.submissions.services import void_mistaken_registration
 from tests import factories
+from tests.refusals import refused
 from tests.test_postipoiss import PDF, _letter, _package, matter  # noqa: F401
 
 pytestmark = pytest.mark.django_db
@@ -178,7 +178,7 @@ def test_a_corrected_letter_leaves_no_link_behind_whatever_its_note(
 
 
 def test_a_reference_that_is_no_number_is_refused_in_words(waiting, specialist):
-    with pytest.raises(DomainError):
+    with refused("Teema viide on kujul aasta_number, näiteks 2014_85."):
         postipoiss.choose(waiting, actor=specialist, reference="2014_²")
-    with pytest.raises(DomainError):
+    with refused("ei ole kujul aasta_number."):
         audit_corrections._matter("2014_²")
