@@ -55,6 +55,8 @@ changes = [
   "Statistika töölaud: «Küsi» vastuse tabel kuude kaupa näitab nüüd ka pika perioodi kõiki kuid. Varem jäi üle 50 kuu pikkusel perioodil osa kuid välja.",
   # KO 26.12.2026 («a sort of pen up on the right corner»; «you're authorized to merge and deploy after this»): ADR 0281 punkt 16. Kuupäev = paigalduse päev.
   "Statistika töölaud: seaded ja soovitused avab nüüd pliiats paremal üleval. Siis saab plokke ka lohistades ümber tõsta.",
+  # PR 1116: tüübita salvestatud failid. Tõene pärast käsku `queue_newly_readable_files`. Kuupäev = paigalduse päev; tõsta õigesse kirjesse, kui see on hiljem.
+  "17 saadetud arvamust, mille faili Juristid seni lugeda ei osanud, on nüüd loetavad ja otsinguga leitavad.",
 ]
 
 [[day]]
