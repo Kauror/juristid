@@ -104,6 +104,46 @@ def test_an_archive_letter_follows_the_hand_over(world, archive_world, reporting
         assert HISTORICAL_NAME not in counts
 
 
+def test_every_number_agrees_with_the_list_it_opens_after_a_hand_over(
+    client, world, responsibility_world, reporting_context
+):
+    """A person's row that opens a list counts the owner now, and so does the list."""
+
+    def listed(url: str) -> int:
+        return client.get(url).context["total"]
+
+    client.force_login(world.head)
+    matter = responsibility_world.promoted_named
+    before = _split(keys.MATTERS_BY_OWNER, reporting_context(world.head))
+
+    assign_matter(matter=matter, owner=world.martin, actor=world.head)
+
+    # The split by the register's name: the whole population opens, no single person's row does.
+    context = reporting_context(world.head)
+    for key in SPLITS:
+        result = compute(key, context)
+        assert sum(segment.value for segment in result.segments) == result.value
+        assert listed(result.drillthrough_url) == result.value
+        assert {segment.url for segment in result.segments} == {""}
+    year = compute(keys.MATTERS_BY_YEAR_AND_RESPONSIBILITY, context)
+    assert year.matrix is not None
+    assert {cell.url for row in year.matrix.rows for cell in row.cells} == {""}
+
+    # The split by owner: every row opens exactly its own Teemad.
+    owners = compute(keys.MATTERS_BY_OWNER, context)
+    assert sum(_moved(before, _split(keys.MATTERS_BY_OWNER, context)).values()) == 0
+    assert _moved(before, _split(keys.MATTERS_BY_OWNER, context))
+    for segment in owners.segments:
+        assert listed(segment.url) == segment.value, segment.label
+
+    # Statistika narrowed to the new owner: the figure and its list hold the Teema.
+    narrowed = compute(SPLITS[1], reporting_context(world.head, owner_id=world.martin.pk))
+    assert f"vastutaja={world.martin.pk}" in narrowed.drillthrough_url
+    response = client.get(narrowed.drillthrough_url)
+    assert response.context["total"] == narrowed.value
+    assert matter.title in response.content.decode()
+
+
 def test_the_versions_moved_with_the_meaning() -> None:
     for key in (
         *SPLITS,
