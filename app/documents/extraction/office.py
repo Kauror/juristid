@@ -50,7 +50,9 @@ DOCX_PARAGRAPHS_PER_FRAGMENT = 40
 
 class DocxParser:
     name = "docx"
-    version = "1"
+    # 2: tracked insertions, content controls, text boxes, notes, nested tables
+    # and first-page and even-page headers are read.
+    version = "2"
     mime_types = frozenset(
         {"application/vnd.openxmlformats-officedocument.wordprocessingml.document"}
     )
@@ -79,9 +81,12 @@ class DocxParser:
            inheritance walk, which could exhaust the stack and also *wrote* a
            new header part into the document it was reading.
 
+        Which words are read — tracked insertions, content controls, text
+        boxes, footnotes and every header a reader sees — is decided in
+        `docx_text`.
+
         Every refusal is an `ExtractionFailed` with its own code; nothing is
-        truncated. The fragments, locators and metadata are exactly what the
-        previous parser produced for every document within the limits.
+        truncated.
         """
         import docx
 
@@ -96,15 +101,22 @@ class DocxParser:
                 "unreadable_docx", "DOCX-i ei õnnestunud avada; fail võib olla rikutud."
             ) from error
 
-        from docx.oxml.ns import qn
-        from docx.text.paragraph import Paragraph
+        # Imported here like python-docx itself: only a DOCX needs either.
+        from app.documents.extraction.docx_text import (
+            TBL,
+            DocxText,
+            HeaderFooterTexts,
+            NoteTexts,
+            P,
+            blocks,
+        )
 
         fragments: list[Fragment] = []
         total = 0
         ordinal = 0
 
         body_element = document.element.body
-        paragraph_count = sum(1 for _ in body_element.iterchildren(qn("w:p")))
+        paragraph_count = sum(1 for block in blocks(body_element) if block.tag == P)
         if paragraph_count > limits.max_docx_paragraphs:
             raise ExtractionFailed(
                 "docx_paragraph_limit",
@@ -112,12 +124,14 @@ class DocxParser:
                 "Originaal on alles.",
             )
 
-        container = document._body
+        budget = TableBudget(limits)
+        reader = DocxText(NoteTexts(document), budget, limits)
         first_index = 1
         buffer: list[str] = []
         buffered = 0
-        for index, element in enumerate(body_element.iterchildren(qn("w:p")), start=1):
-            text = normalise(Paragraph(element, container).text)
+        paragraphs = (block for block in blocks(body_element) if block.tag == P)
+        for index, element in enumerate(paragraphs, start=1):
+            text = reader.paragraph(element, total + buffered)
             if text:
                 buffer.append(text)
                 buffered += len(text)
@@ -141,10 +155,9 @@ class DocxParser:
                     buffered = 0
                 first_index = index + 1
 
-        tables = document.tables
-        budget = TableBudget(limits)
+        tables = [block for block in blocks(body_element) if block.tag == TBL]
         for number, table in enumerate(tables, start=1):
-            body = _table_text(table, budget, total, limits, number)
+            body = reader.table(table, total, f"DOCX-i tabel {number}")
             if not body:
                 continue
             total += len(body)
@@ -162,13 +175,10 @@ class DocxParser:
         # registration number more often than they carry anything else, and
         # those are exactly what somebody searches for.
         sections = document.element.sectPr_lst
-        resolver = _HeaderFooterResolver(document)
+        shown = HeaderFooterTexts(document, reader)
         for number, sectPr in enumerate(sections, start=1):
-            for label, text in (
-                ("päis", resolver.text(sectPr, header=True)),
-                ("jalus", resolver.text(sectPr, header=False)),
-            ):
-                body = text
+            for label, header in (("päis", True), ("jalus", False)):
+                body = shown.text(sectPr, header=header, total=total)
                 if not body:
                     continue
                 total += len(body)
@@ -289,155 +299,6 @@ def _charge_xml_part(size: int, limits: Limits) -> None:
             f"Office-paketi XML-osa on {size} baiti, lubatud on "
             f"{limits.max_office_xml_part_bytes}. Originaal on alles.",
         )
-
-
-def _table_text(table: Any, budget: TableBudget, total: int, limits: Limits, number: int) -> str:
-    """One table's text: each row's non-empty cells joined with " | ".
-
-    The cells of a row are what python-docx's ``_Row.cells`` gives — one per
-    layout-grid column, a horizontally spanned cell repeated across its span, a
-    vertically merged continuation standing for the cell it continues — but
-    worked out from the XML here, a row at a time and without recursion,
-    and charged to ``budget`` *before* the row is expanded. ``_Row.cells``
-    builds the whole expansion first and resolves each vertical merge by
-    walking up the table again, so a row of cells each declaring a span of a
-    million columns, or a column merged down ten thousand rows, cost all of
-    that before any limit applied. A merged cell's text is read once.
-    """
-    from docx.table import _Cell
-
-    where = f"DOCX-i tabel {number}"
-    # Keyed by the element itself, which keeps its proxy alive: an id() of an
-    # lxml proxy is reused once the proxy is freed.
-    texts: dict[Any, str] = {}
-    rows: list[str] = []
-    characters = 0
-    above: dict[int, Any] | None = None
-    for row_number, tr in enumerate(table._tbl.tr_lst, start=1):
-        offset = max(0, tr.grid_before)
-        roots: dict[int, Any] = {}
-        expanded: list[Any] = []
-        width = 0
-        for tc in tr.tc_lst:
-            span = _span(tc)
-            if tc.vMerge == "continue":
-                # python-docx raises ValueError here (no row above, or no cell
-                # starting at this column in it); so does this.
-                if above is None or offset not in above:
-                    raise ValueError("no w:tc above to continue")
-                root = above[offset]
-            else:
-                root = tc
-            roots.setdefault(offset, root)
-            root_span = _span(root)
-            width += root_span
-            expanded.append((root, root_span))
-            offset += span
-        above = roots
-        # The row's width in grid cells, charged before a single cell is listed.
-        budget.visit(row_number, width, where)
-
-        cells: list[str] = []
-        line_length = 0
-        for root, root_span in expanded:
-            text = texts.get(root)
-            if text is None:
-                text = normalise(_Cell(root, table).text)
-                texts[root] = text
-            if not text:
-                continue
-            for _ in range(root_span):
-                line_length += len(text) + (3 if cells else 0)
-                guard_character_budget(total + characters + line_length, limits)
-                cells.append(text)
-        if cells:
-            line = " | ".join(cells)
-            characters += len(line) + (1 if rows else 0)
-            rows.append(line)
-    return "\n".join(rows)
-
-
-def _span(tc: Any) -> int:
-    """A cell's width in grid columns; a declared span below one is one, as Word reads it.
-
-    python-docx would list such a cell zero times and leave the next cell at
-    the same column; Word draws it one column wide, and so does this, rather
-    than failing the whole document over one malformed attribute.
-    """
-    return max(1, int(tc.grid_span))
-
-
-class _HeaderFooterResolver:
-    """Which header and footer each section shows, as python-docx decides it.
-
-    A section without its own default header (or footer) shows the one of the
-    section before it — python-docx's ``preceding::w:sectPr[1]`` — and so on
-    back; with none anywhere, an empty one. python-docx walks that chain by
-    recursion, once per section, and on reaching the first section with none
-    *adds* a header part to the document. This walks it iteratively over one
-    document-order list of every ``w:sectPr``, remembers each answer, adds
-    nothing, and reads each definition's text once.
-    """
-
-    def __init__(self, document: Any) -> None:
-        from docx.oxml.ns import qn
-
-        self._document = document
-        self._order = list(document.element.iter(qn("w:sectPr")))
-        self._position = {element: index for index, element in enumerate(self._order)}
-        self._owner: dict[tuple[Any, bool], Any] = {}
-        self._texts: dict[tuple[Any, bool], str] = {}
-
-    def _preceding(self, sectPr: Any) -> Any:
-        index = self._position.get(sectPr)
-        if index is None:  # pragma: no cover - every sectPr is in the list
-            return sectPr.preceding_sectPr
-        ancestors = set(sectPr.iterancestors())
-        for earlier in range(index - 1, -1, -1):
-            candidate = self._order[earlier]
-            if candidate not in ancestors:
-                return candidate
-        return None
-
-    def _owner_of(self, sectPr: Any, header: bool) -> Any:
-        from docx.enum.section import WD_HEADER_FOOTER
-
-        chain: list[Any] = []
-        current = sectPr
-        owner = None
-        while current is not None:
-            known = (current, header)
-            if known in self._owner:
-                owner = self._owner[known]
-                break
-            chain.append(current)
-            reference = (
-                current.get_headerReference(WD_HEADER_FOOTER.PRIMARY)
-                if header
-                else current.get_footerReference(WD_HEADER_FOOTER.PRIMARY)
-            )
-            if reference is not None:
-                owner = current
-                break
-            current = self._preceding(current)
-        for element in chain:
-            self._owner[(element, header)] = owner
-        return owner
-
-    def text(self, sectPr: Any, *, header: bool) -> str:
-        from docx.enum.section import WD_HEADER_FOOTER
-        from docx.section import _Footer, _Header
-
-        owner = self._owner_of(sectPr, header)
-        if owner is None:
-            # python-docx would add an empty definition here; its text is "".
-            return ""
-        key = (owner, header)
-        if key not in self._texts:
-            kind = _Header if header else _Footer
-            part = kind(owner, self._document.part, WD_HEADER_FOOTER.PRIMARY)
-            self._texts[key] = normalise("\n".join(p.text for p in part.paragraphs))
-        return self._texts[key]
 
 
 class XlsxParser:
