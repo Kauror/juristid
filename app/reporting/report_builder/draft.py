@@ -580,6 +580,9 @@ def review_refresh(
         dropped += sum(
             1 for event in block.events if event.text is not None and event.ref not in kept
         )
+        # The explanation written for the topic itself leaves with its topic.
+        if block.text and not block.manual and block.matter_id not in candidates:
+            dropped += 1
     return RefreshReview(start=start, end=end, added=added, removed=removed, dropped_texts=dropped)
 
 
