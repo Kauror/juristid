@@ -1187,6 +1187,7 @@ def hidden_candidates(
         materials.extend(
             _submission_suggestion(submission, score=0.0, reasons=(), dismissed=True)
             for submission in Submission.objects.visible_to(viewer)
+            .not_deleted()
             .filter(pk__in=list(profile.dismissed_submission_ids))
             .select_related("matter")
             .prefetch_related("recipients")
@@ -1216,6 +1217,7 @@ def hidden_count(profile: SubjectProfile, viewer: Any) -> int:
     if profile.dismissed_submission_ids:
         total += (
             Submission.objects.visible_to(viewer)
+            .not_deleted()
             .filter(pk__in=list(profile.dismissed_submission_ids))
             .count()
         )
