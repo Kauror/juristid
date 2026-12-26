@@ -249,6 +249,12 @@ file those two under *Määramata*, discarding the one thing the register is
 certain about; inventing an account to hold them would be worse. Supplying an
 account for Ann later resolves them with no re-import.
 
+**Amended 2026-12-26 (owner's decision).** Once a person has handed a Teema over in
+Juristid, Statistika's breakdowns by person count it for its owner now, as the rest of
+Statistika does, and no longer under the register's name. A Teema nobody has handed over
+keeps the register's name. An owner filled in by an import, the owner back-fill or the
+synchronisation is not a hand-over. The register's own cell stays as it was read.
+
 ### After this, Juristid is the system of record
 
 This is the **final** Excel-era snapshot. There is no two-way sync, and no

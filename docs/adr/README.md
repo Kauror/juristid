@@ -381,7 +381,7 @@ Naming: `NNNN-short-decision-title.md`.
 - 0018 — Stage 2G structured Matter facts
 - 0019 — Stage 2H opinion archive and historical submissions
 - 0020 — Stage 2I historical cutover state
-- 0021 — the final register cutover — **amended 2026-09-26**: «Arvamus koostamisel» is one per-Matter definition (`register_filters.opinion_state_q`) behind Osakond's ARVAMUS KOOSTAMISEL column, its drill-through and `?arvamus=`: a DRAFT Submission the reader may see, or a CURRENT register row with a blank `VÄLJA` that no readable SENT Submission has overtaken; `saadetud` is a readable SENT Submission or a `VÄLJA` mark; native Matters count, a native send retires a stale blank cell, `VÄLJA` itself means what it meant, and WITHDRAWN/SUPERSEDED populations are left to ENG-062
+- 0021 — the final register cutover — **amended 2026-09-26**: «Arvamus koostamisel» is one per-Matter definition (`register_filters.opinion_state_q`) behind Osakond's ARVAMUS KOOSTAMISEL column, its drill-through and `?arvamus=`: a DRAFT Submission the reader may see, or a CURRENT register row with a blank `VÄLJA` that no readable SENT Submission has overtaken; `saadetud` is a readable SENT Submission or a `VÄLJA` mark; native Matters count, a native send retires a stale blank cell, `VÄLJA` itself means what it meant, and WITHDRAWN/SUPERSEDED populations are left to ENG-062; **amended 2026-12-26**: Statistika's breakdowns by person count a Teema handed over in Juristid for its owner now
 - 0022 — deployment, backup and recovery on the host the system actually runs on
 - 0023 — Stage 2H.2, the searchable opinion archive
 - 0024 — real/test data classification and the purge plan that precedes a purge
