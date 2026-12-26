@@ -425,6 +425,8 @@ def link_working_document(
     clean_title = (title or "").strip()
     if not clean_title:
         raise DomainError("Töödokument vajab nime.")
+    if len(clean_title) > DOCUMENT_TITLE_MAX:
+        raise DomainError(DOCUMENT_TITLE_TOO_LONG)
 
     # The product's one web-address rule (docs/adr/0121 §5): `https://` is
     # added to an address pasted without one, a scheme somebody typed is kept,
@@ -458,7 +460,7 @@ def link_working_document(
     spend_document_form(matter, once_token, "toodokument")
     return create_document(
         matter=matter,
-        title=clean_title[:400],
+        title=clean_title,
         role=DocumentRole.WORKING_DOCUMENT,
         created_by=created_by,
         sharepoint_web_url=url,
@@ -1021,6 +1023,7 @@ def add_version_on_open_matter(
     original_filename: str,
     mime_type: str,
     uploaded_by: Any = None,
+    once_token: Any = None,
 ) -> DocumentVersion:
     """A further version of an existing document, filed by a person.
 
@@ -1047,6 +1050,8 @@ def add_version_on_open_matter(
     refusal = new_version_refusal(locked)
     if refusal:
         raise DomainError(refusal)
+    # The drawn form, once: a second press of the same form adds no second version.
+    spend_document_form(locked.matter, once_token, "versioon")
     return add_evidence_version(
         document=document,
         content=content,

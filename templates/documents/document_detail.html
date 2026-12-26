@@ -95,6 +95,7 @@
           <form class="stackform" method="post" enctype="multipart/form-data"
                 action="{% url 'documents:add_version' pk=document.pk %}">
             {% csrf_token %}
+            {% include "matters/partials/add/save_once.html" with token=version_once_token only %}
             <label class="field">
               <span class="field__label">Lisa uus versioon</span>
               <input class="field__input" type="file" name="upload" required
