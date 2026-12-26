@@ -294,9 +294,10 @@ FIELDS = AUTO_FIELDS + HELD_FIELDS + (FORMER_OWNER,)
 #: The current step's wording and day: one operation (`_step_decisions`).
 STEP_FIELDS = ("next_action_text", "next_action_date")
 #: Lovable's structured stage link (`topic_stage_link`, this topic as `prev`):
-#: compared and reported, never written (no service writes a continuation
-#: without closing the predecessor). Not a `SOURCE_FIELDS` field: it is read off
-#: the bundle's links, beside the canonical row values.
+#: a new one closes the predecessor under its successor (`_plan_authoritative`);
+#: outside source authority it is compared and reported only. Not a
+#: `SOURCE_FIELDS` field: it is read off the bundle's links, beside the canonical
+#: row values.
 CONTINUATION = "continuation"
 #: A new operational topic, as a decision's field (`LovableSyncDecision.field`).
 NEW_TOPIC = "new_topic"
@@ -4388,7 +4389,9 @@ def idempotency_key(
         # `former_owner` follows the Juristid account (active, a department
         # worker), not the Lovable row: an account off → on → off with no Lovable
         # edit writes the same value under the same version again (QA26-LS-04).
-        or decision.field == FORMER_OWNER
+        # A stage link added, removed and added again with no edit of the topic
+        # does the same.
+        or decision.field in (FORMER_OWNER, CONTINUATION)
     ):
         # A restore writes the same source value again over a local edit, and a
         # derived change (a drafting step whose request ended, a request ended
@@ -4683,8 +4686,11 @@ def verify_matter(plan: MatterPlan) -> bool:
     from app.matters.enums import RecordMode
     from app.matters.models import Matter
 
-    state = LovableSyncState.objects.get(pk=plan.state.pk)
-    matter = Matter.objects.get(pk=state.matter_id)
+    state = LovableSyncState.objects.filter(pk=plan.state.pk).first()
+    matter = Matter.objects.filter(pk=state.matter_id).first() if state else None
+    if state is None or matter is None:
+        # Permanently deleted since the write: there is nothing left to read back.
+        return True
     b = full_values(matter)
     for decision in plan.decisions:
         if decision.outcome != SyncOutcome.APPLIED:
@@ -6949,6 +6955,7 @@ def _execute(
                 successors_deferred += 1
                 continue
             progress["affected"] = [plan.state.reference]
+            again = plan  # until it is planned again below
             try:
                 state = LovableSyncState.objects.select_related("matter").get(pk=plan.state.pk)
                 again = plan_matter(
@@ -7015,6 +7022,14 @@ def _execute(
     # decision and observation as the previous run left them.
     progress["stage"] = "record"
     with transaction.atomic():
+        # A Teema permanently deleted while the run was going took its state with
+        # it: nothing is recorded for it. The lock keeps the others until the end.
+        standing = set(
+            LovableSyncState.objects.select_for_update(no_key=True)
+            .filter(pk__in=[p.state.pk for p in final if p.state.pk is not None])
+            .values_list("pk", flat=True)
+        )
+        final = [p for p in final if p.state.pk is None or p.state.pk in standing]
         # Converged fields advance their baseline even on a compare-only night: no
         # business write, only the record of what Lovable and Juristid agree on.
         for plan in final:
