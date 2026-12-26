@@ -641,7 +641,7 @@ class SavedRead:
 
     def read(self, person: Any, chosen: str, board: str, today: date) -> Answer:
         recipe = self._recipe
-        arguments, label, own = self._period(chosen, board, today)
+        arguments, label = self._period(chosen, board, today)
         result = _run(person, recipe["tool"], arguments)
         spec = {
             "call": 1,
@@ -654,27 +654,26 @@ class SavedRead:
             **{name: recipe[name] for name in ("chart", "chart_x", "chart_y")},
         }
         if _nothing_at(result, recipe["path"]):
-            return Answer({"rows": []}, label, own)
+            return Answer({"rows": []}, label)
         step = {"tool": recipe["tool"], "outcome": "ok", "result": result}
         table, _why = read_table.build_table(spec, [step])
         if table is None:
             raise Stale("table")
-        return Answer(table.as_dict(), label, own)
+        return Answer(table.as_dict(), label)
 
-    def _period(self, chosen: str, board: str, today: date) -> tuple[dict[str, Any], str, bool]:
-        """The arguments to run, the span's name, and whether it is the tile's own."""
+    def _period(self, chosen: str, board: str, today: date) -> tuple[dict[str, Any], str]:
+        """The arguments to run, and the span's name."""
         recipe = self._recipe
         tool, arguments = recipe["tool"], recipe["arguments"]
         if not recipe["chooses"] and not recipe["period"]:
-            return arguments, recipe["label"], False
-        wanted = [(chosen, True)] if chosen else [(board, False)]
-        for key, own in (*(wanted if recipe["chooses"] else ()), (recipe["period"], True)):
+            return arguments, recipe["label"]
+        for key in (*((chosen or board,) if recipe["chooses"] else ()), recipe["period"]):
             if key == AS_ASKED:
-                return arguments, recipe["label"], True
+                return arguments, recipe["label"]
             period = ctx.parse_period(key, today)
             fitted = _fitted(tool, arguments, period, today) if period.key == key else None
             if fitted is not None:
-                return fitted, _period_label(tool, arguments, period), own
+                return fitted, _period_label(tool, arguments, period)
         raise Stale("period")
 
     def chooses(self) -> bool:

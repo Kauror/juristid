@@ -21286,7 +21286,8 @@ button.rangepicker__item.is-active {
 
 .boardhints__list {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  align-items: start;
   gap: var(--spacing-3);
   margin: var(--spacing-3) 0 0;
   padding: 0;
@@ -21308,22 +21309,16 @@ button.rangepicker__item.is-active {
   font-weight: var(--typography-weight-semibold);
 }
 
-.boardhints__source {
-  margin: 0;
-  font-size: var(--typography-size-meta-sm);
-  color: var(--text-muted);
-}
-
 @media (max-width: 640px) {
   .boardhints__list {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
-/* Room for three rows, so the row keeps its height when the figures arrive. */
+/* Room for a number, so the row hardly moves when the figures arrive. */
 .boardhints__figure {
-  min-height: 60px;
-  margin: var(--spacing-2) 0;
+  min-height: 32px;
+  margin: var(--spacing-1) 0;
 }
 
 .boardhints__number {
@@ -21350,14 +21345,81 @@ button.rangepicker__item.is-active {
 .boardhints__actions {
   display: flex;
   gap: var(--spacing-4);
-  margin-top: auto;
 }
 
 .board__again {
   margin-bottom: var(--spacing-2);
 }
 
+/* The pen: a setting is not there while the board is only read. */
+#board-page:not([data-editing]) .board__setting,
+#board-page[data-editing] .board__pen {
+  display: none;
+}
+
+.board__pen {
+  justify-content: center;
+  min-width: 32px;
+  padding: 0;
+}
+
+/* On a phone the pen stands beside the last of the period's choices, not on a row of its own. */
+@media (max-width: 640px) {
+  #board-page .statbar {
+    gap: var(--spacing-2);
+  }
+
+  #board-page .statbar__group {
+    display: contents;
+  }
+
+  #board-page .statbar__spacer + .board__setting {
+    margin-left: auto;
+  }
+}
+
+.board__grip {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  min-width: 24px;
+  min-height: 24px;
+  margin-left: calc(var(--spacing-1) * -1);
+  color: var(--text-muted);
+  touch-action: none;
+}
+
+/* A tile can be picked up anywhere with a mouse, by its grip with a finger. */
+#board-page[data-editing] .board--placed .board__tile {
+  cursor: grab;
+  user-select: none;
+}
+
+.board:not(.board--placed) .board__grip {
+  display: none;
+}
+
+#board-page[data-editing] .board--moving,
+#board-page[data-editing] .board--moving * {
+  cursor: grabbing;
+}
+
+.board__tile.board__tile--held {
+  position: relative;
+  z-index: 3;
+  pointer-events: none;
+  box-shadow: var(--shadow-overlay);
+}
+
+.board__slot {
+  position: absolute;
+  border: 2px dashed var(--accent-link);
+  border-radius: var(--radius-card);
+}
+
 .board {
+  position: relative;
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: var(--spacing-4);

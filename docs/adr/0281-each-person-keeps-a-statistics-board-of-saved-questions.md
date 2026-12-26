@@ -34,7 +34,8 @@ each. The owner wants one page of a person's own choosing.
    can be asked again. The page gives up on a tile after 15 seconds, so one slow tile never holds the others longer.
 7. **Layout.** Three columns, two under 1100 px, one on a phone. A tile is placed at the highest place it fits, in the
    saved order, so a later small tile fills a gap; a gap nothing fits is closed by the tile above it. The markup keeps
-   the saved order, which is the reading and Tab order. «Liiguta ettepoole» and «Liiguta tahapoole» change it.
+   the saved order, which is the reading and Tab order. «Liiguta üles», «Liiguta alla» and dragging
+   (§16) change it.
 8. **A tile's view is its own**, apart from the block's page (ADR 0262). It starts as the person keeps the block there.
 9. **Both tables are private**: outside the full export's shared part and withheld from the MCP reader role, because
    which figures a person follows and what they call them is their own.
@@ -88,10 +89,27 @@ never its numbers.
       (`app.reporting.saved_query`), so there is no import back.
 14. **A saved answer has a period of its own**, or follows the board's («Järgi töölaua perioodi»). It starts on the
     question's: this year moves with the calendar, a past year does not. Only periods the read can be made for exactly
-    are offered; if the board's cannot, the tile keeps its own and its foot says «Oma periood». A question with one end
+    are offered; if the board's cannot, the tile keeps its own. Its foot names the span and no more, and so does its menu's one row for the period
+    (KO 26.12.2026). A question with one end
     open («alates 1.6.2025») keeps it. A saved name that would still say a year ties the tile to that year.
     A longer period may have more rows than the tool answers a caller with (50, at most 100): the tile reads as many as
     a table draws, 200, unless the question asked for a few, and says «(esimesed 200 rida)» if there are still more.
     A limit of 50 or more is read as a ceiling: a saved question cannot tell «the 50 largest» from one.
 15. **A check for the release**: `manage.py check_board_tiles` counts, by state, the tiles that can still be
     answered. It writes nothing and prints no name, owner or figure. Run it after a release that changes a read, a metric or a block.
+
+## Amendment, 2026-12-26: the board is read, and changed on request
+
+Owner's word of 26.12.2026. No migration.
+
+16. **The settings show only while the board is being changed.** A pen at the top right shows them and «Valmis» puts
+    them away: «Lisa plokk», «Soovitused», and each tile's grip, name pencil and menu. The board's period and a tile's
+    own view stay, since they choose what is read.
+    - The state is in the address (`?muuda=1`), so it works without a script and outlives a reload; it is not kept for
+      the person. A change made on the board leads back to it. A board with nothing on it is always open for changes.
+    - The suggestions' figures are read only once their row is shown.
+    - **Dragging.** A tile is picked up anywhere with a mouse, by its grip with a finger. The others give way as they
+      will stand; the server is told when it is put down, by the tile it goes before, so a tile that is gone meanwhile
+      refuses the move and the page is read again. Escape puts it back. «Liiguta üles» and «Liiguta alla» do the same
+      from the keyboard.
+    - A suggestion and a tile of the person's own figures no longer say «Minu statistika»: the name does.

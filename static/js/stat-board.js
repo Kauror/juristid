@@ -13,6 +13,10 @@
  * never sent again: when its answer is lost or the page cannot follow it, the page is reloaded.
  * So it is when the tile is no longer there, taken off in another window.
  *
+ * Editing. The settings show once the pen is pressed (docs/adr/0281 §16); a tile can then be
+ * picked up and put down elsewhere. While it is held, the others stand as they would after it;
+ * the markup changes, and the server is told, when it is put down.
+ *
  * The same file serves «Lisa statistika töölauale» on the other Statistika tabs. */
 (function () {
   "use strict";
@@ -112,12 +116,38 @@
     );
   });
 
+  /* -- the pen --------------------------------------------------------------- */
+
+  var page = document.getElementById("board-page");
+
+  function editing() {
+    return page.hasAttribute("data-editing");
+  }
+
+  document.addEventListener("click", function (event) {
+    var link = event.target.closest && event.target.closest("[data-board-edit]");
+    if (!link || event.ctrlKey || event.metaKey || event.shiftKey || event.button) return;
+    event.preventDefault();
+    var on = link.getAttribute("data-board-edit");
+    page.toggleAttribute("data-editing", !!on);
+    document.querySelectorAll('#board-page input[name="muuda"]').forEach(function (field) {
+      field.value = on;
+    });
+    window.history.replaceState(null, "", link.href);
+    document.querySelector('[data-board-edit="' + (on ? "" : "1") + '"]').focus();
+    if (on) document.body.dispatchEvent(new CustomEvent("boardedit"));
+  });
+
   /* -- the board ------------------------------------------------------------ */
 
   var board = document.querySelector("[data-board]");
   if (!board) return;
 
+  /* The order the board is drawn in while a tile is held; else null, and the markup's holds. */
+  var trial = null;
+
   function tiles() {
+    if (trial) return trial;
     return Array.prototype.slice.call(board.querySelectorAll("[data-board-tile]"));
   }
 
@@ -235,8 +265,15 @@
     var asked = event.detail.requestConfig && event.detail.requestConfig.elt;
     if (!asked || !asked.classList.contains("board__retry")) return;
     var tile = event.target.closest("[data-board-tile]");
-    if (tile) tile.querySelector(".board__menu > summary").focus({ preventScroll: true });
+    if (tile) rest(tile);
   });
+
+  /* Where the keyboard stands on a tile: its menu, or its name when the menu is not shown. */
+  function rest(tile) {
+    tile
+      .querySelector(editing() ? ".board__menu > summary" : ".board__title")
+      .focus({ preventScroll: true });
+  }
 
   /* A tile whose read broke off (the server failed, or the connection) says so where its figures
      would be, and can be asked again; the tiles after it load on. app.js tells the rest: a
@@ -301,7 +338,7 @@
       else tile.before(other);
       ends();
       closeMenus(tile);
-      tile.querySelector(".board__menu > summary").focus({ preventScroll: true });
+      rest(tile);
     },
     eemalda: function (tile) {
       var next = tile.nextElementSibling || tile.previousElementSibling;
@@ -320,7 +357,7 @@
           item.querySelector(".board__addstate").hidden = true;
         });
       }
-      next.querySelector(".board__menu > summary").focus({ preventScroll: true });
+      rest(next);
     },
   };
 
@@ -365,9 +402,9 @@
           each.classList.toggle("is-active", each === button);
         });
         form.querySelector("[data-board-own]").open = false;
-        form.querySelector("[data-board-own] > summary").classList.toggle("is-active", !!button.value);
+        form.querySelector("[data-board-span]").textContent = span(form, button);
         closeMenus(tile);
-        tile.querySelector(".board__menu > summary").focus({ preventScroll: true });
+        rest(tile);
         var figures = tile.querySelector(".board__body");
         window.htmx.ajax("GET", figures.getAttribute("hx-get"), {
           source: figures,
@@ -381,6 +418,16 @@
       }
     );
   });
+
+  function span(form, button) {
+    if (button.value === "aasta") return form.aasta.value;
+    if (button.value !== "vali") return button.textContent;
+    return [form.alates.value, form.kuni.value]
+      .map(function (day) {
+        return day.split("-").reverse().map(Number).join(".");
+      })
+      .join("–");
+  }
 
   function nameTile(tile, name) {
     tile.querySelector(".board__title").textContent = name;
@@ -443,6 +490,151 @@
     fresh.select();
     keepFreshInView();
     // A reload or Back is an ordinary visit: the field does not open again.
-    window.history.replaceState(null, "", window.location.pathname);
+    window.history.replaceState(null, "", window.location.pathname + "?muuda=1");
   }
+
+  /* -- picking a tile up ------------------------------------------------------ */
+
+  var EDGE = 60; // this near the window's edge, the page scrolls along
+  var held = null;
+
+  board.addEventListener("pointerdown", function (event) {
+    if (held || event.button || !editing() || !watcher) return;
+    var tile = event.target.closest("[data-board-tile]");
+    var grip = event.target.closest("[data-board-grip]");
+    if (!tile || (event.pointerType !== "mouse" && !grip)) return;
+    if (event.target.closest("a, button, input, select, summary, form, .opinionmenu__body")) return;
+    held = {
+      tile: tile,
+      pointer: event.pointerId,
+      x: event.clientX,
+      y: event.clientY,
+      startX: event.clientX,
+      startY: event.clientY,
+      moving: false,
+    };
+  });
+
+  function pickUp() {
+    var frame = board.getBoundingClientRect();
+    held.moving = true;
+    held.order = tiles();
+    // Where each stood when the tile was picked up: the pointer is read against these, so the
+    // tiles giving way under it do not change what it points at.
+    held.boxes = held.order.map(function (tile) {
+      return {
+        left: tile.offsetLeft,
+        top: tile.offsetTop,
+        right: tile.offsetLeft + tile.offsetWidth,
+        bottom: tile.offsetTop + tile.offsetHeight,
+      };
+    });
+    held.gripX = held.startX - frame.left - held.tile.offsetLeft;
+    held.gripY = held.startY - frame.top - held.tile.offsetTop;
+    closeMenus(held.tile);
+    held.slot = document.createElement("div");
+    held.slot.className = "board__slot";
+    board.appendChild(held.slot);
+    board.classList.add("board--moving");
+    held.tile.classList.add("board__tile--held");
+    scrollAlong();
+  }
+
+  function follow() {
+    var frame = board.getBoundingClientRect();
+    var x = held.x - frame.left;
+    var y = held.y - frame.top;
+    var over = held.boxes.findIndex(function (box) {
+      return x >= box.left && x < box.right && y >= box.top && y < box.bottom;
+    });
+    var lowest = Math.max.apply(
+      null,
+      held.boxes.map(function (box) {
+        return box.bottom;
+      })
+    );
+    if (over < 0 && y >= lowest) over = held.boxes.length - 1;
+    if (over >= 0 && over !== held.over) {
+      held.over = over;
+      trial = held.order.filter(function (tile) {
+        return tile !== held.tile;
+      });
+      trial.splice(over, 0, held.tile);
+      place();
+    }
+    var tile = held.tile;
+    held.slot.style.left = tile.offsetLeft + "px";
+    held.slot.style.top = tile.offsetTop + "px";
+    held.slot.style.width = tile.offsetWidth + "px";
+    held.slot.style.height = tile.offsetHeight + "px";
+    tile.style.transform =
+      "translate(" +
+      (x - held.gripX - tile.offsetLeft) +
+      "px, " +
+      (y - held.gripY - tile.offsetTop) +
+      "px)";
+  }
+
+  function scrollAlong() {
+    if (!held || !held.moving) return;
+    var by = 0;
+    if (held.y < EDGE) by = held.y - EDGE;
+    else if (held.y > window.innerHeight - EDGE) by = held.y - window.innerHeight + EDGE;
+    if (by) {
+      window.scrollBy(0, by / 4);
+      follow();
+    }
+    window.requestAnimationFrame(scrollAlong);
+  }
+
+  function putDown(keep) {
+    var was = held;
+    var order = trial;
+    held = null;
+    trial = null;
+    if (!was || !was.moving) return;
+    was.slot.remove();
+    was.tile.style.transform = "";
+    was.tile.classList.remove("board__tile--held");
+    board.classList.remove("board--moving");
+    var at = order ? order.indexOf(was.tile) : -1;
+    if (!keep || at < 0 || at === was.order.indexOf(was.tile)) {
+      place();
+      return;
+    }
+    var next = order[at + 1] || null;
+    board.insertBefore(was.tile, next);
+    ends();
+    place();
+    var body = new FormData(document.getElementById("board-form"));
+    body.append("enne", next ? next.id.replace("plokk-", "") : "");
+    send(
+      was.tile.querySelector('[data-board-act="suund"]').formAction,
+      body,
+      function () {},
+      function () {
+        window.location.reload();
+      }
+    );
+  }
+
+  document.addEventListener("pointermove", function (event) {
+    if (!held || event.pointerId !== held.pointer) return;
+    held.x = event.clientX;
+    held.y = event.clientY;
+    if (!held.moving) {
+      if (Math.abs(held.x - held.startX) + Math.abs(held.y - held.startY) < 6) return;
+      pickUp();
+    }
+    follow();
+  });
+  document.addEventListener("pointerup", function (event) {
+    if (held && event.pointerId === held.pointer) putDown(true);
+  });
+  document.addEventListener("pointercancel", function (event) {
+    if (held && event.pointerId === held.pointer) putDown(false);
+  });
+  document.addEventListener("keydown", function (event) {
+    if (event.key === "Escape" && held && held.moving) putDown(false);
+  });
 })();

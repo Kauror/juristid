@@ -321,9 +321,12 @@ def test_a_block_is_added_once_with_the_pages_filters_and_view(client, specialis
     data = {"plokk": "ulevaade-kuud", "jurist": mari, "periood": "2024"}
     response = client.post(reverse("reporting:board_add"), data)
     tile = BoardTile.objects.get()
-    assert response.url == f"{reverse(BOARD)}?uus={tile.pk}#plokk-{tile.pk}"
+    assert response.url == f"{reverse(BOARD)}?muuda=1&uus={tile.pk}#plokk-{tile.pk}"
     assert (tile.recipe, tile.view, tile.width) == ({"jurist": mari}, "joon", 1)
-    assert '<details class="board__rename" open>' in client.get(response.url).content.decode()
+    assert (
+        '<details class="board__rename board__setting" open>'
+        in client.get(response.url).content.decode()
+    )
 
     assert client.post(reverse("reporting:board_add"), data, **SCRIPT).status_code == 204
     assert BoardTile.objects.count() == 1
@@ -399,6 +402,15 @@ def test_width_view_place_and_removal(client, specialist):
     assert order() == [first.pk, third.pk, second.pk], "the first has no place before it"
     assert post("board_move", first, suund="taha") == 302
     assert order() == [third.pk, first.pk, second.pk]
+
+    # Dragged: before the one named, or last.
+    assert post("board_move", second, enne=str(third.pk)) == 302
+    assert order() == [second.pk, third.pk, first.pk]
+    assert post("board_move", second, enne="") == 302
+    assert order() == [third.pk, first.pk, second.pk]
+    assert post("board_move", first, enne=str(first.pk)) == 404
+    assert post("board_move", first, enne="x") == 400
+    assert order() == [third.pk, first.pk, second.pk]
     assert post("board_move", first, suund="alla") == 400
 
     assert post("board_remove", first) == 302
@@ -451,7 +463,7 @@ def test_an_own_tile_shows_what_minu_statistika_shows(client, specialist, my_wor
     card = next(c for g in page.context["stats"].groups for c in g.cards if c.key == figure)
     assert f">{card.cell.text}</a>" in body
     assert card.hint in body
-    assert ">Minu statistika</a>" in body
+    assert "Minu statistika" not in body, "the figure itself leads there"
     today_only = figure in ("ule-tahtaja", "sekkumist")
     assert ("Hetkeseis" in body) == today_only
     # The number leads to the same figure and span there.
@@ -491,6 +503,28 @@ def test_the_cards_of_minu_statistika_go_to_the_board(client, specialist):
     page = client.get(reverse("matters:my_statistics")).content.decode()
     assert f"#plokk-{tile.pk}" in page
     assert page.count("Lisa statistika töölauale") == len(my_statistics.OWN) - 1
+
+
+def test_the_settings_show_only_while_the_board_is_changed(client, specialist):
+    client.force_login(specialist)
+    address = reverse(BOARD)
+    assert client.get(address).context["editing"], "an empty board offers what to add"
+    tile = _put(specialist, "MATTERS_TOTAL")
+    assert not client.get(address).context["editing"]
+    assert " data-editing" in client.get(address, {"muuda": "1"}).content.decode()
+    # A change leads back to the settings it was made from; a period to the page as it was.
+    resized = client.post(reverse("reporting:board_resize", args=[tile.pk]), {"laius": "2"})
+    assert resized.url == f"{address}?muuda=1#plokk-{tile.pk}"
+    period = reverse("reporting:board_period")
+    assert client.post(period, {"periood": "koik", "muuda": ""}).url == address
+    assert client.post(period, {"periood": "koik", "muuda": "1"}).url == f"{address}?muuda=1"
+
+
+def test_a_tile_is_not_put_before_another_persons(client, specialist, other_specialist):
+    client.force_login(specialist)
+    mine, theirs = _put(specialist, "MATTERS_TOTAL"), _put(other_specialist, "MATTERS_TOTAL")
+    move = reverse("reporting:board_move", args=[mine.pk])
+    assert client.post(move, {"enne": str(theirs.pk)}).status_code == 404
 
 
 # -- the suggestions -------------------------------------------------------------------

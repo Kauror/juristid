@@ -54,6 +54,18 @@ ADD_GROUPS = (
 )
 
 
+#: The board with its settings shown: the pen (docs/adr/0281 §16).
+PARAM_EDIT = "muuda"
+
+
+def _editing_url(tile: uuid.UUID | None = None, *, new: bool = False) -> str:
+    """Back to the board from a change made on it: its settings stay open."""
+    address = f"{reverse('reporting:board')}?{PARAM_EDIT}=1"
+    if new:
+        address += f"&uus={tile}"
+    return f"{address}#plokk-{tile}" if tile else address
+
+
 def _scripted(request: HttpRequest) -> bool:
     return request.headers.get(SCRIPT_HEADER) == "1"
 
@@ -85,6 +97,8 @@ def show(request: HttpRequest) -> HttpResponse:
             "active_tab": "toolaud",
             "tab_links": views.tab_links(views.TABS, "toolaud", context),
             "period_bar": _period_bar(context),
+            # An empty board has nothing to show but what can be added to it.
+            "editing": request.GET.get(PARAM_EDIT) == "1" or not tiles,
             "tiles": [
                 {
                     "tile": tile,
@@ -95,7 +109,7 @@ def show(request: HttpRequest) -> HttpResponse:
                 for tile in tiles
             ],
             "suggestions": [
-                {"key": key, "name": name, "own": board_blocks.BLOCKS[key].is_own}
+                {"key": key, "name": name}
                 for key, name in board_blocks.SUGGESTIONS.items()
                 if key in may_suggest - hidden
             ],
@@ -253,10 +267,10 @@ def added(request: HttpRequest, make: Callable[[], tuple[BoardTile, bool]]) -> H
         if _scripted(request):
             return HttpResponse(board.FULL_TEXT, status=409, content_type="text/plain")
         messages.error(request, board.FULL_TEXT)
-        return redirect("reporting:board")
+        return redirect(_editing_url())
     if _scripted(request):
         return HttpResponse(status=204)
-    return redirect(f"{reverse('reporting:board')}?uus={tile.pk}#plokk-{tile.pk}")
+    return redirect(_editing_url(tile.pk, new=True))
 
 
 def _change(request: HttpRequest, pk: uuid.UUID, apply: Callable[[], bool]) -> HttpResponse:
@@ -268,7 +282,7 @@ def _change(request: HttpRequest, pk: uuid.UUID, apply: Callable[[], bool]) -> H
         raise Http404("Tundmatu plokk.")
     if _scripted(request):
         return HttpResponse(status=204)
-    return redirect(f"{reverse('reporting:board')}#plokk-{pk}")
+    return redirect(_editing_url(pk))
 
 
 @login_required
@@ -288,6 +302,10 @@ def resize(request: HttpRequest, pk: uuid.UUID) -> HttpResponse:
 @login_required
 @require_POST
 def move(request: HttpRequest, pk: uuid.UUID) -> HttpResponse:
+    """One step up or down from the menu, or to the place the tile was dragged to."""
+    if "enne" in request.POST:
+        other = str(request.POST["enne"])
+        return _change(request, pk, lambda: board.move_before(request.user, pk, other))
     step = str(request.POST.get("suund", ""))
     return _change(request, pk, lambda: board.move(request.user, pk, step))
 
@@ -327,7 +345,8 @@ def set_period(request: HttpRequest) -> HttpResponse:
         board.set_period(request.user, params, timezone.localdate())
     except board.Refused:
         return HttpResponseBadRequest("Tundmatu periood.")
-    return redirect("reporting:board")
+    # The one change that can be made without the pen: the page stays as it was.
+    return redirect(_editing_url() if params.get(PARAM_EDIT) else "reporting:board")
 
 
 @login_required
@@ -339,11 +358,11 @@ def hide_suggestion(request: HttpRequest) -> HttpResponse:
         return HttpResponseBadRequest("Tundmatu soovitus.")
     if _scripted(request):
         return HttpResponse(status=204)
-    return redirect("reporting:board")
+    return redirect(_editing_url())
 
 
 @login_required
 @require_POST
 def show_suggestions(request: HttpRequest) -> HttpResponse:
     board.show_suggestions(request.user)
-    return redirect("reporting:board")
+    return redirect(_editing_url())

@@ -17,5 +17,5 @@ same partial its own page uses, and a foot that says whose numbers and when. `re
   {% else %}
     <p class="statpanel__empty">{{ reading.note }}</p>
   {% endif %}
-  <div class="board__foot"><span>{% if reading.source_url %}<a href="{{ reading.source_url }}">{{ reading.source }}</a> · {% elif tile.kind == "QUERY" %}{{ reading.source }} · {% endif %}{% if reading.period %}{% if reading.own_period %}Oma periood: {% endif %}{{ reading.period }} · {% endif %}{% for name in reading.filters %}{{ name }} · {% endfor %}Seisuga {{ now|date:"j.m.Y H.i" }}</span>{% if reading.result %}{% include "reporting/_info.html" with result=reading.result definition=reading.result.definition %}{% endif %}</div>
+  <div class="board__foot"><span>{% if reading.source_url %}<a href="{{ reading.source_url }}">{{ reading.source }}</a> · {% elif tile.kind == "QUERY" %}{{ reading.source }} · {% endif %}{% if reading.period %}{{ reading.period }} · {% endif %}{% for name in reading.filters %}{{ name }} · {% endfor %}Seisuga {{ now|date:"j.m.Y H.i" }}</span>{% if reading.result %}{% include "reporting/_info.html" with result=reading.result definition=reading.result.definition %}{% endif %}</div>
 </div>

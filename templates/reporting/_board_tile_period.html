@@ -1,12 +1,13 @@
 {% comment %}
-A saved answer's period in the tile's menu (docs/adr/0281 §14): the board's, or its own. `period` is
-`tile_period.menu`; only the periods the answer can be counted for exactly are here.
+A saved answer's period in the tile's menu (docs/adr/0281 §14): one row that says it and opens the
+choices, the board's first. `period` is `tile_period.menu`; only the periods the answer can be
+counted for exactly are here.
 {% endcomment %}
 <form class="board__period" method="post" action="{% url 'reporting:board_tile_period' tile.pk %}" data-board-period>
   {% csrf_token %}
-  <button type="submit" class="opinionmenu__item{% if not tile.period %} is-active{% endif %}" name="periood" value="" formnovalidate aria-pressed="{% if tile.period %}false{% else %}true{% endif %}">Järgi töölaua perioodi</button>
   <details data-board-own>
-    <summary class="opinionmenu__item{% if tile.period %} is-active{% endif %}">Oma periood <span class="statchip__caret" aria-hidden="true">▾</span></summary>
+    <summary class="opinionmenu__item"><span class="visually-hidden">Periood: </span><span data-board-span>{{ period.label|default:"Järgi töölaua perioodi" }}</span> <span class="statchip__caret" aria-hidden="true">▾</span></summary>
+    <button type="submit" class="opinionmenu__item{% if not tile.period %} is-active{% endif %}" name="periood" value="" formnovalidate aria-pressed="{% if tile.period %}false{% else %}true{% endif %}">Järgi töölaua perioodi</button>
     {% for choice in period.quick %}
       <button type="submit" class="opinionmenu__item{% if choice.key == tile.period %} is-active{% endif %}" name="periood" value="{{ choice.key }}" formnovalidate aria-pressed="{% if choice.key == tile.period %}true{% else %}false{% endif %}">{{ choice.label }}</button>
     {% endfor %}

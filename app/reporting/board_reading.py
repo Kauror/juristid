@@ -15,7 +15,7 @@ that it cannot be answered, never the whole department's figure under one person
 from __future__ import annotations
 
 from collections.abc import Callable
-from dataclasses import dataclass, field, replace
+from dataclasses import dataclass, field
 from datetime import date
 from typing import Any
 from urllib.parse import urlencode
@@ -73,8 +73,6 @@ class Reading:
     legend: tuple[Any, ...] = ()
     #: A catalogued metric's result, for the ⓘ definition.
     result: Any = None
-    #: ``period`` is the tile's own, not the board's.
-    own_period: bool = False
 
 
 def read(tile: BoardTile, person: Any, period_key: str, today: date) -> Reading:
@@ -84,8 +82,7 @@ def read(tile: BoardTile, person: Any, period_key: str, today: date) -> Reading:
     if block is None:
         return Reading(note=GONE)
     if tile.period and tile_period.of(tile, person) is not None:
-        found = _block(block, tile, person, tile.period, today)
-        return replace(found, own_period=found.period not in ("", POINT_IN_TIME))
+        return _block(block, tile, person, tile.period, today)
     return _block(block, tile, person, period_key, today)
 
 
@@ -114,7 +111,6 @@ def _query(tile: BoardTile, person: Any, period_key: str, today: date) -> Readin
     shared: dict[str, Any] = {
         "source": ASKED,
         "period": found.period,
-        "own_period": found.own,
     }
     if not found.table["rows"]:
         return Reading(note=EMPTY, **shared)
@@ -252,8 +248,6 @@ def _own(block: Block, person: Any, period_key: str, today: date) -> Reading:
         template="reporting/_own_value.html",
         data={"card": card, "period": period},
         period=label,
-        source_url=f"{card.url}#mystats-joonis",
-        source="Minu statistika",
     )
 
 

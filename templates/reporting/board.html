@@ -6,22 +6,25 @@
 up to three columns. The page holds the tiles' names and places; each tile's figures are read
 after it is drawn, one after another, by `reporting:board_tile`.
 
+The settings (`.board__setting`) show only while the board is being changed: the pen, `?muuda=1`,
+or a board with nothing on it yet. The pen is a link; the script turns the page over in place.
+
 The order of the markup is the saved order, so reading and Tab order are too; `stat-board.js`
 only places each tile in the grid. Every button belongs to the one form `board-form`, so each
 change also works without a script.
 {% endcomment %}
 
 {% block content %}
-<div class="page" id="board-page">
+<div class="page" id="board-page"{% if editing %} data-editing{% endif %}>
   <h1 class="visually-hidden">Minu statistika töölaud</h1>
   {% include "reporting/_tabs.html" with band=1 %}
 
-  <form id="board-form" method="post" hidden>{% csrf_token %}</form>
+  <form id="board-form" method="post" hidden>{% csrf_token %}<input type="hidden" name="muuda" value="{% if editing %}1{% endif %}"></form>
 
   <div class="statbar">
     {% include "reporting/_board_period.html" with bar=period_bar %}
     <span class="statbar__spacer"></span>
-    <details class="rangepicker" data-uxpopover>
+    <details class="rangepicker board__setting" data-uxpopover>
       <summary class="statchip">Lisa plokk <span class="statchip__caret" aria-hidden="true">▾</span></summary>
       <div class="rangepicker__menu board__add">
         <button type="submit" class="rangepicker__item board__again" form="board-form" formaction="{% url 'reporting:board_show_suggestions' %}"{% if not suggestions_hidden %} hidden{% endif %}>Näita soovitusi uuesti</button>
@@ -35,6 +38,10 @@ change also works without a script.
         {% endfor %}
       </div>
     </details>
+    {% if tiles %}
+      <a class="statchip board__pen" href="?muuda=1" data-board-edit="1" title="Muuda töölauda" aria-label="Muuda töölauda"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"><path d="M10.8 2.7 13.3 5.2 5.5 13H3v-2.5z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></svg></a>
+      <a class="statchip is-active board__setting" href="{% url 'reporting:board' %}" data-board-edit="">Valmis</a>
+    {% endif %}
   </div>
 
   {% if not tiles %}
@@ -47,8 +54,8 @@ change also works without a script.
     </div>
   {% endif %}
   {% if suggestions %}
-    {# The suggestions' figures: after the tiles', and not before a folded row is opened. #}
-    <div hidden data-background-swap hx-get="{% url 'reporting:board_suggestions' %}?{% for hint in suggestions %}plokk={{ hint.key }}{% if not forloop.last %}&amp;{% endif %}{% endfor %}" hx-trigger="{% if suggestions_open %}load{% else %}toggle from:#board-hints once{% endif %}" hx-request='{"timeout": 15000}' hx-sync="#board-page:queue all" hx-swap="none"></div>
+    {# The suggestions' figures: after the tiles', and not before the row is there and open. #}
+    <div hidden data-background-swap hx-get="{% url 'reporting:board_suggestions' %}?{% for hint in suggestions %}plokk={{ hint.key }}{% if not forloop.last %}&amp;{% endif %}{% endfor %}" hx-trigger="{% if not suggestions_open %}toggle from:#board-hints once{% elif editing %}load{% else %}boardedit from:body once{% endif %}" hx-request='{"timeout": 15000}' hx-sync="#board-page:queue all" hx-swap="none"></div>
   {% endif %}
 </div>
 {% endblock %}

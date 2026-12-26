@@ -202,7 +202,7 @@ def test_an_answer_goes_to_the_board_and_the_button_says_so(client, specialist, 
     body = _body(client, tile)
     assert _figures(body) == ["1", "1", "1"]
     text = _text(body)
-    assert "Küsi · Oma periood: Käesolev aasta" in text
+    assert "Küsi · Käesolev aasta · Seisuga" in text
     assert "Kuidas see arvutati" not in text
 
     menu = client.get(reverse("reporting:board")).content.decode()
@@ -380,7 +380,7 @@ def test_an_arvestamine_answer_is_statistikas_own_block(client, specialist, path
     tile = _pinned(client, question)
     assert (tile.kind, tile.key, tile.recipe, tile.period) == ("BLOCK", key, {}, "kaesolev")
     body = _body(client, tile)
-    assert "board__drawing" in body and "Oma periood: Käesolev aasta" in _text(body)
+    assert "board__drawing" in body and "Käesolev aasta" in _text(body)
 
 
 def test_arvestamine_is_never_kept_for_one_lawyer(client, specialist):
@@ -573,13 +573,13 @@ def test_the_boards_period_and_the_tiles_own(client, specialist, teemad):
     tile = _pinned(client, _count(specialist, *_between("2025-01-01", "2025-12-31")))
     assert tile.period == "2025" and _figures(_body(client, tile)) == ["2"]
     page = client.get(reverse("reporting:board")).content.decode()
-    assert "Järgi töölaua perioodi" in page and "Oma periood" in page
+    assert "Järgi töölaua perioodi" in page and "Periood: 2025" in _text(page)
 
     BoardSettings.objects.update_or_create(person=specialist, defaults={"period": "koik"})
     assert _figures(_body(client, tile)) == ["2"]
     assert _choose(client, tile, periood="") == 204
     body = _body(client, tile)
-    assert _figures(body) == ["6"] and "Oma periood" not in _text(body)
+    assert _figures(body) == ["6"] and "Kõik aastad" in _text(body)
 
     for data, expected in [
         ({"periood": "aasta", "aasta": "2023"}, "1"),
@@ -621,16 +621,16 @@ def test_a_one_sided_question_keeps_its_span_and_says_it(client, specialist, tee
     tile = _pinned(client, _count(specialist, *_between("2025-06-01", None)))
     assert tile.period == "kusitud"
     body = _body(client, tile)
-    assert _figures(body) == ["4"] and "Oma periood: Alates 1.6.2025" in _text(body)
+    assert _figures(body) == ["4"] and "Alates 1.6.2025" in _text(body)
     tile = _pinned(client, _count(specialist, *_between(None, "2025-12-31")))
     body = _body(client, tile)
-    assert _figures(body) == ["3"] and "Oma periood: Kuni 31.12.2025" in _text(body)
+    assert _figures(body) == ["3"] and "Kuni 31.12.2025" in _text(body)
 
 
 def test_a_count_of_now_has_no_period_to_choose(client, specialist, teemad):
     tile = _pinned(client, _count(specialist))
     text = _text(_body(client, tile))
-    assert "Küsi · Hetkeseis" in text and "Oma periood" not in text
+    assert "Küsi · Hetkeseis" in text
     assert "Järgi töölaua perioodi" not in client.get(reverse("reporting:board")).content.decode()
     assert _choose(client, tile, periood="2025") == 400
 
@@ -719,7 +719,7 @@ def test_every_period_a_read_can_take_is_read(
     BoardSettings.objects.update_or_create(person=specialist, defaults={"period": key})
     assert _choose(client, tile, periood="") == 204
     body = _body(client, tile)
-    assert board_reading.GONE not in body and "Oma periood" not in _text(body)
+    assert board_reading.GONE not in body
 
 
 # -- the drawing -------------------------------------------------------------------------
@@ -752,7 +752,7 @@ def test_a_metric_answer_is_the_metrics_own_block(client, specialist, teemad):
     )
     tile = _pinned(client, question)
     assert (tile.kind, tile.key, tile.period) == ("BLOCK", "MATTERS_TOTAL", "2025")
-    assert "Oma periood: Registriaasta 2025" in _text(_body(client, tile))
+    assert "Registriaasta 2025" in _text(_body(client, tile))
 
 
 def test_a_trend_is_the_overviews_own_panel():
