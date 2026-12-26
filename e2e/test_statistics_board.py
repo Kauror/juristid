@@ -184,7 +184,9 @@ def test_a_tile_that_fails_says_so_and_can_be_asked_again(board, failure):
     # The tiles queued after it have loaded.
     expect(page.locator(".board__foot")).to_have_count(len(BLOCKS) - 1)
 
-    again.click()  # still failing: the button is there to press again
+    again.evaluate("e => e.setAttribute('data-pressed', '')")
+    again.click()  # still failing: once that is known, a new button is there to press again
+    expect(again).not_to_have_attribute("data-pressed", "")
     expect(again).to_be_focused()
     page.unroute(address)
     again.click()
