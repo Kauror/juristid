@@ -34,7 +34,7 @@ from app.documents.extraction.email_common import (
 from app.documents.extraction.errors import ExtractionFailed
 from app.documents.extraction.limits import CharacterBudget, Limits, current_limits
 from app.documents.extraction.text import decode_text
-from app.documents.signature_images import body_resource_reason
+from app.documents.signature_images import body_resource_reason, referenced_by_body
 
 
 def parse_bounded_message(content: bytes, limits: Limits) -> EmailMessage:
@@ -230,7 +230,10 @@ def _walk(
     # Appended after the attachments, never between them, so a message parsed
     # again keeps every ordinal it had (the intake skips ordinals it has stored).
     parts = [*listed, *_related_resources(message, listed)]
-    for part in [*parts, *_nested_files(message, parts)]:
+    nested = _nested_files(message, parts)
+    # A picture found further in may be drawn by an HTML part that is not the body.
+    drawn_by = _every_html(message) if nested else html
+    for position, part in enumerate([*parts, *nested]):
         content_type = part.get_content_type()
         filename = decode_mime_header(part.get_filename()) or _fallback_name(
             content_type, len(found)
@@ -259,11 +262,15 @@ def _walk(
             mime_type=content_type,
             size=len(payload),
             content_id=content_id,
-            html=html,
+            html=html if position < len(parts) else drawn_by,
             marked_inline=disposition == "inline",
             explicit_attachment=disposition == "attachment",
             nested_message=content_type == "message/rfc822",
         )
+        if position >= len(parts) and content_type.startswith("image/"):
+            # Never listed before, so one the message draws stays unlisted whatever
+            # its name: a signature's picture must not start arriving as a file.
+            reason = reason or ("drawn" if referenced_by_body(content_id, drawn_by) else "")
         found.append(
             ParsedAttachment(
                 content=bytes(payload),
@@ -299,6 +306,19 @@ def _related_resources(message: EmailMessage, listed: list[Any]) -> list[Any]:
     if message.is_multipart() and message.get_content_type() != "multipart/related":
         visit(message)
     return found
+
+
+def _every_html(message: EmailMessage) -> str:
+    """Every HTML part of this message, joined; read only for `cid:` references."""
+    found: list[str] = []
+    waiting: list[Any] = [message]
+    while waiting:
+        part = waiting.pop()
+        if part.get_content_maintype() == "multipart":
+            waiting.extend(part.iter_parts())
+        elif part.get_content_type() == "text/html":
+            found.append(_content(part))
+    return "\n".join(found)
 
 
 def _nested_files(message: EmailMessage, seen_parts: list[Any]) -> list[Any]:

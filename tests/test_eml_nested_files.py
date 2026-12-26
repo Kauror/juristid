@@ -82,3 +82,64 @@ def test_a_text_form_of_the_body_is_not_a_file() -> None:
         ),
     )
     assert _parse(message).attachments == ()
+
+
+def _picture(name: str, disposition: str = "", content_id: str = "pilt1") -> str:
+    shown = f"Content-Disposition: {disposition}; filename={name}\n" if disposition else ""
+    return (
+        f"Content-Type: image/png; name={name}\nContent-ID: <{content_id}>\n{shown}\npildi sisu\n"
+    )
+
+
+def _outlook(name: str = "image001.png", disposition: str = "") -> str:
+    drawn = _text("html", '<p>Tere</p><img src="cid:pilt1">')
+    return _container(
+        "mixed",
+        "a",
+        _container(
+            "alternative",
+            "b",
+            _text("plain", "Tere"),
+            _container("related", "c", drawn, _picture(name, disposition)),
+        ),
+        _pdf(),
+    )
+
+
+@pytest.mark.parametrize("disposition", ["", "inline"])
+def test_an_outlook_message_lists_its_files_and_pictures_as_before(disposition) -> None:
+    """The file first, then the drawn picture, marked inline; nothing twice."""
+    result = _parse(_outlook(disposition=disposition))
+    assert [(part.filename, part.inline) for part in result.attachments] == [
+        ("lisa.pdf", False),
+        ("image001.png", True),
+    ]
+
+
+def test_an_outlook_message_in_one_more_container_adds_only_its_file() -> None:
+    """The picture keeps its place and its mark; the file it never listed comes after."""
+    wrapped = _container("mixed", "x", _outlook(), _text("plain", "Listist lahkumine"))
+    assert [(part.filename, part.inline) for part in _parse(wrapped).attachments] == [
+        ("image001.png", True),
+        ("lisa.pdf", False),
+    ]
+
+
+@pytest.mark.parametrize("disposition", ["", "inline", "attachment"])
+def test_a_drawn_picture_outside_the_usual_container_is_not_a_file(disposition) -> None:
+    """Drawn by a later HTML part, under a name of its own, beside a real file."""
+    message = _container(
+        "alternative",
+        "a",
+        _text("plain", "Tere"),
+        _container(
+            "mixed",
+            "b",
+            _text("html", "<p>Tere</p>"),
+            _pdf(),
+            _text("html", '<img src="cid:pilt1">'),
+            _picture("logo.png", disposition),
+        ),
+    )
+    listed = {part.filename: part.inline for part in _parse(message).attachments}
+    assert listed == {"lisa.pdf": False, "logo.png": True}
