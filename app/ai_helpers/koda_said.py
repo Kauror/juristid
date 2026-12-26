@@ -132,8 +132,11 @@ def scrub(text: str) -> str:
 CONTAINER_DEPTH = 2
 
 
-def _own_text(version: Any) -> str:
-    """The version's active text: extracted text, else OCR; "" when it has none."""
+def _own_text(version: Any, *, addressing: bool = False) -> str:
+    """The version's active text: extracted text, else OCR; "" when it has none.
+
+    ``addressing``: an e-mail's header is read as `_addressed_header` leaves it.
+    """
     from app.documents.derivatives import DocumentDerivative, DocumentTextFragment
     from app.documents.enums import DerivativeKind, DerivativeStatus
 
@@ -150,10 +153,43 @@ def _own_text(version: Any) -> str:
     if held is None:
         return ""
     fragments = DocumentTextFragment.objects.filter(derivative=held).order_by("ordinal")
-    return "\n".join(f.text for f in fragments)
+    if not addressing:
+        return "\n".join(f.text for f in fragments)
+    texts = [
+        _addressed_header(version, f.text) if (f.locator or {}).get("part") == "headers" else f.text
+        for f in fragments
+    ]
+    return "\n".join(text for text in texts if text)
 
 
-def _texts(version: Any, seen: set[Any], depth: int = 0) -> list[str]:
+def _addressed_header(version: Any, header: str) -> str:
+    """An e-mail's header for reading its addressee: never the copy line, and
+    nothing at all unless the message went to exactly one recipient.
+
+    Among several the header does not say which one the letter is addressed to.
+    """
+    from app.documents.derivatives import DocumentDerivative
+    from app.documents.enums import DerivativeKind, DerivativeStatus
+
+    record = (
+        DocumentDerivative.objects.filter(
+            version=version, kind=DerivativeKind.EMAIL_METADATA, status=DerivativeStatus.ACTIVE
+        )
+        .order_by("-built_at")
+        .values_list("metadata", flat=True)
+        .first()
+    ) or {}
+    to, copies = record.get("to") or [], record.get("cc") or []
+    # Text read before the .msg reader knew the recipient list may hold several in one entry.
+    if len(to) != 1 or ";" in to[0] or to[0].count("@") > 1:
+        return ""
+    if not copies:
+        return header
+    without = header.removesuffix(f"\nKoopia: {', '.join(copies)}")
+    return without if without != header else ""
+
+
+def _texts(version: Any, seen: set[Any], depth: int = 0, *, addressing: bool = False) -> list[str]:
     """What was sent as ``version``, as text.
 
     A signed container (`.asice`, `.bdoc`) is read through to the files inside it,
@@ -170,7 +206,7 @@ def _texts(version: Any, seen: set[Any], depth: int = 0) -> list[str]:
         return []
     seen.add(version.pk)
     if not is_signed_container_version(version):
-        return [_own_text(version)]
+        return [_own_text(version, addressing=addressing)]
     if depth >= CONTAINER_DEPTH:
         return []
     parts: list[str] = []
@@ -182,14 +218,15 @@ def _texts(version: Any, seen: set[Any], depth: int = 0) -> list[str]:
         inside = link.attachment_version
         if inside.document.visibility_override == Visibility.RESTRICTED:
             continue
-        parts.extend(_texts(inside, seen, depth + 1))
+        parts.extend(_texts(inside, seen, depth + 1, addressing=addressing))
     return parts
 
 
-def opinion_text(submission: Submission) -> str:
+def opinion_text(submission: Submission, *, addressing: bool = False) -> str:
     """The sent files' extracted text, in send order, as one string; "" when none is read.
 
     A file is read once, whether it was sent on its own, inside a signed container or both.
+    ``addressing``: for reading who the letter is addressed to (`_addressed_header`).
     """
     versions = [submission.final_version] + [
         row.version
@@ -201,7 +238,7 @@ def opinion_text(submission: Submission) -> str:
     seen: set[Any] = set()
     parts: list[str] = []
     for version in versions:
-        for text in _texts(version, seen):
+        for text in _texts(version, seen, addressing=addressing):
             if text.strip() and text not in parts:
                 parts.append(text)
     return "\n\n".join(parts)
