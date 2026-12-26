@@ -7265,9 +7265,14 @@ def resolve_field(
     note = text_value(note)
     if not note:
         raise SyncRefused("NO_NOTE", "A decision needs a note saying why.")
+    from app.matters.models import Matter
+
     with transaction.atomic():
+        # The Teema, then its state: the order the synchronisation and a deletion take them in.
+        owner_of = LovableSyncState.objects.filter(reference=reference).values("matter_id")
+        list(Matter.all_objects.select_for_update(no_key=True).filter(pk__in=owner_of))
         state = (
-            LovableSyncState.objects.select_for_update()
+            LovableSyncState.objects.select_for_update(of=("self",))
             .select_related("matter")
             .get(reference=reference)
         )
