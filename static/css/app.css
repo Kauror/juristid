@@ -21409,6 +21409,11 @@ button.rangepicker__item.is-active {
   cursor: grabbing;
 }
 
+/* A tile held past the window's edge does not widen the page. */
+#board-page:has(.board--moving) {
+  overflow-x: clip;
+}
+
 .board__tile.board__tile--held {
   position: relative;
   z-index: 3;
@@ -21423,9 +21428,10 @@ button.rangepicker__item.is-active {
 }
 
 .board {
+  --board-columns: 3; /* stat-board.js reads it */
   position: relative;
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(var(--board-columns), minmax(0, 1fr));
   gap: var(--spacing-4);
   align-items: start;
 }
@@ -21643,7 +21649,7 @@ button.rangepicker__item.is-active {
 
 @media (max-width: 1100px) {
   .board {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    --board-columns: 2;
   }
 
   .board__tile[data-width="3"] {
@@ -21654,7 +21660,7 @@ button.rangepicker__item.is-active {
 /* One column in the saved order; the widths mean nothing here. */
 @media (max-width: 720px) {
   .board {
-    grid-template-columns: minmax(0, 1fr);
+    --board-columns: 1;
   }
 
   .board__tile[data-width] {
