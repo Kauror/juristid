@@ -399,6 +399,17 @@ def _run(version: DocumentVersion, *, fence: Any, started: float) -> ExtractionR
         )
     except ParserUnavailable:
         return _hand_back(version, fence=fence, started=started)
+    except OSError as error:
+        # The store has the file and could not hand it over (a disk read error).
+        # Recorded on this file, so the ones behind it are still read.
+        logger.error("evidence unreadable version=%s (%s)", version.pk, type(error).__name__)
+        return _record_failure(
+            version,
+            code="evidence_unreadable",
+            detail="Faili ei õnnestunud lugeda.",
+            started=started,
+            fence=fence,
+        )
 
     if outcome.failed:
         return _record_failure(
