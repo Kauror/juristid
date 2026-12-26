@@ -84,6 +84,21 @@ _LETTER = frozenset(
 #: How many leading distinctive words say which draft: two titles whose first
 #: words agree this far (or one ends where the other goes on) are one draft.
 KEY_WORDS = 3
+#: Papers with one name are one draft while they follow each other this closely: a
+#: consultation, the opinions on it and the answers to them. After a longer silence
+#: the same name is taken for the next draft amending the same act.
+SAME_ROUND_DAYS = 45
+#: The longest silence inside one draft's life, when something says it is the same
+#: draft: the register's case number, the title's own «uuesti», or its first bill.
+DRAFT_LIFE_DAYS = 365
+#: A register number's case: all of «8-1/5465-3» but the paper's own last number.
+_CASE = re.compile(r"^(\S+/\S+)-\d+$")
+#: A title that says itself the draft was sent before.
+_AGAIN = re.compile(
+    r"\b(kordus|korduv|teistkord|teist korda|uuesti|täiendatud|parandatud|uuendatud"
+    r"|täiendav\w* (kooskõlast|arvamus|esita))",
+    re.IGNORECASE,
+)
 
 #: Titles that name an administrative act on one place, permit or person, not
 #: a rule for business: kept on the list as «Ei puutu», folded, and never sent
@@ -167,17 +182,78 @@ def _same_draft(one: str, other: str) -> bool:
     return a[:shorter] == b[:shorter]
 
 
-def _candidate_for(key: str) -> TopicCandidate | None:
-    """The newest candidate of the same draft, or ``None``."""
+def _case(source: str, detail: str) -> tuple[str, str] | None:
+    """The register's own case of a letter: «8-1/5465-3» is the third paper of «8-1/5465»."""
+    match = _CASE.match((detail or "").split(" · ")[0].strip())
+    return (source, match.group(1)) if match else None
+
+
+def _hidden(candidate: TopicCandidate) -> bool:
+    """Nobody is shown what joins it: it is decided, or folded at the foot of the list."""
+    return candidate.status != CandidateStatus.NEW or candidate.strength in FOLDED
+
+
+def _names_more(item: Item, papers: list[CandidateItem], candidate: TopicCandidate) -> bool:
+    """The item's draft name goes on where every earlier paper's name ended."""
+
+    def words(title: str) -> int:
+        return len((match_key(draft_name(title)) or match_key(title)).split()[:KEY_WORDS])
+
+    known = [words(paper.title) for paper in papers] or [words(candidate.title)]
+    return words(item.title) > max(known)
+
+
+def _joins(source: WatchSource, item: Item, candidate: TopicCandidate) -> bool | None:
+    """Whether the item is about this candidate's draft, whose name agrees with its own.
+
+    Many drafts amend one act under one name, so the name alone does not say it
+    (ADR 0218, amendment 2026-12-26). ``True`` is certain (the same bill number or
+    register case), ``None`` is likely, ``False`` is another draft.
+    """
+    papers = list(candidate.items.all())
+    bills = {p.external_id for p in papers if p.source == WatchSource.RIIGIKOGU}
+    if source == WatchSource.RIIGIKOGU and bills:
+        return False  # two bills are two drafts, whatever they are called
+    marks = {mark for p in papers if (mark := riigikogu.bill_mark(p.title)) is not None}
+    mark = riigikogu.bill_mark(item.title)
+    if mark is not None and marks:
+        return mark in marks
+
+    days = [p.occurred_on for p in papers if p.occurred_on is not None]
+    days = days or [timezone.localdate(candidate.listed_at)]
+    quiet = min(abs((item.occurred_on - day).days) for day in days) if item.occurred_on else 0
+    if quiet > DRAFT_LIFE_DAYS:
+        return False
+    case = _case(source, item.detail)
+    if case is not None and any(_case(p.source, p.detail) == case for p in papers):
+        return True
+    if source == WatchSource.RIIGIKOGU or _AGAIN.search(item.title):
+        return None
+    if quiet > SAME_ROUND_DAYS:
+        return False
+    if _hidden(candidate) and _names_more(item, papers, candidate):
+        return False
+    return None
+
+
+def _candidate_for(source: WatchSource, item: Item, key: str) -> TopicCandidate | None:
+    """The candidate of the same draft, or ``None``: a certain one, else the newest likely one."""
     if not key:
         return None
-    first = key.split()[0]
-    for candidate in TopicCandidate.objects.filter(match_key__startswith=first).order_by(
-        "-listed_at"
+    likely = None
+    for candidate in (
+        TopicCandidate.objects.filter(match_key__startswith=key.split()[0])
+        .prefetch_related("items")
+        .order_by("-listed_at")
     ):
-        if _same_draft(key, candidate.match_key):
+        if not _same_draft(key, candidate.match_key):
+            continue
+        joins = _joins(source, item, candidate)
+        if joins:
             return candidate
-    return None
+        if joins is None and likely is None:
+            likely = candidate
+    return likely
 
 
 # -- reading -----------------------------------------------------------------------
@@ -309,12 +385,24 @@ def _belongs_to_a_teema(source: WatchSource, item: Item, marks: set[tuple[int, s
 
 
 def _reopen_if_it_moved(candidate: TopicCandidate, source: WatchSource) -> bool:
-    """A dismissed draft comes back once: when it reaches the Riigikogu (ADR 0218 §5)."""
-    if candidate.status != CandidateStatus.DISMISSED or source != WatchSource.RIIGIKOGU:
+    """A dismissed draft comes back once: when it reaches the Riigikogu (ADR 0218 §5).
+
+    One still waiting but folded is judged again then, as the bill it has become.
+    """
+    if source != WatchSource.RIIGIKOGU:
+        return False
+    folded = candidate.status == CandidateStatus.NEW and candidate.strength in FOLDED
+    if candidate.status != CandidateStatus.DISMISSED and not folded:
         return False
     if candidate.items.filter(source=WatchSource.RIIGIKOGU).exists():
         return False
     now = timezone.now()
+    if folded:
+        candidate.strength = Strength.UNJUDGED
+        candidate.reason = ""
+        candidate.listed_at = now
+        candidate.save(update_fields=["strength", "reason", "listed_at", "updated_at"])
+        return True
     candidate.status = CandidateStatus.NEW
     candidate.strength = Strength.UNJUDGED
     candidate.listed_at = now
@@ -349,7 +437,7 @@ def store(
         if _belongs_to_a_teema(source, item, marks):
             continue
         key = match_key(item.title)
-        candidate = _candidate_for(key)
+        candidate = _candidate_for(source, item, key)
         if candidate is None:
             noise = administrative(item.title)
             candidate = TopicCandidate.objects.create(
