@@ -14,8 +14,9 @@ from django.core.management import call_command
 from django.urls import reverse
 
 from app.core.http import content_disposition
-from app.documents.containers import parsing_mime_type, served_file
+from app.documents.containers import _EXTENSION_TOLD_BY_BYTES, parsing_mime_type, served_file
 from app.documents.enums import ExtractionState
+from app.documents.file_door import OOXML_MIME_TYPES
 from app.documents.inline import file_link
 from app.documents.models import DocumentVersion
 from app.documents.services import evidence_storage
@@ -36,17 +37,22 @@ CUT_IN_EXTENSION = CUT[:-2] + ".p"
 
 
 def package(*names: str) -> bytes:
-    """A real ZIP holding ``names``: what an Office file is, told by its parts."""
+    """A real ZIP holding ``names``: what an Office file is, told by its parts.
+
+    The same bytes every time (`ZipInfo`'s own date, never the clock): they name
+    the parametrised tests, and CI's shards need those names to hold still.
+    """
     out = io.BytesIO()
     with zipfile.ZipFile(out, "w") as archive:
         for name in names:
-            archive.writestr(name, SIGNED if name == "mimetype" else "<x/>")
+            archive.writestr(zipfile.ZipInfo(name), SIGNED if name == "mimetype" else "<x/>")
     return out.getvalue()
 
 
 SIGNED = EXTENSION_MIME_TYPES[".asice"]
 WORD = package("[Content_Types].xml", "word/document.xml")
 SHEET = package("[Content_Types].xml", "xl/workbook.xml")
+SLIDES = package("[Content_Types].xml", "ppt/presentation.xml")
 CONTAINER = package("mimetype", "arvamus.docx", "META-INF/manifest.xml")
 
 
@@ -191,6 +197,9 @@ def test_a_file_whose_bytes_are_gone_stays_untyped(stored_untyped):
         (CUT, PDF, ".pdf"),
         (CUT_IN_EXTENSION, PDF, ".pdf"),
         (CUT, WORD, ".docx"),
+        (CUT, SHEET, ".xlsx"),
+        (CUT, SLIDES, ".pptx"),
+        (CUT, CONTAINER, ".asice"),
         # Nothing to add: the bytes don't say, or the name has an extension.
         (CUT, OLE, ""),
         ("esitlus.ppt", OLE, ""),
@@ -261,3 +270,8 @@ def test_a_link_to_a_file_whose_bytes_are_gone_is_a_download(stored_untyped):
     version = stored_untyped(CUT, PDF)
     evidence_storage().delete(version.storage_key)
     assert not file_link(version).opens_inline
+
+
+def test_every_type_the_bytes_can_tell_has_an_extension():
+    """`served_file` looks the extension up while a page is being built."""
+    assert {"application/pdf", SIGNED} | OOXML_MIME_TYPES == set(_EXTENSION_TOLD_BY_BYTES)
