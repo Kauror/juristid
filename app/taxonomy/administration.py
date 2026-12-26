@@ -85,8 +85,15 @@ def search_tags(query: str = "", *, include_retired: bool = True) -> QuerySet[Ta
         rows = rows.filter(is_active=True)
     folded = normalize_for_matching(query or "")
     if folded:
+        # Names are folded here, as in `_claimed_by_another`: «toostus» finds «Tööstus».
+        named = [
+            pk
+            for pk, name in Tag.objects.values_list("pk", "name_et")
+            if folded in normalize_for_matching(name)
+        ]
         rows = rows.filter(
-            Q(name_et__icontains=query.strip())
+            Q(pk__in=named)
+            | Q(name_et__icontains=query.strip())
             | Q(key__icontains=folded)
             | Q(aliases__normalized_alias__contains=folded)
         ).distinct()
@@ -105,10 +112,12 @@ class TagUsage:
 
 
 def tag_usage(tag: Tag) -> TagUsage:
-    """How many records carry this tag directly, and how many tags were merged into it."""
+    """How many live records carry this tag directly, and how many tags were merged into it."""
     return TagUsage(
-        matters=tag.assignments.count(),
-        submissions=tag.submission_assignments.count(),
+        matters=tag.assignments.filter(matter__deleted_at__isnull=True).count(),
+        submissions=tag.submission_assignments.filter(
+            submission__matter__deleted_at__isnull=True
+        ).count(),
         merged_from=tag.merged_from.count(),
     )
 

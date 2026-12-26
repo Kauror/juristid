@@ -58,7 +58,7 @@ text inert, real dates only for exact days).
 | C | ÕIGUSAKT | Canonical `Matter.legal_instruments` (`label_et`, ordered by `sort_order`, `label_et`) then `legal_instrument_other`, joined `"; "`. If none: the imported register text (`CurrentRegisterState.legal_instrument_raw`, or the source cell). Else blank. | text |
 | D | SISSE | `Matter.received_date`. | date |
 | E | ARVAMUSE TÄHTAEG | `Matter.response_deadline`. | date |
-| F | VÄLJA | 1. The earliest **historically sent** Submission (`historically_sent()`: SENT, WITHDRAWN, SUPERSEDED with a `sent_at`) **visible to the reader**, as its Tallinn day. 2. Otherwise the imported register's own mark, **as text**: a register date as `dd.mm.yyyy` text, «ei saatnud» and any other mark verbatim. 3. Blank. | date (1) / text (2) |
+| F | VÄLJA | 1. The earliest **historically sent** Submission (`historically_sent()`: SENT, WITHDRAWN, SUPERSEDED with a `sent_at`) **visible to the reader**, as its Tallinn day. 2. Otherwise the imported register's own mark, **as text**: a register date as `dd.mm.yyyy` text, «ei saatnud» and any other mark verbatim. 3. Where the register says nothing, the imported statement of the opinion (`LovableOpinionOutcome`, current row), also **as text**: its sent day, or «ei saatnud»; left out when the Teema has a sent opinion the reader may not see. 4. Blank. | date (1) / text (2, 3) |
 | G | KELLELE | 1. Addressees (role ADDRESSEE) of that same earliest visible sent Submission, by name, joined `"; "`. 2. `Matter.addressee_organisation`. 3. The imported register's KELLELE text — **only** when the row's sheet contract has an `addressee_organisation` column (2020 onward). 4. Blank (= unknown). | text |
 | H | VASTUTAJA | `Matter.owner.display_name` (current owner); blank if none. | text |
 | I | LIIKMETE ARV, KES ANDSID TAGASISIDET | Imported value only: `CurrentRegisterState.member_feedback_responded`, or the source cell parsed with `parse_member_count`. Blank when not recorded — never 0. A recorded 0 stays 0. | number |
@@ -109,10 +109,10 @@ text inert, real dates only for exact days).
 
 ## Cost
 
-Six queries regardless of size: the Matters (with owner, stage, addressee,
+Seven queries regardless of size: the Matters (with owner, stage, addressee,
 register state and its source row joined), their legal instruments, the sent
-Submissions, those Submissions' addressees, the open steps, and the fallback
-source rows. Measured on 2,000 synthetic Teemad across 16 years (local
+Submissions, those Submissions' addressees, the open steps, the fallback
+source rows, and the imported statements. Measured on 2,000 synthetic Teemad across 16 years (local
 PostgreSQL 18, Windows dev box): ~2.3 s wall, ~19 MiB peak traced Python
 memory; most of the time is openpyxl cell styling in the write-only writer.
 The whole row set is held in memory before writing (so `Teave` can carry the

@@ -264,14 +264,21 @@ def matters_by_year_and_responsibility(context: ReportingContext) -> MetricResul
 
     rows = (
         dated.order_by()
-        .values("reporting_year", responsibility.SOURCE_PATH, responsibility.OWNER_PATH)
+        .values(
+            "reporting_year",
+            responsibility.SOURCE_PATH,
+            responsibility.OWNER_PATH,
+            responsibility.FORMER_PATH,
+        )
         .annotate(total=grouped_count())
     )
 
     counts: dict[object, dict[str, int]] = {}
     for row in rows:
         label = responsibility.label_for(
-            row[responsibility.SOURCE_PATH], row[responsibility.OWNER_PATH]
+            row[responsibility.SOURCE_PATH],
+            row[responsibility.OWNER_PATH],
+            row[responsibility.FORMER_PATH],
         )
         bucket = counts.setdefault(row["reporting_year"], {})
         bucket[label] = bucket.get(label, 0) + row["total"]
@@ -472,6 +479,7 @@ def new_native_matters_by_responsibility_month(context: ReportingContext) -> Met
             "received_date__month",
             responsibility.SOURCE_PATH,
             responsibility.OWNER_PATH,
+            responsibility.FORMER_PATH,
         )
         .annotate(total=grouped_count())
     )
@@ -480,7 +488,9 @@ def new_native_matters_by_responsibility_month(context: ReportingContext) -> Met
     for row in rows:
         key = (row["received_date__year"], row["received_date__month"])
         label = responsibility.label_for(
-            row[responsibility.SOURCE_PATH], row[responsibility.OWNER_PATH]
+            row[responsibility.SOURCE_PATH],
+            row[responsibility.OWNER_PATH],
+            row[responsibility.FORMER_PATH],
         )
         bucket = counts.setdefault(key, {})
         bucket[label] = bucket.get(label, 0) + row["total"]

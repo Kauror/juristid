@@ -96,9 +96,11 @@ def _ticks(top: float) -> list[float]:
         return [0.0, 1.0]
     raw = top / 5
     power = 10 ** math.floor(math.log10(raw))
-    step = next(m * power for m in (1, 2, 2.5, 5, 10) if m * power >= raw)
-    if step < 1 and float(top).is_integer():
-        step = 1
+    steps = [m * power for m in (1, 2, 2.5, 5, 10) if m * power >= raw]
+    if float(top).is_integer():
+        # Whole things are counted on a whole axis: no half an opinion.
+        steps = [step for step in steps if step >= 1 and float(step).is_integer()] or [1]
+    step = steps[0]
     count = math.ceil(top / step)
     return [round(i * step, 6) for i in range(count + 1)]
 

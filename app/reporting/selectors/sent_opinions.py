@@ -37,16 +37,24 @@ ROWS_URL_NAME = "reporting:opinion_rows"
 
 
 def facts(context: ReportingContext) -> list[OpinionFact]:
-    """Every sent opinion on the Teemad this page's filters keep, oldest first. Read once."""
+    """Every sent opinion on the Teemad this page's filters keep, oldest first. Read once.
+
+    The owner filter keeps the opinions counted for that person, which may stand
+    on a Teema somebody else owns (docs/adr/0259), as the list behind them does.
+    """
 
     def compute() -> list[OpinionFact]:
-        kept = set(visible_matters(context).values_list("pk", flat=True))
+        owner_id = context.owner_id
+        kept = set(visible_matters(replace(context, owner_id=None)).values_list("pk", flat=True))
         known = {
             key: matter
             for key, matter in opinions.matter_facts(context.viewer).items()
             if key in kept
         }
-        return opinions.opinion_facts(context.viewer, known)
+        found = opinions.opinion_facts(context.viewer, known)
+        if owner_id is None:
+            return found
+        return [fact for fact in found if fact.matter.owner_id == owner_id]
 
     return context.shared("sent_opinions.facts", compute)
 
