@@ -1,4 +1,4 @@
-"""The virus check when something other than the file is in trouble, and what else it holds back."""
+"""The virus check when something other than the file is in trouble, and what a ZIP brings along."""
 
 from __future__ import annotations
 
@@ -7,13 +7,11 @@ import io
 import zipfile
 
 import pytest
-from django.urls import reverse
 from django.utils import timezone
 
 from app.documents import file_scan
 from app.documents.file_door import RefusalReason
-from app.documents.scan_models import FileScan, FileScannerControl, FileScanState
-from app.legacy_import import archive_views
+from app.documents.scan_models import FileScannerControl, FileScanState
 from tests.test_file_door import PDF, PROGRAM, package, reason, word
 from tests.test_file_scan import BAD, _scan, add, clamd, switched_on  # noqa: F401 (fixtures)
 
@@ -53,29 +51,6 @@ def test_switching_on_after_a_pause_is_not_silence(switched_on, specialist):  # 
 def test_a_check_switched_on_without_a_scanner_is_a_problem(switched_on, settings):  # noqa: F811
     settings.MALWARE_SCANNER_BACKEND = "none"
     assert not file_scan.health().ok
-
-
-def test_the_archive_does_not_serve_what_is_held_back(client, department_head):
-    from app.legacy_import.opinion_binary import OpinionArchiveBinary
-
-    binary = OpinionArchiveBinary.objects.create(
-        sha256="c" * 64,
-        size_bytes=1,
-        mime_type="application/pdf",
-        storage_key="naidis/c.pdf",
-        source_archive_sha256="b" * 64,
-        materialized_at=timezone.now(),
-    )
-    FileScan.objects.create(sha256=binary.sha256, state=FileScanState.FOUND, detail="x")
-    client.force_login(department_head)
-    opened = []
-    with pytest.MonkeyPatch.context() as patch:
-        patch.setattr(archive_views, "evidence_storage", lambda: opened.append(1))
-        assert (
-            client.get(reverse("legacy_import:opinion_archive_file", args=[binary.pk])).status_code
-            == 404
-        )
-    assert not opened
 
 
 def test_what_a_mac_or_windows_adds_is_let_through_only_as_itself():

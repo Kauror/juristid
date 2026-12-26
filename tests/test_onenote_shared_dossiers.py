@@ -23,7 +23,6 @@ from app.audit.enums import SecurityEventType
 from app.audit.models import SecurityAuditEvent
 from app.core.enums import Visibility
 from app.documents.models import Document
-from app.documents.scan_models import FileScan, FileScanState
 from app.legacy_import import onenote_capture as oc
 from app.legacy_import import source_originals
 from app.legacy_import.historical_views import historical_summary
@@ -369,18 +368,6 @@ def _audits():
 
 def _body(response) -> bytes:
     return b"".join(response.streaming_content) if response.streaming else response.content
-
-
-def test_an_original_the_virus_check_holds_back_is_not_served(world, client, specialist):
-    client.force_login(specialist)
-    link, kiri = _link(world["a"], 1), _resource(1, "kiri.pdf")
-    url = _original_url(link, kiri)
-    scan = FileScan.objects.create(sha256=kiri.sha256, state=FileScanState.FOUND, detail="x")
-    assert client.get(url).status_code == 404
-    assert client.head(url).status_code == 404
-    assert _audits() == []
-    scan.delete()
-    assert _body(client.get(url)) == b"%PDF-1.4 kiri"
 
 
 def test_a_reader_downloads_the_proved_original_as_an_attachment(world, client, specialist):

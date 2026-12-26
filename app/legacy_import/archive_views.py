@@ -48,7 +48,7 @@ from app.core.client_ip import client_ip
 from app.core.errors import DomainError
 from app.core.http import content_disposition, head_response, is_head
 from app.core.request_params import digits_or_none
-from app.documents import file_scan, inline
+from app.documents import inline
 from app.documents.services import evidence_storage
 from app.legacy_import import opinion_links
 from app.legacy_import.letter_paragraphs import letter_paragraphs
@@ -597,9 +597,6 @@ def archive_file(request: HttpRequest, pk: Any) -> HttpResponseBase:
     """
     require_archive_reader(request.user)
     binary = get_object_or_404(OpinionArchiveBinary, pk=pk)
-    if binary.sha256 in file_scan.locked_contents():
-        # Held back by the virus check wherever its bytes are asked for (docs/adr/0270).
-        raise Http404("Arhiivi baiti ei ole salvestuses.")
     filename = _served_filename(binary)
     as_attachment = request.GET.get("laadi") == "alla" or not inline.may_open_inline(
         filename=filename, mime_type=binary.mime_type

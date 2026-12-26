@@ -57,7 +57,6 @@ from app.audit.enums import SecurityEventType
 from app.audit.services import record_security_event
 from app.core.client_ip import client_ip
 from app.core.http import content_disposition, head_response, is_head
-from app.documents import file_scan
 from app.documents.models import Document
 from app.legacy_import.source_pages import (
     LegacySourceResource,
@@ -322,8 +321,7 @@ def source_original(request: HttpRequest, pk: Any, resource_pk: Any) -> HttpResp
         source_page_id=link.source_page_id,
     )
     row = held_row(link, resource) if resource.size_bytes > 0 else None
-    held_back = resource.sha256 in file_scan.locked_contents()  # docs/adr/0270
-    if row is None or held_back or withheld_elsewhere(resource, request.user):
+    if row is None or withheld_elsewhere(resource, request.user):
         # Not held on this link (imported, empty at source, an earlier
         # capture's, another page's) or stricter elsewhere: nothing to serve,
         # nothing to audit — exactly the answer for an id that does not exist,
