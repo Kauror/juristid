@@ -12,7 +12,8 @@ What it does not know, it does not invent: a `.doc` has no page boundaries in
 the file (Word paginates at render time), so fragments are paragraph ranges,
 exactly as for DOCX. Field instructions (the hidden text between field begin and
 separator, such as `HYPERLINK "…"` or `PAGE`) are dropped and their shown result
-kept. A DOCX that only carries a `.doc` name is handed to the DOCX parser.
+kept. A DOCX that only carries a `.doc` name is handed to the DOCX parser, and
+RTF or a web page under that name is read as what it is.
 Word 6/95 files, encrypted files and anything whose piece table does not
 add up are refused in words; the original is always kept.
 
@@ -22,6 +23,7 @@ add up are refused in words; the original is always kept.
 from __future__ import annotations
 
 import io
+import re
 import struct
 
 from app.documents.enums import LocatorKind
@@ -33,8 +35,11 @@ from app.documents.extraction.base import (
     normalise,
     registry,
 )
+from app.documents.extraction.email_common import guard_body_input, html_body_to_text
 from app.documents.extraction.errors import ExtractionFailed
 from app.documents.extraction.limits import current_limits, guard_character_budget
+from app.documents.extraction.rtf import RTF_MAGIC, rtf_text
+from app.documents.extraction.text import decode_text
 
 PARAGRAPHS_PER_FRAGMENT = 40
 #: A ZIP's local file header: a DOCX saved under a `.doc` name starts with it.
@@ -45,13 +50,32 @@ _BREAKS = {"\r": "\n", "\x07": "\n", "\x0c": "\n", "\x0b": "\n", "\x0e": "\n"}
 _FIELD_BEGIN, _FIELD_SEPARATOR, _FIELD_END = "\x13", "\x14", "\x15"
 
 
+#: A web page saved or generated under a `.doc` name.
+HTML_START = re.compile(
+    rb"(?:\xef\xbb\xbf)?\s*(?:<!--.{0,500}?-->\s*)?<(?:!doctype\s+html|html)\b", re.I | re.S
+)
+_HTML_CHARSET = re.compile(rb"<meta[^>]{0,200}?charset\s*=\s*[\"']?([\w-]{1,40})", re.I)
+
+
+def _decoded_html(content: bytes) -> str:
+    """By the page's own declared character set, else by the rule a `.txt` is read by."""
+    declared = _HTML_CHARSET.search(content[:4096])
+    if declared:
+        try:
+            return content.decode(declared.group(1).decode("ascii"))
+        except (LookupError, UnicodeDecodeError):
+            pass
+    return decode_text(content)[0]
+
+
 def _refuse(code: str, detail: str) -> ExtractionFailed:
     return ExtractionFailed(code, detail)
 
 
 class Word97Parser:
     name = "word97"
-    version = "1"
+    # 2: RTF and web pages under a `.doc` name are read; a DOCX as its parser reads it now.
+    version = "2"
     mime_types = frozenset({"application/msword"})
 
     def parse(self, source: SourceFile) -> ParseResult:
@@ -67,7 +91,16 @@ class Word97Parser:
                 note=" ".join(filter(None, ["DOCX-fail .doc nimega.", result.note])),
             )
         limits = current_limits()
-        text = read_word97_text(source.content, max_characters=limits.max_characters)
+        # Two more forms Word opens under a `.doc` name; the bytes decide here too.
+        if source.content.startswith(RTF_MAGIC):
+            written_as = "RTF"
+            text = rtf_text(source.content, limits)
+        elif HTML_START.match(source.content):
+            written_as = "HTML"
+            text = html_body_to_text(guard_body_input(_decoded_html(source.content), limits))
+        else:
+            written_as = "Word 97-2003"
+            text = read_word97_text(source.content, max_characters=limits.max_characters)
         paragraphs = [normalise(line) for line in text.split("\n")]
         fragments: list[Fragment] = []
         total = 0
@@ -100,7 +133,7 @@ class Word97Parser:
             derivatives=(
                 DerivativePayload(
                     fragments=tuple(fragments),
-                    metadata={"format": "Word 97-2003", "paragraphs": len(paragraphs)},
+                    metadata={"format": written_as, "paragraphs": len(paragraphs)},
                 ),
             )
         )
