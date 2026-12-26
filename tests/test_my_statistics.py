@@ -713,7 +713,7 @@ def test_the_comparison_is_the_previous_period_to_the_same_point():
     assert week.comparison == sp.Span(dt.date(2026, 11, 16), dt.date(2026, 11, 18))
     assert week.comparison_word == "eelmise nädalaga"
     # A whole past month against the whole one before it, however long.
-    assert february.comparison == sp.Span(dt.date(2026, 1, 1), dt.date(2026, 1, 28))
+    assert february.comparison == sp.Span(dt.date(2026, 1, 1), dt.date(2026, 1, 31))
     march = sp.parse({"periood": "kuu", "algus": "2026-03-01"}, WEDNESDAY)
     assert march.comparison == sp.Span(dt.date(2026, 2, 1), dt.date(2026, 2, 28))
 
