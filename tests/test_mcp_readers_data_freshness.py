@@ -48,6 +48,7 @@ def test_a_source_with_no_record_is_unknown_and_listed_as_needing_attention(spec
 
 def test_a_recent_error_free_run_reads_fresh_and_a_partial_one_does_not(specialist, settings):
     settings.REGISTER_SWEEP = True
+    settings.REGISTER_WATCH_FETCH = True
     now = timezone.now()
     SweepRun.objects.create(
         started_at=now - timedelta(hours=2), finished_at=now - timedelta(hours=1)
@@ -69,6 +70,7 @@ def test_a_recent_error_free_run_reads_fresh_and_a_partial_one_does_not(speciali
 
 def test_a_run_older_than_a_day_and_a_half_needs_attention(specialist, settings):
     settings.REGISTER_SWEEP = True
+    settings.REGISTER_WATCH_FETCH = True
     old = timezone.now() - timedelta(hours=40)
     SweepRun.objects.create(started_at=old, finished_at=old + timedelta(minutes=5))
 
@@ -83,6 +85,7 @@ def test_a_switched_off_source_reads_disabled_not_fresh(specialist, settings):
 
 def test_no_error_text_waiting_count_or_title_leaves(specialist, settings):
     settings.REGISTER_SWEEP = True
+    settings.REGISTER_WATCH_FETCH = True
     now = timezone.now()
     TopicCandidate.objects.create(
         title="Salajane eelnõu pealkiri", match_key="salajane", status=CandidateStatus.NEW

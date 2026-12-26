@@ -175,6 +175,7 @@ def test_the_sweep_follows_the_same_rule(settings):
     from app.register_watch.models import SweepRun
 
     settings.REGISTER_SWEEP = True
+    settings.REGISTER_WATCH_FETCH = True
     now = timezone.now()
     SweepRun.objects.create(
         started_at=now - dt.timedelta(hours=3),

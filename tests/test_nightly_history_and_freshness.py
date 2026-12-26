@@ -95,7 +95,8 @@ def test_the_command_records_what_the_classifier_said(settings):
     assert row.outcome in nightly_outcome.OUTCOMES
 
 
-def test_agenda_freshness_separates_attempt_success_observed_and_stored():
+def test_agenda_freshness_separates_attempt_success_observed_and_stored(settings):
+    settings.REGISTER_WATCH_FETCH = True
     stored = GovernmentAgenda.objects.create(title="a", session_date=dt.date(2026, 11, 20))
     GovernmentAgendaCheck.objects.create(
         week=dt.date(2026, 11, 23),
@@ -116,7 +117,8 @@ def test_agenda_freshness_separates_attempt_success_observed_and_stored():
     assert agenda.last_attempt is not None and agenda.last_success is not None
 
 
-def test_an_expected_publication_delay_is_not_an_alarm():
+def test_an_expected_publication_delay_is_not_an_alarm(settings):
+    settings.REGISTER_WATCH_FETCH = True
     GovernmentAgenda.objects.create(title="a", session_date=dt.date(2026, 11, 20))
     GovernmentAgendaCheck.objects.create(
         week=dt.date(2026, 11, 23), state=AgendaCheckState.NOT_PUBLISHED, discovery_ok=True
@@ -127,6 +129,7 @@ def test_an_expected_publication_delay_is_not_an_alarm():
 
 def test_a_source_with_no_success_is_unknown_not_fresh(settings):
     settings.REGISTER_SWEEP = True
+    settings.REGISTER_WATCH_FETCH = True
     sweep = next(s for s in integration_status.sources() if s.key == "register-sweep")
     assert sweep.state == integration_status.UNKNOWN and sweep.last_success is None
 

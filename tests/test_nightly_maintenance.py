@@ -102,6 +102,7 @@ def test_the_command_ends_with_its_machine_line_and_succeeds():
         "mcp_calls_deleted": 1,
         "sessions_deleted": 0,
         "failures_deleted": 0,
+        "lovable_parity_recorded": 0,
     }
 
 
