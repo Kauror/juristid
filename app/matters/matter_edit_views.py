@@ -55,7 +55,7 @@ from app.matters.deletion import (
     plan_matter_deletion,
     record_refused_deletion,
 )
-from app.matters.edit_merge import merge_link, merge_page, page_base, read_base
+from app.matters.edit_merge import merge_link, merge_page, page_base, read_base, rebase_link
 from app.matters.enums import ResponseDeadlineOutcome
 from app.matters.initiative import (
     is_koda_initiative,
@@ -398,12 +398,32 @@ def matter_edit(request: HttpRequest, pk: Any) -> HttpResponse:
         # Caught *before* `DomainError`, which it subclasses: the generic
         # handler below would otherwise answer a stale-copy conflict with 400
         # and a non-field error, losing both the status and the place.
-        link_form.add_error(None, str(conflict))
+        #
+        # Bound again on the link as it now stands, with the address stored now
+        # stated beside the one typed: the second press is an informed decision.
         matter.refresh_from_db()
+        link = _primary_procedural_link(matter)
+        retry = post.copy()
+        retry["menetlus-revision"] = link.revision_token if link is not None else ""
+        retry["base"] = rebase_link(post.get("base"), link)
+        form = MatterEditForm(retry, matter=matter, viewer=request.user)
+        form.is_valid()
+        typed = str(retry.get("menetlus-url") or "").strip()
+        link_form = MatterLinkForm(retry, link=link, prefix="menetlus")
+        link_form.is_valid()
+        link_form.add_error(None, str(conflict))
+        context = _edit_context(request, matter, form, link_form)
+        context["conflict_changes"] = [
+            {
+                "label": str(link_form.fields["url"].label),
+                "current": link.url if link is not None else "—",
+                "submitted": typed or "—",
+            }
+        ]
         return render(
             request,
             "matters/matter_edit.html",
-            _edit_context(request, matter, form, link_form),
+            context,
             status=409,
         )
     except DomainError as error:

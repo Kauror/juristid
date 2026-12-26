@@ -1997,7 +1997,11 @@ def unsaved_content(form: Any) -> list[tuple[str, str]]:
         return []
     recovered: list[tuple[str, str]] = []
     for name, field in form.fields.items():
-        if name in UNSAVED_CONTENT_SKIP or isinstance(field, forms.ChoiceField):
+        if (
+            name in UNSAVED_CONTENT_SKIP
+            or isinstance(field, forms.ChoiceField)
+            or field.widget.is_hidden
+        ):
             continue
         raw = form.data.get(form.add_prefix(name), "")
         if not isinstance(raw, str) or not raw.strip():

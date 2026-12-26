@@ -331,7 +331,8 @@ class TimelineStepsForm(forms.Form):
             if isinstance(field, forms.BooleanField):
                 held[name] = "on" if value else ""
             elif isinstance(field, EstonianDateField):
-                held[name] = str(field.widget.format_value(value) or "")
+                widget: Any = field.widget
+                held[name] = str(widget.format_value(value) or "")
             else:
                 held[name] = str(value or "")
         return held
@@ -471,7 +472,11 @@ class TimelineStepsForm(forms.Form):
         return self._composer(new) | {
             "title_field": self[f"{new}__title"],
             "after_field": self[f"{new}__after"],
-            "open": self.is_bound and any(name.startswith(new) for name in self.errors),
+            "open": self.is_bound
+            and (
+                bool((self[f"{new}__title"].value() or "").strip())
+                or any(name.startswith(new) for name in self.errors)
+            ),
         }
 
     def _composer(self, prefix: str) -> dict[str, Any]:

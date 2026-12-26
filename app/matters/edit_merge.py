@@ -100,6 +100,16 @@ def read_base(raw: str | None) -> dict[str, Any] | None:
     return values if isinstance(values, dict) else None
 
 
+def rebase_link(raw: str | None, link: Any) -> str:
+    """The page's own `base` with only the link moved on to the stored one."""
+    base = read_base(raw)
+    if base is None:
+        return raw or ""
+    return signing.dumps(
+        {**base, "link": link.url if link is not None else ""}, salt=SALT, compress=True
+    )
+
+
 @dataclass
 class Merged:
     """The POST to go on with, and the answers both people changed."""
@@ -166,7 +176,10 @@ def _posted_values(form: Any, *, stored: dict[str, Any], base: dict[str, Any]) -
             values[name] = _plain(bound.clean(raw))
         except ValidationError:
             # An unreadable answer is still this person's own: never replaced.
-            values[name] = object()
+            # The answer the page was opened on is not one, though it may no
+            # longer be offered — an owner who has left meanwhile.
+            same = isinstance(raw, str) and raw == str(base.get(name) or "")
+            values[name] = base.get(name) if same else object()
     values["source_organisations"] = sorted(
         {
             *_listed(values["source_organisations"]),

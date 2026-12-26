@@ -497,7 +497,11 @@ def _rail_step(request: HttpRequest, matter: Matter, key: str) -> tuple[str, Any
     """
     phases = legal_process.phase_context(matter=matter)
     rows, added = legal_process.timeline_step_rows(matter=matter, user=request.user)
-    if not matter.is_open or key not in _rail_datable_keys(phases, (rows, added)):
+    # A closed file opens no panel; a save from a page opened before the closure
+    # goes on to the service, which refuses it with the sentence that says so.
+    if not matter.is_open and request.method == "GET":
+        raise Http404
+    if key not in _rail_datable_keys(phases, (rows, added)):
         raise Http404
     # A phase a recorded fact dates — `Jõustumine` with its commencement — is
     # dated by that record and draws no button (`legal_process.html`).
