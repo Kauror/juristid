@@ -565,6 +565,10 @@ def attempt_password(request: HttpRequest, *, email: str, password: str) -> Outc
 
     if user is None:  # pragma: no cover - every refusal above has returned
         return Outcome("refused")
+    # What the password opened belongs to this browser from here on: a new session
+    # identifier and form token, as after the code (`_establish`).
+    request.session.cycle_key()
+    rotate_token(request)
     request.session.pop(SESSION_SEALED_ENROLMENT, None)
     request.session[SESSION_PENDING] = {
         "user": str(user.pk),
@@ -788,9 +792,10 @@ def _establish(request: HttpRequest, user: User, *, second_factor: str) -> None:
 
     The session identifier is rotated (`cycle_key` keeps the gate and the
     persona), so an identifier planted before the step-up is not the one that
-    carries it afterwards.
+    carries it afterwards. The form token is rotated with it.
     """
     request.session.cycle_key()
+    rotate_token(request)
     now = timezone.now()
     stamp = now.isoformat()
     request.session[SESSION_STATE] = {
@@ -907,6 +912,10 @@ def reauthenticate(request: HttpRequest, *, password: str, code: str) -> ReauthO
 # -- ending it ----------------------------------------------------------------------
 
 
+#: The reason `end` records for «Lõpeta halduri seanss».
+SIGNED_OUT = "signed_out"
+
+
 def end(request: HttpRequest, *, reason: str, principal: User | None = None) -> None:
     """End the administrator session, recorded once. The gate and the persona stay.
 
@@ -919,6 +928,10 @@ def end(request: HttpRequest, *, reason: str, principal: User | None = None) -> 
         session.pop(SESSION_STATE, None)
         session.pop(SESSION_PENDING, None)
         session.pop(SESSION_SEALED_ENROLMENT, None)
+        if state is not None and reason == SIGNED_OUT and session.session_key:
+            # Only for the button: rotating on an ordinary page load would cut
+            # off the page's own parallel requests.
+            session.cycle_key()
     setattr(request, _CHECKED, None)
     if hasattr(request, _ACTING):
         delattr(request, _ACTING)
