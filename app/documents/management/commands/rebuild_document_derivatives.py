@@ -25,14 +25,27 @@ Those are evidence and provenance; only the parser's opinions are rebuilt.
 Scope is required. There is no bare form that rebuilds the whole archive,
 because a command whose default is "reprocess everything" is one typo away from
 an afternoon of OCR (Stage-2B brief 48).
+
+**`--kind` is a narrower tool with its own rules** (`app.documents.rereading`): the files
+one reader read before its current version, one transaction each. It can be stopped (Ctrl+C,
+SIGTERM, `--minutes`, `--limit`) and started again, and a file it gets nothing new from is
+left exactly as it was.
 """
 
 from __future__ import annotations
 
+import collections
+import signal
+import time
 from typing import Any
 
 from django.core.management.base import BaseCommand, CommandError
 from django.utils import timezone
+
+from app.documents.rereading import KINDS
+
+#: `--kind`: this many unexpected errors in a row are not about the files.
+ERRORS_IN_A_ROW = 10
 
 
 class Command(BaseCommand):
@@ -49,6 +62,20 @@ class Command(BaseCommand):
             "--all",
             action="store_true",
             help="Every version in the database. Required to be explicit; there is no default.",
+        )
+        parser.add_argument(
+            "--kind",
+            action="append",
+            choices=KINDS,
+            help="Only files read by an earlier version of this reader; may be repeated. "
+            "The whole archive unless narrowed. What was read already is not read again.",
+        )
+        parser.add_argument("--limit", type=int, default=0, help="With --kind: at most N files.")
+        parser.add_argument(
+            "--minutes", type=float, default=0, help="With --kind: start no file after this."
+        )
+        parser.add_argument(
+            "--pause", type=float, default=0, help="With --kind: seconds to rest after each file."
         )
         parser.add_argument(
             "--dry-run",
@@ -89,9 +116,15 @@ class Command(BaseCommand):
         if options["all"]:
             selectors += 1
 
+        if options["kind"]:
+            self._reread(versions, sorted(set(options["kind"])), options)
+            return
+        if options["limit"] or options["minutes"] or options["pause"]:
+            raise CommandError("--limit, --minutes and --pause need --kind.")
+
         if selectors == 0:
             raise CommandError(
-                "Choose what to rebuild: --version-id, --document, --matter or --all."
+                "Choose what to rebuild: --version-id, --document, --matter, --kind or --all."
             )
 
         total = versions.count()
@@ -151,3 +184,70 @@ class Command(BaseCommand):
                     "tuletis. Otsing töötab, kuid sisu on vana."
                 )
             )
+
+    def _reread(self, versions: Any, kinds: list[str], options: dict[str, Any]) -> None:
+        """`--kind`: counts only, never a file's name or words."""
+        from app.documents import rereading
+
+        for kind in kinds:
+            read = rereading.read_by([kind], versions).count()
+            waiting = rereading.outdated([kind], versions).count()
+            self.stdout.write(f"{kind}: {read} files, {waiting} to read again")
+        if options["dry_run"]:
+            self.stdout.write("Nothing was changed.")
+            return
+
+        chosen = list(
+            rereading.outdated(kinds, versions).order_by("?").values_list("pk", flat=True)
+        )
+        stop: list[str] = []
+        handlers = {
+            number: signal.signal(number, lambda *_: stop.append("asked to stop"))
+            for number in (signal.SIGTERM, signal.SIGINT)
+        }
+        began = time.monotonic()
+        counts: collections.Counter[str] = collections.Counter()
+        listings = 0
+        errors = 0
+        why = "all read"
+        try:
+            for at, pk in enumerate(chosen):
+                if stop:
+                    why = stop[0]
+                    break
+                if options["limit"] and at >= options["limit"]:
+                    why = "limit"
+                    break
+                if options["minutes"] and time.monotonic() - began >= options["minutes"] * 60:
+                    why = "time"
+                    break
+                try:
+                    one = rereading.reread(pk, kinds)
+                except Exception as error:  # by type only: a message may quote a file
+                    counts[f"error {type(error).__name__}, old text kept"] += 1
+                    errors += 1
+                    if errors >= ERRORS_IN_A_ROW:
+                        why = f"{errors} errors in a row"
+                        break
+                    continue
+                errors = 0
+                if one.reader_unavailable:
+                    why = "the file reader is not available"
+                    break
+                counts[one.outcome] += 1
+                listings += one.listings
+                if (at + 1) % 100 == 0:
+                    self.stdout.write(f"{at + 1}/{len(chosen)}, {time.monotonic() - began:.0f} s")
+                    self.stdout.flush()
+                if options["pause"]:
+                    time.sleep(options["pause"])
+        finally:
+            for number, handler in handlers.items():
+                signal.signal(number, handler)
+            summary = ", ".join(f"{name}: {n}" for name, n in sorted(counts.items())) or "none"
+            self.stdout.write(f"Read again: {summary}")
+            self.stdout.write(f"Opinion listings kept up with their text: {listings}")
+        left = rereading.outdated(kinds, versions).count()
+        self.stdout.write(f"Stopped: {why}. Still on an earlier reader: {left}")
+        if why == "the file reader is not available" or errors >= ERRORS_IN_A_ROW:
+            raise CommandError(f"Stopped early: {why}. The rest was not touched.")
