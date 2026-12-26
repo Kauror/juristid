@@ -240,6 +240,18 @@
 
   // -- panels ----------------------------------------------------------------------
 
+  /* A comment somebody has begun to write. Only «Tühista», Esc and a finished
+   * «Salvesta» end it: a click beside the box keeps it, with the cursor back in
+   * the text where the click had nothing else to do. */
+  function holdsComment() {
+    var area = panel && panel.querySelector(".fbk-panel__text");
+    return !!(area && area.value.trim());
+  }
+
+  function backToComment() {
+    panel.querySelector(".fbk-panel__text").focus();
+  }
+
   function closePanel() {
     if (panel && panel.parentNode) panel.parentNode.removeChild(panel);
     panel = null;
@@ -316,6 +328,10 @@
   }
 
   function openComment(comment, x, y) {
+    if (holdsComment()) {
+      backToComment();
+      return;
+    }
     closePanel();
     panel = el("div", "fbk-panel");
     panel.setAttribute("data-fbk-ui", "");
@@ -715,13 +731,17 @@
     if (!root) return;
     root.querySelector("[data-fbk-toggle]").addEventListener("click", function (event) {
       event.preventDefault();
+      if (holdsComment()) {
+        backToComment();
+        return;
+      }
       closePanel();
       setOn(!on);
     });
     document.addEventListener("mousemove", onMove, true);
     document.addEventListener("click", onClick, true);
     document.addEventListener("mousedown", function (event) {
-      if (on && !isOurs(event.target) && panel) closePanel();
+      if (on && !isOurs(event.target) && panel && !holdsComment()) closePanel();
     }, true);
     ["submit", "auxclick", "dblclick"].forEach(function (type) {
       document.addEventListener(type, swallow, true);
@@ -738,7 +758,7 @@
       }
     });
     document.addEventListener("click", function (event) {
-      if (!on && panel && !isOurs(event.target)) closePanel();
+      if (!on && panel && !isOurs(event.target) && !holdsComment()) closePanel();
     });
     window.addEventListener("resize", redrawSoon);
     window.addEventListener("hashchange", openFromHash);
