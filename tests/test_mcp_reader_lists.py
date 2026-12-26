@@ -5,7 +5,6 @@ from __future__ import annotations
 from datetime import timedelta
 
 import pytest
-from django.db import connection
 from django.utils import timezone
 
 from app.feedback.models import PageComment
@@ -207,15 +206,14 @@ def test_test_matters_do_not_push_real_activity_out(specialist, monkeypatch):
     assert readers.recent_activity(specialist, include_test_data=True)["read_limit_reached"] is True
 
 
-@pytest.mark.parametrize("way", ["enable_seqscan", "enable_indexscan"])
-def test_comments_of_one_moment_keep_one_order(specialist, way):
-    for number in (1, 2, 3):
+def test_comments_of_one_moment_keep_one_order(specialist, monkeypatch):
+    moment = timezone.now()
+    monkeypatch.setattr(timezone, "now", lambda: moment)
+    # Saved in an order that reads differently from newest number first, forwards and backwards.
+    for number in (2, 3, 1):
         PageComment.objects.create(
             number=number, author=specialist, page_family="teema", path="/x/", body="x"
         )
-    PageComment.objects.update(created_at=timezone.now())
-    with connection.cursor() as cursor:
-        cursor.execute(f"SET LOCAL {way} = off")
 
     [group] = readers.feedback_list(specialist, status="all")["groups"]
 
