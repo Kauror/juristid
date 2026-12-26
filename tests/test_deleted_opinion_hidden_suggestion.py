@@ -27,7 +27,7 @@ def test_it_is_neither_listed_counted_nor_added(specialist) -> None:
 
     assert engine.hidden_candidates(profile, specialist) == ([], [])
     assert engine.hidden_count(profile, specialist) == 0
-    with pytest.raises(DomainError):
+    with pytest.raises(DomainError, match=services.BACKGROUND_SOURCE_GONE):
         services.add_background_submission(matter=current, submission=opinion, actor=specialist)
 
 
