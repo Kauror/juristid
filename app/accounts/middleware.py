@@ -80,7 +80,11 @@ _LOCAL_AUTH_PUBLIC_ROUTES = (
 )
 
 #: What somebody who must enrol a second factor may still reach.
-_ENROLMENT_ROUTES = ("accounts:security_enrol", "accounts:sign_out")
+_ENROLMENT_ROUTES = (
+    "accounts:security_enrol",
+    "accounts:reauthenticate",
+    "accounts:sign_out",
+)
 
 
 @functools.cache
