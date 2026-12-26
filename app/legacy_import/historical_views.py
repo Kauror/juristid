@@ -862,7 +862,7 @@ def _create_matter_from_page(candidate: HistoricalMatchCandidate, request: HttpR
     if candidate.source_page is None:
         raise ValueError("Kandidaadil puudub lähteleht.")
     # Two proposals may name one page: the page is locked too.
-    page = LegacySourcePage.objects.select_for_update().get(pk=candidate.source_page_id)
+    page = LegacySourcePage.objects.select_for_update().get(pk=candidate.source_page.pk)
     existing = MatterSourcePage.objects.filter(
         source_page=page, match_method=SourceMatchMethod.ONENOTE_ONLY_MATTER
     ).first()

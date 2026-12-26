@@ -367,12 +367,13 @@ def archive_browse(request: HttpRequest) -> HttpResponse:
 def _years(user: Any) -> list[int]:
     """The years the corpus actually covers, for the filter."""
     rows = search_archive(user=user, filters=ArchiveFilters())
-    return list(
+    years = (
         rows.filter(source_year__isnull=False)
         .order_by("-source_year")
         .values_list("source_year", flat=True)
         .distinct()
     )
+    return [year for year in years if year is not None]
 
 
 @require_safe
