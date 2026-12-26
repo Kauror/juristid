@@ -85,6 +85,8 @@ class CheckResult:
     label: str
     ok: bool
     detail: str = ""
+    #: False when the database went away before the question could be asked.
+    made: bool = True
 
 
 @dataclass(frozen=True)
@@ -392,6 +394,26 @@ CHECKS: tuple[Callable[[], CheckResult], ...] = (
     _data_export,
 )
 
+#: The key and the row name of a check that could not be asked, by its function's
+#: name: the same ones its own answer carries (`tests/test_production_status_without_database.py`).
+#: The host's monitor keeps one state per row name.
+NAMES: dict[str, tuple[str, str]] = {
+    "_deployment_readiness": ("deployment", "Deployment readiness"),
+    "_search_integrity": ("search_integrity", "Search integrity"),
+    "_search_freshness": ("search_freshness", "Search freshness"),
+    "_era_contracts": ("era_contracts", "Era contracts"),
+    "_archive_projection": ("archive_projection", "Archive projection"),
+    "_lovable_sync": ("lovable_sync", "Lovable sync"),
+    "_lovable_observation": ("lovable_observation", "Lovable observation"),
+    "_register_watch": ("register_watch", "Register watch"),
+    "_register_sweep": ("register_sweep", "Register sweep"),
+    "_register_reading": ("register_reading", "Register reading"),
+    "_nightly_cycle": ("nightly_cycle", "Nightly cycle"),
+    "_backup_set": ("backup_set", "Backup set (L2)"),
+    "_file_scan": ("file_scan", "Virus check"),
+    "_data_export": ("data_export", "Export"),
+}
+
 
 def production_status() -> StatusReport:
     """Run every included check and return all of their verdicts.
@@ -416,13 +438,14 @@ def production_status() -> StatusReport:
             if not unreachable and _database_answers():
                 raise
             unreachable = True
-            key = check.__name__.strip("_")
+            key, label = NAMES[check.__name__]
             results.append(
                 CheckResult(
                     key,
-                    key.replace("_", " ").capitalize(),
+                    label,
                     False,
                     f"not checked: database unreachable ({type(error).__name__})",
+                    made=False,
                 )
             )
     return StatusReport(checks=tuple(results))
@@ -439,9 +462,21 @@ def _database_answers() -> bool:
 
 
 def render(report: StatusReport, *, width: int = 26) -> list[str]:
-    """The report as deterministic lines. No clock, no ordering by outcome."""
-    lines = [f"{check.label:<{width}}{'PASS' if check.ok else 'FAIL'}" for check in report.checks]
-    lines.extend(["", f"{'Overall':<{width}}{'PASS' if report.ok else 'FAIL'}"])
+    """The report as deterministic lines. No clock, no ordering by outcome.
+
+    A check that was not made is neither PASS nor FAIL, and the whole is then
+    «INCOMPLETE»: the host's monitor reads that as an answer it could not get,
+    sends one message, and leaves what it knows of every row as it was.
+    """
+
+    def verdict(check: CheckResult) -> str:
+        return "NOT CHECKED" if not check.made else "PASS" if check.ok else "FAIL"
+
+    lines = [f"{check.label:<{width}}{verdict(check)}" for check in report.checks]
+    whole = "PASS" if report.ok else "FAIL"
+    if not all(check.made for check in report.checks):
+        whole = "INCOMPLETE"
+    lines.extend(["", f"{'Overall':<{width}}{whole}"])
     return lines
 
 
