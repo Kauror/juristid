@@ -122,3 +122,14 @@ def test_the_owner_filter_counts_what_its_list_shows(client, department_head, pe
         response = client.get(sent_opinions.rows_url(context))
         assert response.context["total"] == 1
         assert response.context["rows"][0].matter.owner_id == person.pk
+
+
+def test_the_list_names_every_filter_that_narrowed_it(client, department_head, people):
+    _, sender, area = people
+    client.force_login(department_head)
+    response = client.get(
+        reverse("reporting:opinion_rows"),
+        {**YEAR, "valdkond": area.key, "vastutaja": str(sender.pk)},
+    )
+    assert response.context["total"] == 1
+    assert response.context["liik"] == f"{area.name_et} · Saatja Sirje"

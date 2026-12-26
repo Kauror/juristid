@@ -644,7 +644,8 @@ def opinion_rows(request: HttpRequest) -> HttpResponse:
     # The Teema's current owner by id (Seis's owner chip, docs/adr/0214 §6):
     # exact where «jurist» is a name label.
     vastutaja = str(request.GET.get("vastutaja", "") or "")
-    vastutaja = vastutaja if vastutaja in {str(m.owner_id) for m in matters} else ""
+    owner_names = {str(m.owner_id): m.owner for m in matters if m.owner_id is not None}
+    vastutaja = vastutaja if vastutaja in owner_names else ""
     rows = sorted(
         (
             fact
@@ -700,7 +701,17 @@ def opinion_rows(request: HttpRequest) -> HttpResponse:
             "jurist": jurist,
             "jurist_label": loaded.jurist_label,
             "jurist_notice": loaded.jurist_notice,
-            "liik": kinds.get(liik, "") or areas.get(valdkond, "") or senders.get(saatja, ""),
+            # Every filter that narrowed the list, by name.
+            "liik": " · ".join(
+                name
+                for name in (
+                    kinds.get(liik, ""),
+                    areas.get(valdkond, ""),
+                    senders.get(saatja, ""),
+                    owner_names.get(vastutaja, ""),
+                )
+                if name
+            ),
             "rows": rows,
             # How many the list holds: what every count that links here counted.
             "total": len(rows),
