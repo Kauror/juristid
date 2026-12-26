@@ -3134,6 +3134,9 @@ def _outcome_decisions(
             decision.settle = bool(_entry(applied, decision.field).get("import_held"))
         # A settled value the rule does not read leaves what Juristid holds standing.
         return quiet, b_out if hold else desired
+    if hold == SENT_UNREADABLE and settled and a[:2] == c[:2] and b_out:
+        # Only the addressee moved: what was read from `valja` before still stands.
+        desired, hold = {**b_out, "addressee": c[2]}, ""
     if hold:
         return each(SyncOutcome.REVIEW_REQUIRED, hold), None
     if desired is None:
