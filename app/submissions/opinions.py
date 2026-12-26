@@ -273,19 +273,21 @@ def opinion_rail(matter: Any, *, viewer: Any) -> list[RailOpinion]:
         for document in documents
         if document.pk not in by_document and document.pk not in folded
     ]
-    deleted = (
-        set(
-            Submission.objects.filter(
-                matter=matter,
-                final_version__document_id__in=unaccounted,
-                status=SubmissionStatus.REGISTERED_IN_ERROR,
+    deleted: set[Any] = set()
+    if unaccounted:
+        errors = Submission.objects.filter(
+            matter=matter, status=SubmissionStatus.REGISTERED_IN_ERROR
+        ).visible_to(viewer)
+        deleted = set(
+            errors.filter(final_version__document_id__in=unaccounted).values_list(
+                "final_version__document_id", flat=True
             )
-            .visible_to(viewer)
-            .values_list("final_version__document_id", flat=True)
+        ) | set(
+            # Or one of the further files that went out with it.
+            SubmissionSentFile.objects.filter(
+                submission__in=errors, version__document_id__in=unaccounted
+            ).values_list("version__document_id", flat=True)
         )
-        if unaccounted
-        else set()
-    )
 
     lines = []
     for document in documents:

@@ -48,7 +48,7 @@ from app.core.client_ip import client_ip
 from app.core.errors import DomainError
 from app.core.http import content_disposition, head_response, is_head
 from app.core.request_params import digits_or_none
-from app.documents import inline
+from app.documents import file_scan, inline
 from app.documents.services import evidence_storage
 from app.legacy_import import opinion_links
 from app.legacy_import.letter_paragraphs import letter_paragraphs
@@ -597,6 +597,8 @@ def archive_file(request: HttpRequest, pk: Any) -> HttpResponseBase:
     """
     require_archive_reader(request.user)
     binary = get_object_or_404(OpinionArchiveBinary, pk=pk)
+    if file_scan.is_locked_content(binary.sha256):
+        return _locked_letter(request, binary)
     filename = _served_filename(binary)
     as_attachment = request.GET.get("laadi") == "alla" or not inline.may_open_inline(
         filename=filename, mime_type=binary.mime_type
@@ -648,6 +650,30 @@ def archive_file(request: HttpRequest, pk: Any) -> HttpResponseBase:
 
     response = FileResponse(handle, content_type=content_type)
     return _archive_file_headers(response, filename=filename, as_attachment=as_attachment)
+
+
+def _locked_letter(request: HttpRequest, binary: OpinionArchiveBinary) -> HttpResponseBase:
+    """A letter the virus check holds back: no bytes, and its own page says why (docs/adr/0270).
+
+    As `documents.views` answers for a document. A HEAD is not recorded (QA-07).
+    """
+    if not is_head(request):
+        record_security_event(
+            event_type=SecurityEventType.DOCUMENT_DOWNLOADED,
+            actor=request.user,
+            subject=binary,
+            ip_address=client_ip(request),
+            user_agent=request.META.get("HTTP_USER_AGENT", ""),
+            succeeded=False,
+            detail=shared_gate.audit_detail(
+                request,
+                source="opinion_archive",
+                sha256=binary.sha256,
+                outcome="locked_by_virus_check",
+            ),
+        )
+        messages.error(request, file_scan.LOCKED_FILE)
+    return redirect("legacy_import:opinion_archive_detail", pk=binary.pk)
 
 
 def _archive_file_headers(

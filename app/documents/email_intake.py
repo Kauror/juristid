@@ -60,7 +60,7 @@ from django.db import connection
 from django.db.models import F, Q
 
 from app.audit.operations import separate_operation
-from app.documents.containers import is_signed_container_version
+from app.documents.containers import SIGNED_CONTAINER_MIME_TYPE, is_signed_container_version
 from app.documents.derivatives import (
     AttachmentDisposition,
     DocumentDerivative,
@@ -73,6 +73,7 @@ from app.documents.filenames import canonical_filename
 from app.documents.models import Document, DocumentVersion
 from app.documents.services import add_evidence_version, create_document
 from app.documents.signature_images import (
+    MAX_REPEATED_SIGNATURE_IMAGE_BYTES,
     is_image,
     is_repeated_signature_image,
     is_signature_image,
@@ -92,6 +93,12 @@ logger = logging.getLogger(__name__)
 NESTED_MESSAGE_MIME_TYPES: frozenset[str] = frozenset(
     {"message/rfc822", "application/vnd.ms-outlook"}
 )
+
+#: The most files one incoming file may bring to its Teema, those inside the
+#: messages and containers it carries included. The per-message limit alone
+#: multiplies with every level. A message whose files are all its own never
+#: reaches this; past it a file is left out and named, like any other.
+MAX_FILES_PER_INCOMING_FILE = 200
 
 #: The namespace an e-mail's intake operation is derived in. **Never change it**:
 #: the identifier of every e-mail already read is computed from it, and a new
@@ -130,15 +137,34 @@ def decide_attachments(
     Asked before the publish transaction opens, because looking into a ZIP takes
     time that must not be spent holding the message's row.
     """
-    at_depth_limit = _nesting_depth(parent_version) >= settings.EXTRACTION_MAX_EMAIL_DEPTH
-    return {
-        ordinal: _decide(attachment, at_depth_limit=at_depth_limit)
+    chain_ends: frozenset[str] = frozenset()
+    if _nesting_depth(parent_version) >= settings.EXTRACTION_MAX_EMAIL_DEPTH:
+        chain_ends = NESTED_MESSAGE_MIME_TYPES
+        if is_signed_container_version(parent_version):
+            # A container in the innermost message is still opened: it holds the
+            # signed letter. A container in a container there is not.
+            chain_ends |= {SIGNED_CONTAINER_MIME_TYPE}
+    decisions = {
+        ordinal: _decide(attachment, chain_ends=chain_ends)
         for ordinal, attachment in enumerate(attachments, start=1)
         if not attachment.inline
     }
 
+    registered = _registered_ordinals(parent_version)
+    new = [
+        ordinal
+        for ordinal, decision in decisions.items()
+        if decision.left_out is None and ordinal not in registered
+    ]
+    if new:
+        limit = max(MAX_FILES_PER_INCOMING_FILE, settings.EXTRACTION_MAX_EMAIL_ATTACHMENTS)
+        room = max(0, limit - _files_brought_in_with(parent_version, limit=limit))
+        for ordinal in new[room:]:
+            decisions[ordinal] = AttachmentDecision(left_out=RefusalReason.NESTED_MESSAGE)
+    return decisions
 
-def _decide(attachment: ParsedAttachment, *, at_depth_limit: bool) -> AttachmentDecision:
+
+def _decide(attachment: ParsedAttachment, *, chain_ends: frozenset[str]) -> AttachmentDecision:
     named = _storable_mime_type(attachment)
     if named is None:
         return AttachmentDecision(left_out=RefusalReason.TYPE)
@@ -158,9 +184,9 @@ def _decide(attachment: ParsedAttachment, *, at_depth_limit: bool) -> Attachment
         return AttachmentDecision(left_out=RefusalReason.MISMATCH)
     if refusal is not None:
         return AttachmentDecision(left_out=refusal.reason)
-    if at_depth_limit and mime_type in NESTED_MESSAGE_MIME_TYPES:
-        # The chain stops here. Only messages are refused: a PDF three
-        # envelopes deep is still somebody's annex and still worth having,
+    if mime_type in chain_ends:
+        # The chain stops here. Only what can hold more files is refused: a PDF
+        # three envelopes deep is still somebody's annex and still worth having,
         # and it cannot extend the chain because nothing opens it looking
         # for more messages.
         return AttachmentDecision(left_out=RefusalReason.NESTED_MESSAGE)
@@ -236,11 +262,39 @@ def left_out_parts(version: DocumentVersion) -> list[LeftOutPart]:
     ]
 
 
+def pictures_drawn_by(
+    *,
+    parent_version: DocumentVersion,
+    attachments: tuple[ParsedAttachment, ...],
+    decisions: dict[int, AttachmentDecision],
+) -> str:
+    """What the message's body draws, read only when a new picture could be one of them.
+
+    The same rule `remove_signature_images` scans stored copies by — drawn by
+    `cid:` — so intake and the scan agree on what a signature is (owner
+    18.12.2026). A picture with no Content-ID cannot be drawn that way, and one
+    over the size both rules stop at is kept whatever draws it.
+    """
+    registered = _registered_ordinals(parent_version)
+    for ordinal, decision in decisions.items():
+        attachment = attachments[ordinal - 1]
+        if (
+            decision.left_out is None
+            and ordinal not in registered
+            and attachment.content_id
+            and len(attachment.content) <= MAX_REPEATED_SIGNATURE_IMAGE_BYTES
+            and is_image(filename=attachment.filename, mime_type=decision.mime_type)
+        ):
+            return parent_html(parent_version)
+    return ""
+
+
 def register_email_attachments(
     *,
     parent_version: DocumentVersion,
     attachments: tuple[ParsedAttachment, ...],
     decisions: dict[int, AttachmentDecision] | None = None,
+    drawn: str | None = None,
 ) -> int:
     """Create a Document per real attachment. Returns how many were new.
 
@@ -262,17 +316,10 @@ def register_email_attachments(
     existing = _registered_ordinals(parent_version)
     matter = parent_version.document.matter
 
-    # The message's HTML body, read once and only when a picture asks: the same
-    # rule `remove_signature_images` scans stored copies by — drawn by `cid:` —
-    # so intake and the scan agree on what a signature is (owner 18.12.2026).
-    html_cache: list[str] = []
-
-    def body_html(filename: str, mime_type: str) -> str:
-        if not is_image(filename=filename, mime_type=mime_type):
-            return ""  # only a picture is ever drawn: no read for a PDF
-        if not html_cache:
-            html_cache.append(parent_html(parent_version))
-        return html_cache[0]
+    if drawn is None:
+        drawn = pictures_drawn_by(
+            parent_version=parent_version, attachments=attachments, decisions=decisions
+        )
 
     # A signed container's files are what the container *is* — the signed
     # letter and its annexes — not something that arrived with a message, so
@@ -282,6 +329,17 @@ def register_email_attachments(
     visibility = parent_version.document.visibility_override
     seen_here: dict[str, DocumentVersion] = {}
     created = 0
+
+    # Every lock this message needs, in one order whatever order it lists its
+    # files in: two messages with the same files read at once then wait for each
+    # other in turn, never both at once.
+    digests = {
+        ordinal: hashlib.sha256(attachments[ordinal - 1].content).hexdigest()
+        for ordinal, decision in decisions.items()
+        if decision.left_out is None and ordinal not in existing
+    }
+    for sha256 in sorted(set(digests.values())):
+        _serialise_same_bytes(matter_id=matter.pk, sha256=sha256)
 
     with separate_operation(email_intake_operation_id(parent_version)):
         for ordinal, attachment in enumerate(attachments, start=1):
@@ -312,7 +370,7 @@ def register_email_attachments(
                 mime_type=mime_type,
                 size=len(attachment.content),
                 content_id=attachment.content_id,
-                html=body_html(attachment.filename, mime_type),
+                html=drawn,
             ):
                 # Outlook's own name for a picture it put in the body
                 # (`image001.png`) and small enough to be a logo or a banner: a
@@ -327,13 +385,13 @@ def register_email_attachments(
                 )
                 continue
 
-            digest = hashlib.sha256(attachment.content).hexdigest()
+            digest = digests[ordinal]
             if is_repeated_signature_image(
                 filename=attachment.filename,
                 mime_type=mime_type,
                 size=len(attachment.content),
                 content_id=attachment.content_id,
-                html=body_html(attachment.filename, mime_type),
+                html=drawn,
                 seen_before=digest not in seen_here and came_in_on_an_earlier_email(digest),
             ):
                 # A larger banner (100–300 KB) that every message of a sender
@@ -346,7 +404,6 @@ def register_email_attachments(
                     ordinal,
                 )
                 continue
-            _serialise_same_bytes(matter_id=matter.pk, sha256=digest)
             same = seen_here.get(digest) or _current_copy_on_matter(
                 matter=matter, sha256=digest, visibility_override=visibility
             )
@@ -486,6 +543,43 @@ def _nesting_depth(version: DocumentVersion) -> int:
         depth += 1
         current = parent
     return depth
+
+
+def _files_brought_in_with(version: DocumentVersion, *, limit: int) -> int:
+    """How many files the file ``version`` arrived in has brought so far, ``limit`` at most.
+
+    Up the `EmailAttachmentLink` chain to the file somebody actually added, then
+    down through everything read out of it. Bounded by ``limit`` on the way down;
+    on the way up a file is never visited twice.
+    """
+    top = version.pk
+    above = {top}
+    while True:
+        parent = (
+            EmailAttachmentLink.objects.filter(attachment_version_id=top)
+            .order_by("created_at", "pk")
+            .values_list("parent_version_id", flat=True)
+            .first()
+        )
+        if parent is None or parent in above:
+            break
+        above.add(parent)
+        top = parent
+
+    found: set[Any] = set()
+    level: set[Any] = {top}
+    while level and len(found) < limit:
+        level = (
+            set(
+                EmailAttachmentLink.objects.filter(parent_version_id__in=level).values_list(
+                    "attachment_version_id", flat=True
+                )
+            )
+            - found
+            - {top}
+        )
+        found |= level
+    return min(len(found), limit)
 
 
 def _storable_mime_type(attachment: ParsedAttachment) -> str | None:

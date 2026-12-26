@@ -425,6 +425,8 @@ def link_working_document(
     clean_title = (title or "").strip()
     if not clean_title:
         raise DomainError("Töödokument vajab nime.")
+    if len(clean_title) > DOCUMENT_TITLE_MAX:
+        raise DomainError(DOCUMENT_TITLE_TOO_LONG)
 
     # The product's one web-address rule (docs/adr/0121 §5): `https://` is
     # added to an address pasted without one, a scheme somebody typed is kept,
@@ -458,7 +460,7 @@ def link_working_document(
     spend_document_form(matter, once_token, "toodokument")
     return create_document(
         matter=matter,
-        title=clean_title[:400],
+        title=clean_title,
         role=DocumentRole.WORKING_DOCUMENT,
         created_by=created_by,
         sharepoint_web_url=url,
@@ -1021,6 +1023,7 @@ def add_version_on_open_matter(
     original_filename: str,
     mime_type: str,
     uploaded_by: Any = None,
+    once_token: Any = None,
 ) -> DocumentVersion:
     """A further version of an existing document, filed by a person.
 
@@ -1047,6 +1050,8 @@ def add_version_on_open_matter(
     refusal = new_version_refusal(locked)
     if refusal:
         raise DomainError(refusal)
+    # The drawn form, once: a second press of the same form adds no second version.
+    spend_document_form(locked.matter, once_token, "versioon")
     return add_evidence_version(
         document=document,
         content=content,
@@ -1413,7 +1418,8 @@ def remove_files_of_deleted_opinion(*, submission: Any, matter: Any, actor: Any)
     share an operation) and that nothing else uses. So a file already on the
     Teema when it was registered as sent stays under Dokumendid, as do a file
     filed with the Teema itself, an imported one, one linked to another record,
-    one another opinion stands on, and one `removal_refusal` protects.
+    one an e-mail still on the Teema carried too, one another opinion stands on,
+    and one `removal_refusal` protects.
 
     The removal is `remove_document`'s: the row leaves every list, the versions,
     the bytes and the events stay. Called by `void_mistaken_registration` under
@@ -1453,7 +1459,7 @@ def remove_files_of_deleted_opinion(*, submission: Any, matter: Any, actor: Any)
         .distinct()
         .order_by("pk")
     )
-    removed = []
+    leaving = []
     for document in list(candidates):
         locked = _locked_document(document)
         if locked.is_removed or removal_refusal(locked):
@@ -1466,8 +1472,33 @@ def remove_files_of_deleted_opinion(*, submission: Any, matter: Any, actor: Any)
         # the file, which was not added with the opinion.
         if locked.versions.count() > 1:
             continue
-        removed.append(_take_off(locked, matter=matter, actor=actor))
-    return removed
+        leaving.append(locked)
+    leaving = _without_files_a_message_carried(leaving)
+    return [_take_off(locked, matter=matter, actor=actor) for locked in leaving]
+
+
+def _without_files_a_message_carried(leaving: list[Document]) -> list[Document]:
+    """``leaving`` less the files an e-mail or container that stays also carried.
+
+    The same bytes are stored on a Teema once, so a message that carried the
+    opinion's file points at the opinion's copy (`email_intake`): taking it off
+    would take it out of the message too. A signed container sent with the
+    opinion leaves with it, and then holds nothing back.
+    """
+    from app.documents.derivatives import EmailAttachmentLink
+
+    while True:
+        carried = set(
+            EmailAttachmentLink.objects.filter(
+                attachment_version__document__in=leaving,
+                parent_version__document__removed_at__isnull=True,
+            )
+            .exclude(parent_version__document__in=leaving)
+            .values_list("attachment_version__document_id", flat=True)
+        )
+        if not carried:
+            return leaving
+        leaving = [document for document in leaving if document.pk not in carried]
 
 
 def _another_opinion_uses(document: Document, submission: Any) -> bool:

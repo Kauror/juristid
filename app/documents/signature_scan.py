@@ -8,9 +8,6 @@ its body draws the image by Content-ID; nothing here writes.
 
 from __future__ import annotations
 
-import email
-import email.policy
-import io
 import logging
 from collections.abc import Iterator
 from dataclasses import dataclass
@@ -44,9 +41,24 @@ class SignatureImage:
 
 
 def parent_html(version: DocumentVersion) -> str:
-    """The HTML body of the message stored as ``version``; "" when it has none or is unreadable."""
+    """The `cid:` references in the HTML body of the message stored as ``version``.
+
+    All that `signature_images` asks of a body; "" when there is none or the message
+    cannot be read. The message is opened where every outside file is
+    (`extraction.isolation`), never in this process. `ParserUnavailable` is raised:
+    no answer about the message is not the answer that it draws nothing.
+    """
+    from app.documents.extraction import parsers  # noqa: F401  (registers every parser)
+    from app.documents.extraction.base import SourceFile, registry
+    from app.documents.extraction.email_pictures import BODY_PICTURES_MIME_TYPE
+    from app.documents.extraction.isolation import ParserUnavailable, parse_isolated
     from app.documents.services import evidence_storage
 
+    name = version.original_filename.lower()
+    if version.mime_type not in MSG_MIME_TYPES | EML_MIME_TYPES and not name.endswith(
+        (".msg", ".eml")
+    ):
+        return ""
     try:
         with evidence_storage().open(version.storage_key) as handle:
             content = handle.read()
@@ -54,23 +66,18 @@ def parent_html(version: DocumentVersion) -> str:
         logger.warning("signature scan: message version=%s unreadable", version.pk)
         return ""
     try:
-        name = version.original_filename.lower()
-        if version.mime_type in MSG_MIME_TYPES or name.endswith(".msg"):
-            import extract_msg
-
-            message: Any = extract_msg.openMsg(io.BytesIO(content))
-            try:
-                html = message.htmlBody or b""
-            finally:
-                message.close()
-            return html.decode("utf-8", "replace") if isinstance(html, bytes) else str(html)
-        if version.mime_type in EML_MIME_TYPES or name.endswith(".eml"):
-            parsed = email.message_from_bytes(content, policy=email.policy.default)
-            body = parsed.get_body(preferencelist=("html",))
-            return body.get_content() if body is not None else ""
+        result = parse_isolated(
+            registry.for_mime_type(BODY_PICTURES_MIME_TYPE),
+            SourceFile(content=content, filename="", mime_type=BODY_PICTURES_MIME_TYPE),
+        )
+    except ParserUnavailable:
+        raise
     except Exception:
         logger.warning("signature scan: message version=%s not parsed", version.pk)
-    return ""
+        return ""
+    return "\n".join(
+        fragment.text for payload in result.derivatives for fragment in payload.fragments
+    )
 
 
 def came_in_on_an_earlier_email(sha256: str, *, than: DocumentVersion | None = None) -> bool:
