@@ -154,3 +154,10 @@ draft; `candidates._joins` now also asks:
 
 A waiting row that is folded is judged again when the draft reaches the Riigikogu. Rows joined
 before this amendment are not separated.
+
+A paper whose date is not known joins a waiting row by its name, never a decided or folded
+one. A register that could not be read is read back to its last read night, at most 60 days
+(`CATCH_UP_DAYS`), after every register's usual window and only in the time the step has to
+spare; what one night does not reach is written on the run (`jätkub`) and the next night goes on
+from there. The bell counts only drafts whose newest paper is at most 14 days old
+(`BELL_DAYS`); older ones stand on the list without ringing.

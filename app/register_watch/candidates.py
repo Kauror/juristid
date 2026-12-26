@@ -15,10 +15,10 @@ from __future__ import annotations
 
 import datetime as dt
 import logging
-import math
 import re
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
+from dataclasses import dataclass
 from typing import Any
 
 from django.conf import settings
@@ -58,8 +58,13 @@ ADR_SWEEP_WORDS = (*SWEEP_WORDS, "seaduseelnõu")
 SWEEP_DAYS = 4
 #: How far back a night reaches for a register that could not be read before it.
 CATCH_UP_DAYS = 60
-#: And at most this many result pages per word then.
+#: And at most this many result pages per word a night; the next night reads on.
 CATCH_UP_PAGES = 15
+#: Catching up stops with this much of the step's time left, for the model's turn.
+CATCH_UP_LEAVES = 600.0
+#: The bell counts a draft whose newest paper is at most this old: older ones, found
+#: after an outage, stand on the list without ringing.
+BELL_DAYS = 14
 ALREADY_DECIDED = "See kandidaat on juba otsustatud."
 ALREADY_RUNNING = "Uute eelnõude otsing juba käib."
 #: «Hinda uuesti» refused: the candidate has a verdict, or still has attempts left.
@@ -313,65 +318,142 @@ def _was_read(source: WatchSource, run: SweepRun) -> bool:
     return True
 
 
-def _window_start(source: WatchSource, *, today: dt.date) -> dt.date:
-    """The first day read tonight: `SWEEP_DAYS` back, or further after nights without
-    this register, so nothing published while it was down is missed."""
+@dataclass(frozen=True)
+class _Owed:
+    """What a register's missed nights left unread: from ``since`` on, and for each search
+    word not read to the end the page to read on from."""
+
+    since: dt.date
+    pages: dict[str, int]
+
+
+#: Each register the sweep searches by word, in the order it reads them.
+_SEARCHED: tuple[tuple[WatchSource, Any, Any, tuple[str, ...]], ...] = (
+    (WatchSource.HTM_REGISTER, pdr, pdr.HTM, SWEEP_WORDS),
+    (WatchSource.KLIM_REGISTER, pdr, pdr.KLIM, SWEEP_WORDS),
+    (WatchSource.ADR_JDM, adr, adr.JDM, ADR_SWEEP_WORDS),
+    (WatchSource.ADR_MKM, adr, adr.MKM, ADR_SWEEP_WORDS),
+    (WatchSource.ADR_RAM, adr, adr.RAM, ADR_SWEEP_WORDS),
+    (WatchSource.ADR_SOM, adr, adr.SOM, ADR_SWEEP_WORDS),
+    (WatchSource.ADR_KUM, adr, adr.KUM, ADR_SWEEP_WORDS),
+    (WatchSource.ADR_KAM, adr, adr.KAM, ADR_SWEEP_WORDS),
+)
+_WORDS = {source: words for source, _module, _register, words in _SEARCHED}
+
+
+def _left_over(source: WatchSource, run: SweepRun) -> _Owed | None:
+    """What the run itself wrote as still to be read of this register."""
+    for error in run.errors or []:
+        if isinstance(error, dict) and error.get("allikas") == source.label and "jätkub" in error:
+            left = error["jätkub"]
+            return _Owed(dt.date.fromisoformat(left["algus"]), dict(left["lehed"]))
+    return None
+
+
+def _owed(source: WatchSource, *, today: dt.date, tonight: SweepRun | None = None) -> _Owed | None:
+    """What this register still owes beyond the usual window, as the runs' logs say."""
     usual = today - dt.timedelta(days=SWEEP_DAYS)
     earliest = today - dt.timedelta(days=CATCH_UP_DAYS)
+    runs = SweepRun.objects.filter(started_at__date__gte=earliest).order_by("-started_at")
+    if tonight is not None:
+        runs = runs.exclude(pk=tonight.pk)
     last: dt.date | None = None
-    for run in SweepRun.objects.filter(started_at__date__gte=earliest).order_by("-started_at"):
-        if run.finished_at is None and last is None and timezone.localdate(run.started_at) >= today:
-            continue  # tonight's own run
+    left: _Owed | None = None
+    newest = True
+    for run in runs:
         last = timezone.localdate(run.started_at)
         if run.finished_at is not None and _was_read(source, run):
+            left = _left_over(source, run)
             break
+        newest = False
     if last is None:
-        return usual
+        return None
     # The night of ``last`` read (or would have read) up to the day it started.
-    return max(earliest, min(usual, last - dt.timedelta(days=SWEEP_DAYS - 1)))
+    start = last - dt.timedelta(days=SWEEP_DAYS - 1)
+    if left is not None and newest and start >= usual:
+        return _Owed(max(earliest, left.since), left.pages)
+    if left is not None:
+        start = min(start, left.since)
+    if start >= usual:
+        return None
+    return _Owed(max(earliest, start), dict.fromkeys(_WORDS.get(source, ("",)), 1))
 
 
-def _deeper(since: dt.date, today: dt.date) -> dict[str, int]:
-    """More result pages for a window longer than the usual one; nothing for the usual."""
-    nights = (today - since).days / SWEEP_DAYS
-    return {"max_pages": min(CATCH_UP_PAGES, 3 * math.ceil(nights))} if nights > 1 else {}
-
-
-def _sources(today: dt.date) -> Iterator[tuple[WatchSource, dt.date, Any]]:
-    """Each source, its window's first day and the call that reads it: one answer per
-    query (a `Found`, or a plain list from a stand-in). The call raises `FetchError`
-    when nothing was read."""
-    start = _window_start(WatchSource.RIIGIKOGU, today=today)
-    yield WatchSource.RIIGIKOGU, start, lambda: [riigikogu.recent_drafts(start)]
-    for source, pdr_register in (
-        (WatchSource.HTM_REGISTER, pdr.HTM),
-        (WatchSource.KLIM_REGISTER, pdr.KLIM),
-    ):
-        first = _window_start(source, today=today)
+def _sources(since: dt.date) -> Iterator[tuple[WatchSource, Any]]:
+    """Each source and the call that reads it: one answer per query (a `Found`, or a
+    plain list from a stand-in). The call raises `FetchError` when nothing was read."""
+    yield WatchSource.RIIGIKOGU, lambda: [riigikogu.recent_drafts(since)]
+    for source, module, register, words in _SEARCHED:
         yield (
             source,
-            first,
-            lambda r=pdr_register, day=first: _each_word(
-                lambda word: pdr.search_all(r, word, since=day, **_deeper(day, today))
+            lambda m=module, r=register, w=words: _each_word(
+                lambda word: m.search_all(r, word, since=since), w
             ),
         )
-    for source, adr_register in (
-        (WatchSource.ADR_JDM, adr.JDM),
-        (WatchSource.ADR_MKM, adr.MKM),
-        (WatchSource.ADR_RAM, adr.RAM),
-        (WatchSource.ADR_SOM, adr.SOM),
-        (WatchSource.ADR_KUM, adr.KUM),
-        (WatchSource.ADR_KAM, adr.KAM),
-    ):
-        first = _window_start(source, today=today)
-        yield (
-            source,
-            first,
-            lambda r=adr_register, day=first: _each_word(
-                lambda word: adr.search_all(r, word, since=day, **_deeper(day, today)),
-                ADR_SWEEP_WORDS,
-            ),
-        )
+
+
+def _read_owed(source: WatchSource, owed: _Owed) -> tuple[list[Any], _Owed | None]:
+    """Up to `CATCH_UP_PAGES` more pages a word of what is owed; the answers, and the rest."""
+    if source == WatchSource.RIIGIKOGU:
+        return [riigikogu.recent_drafts(owed.since)], None
+    module, register = next((m, r) for s, m, r, _words in _SEARCHED if s == source)
+    answers: list[Any] = []
+    left: dict[str, int] = {}
+    for word, page in owed.pages.items():
+        try:
+            found = module.search_all(
+                register, word, since=owed.since, first_page=page, max_pages=CATCH_UP_PAGES
+            )
+        except FetchError as error:
+            answers.append(_WordFailed(word, error))
+            left[word] = page
+            continue
+        answers.append(found)
+        following = getattr(found, "next_page", None)
+        if following is not None:
+            left[word] = following
+    return answers, _Owed(owed.since, left) if left else None
+
+
+def _catch_up(record: SweepRun, read: list[WatchSource], today: dt.date, marks: Any) -> None:
+    """After every register's usual window: what the registers read tonight still owe.
+
+    Runs in the time the step has left, so a long outage never costs a register its usual
+    night, and what is not reached is written on the run for the next night to go on with.
+    """
+    for source in read:
+        owed = _owed(source, today=today, tonight=record)
+        if owed is None:
+            continue
+        rest: _Owed | None = owed
+        said: list[str] = []
+        time_left = http.remaining()
+        spare = None if time_left is None else time_left - CATCH_UP_LEAVES
+        if spare is None or spare > 0:
+            try:
+                with http.run_deadline(spare):
+                    answers, rest = _read_owed(source, owed)
+                items = [item for answer in answers for item in answer]
+                with transaction.atomic():
+                    new, listed = store(source, items, since=owed.since, marks=marks)
+                record.items_new += new
+                record.candidates_new += listed
+                said = shortfalls(source, answers, since=owed.since)
+            except FetchError:
+                rest = owed
+            except Exception:
+                logger.exception("register sweep: catching up %s", source)
+                rest = owed
+        if rest is None and not said:
+            continue
+        line: dict[str, Any] = {
+            "allikas": source.label,
+            "viga": "; ".join(said) or f"{owed.since:%d.%m.%Y}: {http.OUT_OF_TIME}",
+            "osaline": True,
+        }
+        if rest is not None:
+            line["jätkub"] = {"algus": rest.since.isoformat(), "lehed": rest.pages}
+        record.errors.append(line)
 
 
 def shortfalls(source: WatchSource, answers: list[Any], *, since: dt.date) -> list[str]:
@@ -559,11 +641,12 @@ def sweep(*, use_ai: bool = True, ai_client: Any = None, today: dt.date | None =
     with _one_run_at_a_time():
         record = SweepRun.objects.create(started_at=timezone.now())
         usage = candidates_ai.Usage()
+        since = today - dt.timedelta(days=SWEEP_DAYS)
         try:
             marks = _watched_marks()
             #: Each register's night: its error, or "" when it was read (ADR 0278).
             outcomes: dict[WatchSource, str] = {}
-            for source, since, read in _sources(today):
+            for source, read in _sources(since):
                 if http.out_of_time():
                     # The nightly step's time is spent (ADR 0231): one line, and
                     # the rest is read next night.
@@ -602,6 +685,8 @@ def sweep(*, use_ai: bool = True, ai_client: Any = None, today: dt.date | None =
                 record.items_new += new
                 record.candidates_new += listed
             coverage.record_night(outcomes, today=today)
+            owing = [source for source, error in outcomes.items() if error in ("", coverage.SILENT)]
+            _catch_up(record, owing, today, marks)
             if use_ai:
                 try:
                     candidates_ai.judge_unjudged(usage, client=ai_client)
@@ -610,7 +695,12 @@ def sweep(*, use_ai: bool = True, ai_client: Any = None, today: dt.date | None =
                     record.errors.append({"allikas": "Claude", "viga": _error_text(error)})
             with transaction.atomic():
                 candidate_notices.notify(
-                    worth_telling().filter(listed_at__gte=record.started_at).count()
+                    worth_telling()
+                    .filter(
+                        listed_at__gte=record.started_at,
+                        items__occurred_on__gte=today - dt.timedelta(days=BELL_DAYS),
+                    )
+                    .count()
                 )
         except BaseException as error:
             record.errors.append({"viga": f"Otsing katkes: {_error_text(error)}", "katkes": True})
@@ -992,7 +1082,7 @@ def run_problem(run: SweepRun | None, now: dt.datetime | None = None) -> str:
         return "Otsing käib."
     sources = [e for e in errors if e.get("allikas") and e.get("allikas") != "Claude"]
     failed = sum(1 for e in sources if not e.get("osaline"))
-    partial = sum(1 for e in sources if e.get("osaline"))
+    partial = len({e["allikas"] for e in sources if e.get("osaline")})
     if run.sources_read == 0 and (failed or errors):
         return "Viimane otsing ei saanud lugeda ühtki registrit."
     said = []
