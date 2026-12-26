@@ -23,8 +23,8 @@ from __future__ import annotations
 import base64
 import binascii
 import posixpath
-import re
 from xml.etree import ElementTree
+from xml.parsers import expat
 
 from app.documents.enums import LocatorKind
 from app.documents.extraction.asic import _signers
@@ -42,8 +42,37 @@ from app.documents.extraction.errors import ExtractionFailed
 from app.documents.extraction.limits import current_limits
 
 DDOC_MIME_TYPE = "application/x-ddoc"
-#: A declaration is what entity expansion needs; a DigiDoc file never has one.
-DECLARATION = re.compile(rb"<!(?:DOCTYPE|ENTITY)", re.IGNORECASE)
+
+
+class _RootReached(Exception):
+    """The document's own element has begun: a declaration can no longer come."""
+
+
+def _has_declaration(content: bytes) -> bool:
+    """Whether the XML declares a document type, asked of the XML parser itself.
+
+    A declaration is what entity expansion needs, and a DigiDoc file never has
+    one. The parser reads it in whatever encoding the file is written in. Only
+    the part before the first element is read.
+    """
+    found: list[str] = []
+
+    def declared(name: str, *_: object) -> None:
+        found.append(name)
+        raise _RootReached
+
+    def started(*_: object) -> None:
+        raise _RootReached
+
+    parser = expat.ParserCreate()
+    parser.StartDoctypeDeclHandler = declared
+    parser.StartElementHandler = started
+    try:
+        parser.Parse(content, True)
+    except (_RootReached, expat.ExpatError):
+        # Broken XML is refused as such by the caller's own parse.
+        pass
+    return bool(found)
 
 
 def _local(tag: str) -> str:
@@ -60,7 +89,7 @@ class DdocParser:
         content = source.content
         if len(content) > limits.max_uncompressed_bytes:
             raise ExtractionFailed("too_large", "DigiDoc-ümbrik on lugemiseks liiga suur.")
-        if DECLARATION.search(content):
+        if _has_declaration(content):
             raise ExtractionFailed("declaration", "DigiDoc-ümbrikus on DOCTYPE; ei loeta.")
         try:
             root = ElementTree.fromstring(content)  # noqa: S314 - DTDs refused above; size bounded
