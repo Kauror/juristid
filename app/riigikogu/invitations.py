@@ -372,12 +372,22 @@ def waiting_on_teema(matter: Any) -> QuerySet[Invitation]:
     return Invitation.objects.filter(review=InvitationReview.NEW).filter(Exists(tied))
 
 
-def _route(invitation: Invitation, *, told: dict[str, Any]) -> None:
-    """Tell the right person once: the Teema's owner, else the department head."""
+def _old_news(document: ParliamentDocument, *, since: dt.date, until: dt.date) -> bool:
+    """A letter from before tonight's window, met only now: it stands on its list, and
+    rings only while its opinion date is still ahead."""
+    if document.registered_on is None or document.registered_on >= since:
+        return False
+    due = _active(document, DeadlineKind.OPINION_REQUEST)
+    return due is None or due.due_on is None or due.due_on < until
+
+
+def _route(invitation: Invitation, *, told: dict[str, Any], quiet: bool = False) -> None:
+    """Tell the right person once: the Teema's owner, else the department head.
+    ``quiet`` puts the invitation in its place and tells nobody."""
     bill = invitation.document.bill
     matters = list(bills.teemad_of(bill).select_related("owner")) if bill is not None else []
     if matters:
-        for matter in matters:
+        for matter in matters if not quiet else ():
             owner = getattr(matter, "owner", None)
             if matter.is_open and owner is not None and owner.is_active:
                 told["teemad"][matter.pk] = (
@@ -389,7 +399,7 @@ def _route(invitation: Invitation, *, told: dict[str, Any]) -> None:
         return
     invitation.candidate = _candidate_for(invitation, bill)
     invitation.save(update_fields=["candidate", "updated_at"])
-    told["head"] += 1
+    told["head"] += int(not quiet)
 
 
 def _candidate_for(invitation: Invitation, bill: Bill | None) -> Any:
@@ -430,6 +440,8 @@ def _one(
     counts: Counts,
     told: dict[str, Any],
     *,
+    since: dt.date,
+    until: dt.date,
     budget: client.Budget | None,
     now: dt.datetime,
 ) -> None:
@@ -519,14 +531,15 @@ def _one(
         if extraction.hearing_on and invitation.hearing_on != extraction.hearing_on:
             invitation.hearing_on = extraction.hearing_on
             invitation.save(update_fields=["hearing_on", "updated_at"])
+        quiet = _old_news(document, since=since, until=until)
         if created:
             counts.invitations_new += 1
-            _route(invitation, told=told)
+            _route(invitation, told=told, quiet=quiet)
             if invitation.candidate_id:
                 counts.unlinked += 1
         elif moved:
             counts.deadlines_changed += 1
-            _route(invitation, told=told)
+            _route(invitation, told=told, quiet=quiet)
 
 
 def _tell(told: dict[str, Any]) -> None:
@@ -573,7 +586,7 @@ def discover(
     try:
         for row in rows():
             try:
-                _one(row, counts, told, budget=budget, now=now)
+                _one(row, counts, told, since=since, until=until, budget=budget, now=now)
             except client.BudgetExceeded:
                 raise
             except client.FetchError as error:

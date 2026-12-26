@@ -8,6 +8,7 @@ from typing import Any
 import pytest
 from django.utils import timezone
 
+from app.register_watch import candidate_notices
 from app.register_watch.sources import http
 from app.register_watch.sources.http import FetchError
 from app.riigikogu import client, invitations
@@ -89,6 +90,29 @@ def test_a_letter_left_unread_by_an_earlier_release_is_read_now(api):  # noqa: F
 
     # Its registration day is outside this window.
     assert _night(until=dt.date(2026, 11, 25)).invitations_new == 1
+
+
+@pytest.mark.parametrize(("until", "rings"), [(20, 1), (25, 0)])
+def test_an_older_letter_read_late_rings_only_while_its_date_is_ahead(
+    api,  # noqa: F811
+    monkeypatch,
+    until,
+    rings,
+):
+    told: list[int] = []
+    monkeypatch.setattr(candidate_notices, "notify_invitations", told.append)
+    with_letter(api, parties=KODA_AMONG)
+    _night()
+    assert told == [1]  # in its own window it always rings
+    Invitation.objects.all().delete()
+    ParliamentDocument.objects.update(text_status=TextStatus.NOT_FETCHED, content_hash="")
+    api.json["/api/documents"] = {"_embedded": {"content": []}, "page": {"totalPages": 0}}
+    told.clear()
+
+    _night(until=dt.date(2026, 11, until))  # the letter asks for an answer by the 24th
+
+    assert sum(told) == rings
+    assert Invitation.objects.get().candidate is not None
 
 
 def test_a_changed_letter_whose_file_did_not_come_is_still_changed_the_next_night(api):  # noqa: F811
