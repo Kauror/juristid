@@ -123,6 +123,8 @@ class Command(BaseCommand):
                 options,
                 quiet_keys={"problems", "page_states", "readback", "path"},
             )
+            # Known and not a refusal by themselves; the list is in --out.
+            self.stdout.write(f"readback problems {len(check.readback.get('problems') or [])}")
             if not check.ok:
                 raise CommandError("check found problems; see --out")
             return

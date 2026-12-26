@@ -21,6 +21,7 @@ from typing import Any
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
+from django.db import transaction
 from django.db.models import Count
 from django.http import FileResponse, Http404, HttpRequest, HttpResponse, HttpResponseBase
 from django.shortcuts import get_object_or_404, redirect, render
@@ -137,6 +138,7 @@ def source_page(request: HttpRequest, pk: Any) -> HttpResponse:
         resources,
         documents,
         readable=readable,
+        removed=_taken_off(documents, request.user),
         servable=_servable_originals(page, request.user),
         files=files,
         changes=changes,
@@ -314,12 +316,21 @@ def page_links(stored: Any) -> list[dict[str, str]]:
     return links
 
 
+def _taken_off(documents: dict, user: Any) -> set[Any]:
+    """The page's files this reader could open until they were taken off their Teema."""
+    wanted = [record.document_id for record in documents.values() if record.document_id]
+    return set(
+        Document.objects.removed_for(user).filter(pk__in=wanted).values_list("pk", flat=True)
+    )
+
+
 def _rendered_blocks(
     page: Any,
     resources: dict,
     documents: dict,
     *,
     readable: set[Any],
+    removed: set[Any] | None = None,
     servable: set[Any] | None = None,
     files: versions.ReadingFiles | None = None,
     changes: versions.BlockChanges | None = None,
@@ -383,7 +394,8 @@ def _rendered_blocks(
                 "document": None,
                 "version": None,
                 "opens_inline": False,
-                "state": "withheld",
+                # Taken off the Teema's documents, or not for this reader.
+                "state": "removed" if record.document_id in (removed or set()) else "withheld",
                 "original_pk": None,
                 "added_at": None,
                 "added_known": False,
@@ -787,7 +799,7 @@ def review_decide(request: HttpRequest, pk: Any) -> HttpResponse:
     change that is already true the second time (Stage-2D brief 41).
     """
     _require_administrator(request)
-    candidate = get_object_or_404(HistoricalMatchCandidate, pk=pk)
+    get_object_or_404(HistoricalMatchCandidate, pk=pk)
     decision = request.POST.get("decision", "")
 
     handlers = {
@@ -803,7 +815,13 @@ def review_decide(request: HttpRequest, pk: Any) -> HttpResponse:
         return redirect("legacy_import:review_queue")
 
     try:
-        message = handler(candidate, request)
+        # Locked for the whole decision, so a second press waits and then finds
+        # what the first one did.
+        with transaction.atomic():
+            candidate = get_object_or_404(
+                HistoricalMatchCandidate.objects.select_for_update(), pk=pk
+            )
+            message = handler(candidate, request)
     except ValueError as error:
         messages.error(request, str(error))
         return redirect("legacy_import:review_queue")
@@ -843,7 +861,8 @@ def _create_matter_from_page(candidate: HistoricalMatchCandidate, request: HttpR
     reviewer = _reviewer(request)
     if candidate.source_page is None:
         raise ValueError("Kandidaadil puudub lähteleht.")
-    page = candidate.source_page
+    # Two proposals may name one page: the page is locked too.
+    page = LegacySourcePage.objects.select_for_update().get(pk=candidate.source_page_id)
     existing = MatterSourcePage.objects.filter(
         source_page=page, match_method=SourceMatchMethod.ONENOTE_ONLY_MATTER
     ).first()

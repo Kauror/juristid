@@ -45,7 +45,7 @@ from typing import Any
 from django.conf import settings
 from django.core.files.base import ContentFile
 from django.db import transaction
-from django.db.models import F
+from django.db.models import F, Q
 from django.db.models.functions import Lower
 from django.utils import timezone
 
@@ -2447,10 +2447,15 @@ def verify(
     }
     # The latest *accepted* byte reading per (Teema, resource): a version. A held
     # reading waits for a person and is never what the database "holds".
+    # One a person accepted («Uus lugemine võetud vastu») counts, as in `_resource_readings`.
+    accepted = OneNoteHoldDecision.objects.filter(
+        decision=HoldDecisionKind.ACCEPT_REVISION, final=True, revision__isnull=False
+    ).values("revision_id")
     latest: dict[tuple[str, Any], Any] = {}
     for r in (
         OneNoteResourceRevision.objects.filter(
-            resource__source_page_id__in=list(page_keys), state=RevisionState.VERSIONED
+            Q(state=RevisionState.VERSIONED) | Q(state=RevisionState.HELD, pk__in=accepted),
+            resource__source_page_id__in=list(page_keys),
         )
         .only(
             "matter_source_page__matter_id",

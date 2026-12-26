@@ -268,6 +268,8 @@
                   of those says something about it (ENG-047).
                 {% endcomment %}
                 <span class="casefile__name casefile__name--withheld">Fail, mida selles kasutajavaates ei kuvata</span>
+              {% elif file.state == "removed" %}
+                <span class="casefile__name casefile__name--withheld">Dokument on teema dokumentide hulgast eemaldatud.</span>
               {% else %}
                 <span class="casefile__type">{{ file.type|default:"fail" }}</span>
                 {% if file.state == "imported" %}
