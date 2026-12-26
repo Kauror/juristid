@@ -26,7 +26,10 @@ import unicodedata
 from dataclasses import dataclass, field, replace
 from datetime import date
 
+from django.utils import timezone
+
 from app.legacy_import.register_next_actions import DateMention, _scan_dates
+from app.matters.date_order import deadline_too_far
 from app.matters.intake_suggestions import vocabulary as vocab
 from app.matters.intake_suggestions.input import SourceDocument, TextBlock
 from app.matters.intake_suggestions.types import EXCERPT_LIMIT, Confidence
@@ -224,8 +227,28 @@ def _loosely_written(text: str) -> list[DateMention]:
             value = date(year if year > 99 else 2000 + year, int(month), int(match["day"]))
         except ValueError:
             continue
+        if year < 100 and not _plausible_short_year(value):
+            continue
         found.append(DateMention(match.start(), match.end(), value, DatePrecision.EXACT.value))
     return found
+
+
+def _plausible_short_year(value: date) -> bool:
+    """Whether a two-digit year read as this century is a day a letter may mean.
+
+    From two years back to the furthest deadline a form takes. Outside it the
+    digits were another century's year, or no date at all.
+    """
+    today = _today()
+    return (value.year, value.month, value.day) >= (
+        today.year - 2,
+        today.month,
+        today.day,
+    ) and not deadline_too_far(value, today)
+
+
+def _today() -> date:
+    return timezone.localdate()
 
 
 #: How much text goes to the date scanner at once. Large enough that a page,

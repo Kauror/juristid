@@ -38,6 +38,11 @@ def test_a_request_about_a_transposition_keeps_its_own_deadline(sentence):
     assert (found.value, found.strength) == (date(2026, 9, 18), Confidence.HIGH)
 
 
+@pytest.fixture(autouse=True)
+def today(monkeypatch):
+    monkeypatch.setattr(textscan, "_today", lambda: date(2026, 9, 1), raising=False)
+
+
 @pytest.mark.parametrize("written", ["18. 09. 2026", "18.09. 2026", "18.09.26"])
 def test_a_loosely_written_day_is_read(written):
     text = f"Palume esitada arvamus hiljemalt {written}."
@@ -49,6 +54,22 @@ def test_a_loosely_written_day_is_read(written):
 @pytest.mark.parametrize("written", ["1.2.26.4", "31.02.26", "7.1.4.26", "12.10.26/4"])
 def test_a_number_that_is_no_day_is_not_read(written):
     assert textscan.find_deadline_dates(f"Palume vastata hiljemalt punkt {written}") == []
+
+
+@pytest.mark.parametrize(
+    ("written", "read"),
+    [
+        ("18.09.98", False),
+        ("10.11.12", False),
+        ("31.08.24", False),
+        ("01.09.24", True),
+        ("01.09.31", True),
+        ("02.09.31", False),
+    ],
+)
+def test_a_two_digit_year_is_read_only_near_today(written, read):
+    text = f"Palume esitada arvamus hiljemalt {written}."
+    assert len(textscan.find_deadline_dates(text)) == read
 
 
 def test_a_date_at_the_cut_of_a_long_line_is_not_lost():
