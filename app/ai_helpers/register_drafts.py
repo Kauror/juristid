@@ -71,11 +71,14 @@ NOT_A_DRAFT = (
 #: Stage words a ministry adds to a draft's title, longest first.
 STAGE_WORDS = (
     "esitamine kooskõlastamiseks ja arvamuse avaldamiseks",
+    "kooskõlastamiseks ja arvamuse avaldamiseks",
     "teisele kooskõlastusringile esitamine",
     "kolmandale kooskõlastusringile esitamine",
     "kordusele kooskõlastusringile esitamine",
     "kooskõlastamiseks esitamine",
     "vabariigi valitsusele esitamine",
+    "arvamuse avaldamiseks",
+    "arvamuse andmiseks",
     "valitsusele esitamine",
     "kooskõlastamiseks",
     "esitamine",
@@ -137,6 +140,9 @@ def is_version(title: str, files: Any) -> bool:
     folded = (title or "").casefold()
     if "eelnõu" not in folded and "eelnou" not in folded:
         return False
+    # «… arvamuse avaldamiseks» says why the draft was sent; it is not an opinion about it.
+    for words in STAGE_WORDS:
+        folded = folded.replace(words, " ")
     if any(word in folded for word in NOT_A_DRAFT):
         return False
     return bool(_draft_file(files))
