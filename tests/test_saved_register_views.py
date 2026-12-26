@@ -274,13 +274,15 @@ def test_a_complex_view_round_trips_through_its_address(client, specialist):
         "too=ammu-kaotatud&olek=koik",
         "kaupa=999&olek=koik",
         "too_alates=31.02.2026&too=tahtaeg-vahemik",
+        "tahtaeg_alates=01.05.1985&olek=koik",
+        "joustub_kuni=1985-05-01&olek=koik",
     ],
 )
 def test_a_view_with_obsolete_parameters_still_opens(client, specialist, stored):
     """A name the register no longer reads, or a value it no longer knows: the
     strip draws, the chip counts and the link opens — never a server error."""
     factories.MatterFactory(owner=specialist, title="Näidisseadus")
-    SavedRegisterView.objects.create(user=specialist, name="Vana", query=stored)
+    saved = SavedRegisterView.objects.create(user=specialist, name="Vana", query=stored)
     client.force_login(specialist)
 
     page = client.get(REGISTER)
@@ -289,6 +291,12 @@ def test_a_view_with_obsolete_parameters_still_opens(client, specialist, stored)
     opened = client.get(f"{REGISTER}?{view.query}")
     assert opened.status_code == 200
     assert opened.context["total"] == view.count
+
+    client.post(_rename(saved), {"nimi": "Uus"})
+    saved.refresh_from_db()
+    assert (saved.name, saved.query) == ("Uus", stored)
+    client.post(_remove(saved))
+    assert not SavedRegisterView.objects.exists()
 
 
 def test_all_of_a_persons_views_are_counted_in_one_statement(
