@@ -1226,8 +1226,7 @@ _DEFINITIONS: tuple[MetricDefinition, ...] = (
         respects_period=False,
         source_era_limitations_et=(
             "Vastutaja on registri VASTUTAJA tekst; kui teema on Juristidis üle "
-            "antud või registris nime ei ole, praegune vastutaja. Ajaloolist nime "
-            "ei asendata praeguse töötajaga."
+            "antud või registris nime ei ole, praegune vastutaja."
         ),
         notes_et=(
             "Arhiivi inventuur, mitte juristide võrdlus ega tulemuslikkus. "

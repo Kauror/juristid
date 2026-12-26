@@ -78,6 +78,11 @@ changes = [
   "Riigikogu kutse ei lähe enam kaduma, kui kirja faili ei saanud esimesel ööl kätte, ja sinu kinnitatud tähtaeg jääb kinnitatuks. Koja mainimised protokollides on õige eelnõu juures.",
   "Statistikas avab inimese arvamuste arv nüüd täpselt sama pika nimekirja ja endiste kolleegide teemad on nende nime all.",
   "Haldus: vana kirja, mille arvamus on kustutatud, saab siduda õige teemaga, ja Osakonna töökorraldus näitab kinnitamist ootavaid töövõite.",
+  # KO 26.12.2026 («1 yes 2 yes», valikud; read kinnitatud samal päeval). Kuupäev = paigalduse päev; tõsta õigesse kirjesse, kui see on hiljem.
+  "Digiallkirjastatud arvamuse kustutamisel kaob teemalt ka ümbrikust võetud kiri.",
+  "Kõrvale jäetud eelnõu tuleb nimekirja tagasi, kui Riigikogu kutsub koja selle kohta arvamust avaldama.",
+  "Menetluse lingi saab parandada ka aadressiks, mis on samalt teemalt varem eemaldatud.",
+  "Vanad OneNote'i failid on Tegevustes nüüd oma kuupäeva all, mitte importimise päeva Hetkeseisu all.",
 ]
 
 [[day]]
