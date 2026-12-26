@@ -8,15 +8,15 @@ import uuid
 import pytest
 from django.utils import timezone
 
-from app.ai_helpers import bill_changes, koda_said, past_positions, proposal_listing
+from app.ai_helpers import bill_changes, koda_said, past_positions, proposal_listing, runner
 from app.ai_helpers.enums import ListingState, ProposalStatus
 from app.ai_helpers.models import OpinionLine, OpinionListing, PastPositions
-from app.core.errors import DomainError
 from app.documents.derivatives import DocumentTextFragment
 from app.riigikogu.models import Bill
 from tests import test_ai_helper_koda_said as said
 from tests import test_ai_helper_past_positions as past
 from tests import test_ai_helper_proposal_listing as listing
+from tests.refusals import refused
 from tests.test_ai_helper_bill_changes import _follow
 from tests.test_ai_helper_koda_said import _sent
 from tests.test_register_ai_call_characterization import FakeClient
@@ -29,7 +29,7 @@ def test_failed_presses_leave_the_nights_tries(specialist):
     past._on()
     failing = FakeClient(fail=RuntimeError("boom"))
     for _ in range(past_positions.MAX_ATTEMPTS):
-        with pytest.raises(DomainError):
+        with refused(f"{runner.FAILED.capitalize()}."):
             past_positions.run_now(specialist, current, failing)
     assert PastPositions.objects.get(matter=current).attempts == 0
     past._run(past._answer(past._item(earlier)))
