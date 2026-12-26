@@ -42,6 +42,7 @@ from __future__ import annotations
 
 import logging
 import time
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import timedelta
 from typing import Any
@@ -361,15 +362,21 @@ def _settle(
     staged.email_metadata = email_metadata
 
 
-def drain(*, limit: int = 25) -> list[IntakeExtractionReport]:
-    """Process up to ``limit`` staged files and stop. What the worker loop calls."""
+def drain(
+    *, limit: int = 25, go_on: Callable[[], bool] = lambda: True
+) -> list[IntakeExtractionReport]:
+    """Process up to ``limit`` staged files and stop. What the worker loop calls.
+
+    ``go_on`` is asked before every file, so a loop can show it is alive and stop
+    between two files of one batch.
+    """
     reports: list[IntakeExtractionReport] = []
     # Bounded by attempts, not only by results. A row another worker is holding
     # is skipped by `select_for_update(skip_locked=True)` and stays at the front
     # of the queue, so counting only successes would spin on it for as long as
     # the other worker took.
     attempts = 0
-    while len(reports) < limit and attempts < limit * 2:
+    while len(reports) < limit and attempts < limit * 2 and go_on():
         attempts += 1
         candidate = pending_intake_files().first()
         if candidate is None:

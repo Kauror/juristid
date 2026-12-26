@@ -477,7 +477,8 @@ def live_files(session: MatterIntakeSession) -> list[MatterIntakeFile]:
 
 @dataclass(frozen=True)
 class StagingResult:
-    session: MatterIntakeSession
+    #: ``None`` when the form's staging was swept while this request ran.
+    session: MatterIntakeSession | None
     staged: tuple[MatterIntakeFile, ...]
     #: The first refusal, in words meant for the person who chose the file.
     #: Every file is read, so one bad choice among four names itself
@@ -523,7 +524,15 @@ def stage_uploads(
     """
     _lock_staging_quotas()
     session = session or MatterIntakeSession.objects.create(owner=owner, expires_at=_expiry())
-    MatterIntakeSession.objects.select_for_update(no_key=True).filter(pk=session.pk).exists()
+    held = MatterIntakeSession.objects.select_for_update(no_key=True).filter(pk=session.pk)
+    if not list(held.values_list("pk", flat=True)):
+        # Swept between the page's request and this lock. Nothing is written for
+        # a form that is gone; the person is told to choose the files again.
+        return StagingResult(
+            session=None,
+            staged=(),
+            refusal=lost_files_message([u.filename for u in uploads], refused_save=False),
+        )
 
     existing = session.files.count()
     next_ordinal = (session.files.aggregate(top=Max("ordinal"))["top"] or 0) + 1

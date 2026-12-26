@@ -159,18 +159,23 @@ class Command(BaseCommand):
                 report = sweep_stale_sessions(
                     limit=options["limit"], max_bytes=options["max_bytes"]
                 )
-            except DatabaseError:
+            except (DatabaseError, OSError):
                 # The next turn tries again; `check_intake_staging` goes red if
                 # this keeps happening for longer than the stale threshold.
                 logger.exception("intake staging sweep failed")
             else:
-                if report.sessions or report.errors:
+                if report.sessions or report.released or report.errors:
                     self.stdout.write(self._summary(report))
                 for message in report.errors:
                     self.stderr.write(message)
-            held = _sweep_held()
-            if held:
-                self.stdout.write(f"Aegunud hoitud faile kustutatud: {held}.")
+            try:
+                held = _sweep_held()
+            except (DatabaseError, OSError):
+                # As above: a full or missing disk is this turn's failure, not the loop's.
+                logger.exception("held uploads sweep failed")
+            else:
+                if held:
+                    self.stdout.write(f"Aegunud hoitud faile kustutatud: {held}.")
             deadline = time.monotonic() + interval
             while not stopping["now"] and time.monotonic() < deadline:
                 time.sleep(min(1.0, max(0.0, deadline - time.monotonic())))
