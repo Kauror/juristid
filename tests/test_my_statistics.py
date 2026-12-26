@@ -784,7 +784,7 @@ def _month_start(today: dt.date, back: int) -> dt.date:
     return day
 
 
-URL = "/minu-asjad/statistika/"
+URL = "/minu-asjad/statistika/arvud/"
 
 
 def _page(client, **params):
@@ -832,7 +832,8 @@ def test_the_page_is_ones_own_and_reached_from_the_foldout(client, me, colleague
 
     assert page.status_code == 200
     assert reverse("matters:my_statistics") == URL
-    assert f'href="{URL}"' in desk
+    # The desk leads to the board, whose panels lead here (docs/adr/0281 §17).
+    assert f'href="{reverse("matters:my_board")}"' in desk
     assert "Kolleeg" not in page.content.decode()
 
 
@@ -884,7 +885,7 @@ def test_there_is_no_address_for_anybody_elses(client, me, colleague):
     with pytest.raises(NoReverseMatch):
         reverse("matters:my_statistics", args=[colleague.pk])
     assert client.get(f"/inimesed/{colleague.pk}/statistika/").status_code == 404
-    assert client.get(f"/minu-asjad/statistika/{colleague.pk}/").status_code == 404
+    assert client.get(f"/minu-asjad/statistika/arvud/{colleague.pk}/").status_code == 404
     desk = client.get(reverse("matters:person_work", args=[colleague.pk])).content.decode()
     assert URL not in desk
     mine = _page(client).context["stats"]

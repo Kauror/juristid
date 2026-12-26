@@ -11,6 +11,9 @@ The rules of `view_choices` and `accounts.disclosures`, on the same grounds:
 
 A change locks the person's settings row first, so two presses at once cannot make a
 thirteenth tile or two tiles with one place.
+
+A board nobody has changed yet shows the person's own figures (:func:`first_tiles`). They are
+not stored: opening the board writes nothing. The first change stores them, then itself.
 """
 
 from __future__ import annotations
@@ -25,7 +28,7 @@ from typing import Any
 from django.db import transaction
 
 from app.reporting import context as ctx
-from app.reporting.board_blocks import SUGGESTIONS
+from app.reporting.board_blocks import BLOCKS, SUGGESTIONS
 from app.reporting.charts import VIEW_LABELS
 from app.reporting.models import BoardSettings, BoardTile, BoardTileKind
 
@@ -53,8 +56,40 @@ class Refused(ValueError):
     """A value the board does not know. Nothing was written."""
 
 
-def tiles(person: Any) -> list[BoardTile]:
+def _stored(person: Any) -> list[BoardTile]:
     return list(BoardTile.objects.filter(person=person).order_by("position", "created_at"))
+
+
+#: Makes the id of a tile of `first_tiles`, so that it is the same before and after it is stored.
+_FIRST_TILES = uuid.UUID("5b0c7a0e-6a0f-4c55-9d0b-0f3c1f6f2a81")
+
+
+def first_tiles(person: Any) -> list[BoardTile]:
+    """What a board shows until its person changes it: every figure of their own, unsaved."""
+    own = [block for block in BLOCKS.values() if block.is_own]
+    return [
+        BoardTile(
+            pk=uuid.uuid5(_FIRST_TILES, f"{person.pk}:{block.key}"),
+            person=person,
+            kind=BoardTileKind.OWN,
+            key=block.key,
+            width=block.width,
+            position=place,
+        )
+        for place, block in enumerate(own, start=1)
+    ]
+
+
+def tiles(person: Any) -> list[BoardTile]:
+    mine = _stored(person)
+    if mine or BoardSettings.objects.filter(person=person, started=True).exists():
+        return mine
+    return first_tiles(person)
+
+
+def tile(person: Any, pk: uuid.UUID) -> BoardTile | None:
+    """One tile of this person's board; somebody else's is not found."""
+    return next((each for each in tiles(person) if each.pk == pk), None)
 
 
 def settings_for(person: Any) -> BoardSettings:
@@ -66,7 +101,16 @@ def settings_for(person: Any) -> BoardSettings:
 def _changing(person: Any) -> Iterator[BoardSettings]:
     with transaction.atomic():
         BoardSettings.objects.get_or_create(person=person)
-        yield BoardSettings.objects.select_for_update().get(person=person)
+        kept = BoardSettings.objects.select_for_update().get(person=person)
+        if not kept.started:
+            if not _stored(person):
+                first = BoardTile.objects.bulk_create(first_tiles(person))
+                for each in first:
+                    if each.key in SUGGESTIONS:
+                        _put_away(kept, each.key)
+            kept.started = True
+            kept.save(update_fields=["started", "updated_at"])
+        yield kept
 
 
 def add(
@@ -89,11 +133,11 @@ def add(
     """
     source = answer.source if answer else ""
     with _changing(person) as kept:
-        mine = tiles(person)
-        for tile in mine:
-            same = (tile.kind, tile.key, tile.recipe) == (kind, key, dict(recipe))
-            if tile.source == source and (source or same):
-                return tile, False
+        mine = _stored(person)
+        for each in mine:
+            same = (each.kind, each.key, each.recipe) == (kind, key, dict(recipe))
+            if each.source == source and (source or same):
+                return each, False
         if len(mine) >= MAX_TILES:
             raise BoardFull
         if key in SUGGESTIONS and not recipe:
@@ -138,7 +182,7 @@ def show_suggestions(person: Any) -> None:
 
 
 def _save(person: Any, pk: uuid.UUID, **values: Any) -> bool:
-    """Whether the tile is this person's and now holds ``values``."""
+    """Whether the tile is this person's and now holds ``values``. Inside `_changing`."""
     from django.utils import timezone
 
     changed = BoardTile.objects.filter(person=person, pk=pk).update(
@@ -152,38 +196,43 @@ def rename(person: Any, pk: uuid.UUID, title: str) -> bool:
     title = " ".join(title.split())
     if len(title) > TITLE_LENGTH:
         raise Refused("title")
-    return _save(person, pk, title=title)
+    with _changing(person):
+        return _save(person, pk, title=title)
 
 
 def resize(person: Any, pk: uuid.UUID, width: str) -> bool:
     if width not in {str(each) for each in WIDTHS}:
         raise Refused("width")
-    return _save(person, pk, width=int(width))
+    with _changing(person):
+        return _save(person, pk, width=int(width))
 
 
 def show_view(person: Any, pk: uuid.UUID, view: str) -> bool:
     if view not in VIEW_LABELS:
         raise Refused("view")
-    return _save(person, pk, view=view)
+    with _changing(person):
+        return _save(person, pk, view=view)
 
 
 def set_tile_period(person: Any, pk: uuid.UUID, params: Mapping[str, str], today: date) -> bool:
     """The tile's own period, or the board's again. One it cannot show exactly is refused."""
     from app.reporting import tile_period
 
-    tile = BoardTile.objects.filter(person=person, pk=pk).first()
-    if tile is None:
+    found = tile(person, pk)
+    if found is None:
         return False
     key = tile_period.chosen(params, today)
-    periods = tile_period.of(tile, person)
+    periods = tile_period.of(found, person)
     if key is None or periods is None or (key and not periods.takes(key, today)):
         raise Refused("period")
-    return _save(person, pk, period=key)
+    with _changing(person):
+        return _save(person, pk, period=key)
 
 
 def remove(person: Any, pk: uuid.UUID) -> bool:
-    deleted, _ = BoardTile.objects.filter(person=person, pk=pk).delete()
-    return bool(deleted)
+    with _changing(person):
+        deleted, _ = BoardTile.objects.filter(person=person, pk=pk).delete()
+        return bool(deleted)
 
 
 def move(person: Any, pk: uuid.UUID, step: str) -> bool:
@@ -191,16 +240,16 @@ def move(person: Any, pk: uuid.UUID, step: str) -> bool:
     if step not in ("ette", "taha"):
         raise Refused("step")
     with _changing(person):
-        mine = tiles(person)
-        at = next((index for index, tile in enumerate(mine) if tile.pk == pk), None)
+        mine = _stored(person)
+        at = next((index for index, each in enumerate(mine) if each.pk == pk), None)
         if at is None:
             return False
         to = at - 1 if step == "ette" else at + 1
         if 0 <= to < len(mine):
             mine[at], mine[to] = mine[to], mine[at]
-        for place, tile in enumerate(mine, start=1):
-            if tile.position != place:
-                _save(person, tile.pk, position=place)
+        for place, each in enumerate(mine, start=1):
+            if each.position != place:
+                _save(person, each.pk, position=place)
         return True
 
 
@@ -211,16 +260,16 @@ def move_before(person: Any, pk: uuid.UUID, other: str) -> bool:
     except ValueError as error:
         raise Refused("place") from error
     with _changing(person):
-        mine = tiles(person)
-        held = next((tile for tile in mine if tile.pk == pk), None)
-        rest = [tile for tile in mine if tile.pk != pk]
-        places = {tile.pk: index for index, tile in enumerate(rest)}
+        mine = _stored(person)
+        held = next((each for each in mine if each.pk == pk), None)
+        rest = [each for each in mine if each.pk != pk]
+        places = {each.pk: index for index, each in enumerate(rest)}
         if held is None or (following and following not in places):
             return False
         rest.insert(places[following] if following else len(rest), held)
-        for place, tile in enumerate(rest, start=1):
-            if tile.position != place:
-                _save(person, tile.pk, position=place)
+        for place, each in enumerate(rest, start=1):
+            if each.position != place:
+                _save(person, each.pk, position=place)
         return True
 
 

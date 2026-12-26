@@ -11051,6 +11051,14 @@ section:has(.pw-more[open]) tbody.uxextra {
   text-decoration: none;
 }
 
+/* The month's and the year's own page of Minu statistika. */
+.pw-stats__grp > a {
+  display: inline;
+  padding: 0;
+  font-size: inherit;
+  color: var(--accent-link);
+}
+
 .pw-stats a:hover {
   background: var(--surface-hover);
 }

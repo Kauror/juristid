@@ -38,8 +38,8 @@ urlpatterns = [
         "liigitamine/kinnita/", classification_views.accept_page, name="classification_accept_page"
     ),
     path("liigitamine/<uuid:pk>/", classification_views.decide, name="classification_decide"),
-    # «Minu statistika töölaud» (docs/adr/0281): the signed-in person's own board.
-    path("toolaud/", board_views.show, name="board"),
+    # The board of «Minu statistika» (docs/adr/0281): its page is `matters:my_board`.
+    path("toolaud/", board_views.moved, name="board"),
     path("toolaud/lisa/", board_views.add, name="board_add"),
     path("toolaud/soovitused/", board_views.suggestions, name="board_suggestions"),
     path("toolaud/soovitused/peida/", board_views.hide_suggestion, name="board_hide_suggestion"),

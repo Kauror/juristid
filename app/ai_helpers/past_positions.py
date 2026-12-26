@@ -38,6 +38,14 @@ A person sees the result on the Teema's «AI» tab with «Kinnita» / «Jäta k�
 (`FindingDecision`). An earlier opinion in a «Piiratud» Teema, or itself «Piiratud», is
 shown only as that line (`RESTRICTED_LINE`) and the Teema's number: never its title,
 summary, the model's line or its passage. Nothing is written to the Teema or to any opinion.
+
+**A Teema already linked to this one needs no search and no «Kinnita»** (owner, 26.12.2026:
+«its pretty clear they are tied. no human needed»; «no additional reading is needed by AI»).
+The sent opinions of every earlier stage («Eelnev teema», the whole chain) and of every
+Teema related by hand («Seotud teemad») are read from the link itself each time
+(`linked_opinions`), first in the list, with their own «Kokkuvõte». They are never sent to
+the model, never wait for a decision and are not recorded as confirmed by anybody; a writer
+may still press «Jäta kõrvale».
 """
 
 from __future__ import annotations
@@ -62,6 +70,7 @@ from app.ai_helpers.models import FindingDecision, HelperSwitch, PastPositions
 from app.core import failures, outbound, prompt_data
 from app.core.enums import Visibility
 from app.core.errors import DomainError
+from app.matters.continuations import historical_predecessors
 from app.matters.models import Matter
 from app.register_watch import ai_call
 from app.submissions.enums import NOT_AN_OPINION_KINDS, SubmissionStatus
@@ -219,8 +228,38 @@ def _readable_opinions() -> Any:
     ).exclude(kind__in=NOT_AN_OPINION_KINDS)
 
 
+def linked_opinions(matter: Any, viewer: Any) -> list[Submission]:
+    """The sent opinions of the Teemad already linked to this one: nearest stage first.
+
+    The earlier stages through every branch, then the Teemad related by hand (newest
+    first), as ``viewer`` may read them. A relation by hand has no direction, so on a
+    closed Teema only what was sent before it closed counts as earlier.
+    """
+    from app.related_materials.selectors import confirmed_relations
+
+    stages = sorted(historical_predecessors(matter, viewer).stages, key=lambda s: s.depth)
+    order = [stage.matter.pk for stage in stages]
+    chain = set(order)
+    order += [r.other.pk for r in confirmed_relations(matter, viewer) if r.other.pk not in chain]
+    if not order:
+        return []
+    place = {pk: at for at, pk in enumerate(order)}
+    rows = (
+        _readable_opinions()
+        .filter(matter__in=order)
+        .select_related("matter", "final_version__document")
+        .order_by("-sent_at", "-created_at")
+    )
+    earlier = [
+        s
+        for s in rows
+        if s.matter_id in chain or matter.closed_at is None or s.sent_at <= matter.closed_at
+    ]
+    return sorted(earlier, key=lambda s: place[s.matter_id])
+
+
 def shortlist(matter: Any, viewer: Any = None) -> list[Submission] | None:
-    """The earlier opinions «Võimalikud seosed» points to, best first.
+    """The earlier opinions «Võimalikud seosed» points to, best first; never a linked one.
 
     Read as ``viewer`` (the lawyer who pressed «Käivita kohe»), else as the Teema's
     vastutaja; None when there is no active one to read the register as.
@@ -233,7 +272,8 @@ def shortlist(matter: Any, viewer: Any = None) -> list[Submission] | None:
     profile = engine.build_profile(matter, viewer)
     related, scores = engine.related_matter_candidates(profile, viewer)
     proposed = engine.opinion_candidates(profile, viewer, scores)
-    allowed = _readable_opinions().exclude(matter=matter)
+    linked = [s.pk for s in linked_opinions(matter, viewer)]
+    allowed = _readable_opinions().exclude(matter=matter).exclude(pk__in=linked)
 
     ordered: list[Any] = [m.key for m in proposed if m.kind == engine.KIND_SUBMISSION]
     matter_ids = [s.matter.pk for s in related[:SHORTLIST_MATTERS]]
@@ -335,7 +375,8 @@ def _save(matter: Any, current: str, *, asked: bool, **fields: Any) -> PastPosit
     """The Teema's answer for its words ``current``; ``asked``: a request was made for it.
 
     ``attempts`` counts the requests made for the current words, so a Teema whose words
-    changed starts again from none."""
+    changed starts again from none. A finding a person set aside is kept through every new
+    answer: it is how the opinion stays set aside."""
     Matter.objects.select_for_update(no_key=True).get(pk=matter.pk)
     row = PastPositions.objects.filter(matter=matter).first()
     if (
@@ -344,11 +385,16 @@ def _save(matter: Any, current: str, *, asked: bool, **fields: Any) -> PastPosit
         and fields.get("status") == ListingState.FAILED
     ):
         return row  # another run found the answer meanwhile
+    set_aside = _set_aside_items(row, _decisions(matter)) if row is not None else []
     if row is None:
         row = PastPositions(matter=matter)
     elif row.digest != current:
         row.attempts = 0
-        row.items, row.candidates, row.rejected = [], [], []
+        row.items, row.candidates, row.rejected = set_aside, [], []
+    if "items" in fields:
+        new = {item["fingerprint"] for item in fields["items"]}
+        kept = [item for item in set_aside if item.get("fingerprint") not in new]
+        fields["items"] = [*fields["items"], *kept]
     row.digest = current
     for name, value in fields.items():
         setattr(row, name, value)
@@ -472,6 +518,22 @@ def _decisions(matter: Any) -> dict[str, FindingDecision]:
     }
 
 
+def _is_set_aside(decision: FindingDecision | None) -> bool:
+    return decision is not None and decision.status == ProposalStatus.DISMISSED
+
+
+def _set_aside_items(
+    row: PastPositions, decided: dict[str, FindingDecision]
+) -> list[dict[str, Any]]:
+    """The answer's findings a person set aside."""
+    return [i for i in row.items or [] if _is_set_aside(decided.get(str(i.get("fingerprint"))))]
+
+
+def linked_fingerprint(submission: Submission) -> str:
+    """What «Jäta kõrvale» on a linked opinion is recorded on: the opinion, no passage."""
+    return outcomes.fingerprint(f"arvamus-{submission.pk}", "")
+
+
 def restricted(submission: Submission) -> bool:
     """Whether the opinion is «Piiratud», or its sent file, or its Teema."""
     document = getattr(submission.final_version, "document", None)
@@ -483,19 +545,29 @@ def restricted(submission: Submission) -> bool:
 
 
 def teema_items(user: Any, matter: Any) -> tuple[PastPositions | None, list[dict[str, Any]]]:
-    """The Teema's answer and its items not set aside, best first.
+    """The Teema's answer and the opinions not set aside: the linked ones, then the found ones.
 
-    An item that is «Piiratud» (`restricted`) carries ``restricted`` and is drawn as
-    `RESTRICTED_LINE` only; any other is shown only to a reader who may open it.
+    A linked opinion (``linked``) is there whether or not a search found it, once, and
+    waits for nobody. One that is «Piiratud» (`restricted`) carries ``restricted`` and is
+    drawn as `RESTRICTED_LINE` only; any other is shown only to a reader who may open it.
     """
-    row = PastPositions.objects.filter(matter=matter, status=ListingState.DONE).first()
-    if row is None or not row.items:
+    held = PastPositions.objects.filter(matter=matter).first()
+    row = held if held is not None and held.status == ListingState.DONE else None
+    linked = linked_opinions(matter, user)
+    found_items = list(row.items or []) if row is not None else []
+    if not linked and not found_items:
         return row, []
     decided = _decisions(matter)
-    wanted = [item.get("submission") for item in row.items]
+    # Read whatever the answer's state: a failed new search does not bring one back.
+    set_aside = {
+        str(i.get("submission")) for i in (_set_aside_items(held, decided) if held else [])
+    }
+    by_opinion = {str(i.get("submission")): i for i in reversed(found_items)}
+    linked_ids = {str(s.pk) for s in linked}
+    wanted = [*linked_ids, *by_opinion]
     found = {
         str(s.pk): s
-        for s in Submission.objects.filter(pk__in=wanted).select_related(
+        for s in Submission.objects.filter(pk__in=by_opinion).select_related(
             "matter", "final_version__document"
         )
     }
@@ -505,38 +577,42 @@ def teema_items(user: Any, matter: Any) -> tuple[PastPositions | None, list[dict
         .filter(pk__in=wanted)
         .values_list("pk", flat=True)
     }
-    out: list[dict[str, Any]] = []
-    for item in row.items:
+
+    rows: list[tuple[Submission, dict[str, Any], str, bool]] = [
+        (s, by_opinion.get(str(s.pk), {}), linked_fingerprint(s), True) for s in linked
+    ]
+    for item in found_items:
         key = str(item.get("submission"))
-        submission = found.get(key)
-        if submission is None:
+        if key in found and key not in linked_ids:
+            rows.append((found[key], item, str(item.get("fingerprint")), False))
+
+    out: list[dict[str, Any]] = []
+    for submission, item, fingerprint, is_linked in rows:
+        # A person's no is about the opinion: it holds whether it was linked then or found.
+        if str(submission.pk) in set_aside or _is_set_aside(
+            decided.get(linked_fingerprint(submission))
+        ):
             continue
         hidden = restricted(submission)
-        if not hidden and key not in visible:
+        decision = decided.get(fingerprint)
+        if not hidden and str(submission.pk) not in visible:
             continue
-        decision = decided.get(str(item.get("fingerprint")))
-        if decision is not None and decision.status == ProposalStatus.DISMISSED:
-            continue
-        out.append(
-            {
-                "fingerprint": item.get("fingerprint"),
-                "earlier": submission.matter,
-                "restricted": hidden,
-                "confirmed": decision is not None,
-                **(
-                    {}
-                    if hidden
-                    else {
-                        "why": item.get("why"),
-                        "quote": item.get("quote"),
-                        "opinion": submission,
-                        "date": timezone.localdate(submission.sent_at)
-                        if submission.sent_at
-                        else None,
-                    }
-                ),
+        shown: dict[str, Any] = {
+            "fingerprint": fingerprint,
+            "earlier": submission.matter,
+            "restricted": hidden,
+            "linked": is_linked,
+            "confirmed": decision is not None,
+        }
+        if not hidden:
+            shown |= {
+                # Why it belongs here is the link itself.
+                "why": "" if is_linked else item.get("why"),
+                "quote": item.get("quote"),
+                "opinion": submission,
+                "date": timezone.localdate(submission.sent_at) if submission.sent_at else None,
             }
-        )
+        out.append(shown)
     return row, out
 
 
@@ -571,7 +647,7 @@ def section(user: Any, matter: Any) -> dict[str, Any]:
 def badge(user: Any, matter: Any) -> tuple[int, bool]:
     """The tab is there for every Teema in scope, so «Käivita kohe» can be reached."""
     _row, items = teema_items(user, matter)
-    waiting_count = sum(1 for item in items if not item["confirmed"])
+    waiting_count = sum(1 for item in items if not (item["confirmed"] or item["linked"]))
     return waiting_count, bool(items) or _in_scope(matter)
 
 
@@ -621,13 +697,16 @@ def _teema_lock(matter: Any) -> Iterator[bool]:
 
 @ai_teema.decider(SLUG, Helper.PAST_POSITIONS)
 def decide(user: Any, matter: Any, key: str, decision: str, post: Any) -> str:
-    """«Käivita kohe», or «Kinnita» / «Jäta kõrvale» one earlier opinion kept for this Teema."""
+    """«Käivita kohe», or «Kinnita» / «Jäta kõrvale» one earlier opinion of this Teema.
+
+    A linked opinion has nothing to confirm; it can only be set aside."""
     if decision == "kaivita":
         return run_now(user, matter)
     _row, items = teema_items(user, matter)
-    if not key or not any(item["fingerprint"] == key for item in items):
+    item = next((i for i in items if key and i["fingerprint"] == key), None)
+    if item is None:
         raise Http404(NOT_HERE)
-    if decision not in ("kinnita", "jata"):
+    if decision not in (("jata",) if item["linked"] else ("kinnita", "jata")):
         raise DomainError(UNKNOWN)
     status = ProposalStatus.ACCEPTED if decision == "kinnita" else ProposalStatus.DISMISSED
     try:

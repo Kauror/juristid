@@ -32,8 +32,14 @@ from tests.test_statistika_proposal_outcomes import _on
 
 pytestmark = pytest.mark.django_db
 
-BOARD = "reporting:board"
+BOARD = "matters:my_board"
 SCRIPT = {"HTTP_X_TOOLAUD": "1"}
+
+
+@pytest.fixture(autouse=True)
+def empty_board(monkeypatch):
+    """A board starts with nothing here; what it does start with: `test_minu_statistika_board`."""
+    monkeypatch.setattr(board, "first_tiles", lambda person: [])
 
 
 def _put(person: Any, key: str, recipe: dict[str, str] | None = None, **more: Any) -> BoardTile:
@@ -65,7 +71,7 @@ def _text(html: str) -> str:
 # -- the page --------------------------------------------------------------------------
 
 
-def test_the_board_is_the_last_tab_and_starts_empty(client, specialist):
+def test_an_empty_board_says_so(client, specialist):
     client.force_login(specialist)
     response = client.get(reverse(BOARD))
     body = response.content.decode()

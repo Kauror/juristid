@@ -41,6 +41,6 @@ without a script; a tile just added opens with it.
         </div>
       </details>
     </div>
-    <div class="board__body" data-background-swap hx-get="{% url 'reporting:board_tile' tile.pk %}" hx-trigger="load" hx-request='{"timeout": 15000}' hx-sync="#board-page:queue all" hx-swap="innerHTML"></div>
+    <div class="board__body" id="plokk-{{ tile.pk }}-sisu" data-background-swap hx-get="{% url 'reporting:board_tile' tile.pk %}"{% if item.brings %} hx-vals='{"koos": [{% for pk in item.brings %}"{{ pk }}"{% if not forloop.last %}, {% endif %}{% endfor %}]}' data-board-brings{% endif %} hx-trigger="{% if item.is_brought %}boardalone{% else %}load{% endif %}" hx-request='{"timeout": 15000}' hx-sync="#board-page:queue all" hx-swap="innerHTML"></div>
   </div>
 </section>

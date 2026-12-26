@@ -59,6 +59,10 @@ changes = [
   "17 saadetud arvamust, mille faili Juristid seni lugeda ei osanud, on nüüd loetavad ja otsinguga leitavad.",
   # KO 26.12.2026 («Piiratud teemad, yes, it should hide them from ChatGPT»; tekst kinnitatud): ADR 0282. Kuupäev = paigalduse päev; tõsta õigesse kirjesse, kui see on hiljem.
   "ChatGPT ei näe enam piiratud teemasid ega nende sisu. Kui küsida sealt piiratud teemat numbri järgi, ütleb see ainult, et teema on piiratud ja kes selle eest vastutab.",
+  # KO 26.12.2026 («let's move minu statistika töölaud from under statistika to minu asjad»): ADR 0281 punkt 17. Kuupäev = paigalduse päev; tõsta õigesse kirjesse, kui see on hiljem.
+  "Minu asjad → «Minu statistika» on nüüd sinu enda töölaud, mis seni oli Statistika all. Alguses on seal kõik senised arvud. Plokke saab lisada, ümber tõsta ja eemaldada ning arvule vajutades avanevad selle joonis ja kirjed.",
+  # KO 26.12.2026 («its pretty clear they are tied. no human needed»): ADR 0265 muudatus 26.12. Tekst ootab KO kinnitust. Kuupäev = paigalduse päev; tõsta õigesse kirjesse, kui see on hiljem.
+  "Teema «AI» vahekaart → «Varasemad seisukohad»: eelnevate ja seotud teemade arvamused on nüüd kohe näha ega oota enam kinnitamist.",
 ]
 
 [[day]]
