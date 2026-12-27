@@ -256,8 +256,11 @@ def confirm(request: HttpRequest, kind: str) -> HttpResponse:
 @business_write_required
 @require_http_methods(["GET"])
 def teemad(request: HttpRequest) -> HttpResponse:
-    """The Teemad offered under «Muuda» of a news article, as they are typed."""
+    """The Teemad offered under «Muuda» of a news article, as they are typed: a part of the
+    page, so opened by itself it is the page."""
     _require(request, "ootab_otsust")
+    if not is_htmx(request):
+        return HttpResponseRedirect(reverse("haldus:waiting"))
     said = str(request.GET.get("teema", "") or "")[:200]
     names = waiting.teemad_like(request.user, said)
     return HttpResponse(format_html_join("", '<option value="{}"></option>', ((n,) for n in names)))

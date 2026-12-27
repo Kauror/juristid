@@ -25,7 +25,7 @@ from app.matters.removal import remove_matter_record
 from app.matters.website_overview_services import plan_website_overview, publish_website_overview
 from app.workflow.enums import Disposition
 from tests import factories
-from tests.test_haldus_waiting import _confirm, _kind, _list, _press
+from tests.test_haldus_waiting import HTMX, _confirm, _kind, _list, _press
 
 pytestmark = pytest.mark.django_db
 
@@ -159,7 +159,9 @@ def test_edit_moves_the_article_to_the_teema_that_was_named(signed_in, specialis
     said = _press(signed_in, specialist, "uudised", row, "salvesta", teema="midagi muud")
     assert waiting.NOT_LISTED in said.content.decode()
     named = f"{second.display_reference} {second.title}".strip()
-    offered = signed_in.get(reverse("haldus:waiting_teemad"), {"teema": "Aruandluskoormuse"})
+    offered = signed_in.get(
+        reverse("haldus:waiting_teemad"), {"teema": "Aruandluskoormuse"}, **HTMX
+    )
     assert named in offered.content.decode()
     _press(signed_in, specialist, "uudised", row, "salvesta", teema=named)
     row.refresh_from_db()
