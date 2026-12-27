@@ -1,4 +1,7 @@
 name: CI
+# Only the weekly full run has a name of its own: weekly-full.yml waits for the
+# run it started and finds it by this. Blank gives GitHub's usual name.
+run-name: ${{ inputs.historical_migrations && 'Weekly full run' || '' }}
 
 # Pull requests, and a run started by hand or by `main-proof.yml` — which
 # starts one on main only when no pull request's run proves the merge. Main does
@@ -38,7 +41,9 @@ on:
         default: false
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  # The weekly full run has a group of its own: a merge whose proof starts CI
+  # on main must not cancel it, nor it that proof.
+  group: ${{ github.workflow }}-${{ github.ref }}${{ inputs.historical_migrations && '-weekly' || '' }}
   cancel-in-progress: true
 
 permissions:
