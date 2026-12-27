@@ -346,24 +346,26 @@ def badge(user: Any, matter: Any) -> tuple[int, bool]:
 # -- every Teema at once: Haldus → «Ootab otsust» (docs/adr/0283) -----------------------
 
 
-def _pointing(readings: tuple[str, ...]) -> Exists:
-    rows = ProposalOutcome.objects.filter(
-        Q(proposal=OuterRef("pk")) | Q(proposal__merged_into=OuterRef("pk")),
-        current=True,
-        outcome__in=readings,
-    ).exclude(status=ProposalStatus.DISMISSED)
-    if _production():
-        rows = rows.filter(mocked=False)
-    return Exists(rows.order_by())
+def _pointing(user: Any, readings: tuple[str, ...]) -> Exists:
+    """Whether one of the places `places_of` finds says so: the same rows, so that a filter
+    and the row it lists never disagree."""
+    return Exists(
+        _outcomes(_owners(user, None))
+        .filter(
+            Q(proposal=OuterRef("pk")) | Q(proposal__merged_into=OuterRef("pk")),
+            outcome__in=readings,
+        )
+        .order_by()
+    )
 
 
 def waiting_everywhere(user: Any) -> QuerySet[KodaProposal]:
     """Every waiting proposal this reader may see. Each row carries what its places say:
     ``says_yes``, ``says_partly``, ``says_no``; more than one means the places disagree."""
     return _awaiting(user, None).annotate(
-        says_yes=_pointing((Outcome.REFLECTED,)),
-        says_partly=_pointing((Outcome.PARTIAL,)),
-        says_no=_pointing((Outcome.NOT_REFLECTED, Outcome.REVERSED)),
+        says_yes=_pointing(user, (Outcome.REFLECTED,)),
+        says_partly=_pointing(user, (Outcome.PARTIAL,)),
+        says_no=_pointing(user, (Outcome.NOT_REFLECTED, Outcome.REVERSED)),
     )
 
 
@@ -394,10 +396,12 @@ def offered(rows: list[ProposalOutcome]) -> str:
 
 
 def passages(rows: list[ProposalOutcome]) -> list[ProposalOutcome]:
-    """One place for each different passage: the earliest that quotes it (`_distinct`)."""
-    seen: dict[str, ProposalOutcome] = {}
+    """One place for each different passage and reading of it: the earliest. The same passage
+    read as «Jah» at one stage and «Ei» at another is two, so the disagreement shows."""
+    seen: dict[tuple[str, str], ProposalOutcome] = {}
     for row in rows:
-        seen.setdefault(_plain(row.quote) or str(row.pk), row)
+        said = str(SUGGEST.get(str(row.outcome), row.outcome))
+        seen.setdefault((_plain(row.quote) or str(row.pk), said), row)
     return list(seen.values())
 
 
@@ -477,6 +481,7 @@ def answer(
     return marked
 
 
+@transaction.atomic
 def _victory(row: ProposalOutcome, *, proposal: KodaProposal, matter: Any, actor: Any) -> str:
     """«Lisa töövõidu kandidaadiks», as `riigikogu.views.propose_victory` does it."""
     from app.intelligence.services import add_work_victory_candidate
@@ -494,7 +499,7 @@ def _victory(row: ProposalOutcome, *, proposal: KodaProposal, matter: Any, actor
     detail = f"{row.quote}\n\nTõendi tugevus: {level}."
     if proposal.note:
         detail += f"\n\n{proposal.note}"
-    add_work_victory_candidate(
+    made = add_work_victory_candidate(
         matter=matter,
         title=(proposal.text or "Koja ettepanek")[:500],
         detail=detail + (" See on mudeli simuleeritud näidis." if row.mocked else ""),
@@ -502,6 +507,7 @@ def _victory(row: ProposalOutcome, *, proposal: KodaProposal, matter: Any, actor
         actor=actor,
         source_text=row.quote[:2000],
     )
+    ledger.note_victory(proposal, actor=actor, victory=made)
     return "Töövõidu kandidaat lisatud. Kinnitab inimene teema lehel."
 
 

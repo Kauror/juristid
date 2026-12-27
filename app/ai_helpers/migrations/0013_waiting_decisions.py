@@ -75,7 +75,7 @@ class Migration(migrations.Migration):
         migrations.AlterField(
             model_name='proposalchange',
             name='action',
-            field=models.CharField(choices=[('MARK', 'Märkis'), ('EDIT', 'Muutis'), ('MERGE', 'Ühendas'), ('REMOVE', 'Eemaldas'), ('RESTORE', 'Taastas'), ('ADD', 'Lisas'), ('SOURCE', 'Valis allika'), ('UNMARK', 'Võttis tagasi')], max_length=8, verbose_name='tegevus'),
+            field=models.CharField(choices=[('MARK', 'Märkis'), ('EDIT', 'Muutis'), ('MERGE', 'Ühendas'), ('REMOVE', 'Eemaldas'), ('RESTORE', 'Taastas'), ('ADD', 'Lisas'), ('SOURCE', 'Valis allika'), ('UNMARK', 'Võttis tagasi'), ('VICTORY', 'Lisas töövõidu kandidaadiks')], max_length=8, verbose_name='tegevus'),
         ),
         migrations.AddConstraint(
             model_name='kodaproposal',
@@ -83,7 +83,7 @@ class Migration(migrations.Migration):
         ),
         migrations.AddConstraint(
             model_name='proposalchange',
-            constraint=models.CheckConstraint(condition=models.Q(('action__in', ['MARK', 'EDIT', 'MERGE', 'REMOVE', 'RESTORE', 'ADD', 'SOURCE', 'UNMARK'])), name='ai_helpers_proposal_change_action'),
+            constraint=models.CheckConstraint(condition=models.Q(('action__in', ['MARK', 'EDIT', 'MERGE', 'REMOVE', 'RESTORE', 'ADD', 'SOURCE', 'UNMARK', 'VICTORY'])), name='ai_helpers_proposal_change_action'),
         ),
         migrations.AddField(
             model_name='suggestionchange',

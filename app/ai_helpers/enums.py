@@ -95,6 +95,8 @@ class ProposalAction(models.TextChoices):
     SOURCE = "SOURCE", "Valis allika"
     #: «Võta tagasi»: the mark is gone and the proposal waits again (ADR 0283).
     UNMARK = "UNMARK", "Võttis tagasi"
+    #: A `Töövõidu kandidaat` was made from the chosen place; its id is kept (ADR 0283).
+    VICTORY = "VICTORY", "Lisas töövõidu kandidaadiks"
 
 
 class SuggestionKind(models.TextChoices):

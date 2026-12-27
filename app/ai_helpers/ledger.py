@@ -38,6 +38,7 @@ TWO_NEEDED = "Ühendamiseks vali vähemalt kaks ettepanekut."
 EXPLANATION_MAX = 1000
 EXPLANATION_TOO_LONG = f"Selgitus võib olla kuni {EXPLANATION_MAX} märki."
 NOT_MARKED = "Sellel ettepanekul ei ole hinnangut."
+HAS_VICTORY = "Ettepanekust on tehtud töövõidu kandidaat, seega ei saa otsust tagasi võtta."
 NOT_THIS_PROPOSAL = "See allikas ei ole selle ettepaneku oma."
 
 
@@ -185,10 +186,13 @@ def unmark(proposal: KodaProposal, *, actor: Any) -> KodaProposal:
     """«Võta tagasi»: the proposal waits for an answer again, as before it was marked.
 
     The source chosen with the mark goes too, and the place that choice confirmed waits
-    again. The note stays: it is somebody's own writing, not part of the answer."""
+    again. The note stays: it is somebody's own writing, not part of the answer. Refused while
+    a `Töövõidu kandidaat` made from the answer stands: it would rest on nothing."""
     held = _held(proposal)
     if not held.verdict:
         raise DomainError(NOT_MARKED)
+    if _has_victory(held):
+        raise DomainError(HAS_VICTORY)
     before = {"verdict": held.verdict, "chosen_outcome": str(held.chosen_outcome_id or "")}
     first = _first_mark(held)
     if first is not None:
@@ -223,6 +227,26 @@ def unmark(proposal: KodaProposal, *, actor: Any) -> KodaProposal:
         {"verdict": "", "chosen_outcome": str(held.chosen_outcome_id or "")},
     )
     return held
+
+
+def note_victory(proposal: KodaProposal, *, actor: Any, victory: Any) -> None:
+    """Remember that ``victory`` was made from this proposal's answer."""
+    _log(proposal, ProposalAction.VICTORY, actor, {}, {"victory": str(victory.pk)})
+
+
+def _has_victory(proposal: KodaProposal) -> bool:
+    from app.intelligence.enums import WorkVictoryStatus
+    from app.intelligence.models import MatterWorkVictory
+
+    made = [
+        change.after.get("victory")
+        for change in proposal.changes.filter(action=ProposalAction.VICTORY)
+    ]
+    return (
+        MatterWorkVictory.objects.filter(pk__in=made, removed_at__isnull=True)
+        .exclude(status=WorkVictoryStatus.NOT_REALIZED)
+        .exists()
+    )
 
 
 def _first_mark(proposal: KodaProposal) -> ProposalChange | None:

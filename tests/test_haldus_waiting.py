@@ -16,9 +16,10 @@ import pytest
 from django.db import connection
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
+from django.utils import timezone
 
 from app.ai_helpers import ledger as ledger_service
-from app.ai_helpers import outcomes, switches
+from app.ai_helpers import outcomes, outcomes_teema, switches
 from app.ai_helpers.enums import (
     Helper,
     Outcome,
@@ -39,6 +40,7 @@ from app.ai_helpers.models import (
 )
 from app.core.errors import DomainError
 from app.haldus import waiting
+from app.intelligence.models import MatterWorkVictory
 from app.matters.enums import EngagementKind
 from app.matters.models import MatterEngagement
 from app.organisations.models import OrganisationType
@@ -301,6 +303,64 @@ def test_several_sources_have_no_tick_and_the_chosen_one_is_the_proof(
     _press(signed_in, specialist, "tulemus", row, "PARTLY", allikas=str(adopted.pk))
     row.refresh_from_db()
     assert (row.verdict, row.chosen_outcome) == (Verdict.PARTLY, adopted)
+
+
+def test_one_passage_read_two_ways_shows_both_places(signed_in, specialist, opinion):
+    same = "Aruanne esitatakse kord aastas."
+    row = _proposal(
+        opinion,
+        "Esitada aruanne kord aastas",
+        (ProposalStage.MINISTRY, Outcome.REFLECTED, same),
+        (ProposalStage.SUBMITTED, Outcome.REFLECTED, same),
+        (ProposalStage.ADOPTED, Outcome.NOT_REFLECTED, same),
+    )
+    drawn = _kind("tulemus").find(specialist, row.pk)
+    assert drawn is not None and drawn.several and drawn.suggest == ""
+    assert [place.label for place in drawn.places] == [
+        "Ministeeriumi vastus",
+        "Vastuvõetud õigusakt",
+    ]
+    assert _list(signed_in).count('name="allikas"') == 2
+    adopted = row.outcomes.get(stage=ProposalStage.ADOPTED)
+    _press(signed_in, specialist, "tulemus", row, "NO", allikas=str(adopted.pk))
+    row.refresh_from_db()
+    assert (row.verdict, row.chosen_outcome) == (Verdict.NO, adopted)
+
+
+def test_the_filter_and_the_row_read_the_same_places(signed_in, specialist, opinion):
+    """A source chosen before the answer stays a place after a later reading replaced it."""
+    row = _yes(opinion)
+    chosen = row.outcomes.get()
+    ledger_service.choose_source(chosen, actor=specialist, proposal=row)
+    ProposalOutcome.objects.filter(pk=chosen.pk).update(current=False)
+    ProposalOutcome.objects.create(
+        proposal=row,
+        stage=ProposalStage.ADOPTED,
+        outcome=Outcome.NOT_REFLECTED,
+        evidence_level="ALIGNMENT",
+        quote="Uus lugemine",
+    )
+    drawn = _kind("tulemus").find(specialist, row.pk)
+    assert drawn is not None and drawn.suggest == ""
+    for wanted in ("YES", "NO"):
+        assert row.text not in _list(signed_in, pakub=wanted)
+    assert row.text in _list(signed_in, pakub="ei-selgu")
+
+
+def test_an_answer_a_work_victory_rests_on_is_not_taken_back(signed_in, specialist, opinion):
+    row = _yes(opinion)
+    _press(signed_in, specialist, "tulemus", row, "YES")
+    place = row.outcomes.get()
+    outcomes_teema.decide_outcome(specialist, row.matter, str(place.pk), "toovoit", {})
+    victory = MatterWorkVictory.objects.get()
+    said = _press(signed_in, specialist, "tulemus", row, "tagasi").content.decode()
+    row.refresh_from_db()
+    assert ledger_service.HAS_VICTORY in said and row.verdict == Verdict.YES
+    assert MatterWorkVictory.objects.filter(pk=victory.pk).exists()
+    MatterWorkVictory.objects.filter(pk=victory.pk).update(removed_at=timezone.now())
+    _press(signed_in, specialist, "tulemus", row, "tagasi")
+    row.refresh_from_db()
+    assert row.verdict == ""
 
 
 def test_a_source_of_another_proposal_is_refused(signed_in, specialist, opinion):

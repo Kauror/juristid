@@ -6,8 +6,9 @@ Date: 2026-12-27 · Status: **Accepted** (owner, 27.12.2026: «Yes it needs to b
 ## Context
 
 What the helpers prepare waits for a person in four places: Koda's proposals and Valdkond on each Teema, senders on a
-Statistika page, survey links on an administrator's page. Answering them meant opening each Teema. The owner asked for one Haldus page that lists them again, with yes, no and
-not sure, many at once, and an edit where the prepared value or wording is wrong.
+Statistika page, survey links on an administrator's page. Answering them meant opening each Teema. The owner asked for
+one Haldus page that lists them again, with yes, no and not sure, many at once, and an edit where the prepared value
+or wording is wrong.
 
 ## Decision
 
@@ -25,6 +26,7 @@ not sure, many at once, and an edit where the prepared value or wording is wrong
    changed or somebody answered, nothing is written and the row comes back as it is now.
 6. **«Võta tagasi» restores the suggestion.** An acceptance records what it changed (`SuggestionChange`); taking it back
    is refused when the Teema has been changed since, and is not offered for acceptances made before that record existed.
+   It is refused too while a `Töövõidu kandidaat` made from the answer stands (`ProposalAction.VICTORY`).
 7. **«Muuda» changes the suggestion and answers nothing.** The row keeps waiting, marked as edited. The model's own
    wording and explanation are kept (`proposed_text`, `proposed_explanation`) and a later reading does not overwrite
    an edited explanation.
