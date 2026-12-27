@@ -165,6 +165,7 @@ NOT_MATTER_DATA = {
     # on anybody else's is refused (tests/test_stats_chat_card.py), and the chat
     # is off unless JURISTID_STATS_CHAT is set.
     "stats_chat:feedback": "the asker's own question",
+    "stats_chat:state": "the asker's own question",
     "stats_chat:table_csv": "the asker's own question",
     "stats_chat:table_xlsx": "the asker's own question",
     "stats_chat:answer_xlsx": "the asker's own question",

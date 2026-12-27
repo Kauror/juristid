@@ -51,6 +51,8 @@
 date = 2026-12-26
 basis = "deployment"
 changes = [
+  # KO 27.12.2026 («Do 1»): ADR 0260 muudatus 27.12, vastamine taustal. Selle rea tekst ootab KO kinnitust. Kuupäev = paigalduse päev; tõsta õigesse kirjesse, kui see on hiljem.
+  "«Küsi andmetelt» koostab vastuse taustal. Võid lehelt lahkuda, vastus jääb sinu vestlusesse.",
   # KO 27.12.2026 («Yes 1-3, i like the idea of disclamer»; joonis ja tekstid kinnitatud): ADR 0264 muudatus 27.12. Selle rea tekst ootab KO kinnitust. Kuupäev = paigalduse päev; tõsta õigesse kirjesse, kui see on hiljem.
   "Statistika → Arvamused: koja arvamuste ja ettepanekute arvestamist loetakse nüüd alates 2016. aastast. Juristi kinnitatud tulemused ja AI hinnangud on eraldi. «Küsi andmetelt» ja ChatGPT oskavad nüüd vastata ka üksikute ettepanekute kohta koos allikaga.",
   # KO 26.12.2026 («Run tests on it»; «Yes, you may put live»): ADR 0281 punkt 14. Kuupäev = paigalduse päev; tõsta õigesse kirjesse, kui see on hiljem.
