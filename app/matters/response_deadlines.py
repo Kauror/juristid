@@ -43,6 +43,7 @@ from datetime import date
 from typing import Any
 
 from django.db import transaction
+from django.db.models import Exists, OuterRef
 from django.utils import timezone
 
 from app.audit.enums import ChangeEventType
@@ -878,6 +879,27 @@ def _outcome_label(row: MatterResponseDeadline) -> str:
     return str(row.get_outcome_display())
 
 
+def answered_again() -> Any:
+    """Whether an opinion sent after the ended row's own answer still stands.
+
+    For a query over `MatterResponseDeadline`. A withdrawn answer asks for a look at
+    the deadline; once a corrected opinion has gone out there is nothing left to look at
+    (owner, 27.12.2026). Sent on the same moment counts as after: a send recorded by its
+    day alone has no order within that day. A fact about the obligation, so it is read
+    without the reader's scope, as whether the answer itself stands is.
+    """
+    from app.submissions.enums import SubmissionStatus
+    from app.submissions.models import Submission
+
+    return Exists(
+        Submission.objects.filter(
+            matter=OuterRef("matter"),
+            status=SubmissionStatus.SENT,
+            sent_at__gte=OuterRef("submission__sent_at"),
+        ).exclude(pk=OuterRef("submission"))
+    )
+
+
 def ended_deadlines(matter: Matter, user: Any) -> list[EndedDeadline]:
     """The Matter's past deadlines, newest first, for one reader."""
     from app.legacy_import.lovable_sync_models import DOCUMENT_NOT_YET_AVAILABLE
@@ -885,7 +907,9 @@ def ended_deadlines(matter: Matter, user: Any) -> list[EndedDeadline]:
     from app.submissions.models import Submission
 
     rows = list(
-        MatterResponseDeadline.objects.filter(matter=matter).order_by("-ended_at", "-created_at")
+        MatterResponseDeadline.objects.filter(matter=matter)
+        .annotate(answered_again=answered_again())
+        .order_by("-ended_at", "-created_at")
     )
     linked = {row.submission_id for row in rows if row.submission_id is not None}
     visible = (
@@ -947,7 +971,9 @@ def ended_deadlines(matter: Matter, user: Any) -> list[EndedDeadline]:
                 # Told only to a reader who may see the opinion: to anybody
                 # else a withdrawal would disclose that it existed.
                 # Not on a closed Teema: closing it ended the work (L-167).
+                # Nor once a corrected opinion has been sent (`answered_again`).
                 needs_review=withdrawn
+                and not row.answered_again
                 and not row.note
                 and row.submission_id in visible
                 and bool(matter.is_open),

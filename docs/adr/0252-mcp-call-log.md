@@ -1,6 +1,6 @@
 # 0252 — Every MCP tool call is logged and shown under Haldus (`McpToolCall`)
 
-Date: 2026-12-08 · Status: **Proposed** (owner's request of 8.12.2026: «monitor and see the incoming prompts … collect
+Date: 2026-12-08 · Status: **Accepted** (owner, 27.12.2026, as it works today; from the owner's request of 8.12.2026: «monitor and see the incoming prompts … collect
 those so we can make the MCP tunnel better in the long run»). One migration: `mcp_writes 0003_mcptoolcall`; one new
 database-role grant (see §4).
 
@@ -47,3 +47,7 @@ once the step has left its first scheduled record; until then it still purges on
 whose host script was not installed does not stop the retention, and from 1.1.2027 a step that never ran
 counts as missing (`nightly_outcome.NEW_STEP_GRACE_UNTIL`).
 `manage.py purge_mcp_calls` stays for a manual run.
+
+*Amendment 27.12.2026 (owner's decision).* A client over its read budget (ADR 0185 §7) may ask again and again. Only
+the first `rate_limited` answer in a row is logged; the next one is logged after a call has been answered again. Every
+refused call still gets the same answer, and every other call is logged as before.

@@ -71,6 +71,13 @@ changes = [
   "Statistika: arvamuste loendist tagasi minnes jääb valitud jurist alles.",
   "Üks pikk skaneering ei hoia enam öösel teiste uute failide lugemist kinni.",
   "Viirusekontroll vaatab puhtaks loetud failid kuu aja pärast uuesti üle.",
+  # KO 27.12.2026 («Yes, number 4»): ülevaatuse hilisemad valikud. Read ootavad KO kinnitust. Kuupäev = paigalduse päev; tõsta õigesse kirjesse, kui see on hiljem.
+  "Teemade nimekirjas leiab «Arvamus saadetud» ajavahemik ka need teemad, mille saatmise päev on kirjas ilma dokumendita.",
+  "Kui saadad tagasi võetud arvamuse asemel parandatud arvamuse, kaob meeldetuletus ise.",
+  "Kolleegi töölaual näitab «Vajab sekkumist» nüüd sama arvu mis tema aktiivsete teemade loend. Järgmise sammuta teemad on eraldi real.",
+  "Riigikogu kutsetest tuleb teade nimega «Riigikogu kutsed» ja see avab kohe õige koha Monitooringus.",
+  "«Uued eelnõud» võib nüüd pakkuda ka eelnõu, mis AI hinnangul mõnda jälgitavasse teemasse ei puutunud.",
+  "Kui kolleeg sisestab parooli mitu korda valesti, ei pea sina enam sisselogimisega ootama, kui oled samas brauseris varem sisse loginud.",
 ]
 
 [[day]]

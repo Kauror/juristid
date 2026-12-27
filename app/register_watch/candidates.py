@@ -33,6 +33,8 @@ from app.register_watch import phrases
 from app.register_watch.models import (
     CandidateItem,
     CandidateStatus,
+    FindingStatus,
+    Relevance,
     Strength,
     SweepRun,
     TopicCandidate,
@@ -523,9 +525,20 @@ def _belongs_to_a_teema(source: WatchSource, item: Item, marks: set[tuple[int, s
         uuid = item.external_id.removeprefix("draft:")
         if WatchTarget.objects.filter(source=source, identifier=uuid).exists():
             return True
-    return WatchFinding.objects.filter(
-        target__source=source, external_id=item.external_id[:200]
-    ).exists()
+    # What a Teema's own search came upon and the model called unrelated is no Teema's
+    # business, unless a person put it on that Teema all the same (owner, 27.12.2026).
+    return (
+        WatchFinding.objects.filter(target__source=source, external_id=item.external_id[:200])
+        .exclude(
+            relevance=Relevance.UNRELATED,
+            status__in=[
+                FindingStatus.PENDING,
+                FindingStatus.DISMISSED,
+                FindingStatus.BASELINE,
+            ],
+        )
+        .exists()
+    )
 
 
 def _reopen_if_it_moved(candidate: TopicCandidate, source: WatchSource) -> bool:

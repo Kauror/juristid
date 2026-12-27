@@ -10,7 +10,13 @@ user, the grant, the token family and the client (as a SHA-256 prefix of its
 id, never the id itself) — and for the deployment as a whole (``global``).
 A token refresh keeps the user, the grant, the client *and* the family, so it
 starts no new budget; a new authorization keeps the user, the grant and the
-client. Concurrency starts none either: every count is one
+client.
+
+The user, the grant and the family are one person's and have one person's limits. The
+client is not: everybody in the department connects with the same one, so it is counted
+against the department's limits.
+
+Concurrency starts none either: every count is one
 ``INSERT … ON CONFLICT DO UPDATE … RETURNING`` on `McpWriteCounter`, which
 PostgreSQL serialises per row, and the outstanding-proposal and storage checks
 run under a per-user transaction-level advisory lock.
@@ -68,7 +74,7 @@ PERIODS: dict[str, timedelta] = {"10m": timedelta(minutes=10), "1d": timedelta(d
 
 #: The defaults; each is a setting of the same name (config/settings.py).
 DEFAULTS: dict[str, Any] = {
-    # prepare calls, per user / grant / family / client, and for everybody
+    # prepare calls, per user / grant / family, and for everybody
     "MCP_WRITE_PREPARE_PER_10M": 30,
     "MCP_WRITE_PREPARE_PER_DAY": 300,
     "MCP_WRITE_PREPARE_GLOBAL_PER_10M": 150,
@@ -259,6 +265,11 @@ def _kind(principal: str) -> str:
     return principal.split(":", 1)[0]
 
 
+def _limits_of(principal: str) -> str:
+    """Whose limits a key has: one person's, or the department's (a client is everybody's)."""
+    return "global" if _kind(principal) in ("global", "client") else "principal"
+
+
 def _charge(
     bucket: str, keys: Iterable[str], limits: dict[str, tuple[int, int]], now: datetime
 ) -> Exceeded | None:
@@ -268,13 +279,14 @@ def _charge(
     counters say how much was *asked*, which is what an operator needs."""
     exceeded: Exceeded | None = None
     for key in keys:
-        per_10m, per_day = limits["global" if key == "global" else "principal"]
+        per_10m, per_day = limits[_limits_of(key)]
         for period, allowed in (("10m", per_10m), ("1d", per_day)):
             if allowed <= 0:
                 continue
             value = add(key, bucket, period, now=now)
             if value > allowed and exceeded is None:
-                exceeded = Exceeded(_kind(key), bucket, period, retry_after(period, now))
+                kind = "global" if _limits_of(key) == "global" else _kind(key)
+                exceeded = Exceeded(kind, bucket, period, retry_after(period, now))
     return exceeded
 
 
