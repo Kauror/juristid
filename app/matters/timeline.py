@@ -941,6 +941,14 @@ class TimelineItem:
         return ""
 
     @property
+    def closed_by(self) -> Any:
+        """Who pressed `Lõpeta teema` (or chose the stage that closed the file),
+        on the «Teema suletud» row — the files under it are theirs too."""
+        if self.event is not None and self.event.event_type == ChangeEventType.MATTER_CLOSED:
+            return self.event.actor
+        return None
+
+    @property
     def is_grouped(self) -> bool:
         """Whether this line stands for more than one canonical record."""
         return len(self.events) > 1 or bool(self.entry and self.events)
