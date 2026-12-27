@@ -44,7 +44,7 @@
               <div class="kusi__src">
                 {% if source.url %}<a href="{{ source.url }}">{{ source.name }}</a>{% else %}<span>{{ source.name }}</span>{% endif %}
                 {% if source.where %}<span class="kusi__hint">{{ source.where }}</span>{% endif %}
-                {% if source.label %}<span class="badge badge--{% if source.confirmed %}success{% else %}warning{% endif %}">{{ source.label }}</span>{% endif %}
+                {% if source.label %}<span class="{% if source.confirmed %}badge badge--success{% else %}badge badge--warning{% endif %}">{{ source.label }}</span>{% endif %}
               </div>
               <blockquote>«{{ source.quote }}»</blockquote>
             </div>
