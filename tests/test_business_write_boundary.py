@@ -302,9 +302,8 @@ WRITE_ROUTES: tuple[WriteRoute, ...] = (
     ),
     # `+ Märge` (`matters:add_note`) was here until INV-04 removed the route:
     # no page had posted to it since 2026-10-07. Its rules are asserted on
-    # `MatterProgressForm` and `workspace.add_procedural_development`
-    # (tests/marge.py); a POST to its old address resolves to nothing
-    # (tests/test_hidden_write_routes.py).
+    # `workspace.add_procedural_development` (tests/marge.py); a POST to its old
+    # address resolves to nothing (tests/test_hidden_write_routes.py).
     # Correcting an entry that is already filed. In the matrix and not in
     # `CLASSIFIED_ELSEWHERE`, because it is an ordinary business write on
     # business content — the only thing unusual about it is that a *closed*

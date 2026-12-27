@@ -647,8 +647,7 @@ def confirmable_phase(pattern: ProcessPattern | None, *, from_stage: str, to_sta
 
     A pure reading of the vocabulary: it never looks at a date, a row or the
     clock, and it writes nothing. Whether the phase is still undated and the day
-    fits is the caller's question (`app/matters/legal_process.py`
-    `phase_date_offers`, `app/matters/procedural_development_services.py`
+    fits is the caller's question (`app/matters/procedural_development_services.py`
     `record_confirmed_phase_date`).
     """
     if pattern is None or to_stage not in CONFIRMABLE_STAGE_KEYS:

@@ -202,15 +202,15 @@ def test_the_stage_is_read_from_the_locked_row_not_the_callers_instance(
     assert _developments(staged_matter).count() == 1
 
 
-# -- through the panel's form and use case ------------------------------------
+# -- as a person's answers ----------------------------------------------------
 #
 # `matters:add_note` is gone (INV-04): it had no page since `+ Lisa · Tavaline`
-# left on 2026-10-07 (docs/adr/0143). `tests.marge.file_marge` runs the form and
-# the use case it composed, with the same arguments.
+# left on 2026-10-07 (docs/adr/0143). `tests.marge.file_marge` hands the use
+# case what a person would have answered.
 
 
 def test_the_panel_refuses_the_current_stage_alone(specialist, staged_matter, stage):
-    """The auditor's M3 through the panel's form: refused and nothing stored."""
+    """The auditor's M3 as a person's answers: refused and nothing stored."""
     events = _matter_events(staged_matter)
 
     filed = file_marge(
@@ -220,7 +220,7 @@ def test_the_panel_refuses_the_current_stage_alone(specialist, staged_matter, st
     )
 
     assert not filed.stored
-    assert filed.form.non_field_errors() == [DEVELOPMENT_NEEDS_SOMETHING]
+    assert filed.error == DEVELOPMENT_NEEDS_SOMETHING
     assert not _developments(staged_matter).exists()
     assert _matter_events(staged_matter) == events
 
@@ -230,31 +230,10 @@ def test_the_panel_still_takes_a_real_stage_change(specialist, staged_matter):
 
     filed = file_marge(matter=staged_matter, author=specialist, data={"stage": str(moved_to.pk)})
 
-    assert filed.stored, filed.errors or filed.error
+    assert filed.stored, filed.error
     staged_matter.refresh_from_db()
     assert staged_matter.stage_id == moved_to.pk
     assert _developments(staged_matter).count() == 1
-
-
-def test_the_panel_pre_checks_against_the_stage_it_was_drawn_with(stage):
-    """The form repeats the operation's rule early, from the stage the page drew;
-    with no drawn stage to compare it leaves the question to the operation."""
-    from app.matters.legal_process import PhaseContext
-    from app.matters.rail_and_note_forms import MatterProgressForm
-
-    drawn_here = MatterProgressForm(
-        {"stage": str(stage.pk)}, phases=PhaseContext(stage_key=stage.key)
-    )
-    assert not drawn_here.is_valid()
-    assert drawn_here.non_field_errors() == [DEVELOPMENT_NEEDS_SOMETHING]
-
-    drawn_elsewhere = MatterProgressForm(
-        {"stage": str(stage.pk)}, phases=PhaseContext(stage_key="muu-etapp")
-    )
-    assert drawn_elsewhere.is_valid(), drawn_elsewhere.errors
-
-    undrawn = MatterProgressForm({"stage": str(stage.pk)})
-    assert undrawn.is_valid(), undrawn.errors
 
 
 # ---------------------------------------------------------------------------

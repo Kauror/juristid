@@ -121,7 +121,7 @@ def test_a_body_alone_writes_an_entry_and_leaves_the_current_step_alone(
     )
 
     filed = _marge(specialist, normal_matter, "Ministeerium lubas uue versiooni.")
-    assert filed.stored, filed.errors or filed.error
+    assert filed.stored, filed.error
 
     existing.refresh_from_db()
     assert existing.status == ActionStatus.OPEN
@@ -209,7 +209,7 @@ def test_closing_the_matter_still_works_with_neither_box(signed_in, normal_matte
             "confirm_follow_up_closure": live_work_at_closure(normal_matter).digest,
         },
     )
-    assert filed.stored, filed.errors or filed.error
+    assert filed.stored, filed.error
 
     normal_matter.refresh_from_db()
     assert not normal_matter.is_open

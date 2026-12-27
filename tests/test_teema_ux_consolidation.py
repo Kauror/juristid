@@ -479,7 +479,7 @@ def test_teema_toimingud_is_gone_and_both_controls_moved(
 # ---------------------------------------------------------------------------
 # 3b — `+ Märge` writes the structured record (§6)
 #
-# Through the `Märge`'s form and use case (`tests/marge.py`): `Tavaline` left
+# Through the `Märge`'s use case (`tests/marge.py`): `Tavaline` left
 # `+ Lisa` on 2026-10-07 (docs/adr/0143), and the route no page posted to,
 # `matters:add_note`, is gone since INV-04.
 # ---------------------------------------------------------------------------
@@ -500,7 +500,7 @@ def test_a_marge_writes_a_procedural_development(signed_in, specialist, stage):
         data={"title": "Ministeerium saatis uue eelnõu versiooni", "occurred_on": "19.09.2026"},
     )
 
-    assert filed.stored, filed.errors or filed.error
+    assert filed.stored, filed.error
     record = MatterProceduralDevelopment.objects.get(matter=matter)
     assert record.title == "Ministeerium saatis uue eelnõu versiooni"
     assert record.occurred_on.isoformat() == "2026-09-19"
@@ -521,7 +521,7 @@ def test_a_marge_can_move_the_stage_in_the_same_save(signed_in, specialist, stag
         },
     )
 
-    assert filed.stored, filed.errors or filed.error
+    assert filed.stored, filed.error
     matter.refresh_from_db()
     assert matter.stage_id == stage.pk
 
@@ -564,26 +564,6 @@ def test_a_marge_can_set_the_next_action_and_otherwise_creates_none(signed_in, s
     action = NextAction.objects.get(matter=matter, status=ActionStatus.OPEN)
     assert action.text == "Vaatan uue versiooni üle"
     assert action.target_date == ahead
-
-
-def test_a_crafted_precision_reaches_nothing(signed_in, specialist, stage):
-    """The group is deleted from the form, so the POST key binds to no field (§7.2)."""
-    matter = factories.MatterFactory(owner=specialist)
-
-    file_marge(
-        matter=matter,
-        author=specialist,
-        data={
-            "title": "Midagi juhtus",
-            "occurred_on": "19.09.2026",
-            "areng_precision": "QUARTER",
-            "areng_quarter": "2026-Q3",
-        },
-    )
-
-    record = MatterProceduralDevelopment.objects.get(matter=matter)
-    assert record.occurred_on_precision == "EXACT"
-    assert record.occurred_on.isoformat() == "2026-09-19"
 
 
 def test_the_retired_routes_are_gone(signed_in, specialist):

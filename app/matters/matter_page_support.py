@@ -475,8 +475,6 @@ def _overview_context(request: HttpRequest, matter: Matter) -> dict[str, Any]:
             ai_will_write=Helper.KODA_SAID in ai_teema.helpers_on(request),
             open_rounds=feedback_waits,
             recommendation=recommendation,
-            phases=phases,
-            phase_offers=_phase_date_offers(request, matter, phases, step_rows),
             next_stages=(
                 offered_next_stages(matter, episodes=episodes, instrument_keys=instrument_keys)
                 if matter.is_open
@@ -1817,8 +1815,6 @@ def workspace_forms(
     *,
     matter: Any = None,
     viewer: Any = None,
-    phases: Any = None,
-    phase_offers: Any = None,
     next_stages: Any = None,
     recommendation: Recommendation | None = None,
     open_rounds: list[Any] | None = None,
@@ -2230,21 +2226,6 @@ def _workspace_refusal(
 # ---------------------------------------------------------------------------
 # `Soovitatud järgmisena`
 # ---------------------------------------------------------------------------
-
-
-def _phase_date_offers(
-    request: HttpRequest,
-    matter: Matter,
-    phases: Any,
-    rows: tuple[dict[str, Any], list[Any]] | None = None,
-) -> dict[str, Any]:
-    """`legal_process.phase_date_offers` for this page, from rows already read if given."""
-    phase_rows, _added = (
-        rows
-        if rows is not None
-        else legal_process.timeline_step_rows(matter=matter, user=request.user)
-    )
-    return legal_process.phase_date_offers(phases=phases, rows=phase_rows)
 
 
 # ---------------------------------------------------------------------------

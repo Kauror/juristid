@@ -1023,7 +1023,7 @@ def start_first_step(page, *, days: int = 7, text: str = FIRST_STEP_TEXT) -> Non
 
 
 #: Files `Märge` records on the Matter `E2E_MARGE_MATTER` as the person whose
-#: session key is `E2E_MARGE_SESSION`, through the panel's own form and use case
+#: session key is `E2E_MARGE_SESSION`, through the use case the panel called
 #: (`tests.marge.file_marge`). One spec per line of `E2E_MARGE_SPECS` (JSON);
 #: prints one status per spec, 200 for stored and 400 for refused — the answers
 #: the retired route gave. A spec with ``confirm`` answers «close anyway?» with
@@ -1061,8 +1061,8 @@ def plant_marges(page, specs: list[dict]) -> list[int]:
     route, `add_note`, was removed in INV-04 — no page posts a `Märge` any more,
     but every one already on a file still reads, and a browser test about how
     the page *reads* them plants them in the server's own database, the way
-    `plant_historical_instruments` plants history. The rules are the panel's:
-    the same form and the same use case the route ran. Each spec takes
+    `plant_historical_instruments` plants history. The rules are the use
+    case's, the same one the route ran. Each spec takes
     ``title``, ``occurred_on``, ``stage`` (a stage id), ``as_next_step``,
     ``files`` (``(name, bytes)`` pairs) and ``confirm``.
     """

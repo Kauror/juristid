@@ -69,7 +69,7 @@ from app.matters.procedural_development_services import (
     correct_procedural_development,
     development_revision,
 )
-from app.matters.rail_and_note_forms import MatterProgressForm, ProceduralDevelopmentEditForm
+from app.matters.rail_and_note_forms import ProceduralDevelopmentEditForm
 from app.matters.timeline import (
     DEVELOPMENT_DATE_UNKNOWN,
     LAWYER_NOTE_LABEL,
@@ -89,7 +89,6 @@ from app.submissions.models import Submission
 from app.workflow.enums import ActionKind, ActionStatus, DatePrecision, DateSemantics
 from app.workflow.models import NextAction
 from app.workflow.services import (
-    NEXT_STEP_NEEDS_SENTENCE,
     OPINION_PREPARATION_TEXT,
     establish_opinion_preparation_action,
 )
@@ -1563,7 +1562,7 @@ def test_the_development_route_records_everything_in_one_post(client, specialist
         },
     )
 
-    assert filed.stored, filed.errors or filed.error
+    assert filed.stored, filed.error
     normal_matter.refresh_from_db()
     assert normal_matter.stage_id == stage.pk
     development = MatterProceduralDevelopment.objects.get(matter=normal_matter)
@@ -1586,7 +1585,7 @@ def test_an_undated_marge_makes_no_step_even_ticked(client, specialist, normal_m
         data={"title": "Vaatan uue teksti läbi", "occurred_on": "", "as_next_step": "on"},
     )
 
-    assert filed.stored, filed.errors or filed.error
+    assert filed.stored, filed.error
     assert MatterProceduralDevelopment.objects.filter(matter=normal_matter).exists()
     assert not NextAction.objects.filter(matter=normal_matter).exists()
 
@@ -1596,19 +1595,14 @@ def test_a_step_ahead_with_no_sentence_is_refused_on_the_sentence(
 ):
     """And nothing is written — the `Märge` and the step share one transaction.
 
-    The refusal is the form's, asserted on the form: `Tavaline` left `+ Lisa`
-    on 2026-10-07 (docs/adr/0143), and its route `add_note` with INV-04. The
-    save (`tests.marge`: the form and the use case) still refuses and still
-    writes nothing.
+    `Tavaline` left `+ Lisa` on 2026-10-07 (docs/adr/0143), and its route
+    `add_note` with INV-04. The use case still refuses and still writes nothing.
     """
     payload = {
         "title": "",
         "occurred_on": _estonian(timezone.localdate() + dt.timedelta(days=30)),
         "as_next_step": "on",
     }
-    form = MatterProgressForm(payload)
-    assert not form.is_valid()
-    assert form.errors["title"] == [NEXT_STEP_NEEDS_SENTENCE]
 
     client.force_login(specialist)
     filed = file_marge(matter=normal_matter, author=specialist, data=payload)
@@ -1627,7 +1621,7 @@ def test_the_development_route_accepts_an_empty_date(client, specialist, normal_
         data={"title": "Valitsus kiitis eelnõu heaks", "occurred_on": ""},
     )
 
-    assert filed.stored, filed.errors or filed.error
+    assert filed.stored, filed.error
     assert MatterProceduralDevelopment.objects.get(matter=normal_matter).occurred_on is None
 
 
@@ -2026,7 +2020,7 @@ def test_a_future_development_is_saved_whole_with_its_stage_step_and_file(
         },
     )
 
-    assert filed.stored, filed.errors or filed.error
+    assert filed.stored, filed.error
     matter.refresh_from_db()
     assert matter.stage_id == parliament.pk
     development = MatterProceduralDevelopment.objects.get(matter=matter)
