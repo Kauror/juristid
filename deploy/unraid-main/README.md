@@ -1404,10 +1404,10 @@ docker compose -p juristid-main -f deploy/unraid-main/compose.yml exec -T web py
 ```
 
 `exec`, like the readiness check: by now the running image *is* the target
-image. The rebuild empties and refills inside one transaction, so readers keep
+image. The rebuild fills a new generation beside the one in use, so readers keep
 the previous complete index for its whole run and a failure leaves that index in
 place — which is why it is safe here and safe to run again. It is safe beside
-the worker too: both take the same rebuild gate, so if they overlap one waits.
+the worker too: only one rebuild runs at a time, and a second one refuses.
 
 It also clears the `SearchRebuildDebt` rows that existed when it started
 (ENG-085), so `check_search_freshness` goes green with the index rather than
