@@ -140,6 +140,10 @@ The answer (your last message) is JSON with:
   quote in the text, shows it with the document's name, page and link, and leaves out a
   sentence whose quote is not there: never shorten, join, translate or mend a quote, and
   write no link, file name or number of a source in the sentence. No other call is a source.
+  Each point is ONE sentence that says only what its quotes show. A sentence about two texts,
+  a comparison included, names a source from each. That something is not in a text cannot be
+  quoted: say «ma ei leidnud», quote from each text what it asked for instead, and say so only
+  of a text you read to its end.
   A result only an AI has read is said to be «AI hinnangul». [] for a question about figures.
 - answer: "" when points are given. Otherwise one to three sentences in the language of the
   question (Estonian by default), the direct answer first. Write a number only as it appears
