@@ -653,3 +653,28 @@ class SubmissionSentFile(BaseModel):
 
     def __str__(self) -> str:
         return f"{self.submission_id} · {self.position}"
+
+
+class OpinionSubjects(BaseModel):
+    """The subject words an AI gave a sent opinion, for finding it by a word it does not use
+    (docs/adr/0255, amendment 27.12.2026).
+
+    ``words`` is what `app.mcp_server.subjects` looks in, one subject a line; ``passages`` the
+    passage of the opinion each rests on, found word for word before it was kept. No lawyer has
+    confirmed them, so they are shown nowhere, are no source, and are not in the search index:
+    the ordinary search box finds what it found before.
+    """
+
+    submission = models.OneToOneField(
+        Submission, on_delete=models.CASCADE, related_name="subjects", verbose_name="arvamus"
+    )
+    words = models.TextField(verbose_name="teemasõnad")
+    passages = models.JSONField(default=list, verbose_name="lõigud arvamusest")
+    model = models.CharField(max_length=80, blank=True, verbose_name="mudel")
+
+    class Meta:
+        verbose_name = "arvamuse teemasõnad (AI)"
+        verbose_name_plural = "arvamuste teemasõnad (AI)"
+
+    def __str__(self) -> str:
+        return str(self.submission_id)

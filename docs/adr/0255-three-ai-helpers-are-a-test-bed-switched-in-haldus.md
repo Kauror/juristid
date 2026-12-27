@@ -303,3 +303,18 @@ Owner, 26.12.2026, asked whether those should stop asking: «yes».
   recorded as having decided it, and a field emptied later makes it wait again. Haldus and the Teema's «AI» tab with
   its number use the same rule.
 - «Kinnita» fills only the missing field. Before, it also added the proposed Valdkonnad beside the ones chosen by hand.
+
+## Amendment 27.12.2026: the subjects of an opinion, for finding it
+
+A search finds the words it is given, and koda's opinions on «alampalk» are called «töötasu alammäär» (owner,
+27.12.2026: «Finds by word. Lets fix that, also add to mcp»).
+
+- **What is stored.** Up to eight subjects of a sent opinion, as people ask for them, each with the passage it rests on
+  (`submissions.OpinionSubjects`). A subject whose passage is not in the opinion word for word is dropped
+  (`ai_helpers.subjects.checked`). «Piiratud» opinions are not read.
+- **New opinions.** «Mida koda ütles» asks for them in the request it already makes, so no opinion is asked about that
+  was not before. An opinion whose Kokkuvõte a person wrote is not asked about, and so has none.
+- **Older opinions.** `load_opinion_subjects` loads a file prepared outside the application. Each passage is looked for
+  again in the letter, and an opinion that has its words is left alone.
+- **What they are for.** Only for finding (ADR 0247, amendment of the same day). Nobody has confirmed them, so they are
+  shown on no page, are in no tool's answer, are no source, and are not in the export's readable part.

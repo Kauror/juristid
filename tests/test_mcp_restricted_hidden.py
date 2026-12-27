@@ -67,6 +67,7 @@ from app.mcp_server.query_data import catalogue
 from app.register_watch.models import CandidateStatus, TopicCandidate
 from app.riigikogu.models import Invitation, ParliamentDocument
 from app.search.indexing import rebuild_all
+from app.submissions.models import OpinionSubjects
 from tests import factories
 from tests.lovable_observability_support import control
 from tests.test_mcp_sensitivity_labels import _InlineRuntime
@@ -510,6 +511,9 @@ def test_no_answer_changes_when_restricted_records_appear(
     hidden = HIDDEN_WORLDS[which](world, capture_evidence, extract)
     loose = _hidden_records(world, which, hidden)
     _hidden_proposals(hidden)
+    OpinionSubjects.objects.create(
+        submission=hidden["submission"], words=f"{HIDDEN_LOOSE}\n{SHARED_WORD}"
+    )
     rebuild_all()
 
     after = {_key(n, a): ask(n, a) for n, a in asked}

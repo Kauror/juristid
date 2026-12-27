@@ -239,6 +239,8 @@ TABLE_ONLY = frozenset(
         "ai_helpers.NewsMatch_matters",
         "ai_helpers.SuggestionChange",
         "ai_helpers.UnsureMark",
+        # An AI's search words for an opinion: shown nowhere and made again from its text.
+        "submissions.OpinionSubjects",
     }
 )
 

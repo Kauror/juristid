@@ -44,3 +44,18 @@ full ranked list; `query_data` (0248) is for counts and groupings.
 
 Tool count 19 → 20. The first eight tools' digest does not move. The release kit's read-count gates go from 19 to
 20 when this ships.
+
+## Amendment 27.12.2026: one subject under its several names
+
+`search_everything` says two things beside its rows, for ChatGPT as for «Küsi», which had them of its own
+(`mcp_server.subjects`):
+
+- **`search_also`**: the subject's other names, from a short fixed list.
+- **`sent_opinions`**: koda's own sent opinions on the subject, ten newest and how many in all. They are found by the
+  title, the Teema's title and the summary, and by the subject words an AI gave the opinion (ADR 0255, amendment of the
+  same day). When those words name more than 60, only the opinion's own words count. The answer says that being listed
+  is no evidence of what an opinion says.
+
+The rows, their order and their total are unchanged, and so is the ordinary search box. To let the box find opinions by
+these words too, add them to `alias_text` in `search.child_indexing._submission_values` and raise `INDEX_VERSION`; that
+is a decision of its own.

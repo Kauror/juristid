@@ -105,7 +105,7 @@ How to work:
   in koda's opinions), and the search finds only the words it is given. Before you say what
   koda has said on a subject, or that you do not know, search with the other name too, and
   with every one in a result's «search_also». A result's «sent_opinions» lists koda's own
-  opinions about the words by name, under every such name: read the newest of them first. The
+  opinions on the subject, under every such name: read the newest of them first. The
   application itself tells the person which of them you did not read.
 - Read as little as answers the question: at most four or five texts, the newest and the
   most relevant first. Say only what the texts you read say, name the Teema and the date,

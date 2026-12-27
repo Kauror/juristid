@@ -20,6 +20,7 @@ from app.documents.enums import DerivativeStatus
 from app.documents.links import DocumentLink
 from app.documents.scan_models import FileScan, FileScanState
 from app.documents.services import add_evidence_version
+from app.mcp_server import subjects
 from app.stats_chat import access, limits, loop, reading, services, tools
 from app.stats_chat.enums import Audience, QuestionStatus
 from app.stats_chat.models import ChatSettings, Question
@@ -266,7 +267,7 @@ def test_a_search_names_the_subjects_other_words(asker, query, others):
 
 
 def test_every_other_word_leads_back_to_its_own_subject():
-    for beginnings, searches in reading._SAME_SUBJECT:
+    for beginnings, searches in subjects.SAME_SUBJECT:
         assert all(any(b in words.lower() for b in beginnings) for words in searches)
 
 
@@ -476,10 +477,10 @@ def test_ten_at_most_and_how_many_more_as_the_person_may_see_them_now(asker):
 
 def test_words_too_common_or_too_short_name_no_opinions(asker, monkeypatch):
     _wages(3)
-    assert len(reading.opinions_named(asker, ["töötasu alammäära"])) == 3
-    assert reading.opinions_named(asker, ["on ja"]) == []
-    monkeypatch.setattr(reading, "TOO_COMMON", 2)
-    assert reading.opinions_named(asker, ["töötasu alammäära"]) == []
+    assert len(subjects.opinions_named(asker, ["töötasu alammäära"])) == 3
+    assert subjects.opinions_named(asker, ["on ja"]) == []
+    monkeypatch.setattr(subjects, "TOO_COMMON", 2)
+    assert subjects.opinions_named(asker, ["töötasu alammäära"]) == []
 
 
 def test_a_sum_with_a_space_in_a_text_is_known():
@@ -495,6 +496,6 @@ def test_an_ending_is_forgiven_and_another_word_is_not(asker):
     _opinion("Maksuvõla automaatne ajatamine", "2024-07-02")
     wage = _opinion("Alampalga tõus", "2023-04-24")
     for query in ("automaks", "automaksu", "mootorsõidukimaks"):
-        assert reading.opinions_named(asker, [query]) == [tax]
+        assert subjects.opinions_named(asker, [query]) == [tax]
     for query in ("alampalk", "alampalga"):
-        assert reading.opinions_named(asker, [query]) == [wage]
+        assert subjects.opinions_named(asker, [query]) == [wage]
