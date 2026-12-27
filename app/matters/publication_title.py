@@ -56,6 +56,7 @@ CHUNK_BYTES = 16 * 1024
 MAX_REDIRECTS = 3
 SITE_SUFFIX = re.compile(r"\s*[|–-]\s*Eesti Kaubandus-Tööstuskoda\s*$")
 USER_AGENT = "Juristid (Eesti Kaubandus-Tööstuskoda; pealkirja eelvaade)"
+NEWS_AGENT = "Juristid (Eesti Kaubandus-Tööstuskoda; uudiste kontroll)"
 
 
 def fetchable_url(url: str | None) -> str:
@@ -142,8 +143,8 @@ def _charset(declared: str | None) -> str:
         return "utf-8"
 
 
-def _read(response: Any, deadline: float) -> bytes | None:
-    """Up to `MAX_BYTES`, in chunks; ``None`` once the total deadline has passed.
+def _read(response: Any, deadline: float, max_bytes: int = MAX_BYTES) -> bytes | None:
+    """Up to ``max_bytes``, in chunks; ``None`` once the total deadline has passed.
 
     `read1` returns what one socket read brings, so each step is bounded by
     `TIMEOUT_SECONDS`; `read(n)` would keep reading until it had all n bytes.
@@ -151,10 +152,10 @@ def _read(response: Any, deadline: float) -> bytes | None:
     read = getattr(response, "read1", response.read)
     chunks: list[bytes] = []
     size = 0
-    while size < MAX_BYTES:
+    while size < max_bytes:
         if monotonic() > deadline:
             return None
-        chunk = read(min(CHUNK_BYTES, MAX_BYTES - size))
+        chunk = read(min(CHUNK_BYTES, max_bytes - size))
         if not chunk:
             break
         chunks.append(chunk)
@@ -162,8 +163,16 @@ def _read(response: Any, deadline: float) -> bytes | None:
     return b"".join(chunks)
 
 
-def _fetch(url: str) -> str:
-    deadline = monotonic() + TOTAL_SECONDS
+def _fetch(
+    url: str,
+    *,
+    max_bytes: int = MAX_BYTES,
+    seconds: float = TOTAL_SECONDS,
+    timeout: float = TIMEOUT_SECONDS,
+    agent: str = USER_AGENT,
+    accept: str = "text/html",
+) -> str:
+    deadline = monotonic() + seconds
     for _hop in range(MAX_REDIRECTS + 1):
         # Every address here came through `fetchable_url`: `https`, koda.ee.
         if not url.startswith("https://"):
@@ -172,11 +181,11 @@ def _fetch(url: str) -> str:
         if remaining <= 0:
             return ""
         request = urllib.request.Request(  # noqa: S310 — https and koda.ee only, checked above
-            url, headers={"User-Agent": USER_AGENT, "Accept": "text/html"}
+            url, headers={"User-Agent": agent, "Accept": accept}
         )
         try:
-            with _OPENER.open(request, timeout=min(TIMEOUT_SECONDS, remaining)) as response:
-                raw = _read(response, deadline)
+            with _OPENER.open(request, timeout=min(timeout, remaining)) as response:
+                raw = _read(response, deadline, max_bytes)
                 if raw is None:
                     return ""
                 charset = _charset(response.headers.get_content_charset())
@@ -188,6 +197,25 @@ def _fetch(url: str) -> str:
             if not url:
                 return ""
     return ""
+
+
+def read_koda_page(url: str, *, max_bytes: int = MAX_BYTES, seconds: float = 30) -> str:
+    """A koda.ee page for the nightly news check (`app.ai_helpers.news_watch`), behind the
+    same fence as the title; ``""`` for any failure. The caller owns its own switch."""
+    target = fetchable_url(url)
+    if not target or outbound.is_closed():
+        return ""
+    try:
+        return _fetch(
+            target,
+            max_bytes=max_bytes,
+            seconds=seconds,
+            timeout=15,
+            agent=NEWS_AGENT,
+            accept="text/html, application/xml",
+        )
+    except (OSError, ValueError, LookupError, http.client.HTTPException):
+        return ""
 
 
 def fetch_publication_title(url: str | None) -> str:

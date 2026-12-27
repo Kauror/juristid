@@ -214,6 +214,7 @@ class Article:
     published_on: dt.date
     matters: list[Matter]
     reason: str = ""
+    same_file: str = ""
 
 
 @dataclass
@@ -245,6 +246,7 @@ def load(articles: Iterable[Article]) -> Loaded:
                 title=article.title,
                 published_on=article.published_on,
                 reason=article.reason,
+                same_file=article.same_file,
             )
             match.matters.set(article.matters)
             known.add(key)
