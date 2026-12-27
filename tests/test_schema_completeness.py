@@ -207,6 +207,15 @@ EXPECTED_TRIGGERS: dict[str, str] = {
     "legacy_import_onenoteresourcerevision_no_update": "legacy_import_onenoteresourcerevision",
     # A held-reading decision is never rewritten; a later decision is a new row (0213 §9.4).
     "legacy_import_onenoteholddecision_no_update": "legacy_import_onenoteholddecision",
+    # A rebased Teema's archived baseline is never rewritten; it goes with its Teema (0202 §6).
+    "legacy_import_lovablesyncbaselinearchive_no_update": (
+        "legacy_import_lovablesyncbaselinearchive"
+    ),
+    # Who changed an AI helper's switch or the settings of «Küsi andmetelt»: append-only.
+    # What a person did to a proposal is never rewritten; it goes with the proposal (0264).
+    "ai_helpers_helperswitchchange_append_only": "ai_helpers_helperswitchchange",
+    "ai_helpers_proposalchange_no_update": "ai_helpers_proposalchange",
+    "stats_chat_chatsettingschange_append_only": "stats_chat_chatsettingschange",
     # MCP access events (docs/adr/0185): the authorization server's audit trail.
     "mcp_access_mcpaccessevent_append_only": "mcp_access_mcpaccessevent",
     "mcp_writes_mcpwriteevent_append_only": "mcp_writes_mcpwriteevent",

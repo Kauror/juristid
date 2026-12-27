@@ -647,6 +647,19 @@ class Matter(BaseModel):
                 ),
                 name="matters_test_data_is_native",
             ),
+            # What the registers and Statistika count by: the same reasoning again.
+            models.CheckConstraint(
+                condition=models.Q(record_mode__in=RecordMode.values),
+                name="matters_record_mode_vocabulary",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(origin__in=MatterOrigin.values),
+                name="matters_origin_vocabulary",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(track__in=["", *Track.values]),
+                name="matters_track_vocabulary",
+            ),
         ]
         indexes = [
             models.Index(fields=["owner", "is_open"], name="matters_owner_open"),
