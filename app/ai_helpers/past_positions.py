@@ -377,8 +377,16 @@ def _save(matter: Any, current: str, *, asked: bool, **fields: Any) -> PastPosit
     ``attempts`` counts the requests made for the current words, so a Teema whose words
     changed starts again from none. A finding a person set aside is kept through every new
     answer: it is how the opinion stays set aside."""
-    Matter.objects.select_for_update(no_key=True).get(pk=matter.pk)
-    row = PastPositions.objects.filter(matter=matter).first()
+    # The Teemad of the new findings too, in one order: a deletion holds its Teema's row, so
+    # either it is seen here or it finds this answer (`clear_passages_of`).
+    found = {item["matter"] for item in fields.get("items", ())}
+    locked = Matter.objects.select_for_update(no_key=True).filter(pk__in={str(matter.pk), *found})
+    alive = {str(pk) for pk in locked.order_by("pk").values_list("pk", flat=True)}
+    if str(matter.pk) not in alive:
+        raise Matter.DoesNotExist
+    if "items" in fields:
+        fields["items"] = [item for item in fields["items"] if item["matter"] in alive]
+    row = PastPositions.objects.select_for_update().filter(matter=matter).first()
     if (
         row is not None
         and (row.digest, row.status) == (current, ListingState.DONE)
@@ -402,6 +410,22 @@ def _save(matter: Any, current: str, *, asked: bool, **fields: Any) -> PastPosit
         row.attempts += 1
     row.save()
     return row
+
+
+def clear_passages_of(matter_id: Any) -> int:
+    """A permanently deleted Teema's opinions leave every other Teema's answer; how many answers.
+
+    An answer keeps a passage of each opinion it found, and the model's line about it. Its own
+    answer goes with the Teema (docs/adr/0165 §5).
+    """
+    named = {"matter": str(matter_id)}
+    rows = PastPositions.objects.select_for_update().filter(items__contains=[named])
+    cleared = 0
+    for row in rows.order_by("pk"):
+        row.items = [item for item in row.items if item.get("matter") != named["matter"]]
+        row.save(update_fields=["items", "updated_at"])
+        cleared += 1
+    return cleared
 
 
 def ask_one(

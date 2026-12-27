@@ -10,6 +10,12 @@ def _same_reading(version: Any) -> AbstractContextManager[list[Any]]:
     return same_reading(version)
 
 
+def _matter_deleted_for_good(*, matter_id: Any, **_kwargs: Any) -> None:
+    from app.ai_helpers import past_positions
+
+    past_positions.clear_passages_of(matter_id)
+
+
 def _koda_news(*, dry_run: bool = False, now: Any = None) -> int:
     from app.ai_helpers import news_watch
 
@@ -30,3 +36,10 @@ class AiHelpersConfig(AppConfig):
         from app.core.extensions import register_nightly_part
 
         register_nightly_part("koda_news_suggested", _koda_news)
+
+        # Another Teema's earlier positions may hold a passage of the deleted one's opinion.
+        from app.matters.deletion import matter_deleted_for_good
+
+        matter_deleted_for_good.connect(
+            _matter_deleted_for_good, dispatch_uid="ai_helpers.clear_deleted_teema"
+        )
