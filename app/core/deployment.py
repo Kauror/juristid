@@ -717,29 +717,73 @@ def postgresql_version() -> tuple[int, int]:
 
 FALSE_VALUES = frozenset({"0", "false", "no", "off"})
 
-#: Boolean environment variables whose value decides something a deployment
-#: cannot afford to get wrong by typing. `config/env.py` treats anything it does
-#: not recognise as false — the safe direction, and a silent one.
+#: Every on/off environment variable: the ones `config/settings.py` reads
+#: (tests/test_boolean_settings_are_checked.py holds the two together) and
+#: `SEED_DEV_DATA`. `config/env.py` treats anything it does not recognise as
+#: false, and says nothing.
 BOOLEAN_ENVIRONMENT_VARIABLES = (
     "DJANGO_DEBUG",
+    "JURISTID_DB_ROLE_ENFORCE",
+    "REPORTING_FACTS_CACHE",
+    "LOCAL_AUTH_MFA_REQUIRED_FOR_ALL",
+    "ACCOUNT_EMAIL_DELIVERY_ENABLED",
+    "NOTIFICATION_EMAIL_ENABLED",
+    "DJANGO_EMAIL_USE_TLS",
     "DEV_LOGIN_ENABLED",
-    "REAL_DATA_ALLOWED",
-    "DJANGO_SECURE_SSL_REDIRECT",
-    "DJANGO_BEHIND_TLS_PROXY",
     "DJANGO_STATIC_MANIFEST",
     "EXTRACTION_OCR_ENABLED",
+    "MATTER_INTAKE_SUGGESTIONS_ENABLED",
+    "DJANGO_SECURE_SSL_REDIRECT",
+    "DJANGO_BEHIND_TLS_PROXY",
+    "JURISTID_PUBLICATION_TITLE_FETCH",
+    "JURISTID_REGISTER_WATCH_FETCH",
+    "JURISTID_REGISTER_WATCH_AI",
+    "JURISTID_REGISTER_AUTO_LINKS",
+    "JURISTID_REGISTER_AGENDA_AUTO_ADD",
+    "JURISTID_REGISTER_SWEEP",
+    "JURISTID_REGISTER_SWEEP_AI",
+    "JURISTID_RIIGIKOGU_MONITORING",
+    "JURISTID_RIIGIKOGU_DOCUMENT_AI",
+    "JURISTID_STATS_CHAT",
+    "JURISTID_AI_FX_FETCH",
+    "JURISTID_AI_USAGE_LEDGER",
+    "REAL_DATA_ALLOWED",
+    "JURISTID_EVIDENCE_PILOT",
+    "JURISTID_ONENOTE_CAPTURE_IMPORT",
+    "JURISTID_LOVABLE_PILOT",
+    "JURISTID_LOVABLE_SYNC",
+    "JURISTID_LOVABLE_AUDIT",
+    "MCP_ENABLED",
+    "MCP_WRITES_ENABLED",
+    "MCP_OPEN_READ",
+    "MCP_ANON_ENABLED",
     "SEED_DEV_DATA",
-    "ACCOUNT_EMAIL_DELIVERY_ENABLED",
-    "LOCAL_AUTH_MFA_REQUIRED_FOR_ALL",
-    "DJANGO_EMAIL_USE_TLS",
+)
+
+#: The ones that are on while nobody says otherwise. For these a blank value is
+#: reported too: `NAME=` reads as «not set» and switches the setting off.
+ON_UNLESS_SET_OFF = frozenset(
+    {
+        "DJANGO_EMAIL_USE_TLS",
+        "DJANGO_SECURE_SSL_REDIRECT",
+        "DJANGO_STATIC_MANIFEST",
+        "EXTRACTION_OCR_ENABLED",
+        "JURISTID_AI_FX_FETCH",
+        "JURISTID_AI_USAGE_LEDGER",
+        "JURISTID_PUBLICATION_TITLE_FETCH",
+        "JURISTID_REGISTER_SWEEP",
+        "JURISTID_REGISTER_WATCH_FETCH",
+        "REPORTING_FACTS_CACHE",
+    }
 )
 
 
 def unparseable_boolean_variables(environ: dict[str, str] | None = None) -> dict[str, str]:
     """Boolean variables set to something that is neither true nor false.
 
-    Returns ``name -> value`` so a check can name them. Every variable here
-    holds a flag and never a secret, so the value is safe to print.
+    Returns ``name -> value`` so a check can name them. A caller says the names
+    and never the values: a value nobody can read as on or off may be anything,
+    a secret pasted on the wrong line included.
     """
     from config.env import TRUE_VALUES
 
@@ -750,7 +794,9 @@ def unparseable_boolean_variables(environ: dict[str, str] | None = None) -> dict
         if raw is None:
             continue
         value = str(raw).strip().lower()
-        if value == "" or value in TRUE_VALUES or value in FALSE_VALUES:
+        if value in TRUE_VALUES or value in FALSE_VALUES:
+            continue
+        if value == "" and name not in ON_UNLESS_SET_OFF:
             continue
         unparseable[name] = raw
     return unparseable
@@ -872,8 +918,8 @@ def readiness_report(*, search_phase: str = SEARCH_PHASE_FINAL) -> ReadinessRepo
     problems.extend(reference_data.readiness_problems(baseline))
 
     warnings = [
-        f"{name}={value!r} is neither true nor false and is being read as false."
-        for name, value in sorted(unparseable_boolean_variables().items())
+        f"{name} is neither true nor false and is being read as false."
+        for name in sorted(unparseable_boolean_variables())
     ]
 
     # A warning, not a problem: the backlog exists by decision (ADR 0072 §3) and
