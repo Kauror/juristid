@@ -611,16 +611,6 @@ def _documents(rc: int, reported: dict[str, Any] | None) -> StepOutcome:
     return StepOutcome(step, SUCCEEDED, note, counts)
 
 
-# -- what Haldus shows ------------------------------------------------------------------
-
-#: One cache entry per step (the database cache, `core_cache`): the host's cycle
-#: records each verdict as it is given, so Haldus shows a timed-out, busy or stuck
-#: step that left no run record of its own (ADR 0231). The host's state files stay
-#: the cycle's own ledger; this is the application's view of the last night.
-CACHE_KEY = "nightly-step:{step}"
-REMEMBER_SECONDS = 14 * 24 * 3600
-
-
 def _survey_stats(rc: int, reported: dict[str, Any] | None) -> StepOutcome:
     """The questionnaires' response counts from LimeSurvey (ADR 0246 amendment): the
     command's own machine line; with no LimeSurvey user on the host the step is a
@@ -735,15 +725,6 @@ def _ai_helpers(since: dt.datetime, rc: int, reported: dict[str, Any] | None) ->
         step, SUCCEEDED, f"{counts['sent']} asked, {counts['kept']} proposals{stopped}", counts
     )
 
-
-# -- what Haldus shows ------------------------------------------------------------------
-
-#: One cache entry per step (the database cache, `core_cache`): the host's cycle
-#: records each verdict as it is given, so Haldus shows a timed-out, busy or stuck
-#: step that left no run record of its own (ADR 0231). The host's state files stay
-#: the cycle's own ledger; this is the application's view of the last night.
-CACHE_KEY = "nightly-step:{step}"
-REMEMBER_SECONDS = 14 * 24 * 3600
 
 # -- what Haldus shows ------------------------------------------------------------------
 
