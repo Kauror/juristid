@@ -69,6 +69,7 @@ def _turn(
     technical administrator only — the tool steps (owner, 16.12.2026: the user does not
     need the technical working)."""
     card = sources.shown(question.card, reader)
+    card["paragraphs"] = sources.paragraphs(card)
     card["sources"] = [present.source(row) for row in card.get("sources") or []]
     tables = [
         table_present.table_view(table, index)

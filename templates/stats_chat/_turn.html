@@ -24,8 +24,8 @@
   {% else %}
     {% if card.points %}
     <div class="kusi__answer">
-      {% for point in card.points %}
-        <p{% if point.gone %} class="kusi__gone"{% endif %}>{{ point.text }}{% for number in point.sources %}<a class="kusi__mark" href="#k-{{ q.pk }}-a{{ number }}" aria-label="Allikas {{ number }}">[{{ number }}]</a>{% endfor %}</p>
+      {% for paragraph in card.paragraphs %}
+        <p{% if paragraph.kind == "gone" %} class="kusi__gone"{% endif %}>{% for point in paragraph.points %}{{ point.text }}{% for number in point.sources %}<a class="kusi__mark" href="#k-{{ q.pk }}-a{{ number }}" aria-label="Allikas {{ number }}">[{{ number }}]</a>{% endfor %}{% if not forloop.last %} {% endif %}{% endfor %}</p>
       {% endfor %}
     </div>
     {% else %}
