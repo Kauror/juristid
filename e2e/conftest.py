@@ -1170,12 +1170,14 @@ def open_done_form(page) -> None:
     Behind an explicit control since docs/adr/0133 §4, and since docs/adr/0140
     §1 a toggle on the row — since UI-10 the toolbar button for `#tehtud`. Looked
     at before clicking, so a form a refusal reopened is not shut by the act of
-    asking for it: a second press closes it.
+    asking for it: a second press closes it. The form itself is looked at, not
+    the button: after a swap a form that was left open is open at once, and the
+    button says so a few milliseconds later.
     """
-    toggle = page.locator('[data-curact-toggle][aria-controls="tehtud"]')
-    if toggle.get_attribute("aria-expanded") != "true":
-        toggle.click()
-    page.locator("#id_praegune_body").wait_for(state="visible")
+    body = page.locator("#id_praegune_body")
+    if not body.is_visible():
+        page.locator('[data-curact-toggle][aria-controls="tehtud"]').click()
+    body.wait_for(state="visible")
 
 
 def finish_current_action(page, text: str) -> None:
