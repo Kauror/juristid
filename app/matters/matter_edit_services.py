@@ -299,37 +299,6 @@ def set_matter_dates(
 
 
 @transaction.atomic
-def set_position(
-    *,
-    matter: Matter,
-    position_summary: str | None = None,
-    rationale_summary: str | None = None,
-    actor: Any = None,
-) -> Matter:
-    """Record Koda's substantive position and the reasoning behind it."""
-    fields: list[str] = []
-    if position_summary is not None and position_summary != matter.position_summary:
-        matter.position_summary = position_summary
-        fields.append("position_summary")
-    if rationale_summary is not None and rationale_summary != matter.rationale_summary:
-        matter.rationale_summary = rationale_summary
-        fields.append("rationale_summary")
-
-    if not fields:
-        return matter
-
-    matter.save(update_fields=[*fields, "updated_at"])
-    record_change_event(
-        event_type=ChangeEventType.MATTER_POSITION_UPDATED,
-        matter=matter,
-        actor=actor,
-        obj=matter,
-        payload={"fields": fields},
-    )
-    return matter
-
-
-@transaction.atomic
 def set_brief_summary(*, matter: Matter, value: str, actor: Any = None) -> Matter:
     """Record — or clear — the plain-language `Lühikokkuvõte`.
 

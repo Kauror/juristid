@@ -25,7 +25,6 @@ from django.urls import NoReverseMatch, reverse
 
 from app.audit.enums import ChangeEventType
 from app.audit.models import ChangeEvent
-from app.matters.matter_edit_services import set_position
 from app.matters.models import Matter, MatterProceduralDevelopment
 from app.matters.step_launch import FORMS_BY_OPERATION
 from app.workflow.enums import ActionStatus, PlanStepState
@@ -38,6 +37,7 @@ from app.workflow.plan import (
 )
 from tests import factories
 from tests.refusals import refused
+from tests.stored_position import store_position
 
 pytestmark = pytest.mark.django_db
 
@@ -67,7 +67,7 @@ def test_update_position_no_longer_resolves() -> None:
 
 def test_a_stale_position_post_is_404_and_writes_nothing(signed_in, specialist):
     matter = factories.MatterFactory(owner=specialist)
-    set_position(matter=matter, position_summary="Koda toetab.", actor=specialist)
+    store_position(matter=matter, position_summary="Koda toetab.", actor=specialist)
     events = ChangeEvent.objects.filter(matter=matter).count()
 
     response = signed_in.post(
