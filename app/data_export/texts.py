@@ -18,9 +18,8 @@ Kui tahad kontrollida, kas allalaadimine õnnestus: failis kontrollsummad.txt on
 ZIP-faili SHA-256. Windowsis annab sama arvu PowerShelli käsk Get-FileHash.
 """
 
-DELETED_TEEMAD = """Jäädavalt kustutatud teemasid ekspordis ei ole. Tabelites on neist alles
-ainult read, millele teised read viitavad, ilma tekstita. Kustutatud teema real on
-«deleted_at» täidetud."""
+DELETED_TEEMAD = """Jäädavalt kustutatud teemadest on tabelites alles ainult tühjad read, millele
+teised read viitavad. Nende «deleted_at» on täidetud."""
 
 FORMAT = (
     """Ekspordi vorming, versioon 1
