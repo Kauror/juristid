@@ -48,7 +48,9 @@ def test_a_sentence_is_shown_with_the_documents_own_words_name_and_link(client, 
     question = _asked(asker, document, _point())
     assert question.status == QuestionStatus.ANSWERED and question.unverified == []
     (source,) = question.card["sources"]
-    assert source["quote"] == "Koda toetab „pikemat” üleminekuaega kuni 17 kuud"
+    assert (
+        source["quote"] == "Koda toetab „pikemat” üleminekuaega kuni 17 kuud, kui kulud on teada."
+    )
     assert source["title"] == document.title
     assert source["version"] == str(document.current_version_id)
     page = _page(client, asker, question)
@@ -160,7 +162,7 @@ def test_the_excel_file_names_the_sources(client, asker):  # noqa: F811
     client.force_login(asker)
     book = client.get(reverse("stats_chat:answer_xlsx", kwargs={"pk": question.pk}))
     text = _cells(book.content)
-    assert SAID in text and "[1] " in text and "kuni 17 kuud»" in text
+    assert SAID in text and "[1] " in text and "kuni 17 kuud, kui kulud on teada.»" in text
 
 
 def test_a_newer_version_changes_neither_the_quote_nor_the_answer(client, asker):  # noqa: F811
@@ -263,3 +265,67 @@ def test_a_real_proposals_passage_is_a_source_while_it_stands(specialist, settin
     assert sources.Reader(specialist).may_open(source)
     ProposalOutcome.objects.update(status=ProposalStatus.DISMISSED)
     assert not sources.Reader(specialist).may_open(source)
+
+
+LETTER = (
+    "Kiri 04.11.2026 nr 4/12.\nKoda teeb ettepaneku muuta eelnõu § 7. lõiget ja\n"
+    "näha ette vähemalt 12-kuuline\nüleminekuaeg. Samuti ei ole see piisav."
+)
+
+
+@pytest.mark.parametrize(
+    ("copied", "shown"),
+    [
+        (
+            "näha ette vähemalt 12-kuuline",
+            "Koda teeb ettepaneku muuta eelnõu § 7. lõiget ja näha ette vähemalt 12-kuuline "
+            "üleminekuaeg.",
+        ),
+        ("Samuti ei ole see piisav.", "Samuti ei ole see piisav."),
+        ("Samuti ei ole see", "Samuti ei ole see piisav."),
+        ("üleminekuaeg. Samuti ei ole", None),  # over a sentence's end: both whole
+    ],
+)
+def test_a_copied_line_is_shown_as_the_sentence_it_stands_in(copied, shown):
+    """The trial of 27.12.2026: the model copies one printed line of a letter."""
+    words = sources._found(copied, LETTER, whole_sentence=True)
+    if shown is None:
+        shown = LETTER.replace("\n", " ").partition("nr 4/12. ")[2]
+    assert words == shown
+    assert words in LETTER.replace("\n", " ")  # word for word, line breaks as spaces
+
+
+def test_a_sentence_too_long_to_show_is_cut_where_it_says_so():
+    long = "Algus " + "sõna " * 60 + "koda toetab seda mõtet " + "veel " * 60 + "lõpp."
+    words = sources._found("koda toetab seda mõtet", long, whole_sentence=True)
+    assert words == "…koda toetab seda mõtet…"
+    assert sources._found("ei ole siin sellist", long, whole_sentence=True) == ""
+
+
+def test_the_day_a_letter_was_sent_is_a_known_number(asker):  # noqa: F811
+    said = "Koda saatis kirja 4.11.2026."
+    question = _asked(asker, _file(text=LETTER), _point(said, "Koda teeb ettepaneku muuta"))
+    assert question.unverified == []
+    other = _asked(asker, _file(text=LETTER), _point("Saadeti 5.11.2026.", "Koda teeb ettepaneku"))
+    assert other.unverified == ["5.11"]
+
+
+def test_the_shown_sentence_has_only_the_pages_own_words(asker):  # noqa: F811
+    """The reader puts «[lk 1]» between pages; no quote may take it in."""
+    from app.documents.derivatives import DocumentTextFragment
+
+    document = _file(text="Koda toetab pikemat\nüleminekuaega, sest")
+    page = DocumentTextFragment.objects.get(derivative__version__document=document)
+    page.pk, page.ordinal, page.text = None, 2, "ettevõtjad vajavad aega.\nMuud märkused puuduvad."
+    page._state.adding = True
+    page.save()
+    question = _asked(
+        asker,
+        document,
+        _point("Koda toetas.", "Koda toetab pikemat"),
+        _point("Aega on vaja.", "ettevõtjad vajavad aega"),
+    )
+    assert [s["quote"] for s in question.card["sources"]] == [
+        "Koda toetab pikemat üleminekuaega, sest…",
+        "ettevõtjad vajavad aega.",
+    ]

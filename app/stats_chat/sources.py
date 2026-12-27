@@ -63,14 +63,21 @@ _SAME = str.maketrans(
     }
 )
 _WORD = re.compile(r"\w{2,}")
+#: Where one sentence ends and the next begins; not after «§ 7.» or «20.», before a small letter.
+_BETWEEN = re.compile(r"(?<=[.!?])[\"»”]? (?=[\"«„“(]?[A-ZÕÄÖÜŠŽ0-9])")
 
 
 def _flat(text: Any) -> str:
     return " ".join(str(text or "").replace("\u00ad", "").split())
 
 
-def _found(quote: Any, text: Any) -> str:
-    """The quoted words as the text itself writes them; "" when they are not in it."""
+def _found(quote: Any, text: Any, *, whole_sentence: bool = False) -> str:
+    """The quoted words as the text itself writes them; "" when they are not in it.
+
+    A file's text has a line break at every printed line, and the model often copies one line.
+    With ``whole_sentence`` the words are widened to the sentence they stand in, from the same
+    text, while that stays within `QUOTE_MAX_CHARS`; else «…» shows where they are cut.
+    """
     wanted = _flat(quote).strip(" \"'«»„“”.…")
     if len(wanted) < QUOTE_MIN_CHARS or len(_WORD.findall(wanted)) < QUOTE_MIN_WORDS:
         return ""
@@ -81,6 +88,15 @@ def _found(quote: Any, text: Any) -> str:
     words = whole[at : at + len(wanted)]
     if len(words) > QUOTE_MAX_CHARS:
         words = words[:QUOTE_MAX_CHARS].rsplit(" ", 1)[0] + "…"
+    elif whole_sentence:
+        end = at + len(words)
+        end += len(whole[end:]) - len(whole[end:].lstrip(".!?"))
+        first = max((gap.end() for gap in _BETWEEN.finditer(whole, 0, at + 1)), default=0)
+        after = _BETWEEN.search(whole, max(end - 1, 0))
+        last = after.start() if after else len(whole)
+        if last - first <= QUOTE_MAX_CHARS:
+            return whole[first:last]
+        return ("…" if first < at else "") + whole[at:end] + ("…" if end < last else "")
     return words
 
 
@@ -147,13 +163,14 @@ def _fetched(quote: Any, result: Mapping[str, Any]) -> dict[str, Any] | None:
     }
     if not metadata.get("version_id"):
         return source
-    place, sent = _in_the_file(metadata["version_id"], words)
+    place, sent, words = _in_the_file(metadata["version_id"], words)
     source.update(
         id=str(metadata.get("document_id") or source["id"]),
         title=str(metadata.get("document_title") or source["title"]),
         version=str(metadata["version_id"]),
         place=place,
         date=sent,
+        quote=words,
     )
     return source
 
@@ -172,8 +189,13 @@ def _day(metadata: Mapping[str, Any]) -> str:
     return ""
 
 
-def _in_the_file(version_id: Any, words: str) -> tuple[str, str]:
-    """The page of the exact version read, and the day koda sent it as its opinion."""
+def _in_the_file(version_id: Any, words: str) -> tuple[str, str, str]:
+    """The page of the exact version read, the day koda sent it as its opinion, and the words
+    as the whole sentence.
+
+    The sentence is taken from the page itself, never from the reader's answer: that has marks
+    of its own between the pages, and those are not the letter's words.
+    """
     from django.utils import timezone
 
     from app.documents.derivatives import DocumentTextFragment
@@ -187,13 +209,16 @@ def _in_the_file(version_id: Any, words: str) -> tuple[str, str]:
     for label, text in pages.values_list("locator_label", "text").iterator():
         if _found(words, text) or words.rstrip("…") in _flat(text):
             place = str(label or "")
+            words = _found(words, text, whole_sentence=True) or words
+            if words[-1] not in '.!?…»”"' and _flat(text).endswith(words):
+                words += "…"  # the sentence goes on to the next page
             break
     sent = (
         Submission.objects.filter(final_version_id=version_id, sent_at__isnull=False)
         .values_list("sent_at", flat=True)
         .first()
     )
-    return place, timezone.localtime(sent).date().isoformat() if sent else ""
+    return place, timezone.localtime(sent).date().isoformat() if sent else "", words
 
 
 def _proposal(quote: Any, result: Mapping[str, Any]) -> dict[str, Any] | None:
@@ -201,7 +226,7 @@ def _proposal(quote: Any, result: Mapping[str, Any]) -> dict[str, Any] | None:
         opinion = item.get("opinion") or {}
         came = item.get("source") or {}
         common = {"id": str(opinion.get("id") or ""), "matter": item["matter"]["title"]}
-        words = _found(quote, came.get("passage"))
+        words = _found(quote, came.get("passage"), whole_sentence=True)
         if words:
             return {
                 **common,
@@ -212,7 +237,7 @@ def _proposal(quote: Any, result: Mapping[str, Any]) -> dict[str, Any] | None:
                 "basis": str(item.get("basis") or ""),
                 "outcome": True,
             }
-        words = _found(quote, item.get("koda_words"))
+        words = _found(quote, item.get("koda_words"), whole_sentence=True)
         if words:
             return {
                 **common,
@@ -288,7 +313,7 @@ class Reader:
             for row in ProposalOutcome.objects.filter(proposal__submission_id=opinion.pk).exclude(
                 status=ProposalStatus.DISMISSED
             )
-            if str(source["quote"]).rstrip("…") in _flat(row.quote)
+            if str(source["quote"]).strip("…") in _flat(row.quote)
         ]
         return bool(results.readable(self.user, rows))
 

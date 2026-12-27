@@ -74,6 +74,8 @@ _DIGITS = re.compile(r"\d+(?:[.,]\d+)?")
 #: A number standing on its own in a text: not a piece of an id, an address or a reference.
 _OWN_NUMBER = re.compile(r"(?<![\w./-])\d+(?:[.,]\d+)?(?![\w/]|[-.,]\d)")
 _ISO_DATE = re.compile(r"(?<!\d)(\d{4})-(\d{2})-(\d{2})(?!\d)(?:[T ]\d{2}:\d{2}\S*)?")
+#: A whole day as an Estonian letter writes it: 04.11.2026.
+_FULL_DATE = re.compile(r"(?<![\w.,])(\d{1,2})\.\s?(\d{1,2})\.\s?(\d{4})(?!\d)")
 _MONTH_NAME = (
     r"(?:jaan|veebr|märts|apr|mai|juuni|juuli|aug|sept|okt|nov|dets"
     r"|jan|feb|mar|may|june?|july?|oct|dec)"
@@ -124,6 +126,8 @@ def _collect_text(text: str, out: Known) -> None:
     for year, month, day in _ISO_DATE.findall(text):
         out.add(Decimal(year))
         out.date_parts.update((Decimal(year), Decimal(month), Decimal(day)))
+    for written in _FULL_DATE.findall(text):
+        out.date_parts.update(Decimal(part) for part in written)
     for chunk in text.split():
         if any(c.isdigit() for c in chunk):
             out.marks.add(chunk.strip(_MARK_EDGES))
@@ -254,6 +258,9 @@ def unverified_numbers(
 
 #: How far after a row's label the sentence's number may stand to be read as that row's.
 _LABEL_REACH = 30
+#: Holds a code of the reader's own and no row's name: the trend «koda» is not the koda that
+#: «saatis koda 251 arvamust» speaks of (trial, 27.12.2026).
+_CODE_KEYS = frozenset({"trend"})
 
 
 def _row_labels(node: Any, out: dict[str, set[Decimal]]) -> None:
@@ -265,7 +272,9 @@ def _row_labels(node: Any, out: dict[str, set[Decimal]]) -> None:
     if not isinstance(node, dict):
         return
     numbers = known_numbers({k: v for k, v in node.items() if not isinstance(v, dict | list)})
-    for value in node.values():
+    for key, value in node.items():
+        if key in _CODE_KEYS:
+            continue
         if isinstance(value, str) and len(value) >= 4 and not any(c.isdigit() for c in value):
             out.setdefault(value, set()).update(numbers)
         elif isinstance(value, dict | list):

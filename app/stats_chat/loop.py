@@ -439,7 +439,8 @@ def _finish(
     for point in points:
         # A number in a sentence with sources has to stand in one of those.
         own = [runs[named[n - 1]["call"] - 1].result for n in point["sources"]]
-        said_there = answer.known_numbers(own, question, today)
+        days = [named[n - 1]["date"] for n in point["sources"]]
+        said_there = answer.known_numbers(own, days, question, today)
         for mark in answer.unverified_numbers(point["text"], said_there, years):
             if mark not in found.unverified:
                 found.unverified.append(mark)

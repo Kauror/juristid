@@ -240,6 +240,9 @@ none, and says of a proposal's result whether a lawyer has confirmed it (owner, 
   time the answer is shown, downloaded or used for a follow-up question, every source is asked for again as that
   person, by the reading rules above. A sentence with a source that was deleted, closed, locked, marked «Piiratud» or
   is no longer open to them is replaced by «Selle lause allikas pole enam kättesaadav.», its quote and title with it.
+- **Whole sentences (after the trial of 27.12.2026).** The model often copies one printed line. The application
+  shows the sentence that line stands in, taken word for word from the same page of the file, up to 400 characters;
+  a longer one, or one that goes on to the next page, is cut with «…». Line breaks are shown as spaces.
 - **Kept.** The quotes, at most 400 characters each, go with the question after 90 days. The text read is not stored.
 
 ## Amendment 27.12.2026: repeated text is cached
