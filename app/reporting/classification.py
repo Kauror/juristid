@@ -18,6 +18,8 @@ from django.db import transaction
 from django.db.models import QuerySet
 from django.utils import timezone
 
+from app.ai_helpers import suggestions
+from app.ai_helpers.enums import SuggestionAction, SuggestionKind
 from app.core.errors import DomainError
 from app.matters.locks import lock_matter_for_write
 from app.matters.matter_edit_services import set_organisations, set_policy_areas
@@ -192,6 +194,7 @@ def accept(
     if sender == "proposed":
         sender = locked.sender
     chosen_areas = list(areas)
+    before = _filed(matter)
     if not chosen_areas and not isinstance(sender, Organisation):
         # Nothing would reach the Teema: ACCEPTED here would hide a proposal
         # whose only area was retired, and «Kinnita kõik» would count it.
@@ -214,6 +217,99 @@ def accept(
     locked.decided_by = actor
     locked.decided_at = timezone.now()
     locked.save(update_fields=["status", "decided_by", "decided_at", "updated_at"])
+    suggestions.log(
+        SuggestionKind.SENDER,
+        locked.pk,
+        matter.pk,
+        SuggestionAction.ACCEPT,
+        actor,
+        before,
+        _filed(matter),
+    )
+    return locked
+
+
+def _filed(matter: Matter) -> dict[str, list[str]]:
+    """The Teema's Valdkonnad and senders now, as «Võta tagasi» compares them."""
+    return {
+        "areas": sorted(str(pk) for pk in matter.policy_areas.values_list("pk", flat=True)),
+        "senders": sorted(
+            str(pk) for pk in matter.source_organisations.values_list("pk", flat=True)
+        ),
+    }
+
+
+@transaction.atomic
+def edit(
+    suggestion: ClassificationSuggestion,
+    *,
+    actor: Any,
+    areas: Sequence[PolicyArea],
+    sender: Organisation | None,
+) -> ClassificationSuggestion:
+    """«Muuda»: other values in the proposal, which keeps waiting (docs/adr/0283 §3)."""
+    locked = ClassificationSuggestion.objects.select_for_update().get(pk=suggestion.pk)
+    if locked.status != SuggestionStatus.PENDING:
+        raise DomainError("See ettepanek on juba otsustatud.")
+    if not areas and sender is None:
+        raise DomainError(NOTHING_TO_CONFIRM)
+    before = {"areas": list(locked.policy_area_keys), "sender": str(locked.sender_id or "")}
+    after = {"areas": [area.key for area in areas], "sender": str(sender.pk) if sender else ""}
+    if before == after:
+        return locked
+    locked.policy_area_keys = after["areas"]
+    locked.sender = sender
+    locked.save(update_fields=["policy_area_keys", "sender", "updated_at"])
+    suggestions.log(
+        SuggestionKind.SENDER,
+        locked.pk,
+        locked.matter_id,
+        SuggestionAction.EDIT,
+        actor,
+        before,
+        after,
+    )
+    return locked
+
+
+@transaction.atomic
+def take_back(suggestion: ClassificationSuggestion, *, actor: Any) -> ClassificationSuggestion:
+    """«Võta tagasi»: the proposal waits again, and what its confirmation added leaves the
+    Teema while the Teema still holds exactly what it held after the confirmation."""
+    try:
+        matter = lock_matter_for_write(suggestion.matter_id)
+    except Matter.DoesNotExist as gone:
+        raise DomainError(suggestions.CHANGED_SINCE) from gone
+    locked = ClassificationSuggestion.objects.select_for_update().get(pk=suggestion.pk)
+    if locked.status not in (SuggestionStatus.ACCEPTED, SuggestionStatus.DISMISSED):
+        raise DomainError(suggestions.NOT_DECIDED)
+    if locked.status == SuggestionStatus.ACCEPTED:
+        wrote = suggestions.last_acceptance(SuggestionKind.SENDER, locked.pk)
+        if wrote is None:
+            raise DomainError(suggestions.CHANGED_SINCE)
+        held = _filed(matter)
+        moved = [key for key in held if wrote.before[key] != wrote.after[key]]
+        if any(held[key] != wrote.after[key] for key in moved):
+            raise DomainError(suggestions.CHANGED_SINCE)
+        if "areas" in moved:
+            earlier = list(PolicyArea.objects.filter(pk__in=wrote.before["areas"]))
+            set_policy_areas(matter=matter, policy_areas=earlier, actor=actor)
+        if "senders" in moved:
+            senders = list(Organisation.objects.filter(pk__in=wrote.before["senders"]))
+            set_organisations(matter=matter, source_organisations=senders, actor=actor)
+    was = locked.status
+    locked.status = SuggestionStatus.PENDING
+    locked.decided_by = None
+    locked.decided_at = None
+    locked.save(update_fields=["status", "decided_by", "decided_at", "updated_at"])
+    suggestions.log(
+        SuggestionKind.SENDER,
+        locked.pk,
+        locked.matter_id,
+        SuggestionAction.UNDO,
+        actor,
+        before={"status": was},
+    )
     return locked
 
 
@@ -226,6 +322,9 @@ def dismiss(suggestion: ClassificationSuggestion, *, actor: Any) -> Classificati
     locked.decided_by = actor
     locked.decided_at = timezone.now()
     locked.save(update_fields=["status", "decided_by", "decided_at", "updated_at"])
+    suggestions.log(
+        SuggestionKind.SENDER, locked.pk, locked.matter_id, SuggestionAction.DISMISS, actor
+    )
     return locked
 
 

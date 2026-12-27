@@ -23,8 +23,8 @@ from django.db import transaction
 from django.db.models import Count, Q, QuerySet
 from django.utils import timezone
 
-from app.ai_helpers import runner, switches
-from app.ai_helpers.enums import Helper, ProposalStatus
+from app.ai_helpers import runner, suggestions, switches
+from app.ai_helpers.enums import Helper, ProposalStatus, SuggestionAction, SuggestionKind
 from app.ai_helpers.models import HelperSwitch, SurveyMatch
 from app.core import prompt_data
 from app.core.enums import Visibility
@@ -158,8 +158,14 @@ def candidates(switch: HelperSwitch, survey: Survey) -> QuerySet[MatterEngagemen
         .filter(matter__in=matters, alchemer_url="")
         .exclude(visibility_override=Visibility.RESTRICTED)
     )
-    start = survey.starts_on or survey.ends_on
-    end = survey.ends_on or survey.starts_on
+    return _near(rounds, survey.starts_on, survey.ends_on)
+
+
+def _near(
+    rounds: QuerySet[MatterEngagement], starts_on: dt.date | None, ends_on: dt.date | None
+) -> QuerySet[MatterEngagement]:
+    start = starts_on or ends_on
+    end = ends_on or starts_on
     if start is not None and end is not None:
         near = dt.timedelta(days=NEAR_DAYS)
         rounds = rounds.filter(
@@ -167,6 +173,15 @@ def candidates(switch: HelperSwitch, survey: Survey) -> QuerySet[MatterEngagemen
             | Q(feedback_deadline__range=(start - near, end + near))
         )
     return rounds.select_related("matter").order_by("-occurred_on", "-created_at")
+
+
+def choices(user: Any, match: SurveyMatch) -> list[MatterEngagement]:
+    """The rounds a person may choose for ``match`` instead («Muuda»): those they may see,
+    without a link, near the survey's dates; the proposed one first."""
+    rounds = MatterEngagement.objects.visible_to(user).filter(alchemer_url="")
+    near = list(_near(rounds, match.starts_on, match.ends_on)[:CANDIDATES_MAX])
+    proposed = rounds.filter(pk=match.engagement_id).select_related("matter").first()
+    return [*([proposed] if proposed else []), *(r for r in near if r.pk != match.engagement_id)]
 
 
 def _prompt(survey: Survey, rounds: list[MatterEngagement]) -> str:
@@ -276,6 +291,70 @@ def accept(match: SurveyMatch, *, actor: Any) -> SurveyMatch:
     locked.decided_by = actor
     locked.decided_at = timezone.now()
     locked.save(update_fields=["status", "decided_by", "decided_at", "updated_at"])
+    suggestions.log(
+        SuggestionKind.SURVEY,
+        locked.pk,
+        engagement.matter_id,
+        SuggestionAction.ACCEPT,
+        actor,
+        after={"engagement": str(engagement.pk)},
+    )
+    return locked
+
+
+@transaction.atomic
+def edit(match: SurveyMatch, *, actor: Any, engagement: MatterEngagement) -> SurveyMatch:
+    """«Muuda»: another Kaasamine for the survey; the proposal keeps waiting."""
+    locked = SurveyMatch.objects.select_for_update().get(pk=match.pk)
+    if locked.status != ProposalStatus.PENDING:
+        raise DomainError(ALREADY)
+    if engagement.alchemer_url:
+        raise DomainError(TAKEN)
+    if locked.engagement_id == engagement.pk:
+        return locked
+    before = {"engagement": str(locked.engagement_id or "")}
+    locked.engagement = engagement
+    locked.save(update_fields=["engagement", "updated_at"])
+    suggestions.log(
+        SuggestionKind.SURVEY,
+        locked.pk,
+        engagement.matter_id,
+        SuggestionAction.EDIT,
+        actor,
+        before,
+        {"engagement": str(engagement.pk)},
+    )
+    return locked
+
+
+@transaction.atomic
+def take_back(match: SurveyMatch, *, actor: Any) -> SurveyMatch:
+    """«Võta tagasi»: the match waits again; its link leaves the round while it is still that."""
+    from app.matters.engagement_services import update_engagement
+
+    locked = SurveyMatch.objects.select_for_update().get(pk=match.pk)
+    if locked.status not in (ProposalStatus.ACCEPTED, ProposalStatus.DISMISSED):
+        raise DomainError(suggestions.NOT_DECIDED)
+    if locked.engagement_id is None:
+        raise DomainError(NO_ROUND)
+    engagement = MatterEngagement.objects.select_for_update().get(pk=locked.engagement_id)
+    if locked.status == ProposalStatus.ACCEPTED:
+        if engagement.alchemer_url != survey_url(locked):
+            raise DomainError(suggestions.CHANGED_SINCE)
+        update_engagement(engagement=engagement, alchemer_url="", actor=actor)
+    was = locked.status
+    locked.status = ProposalStatus.PENDING
+    locked.decided_by = None
+    locked.decided_at = None
+    locked.save(update_fields=["status", "decided_by", "decided_at", "updated_at"])
+    suggestions.log(
+        SuggestionKind.SURVEY,
+        locked.pk,
+        engagement.matter_id,
+        SuggestionAction.UNDO,
+        actor,
+        before={"status": was},
+    )
     return locked
 
 
@@ -288,6 +367,14 @@ def dismiss(match: SurveyMatch, *, actor: Any) -> SurveyMatch:
     locked.decided_by = actor
     locked.decided_at = timezone.now()
     locked.save(update_fields=["status", "decided_by", "decided_at", "updated_at"])
+    if locked.engagement is not None:
+        suggestions.log(
+            SuggestionKind.SURVEY,
+            locked.pk,
+            locked.engagement.matter_id,
+            SuggestionAction.DISMISS,
+            actor,
+        )
     return locked
 
 

@@ -1192,6 +1192,27 @@ WRITE_ROUTES: tuple[WriteRoute, ...] = (
         probe=lambda w: _suggestion_state(w),
         events=(ChangeEventType.MATTER_POLICY_AREAS_CHANGED,),
     ),
+    # Ootab otsust (ADR 0283): the same decisions, one row or the ticked ones.
+    WriteRoute(
+        name="haldus:waiting_row",
+        label="Ootab otsust: vastus",
+        request=lambda w: (
+            {"kind": "saatja", "pk": w["suggestion"].pk},
+            {"otsus": "jah", "nahtud": _waiting_token(w)},
+        ),
+        probe=lambda w: _suggestion_state(w),
+        events=(ChangeEventType.MATTER_POLICY_AREAS_CHANGED,),
+    ),
+    WriteRoute(
+        name="haldus:waiting_confirm",
+        label="Ootab otsust: Kinnita valitud",
+        request=lambda w: (
+            {"kind": "saatja"},
+            {"rida": f"{w['suggestion'].pk}:{_waiting_token(w)}"},
+        ),
+        probe=lambda w: _suggestion_state(w),
+        events=(ChangeEventType.MATTER_POLICY_AREAS_CHANGED,),
+    ),
     # Ajaloolised kirjad (ADR 0216): a decision on a Postipoiss letter — here
     # «Jäta taustaks», which needs no Teema and still records its person.
     WriteRoute(
@@ -1217,6 +1238,15 @@ WRITE_ROUTES: tuple[WriteRoute, ...] = (
         probe=lambda w: _phrase_state(w),
     ),
 )
+
+
+def _waiting_token(world):
+    """What the row showed: an answer to anything else is refused as changed meanwhile."""
+    from app.haldus.waiting import KINDS
+
+    kind = next(kind for kind in KINDS if kind.key == "saatja")
+    row = kind.find(world["matter"].owner, world["suggestion"].pk)
+    return row.token if row else ""
 
 
 def _letter_pairing_state(world):

@@ -28,6 +28,7 @@ from app.haldus import (
     status_views,
     version_update_views,
     views,
+    waiting_views,
 )
 
 urlpatterns = [
@@ -99,6 +100,10 @@ urlpatterns = [
         ai_helpers_views.decide_survey_match,
         name="ai_helpers_survey_match_decide",
     ),
+    # -- Ootab otsust: every prepared suggestion waiting for a person (docs/adr/0283) --
+    path("ootab-otsust/", waiting_views.waiting_list, name="waiting"),
+    path("ootab-otsust/<str:kind>/kinnita/", waiting_views.confirm, name="waiting_confirm"),
+    path("ootab-otsust/<str:kind>/<uuid:pk>/", waiting_views.row, name="waiting_row"),
     path("ai-abilised/<str:helper>/", ai_helpers_views.save, name="ai_helpers_save"),
     path("ai-abilised/<str:helper>/kaivita/", ai_helpers_views.run_now, name="ai_helpers_run"),
     # -- MCP päringud: the AI clients' tool calls (docs/adr/0252) --

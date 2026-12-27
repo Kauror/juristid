@@ -13,6 +13,8 @@ from app.ai_helpers.enums import (
     ProposalAction,
     ProposalStage,
     ProposalStatus,
+    SuggestionAction,
+    SuggestionKind,
     Verdict,
 )
 from app.core.models import BaseModel
@@ -447,6 +449,13 @@ class KodaProposal(BaseModel):
     )
     #: Added by a lawyer, not found by the model («Lisa ettepanek»).
     by_hand = models.BooleanField(default=False, verbose_name="käsitsi lisatud")
+    #: Two readings of the sources differed, or one was unsure: a person answers it on its
+    #: own, never with others in one press (ADR 0283 §4). Written by `ledger.flag`.
+    look_again = models.BooleanField(default=False, verbose_name="vaata üle")
+    #: What the second reading answered; empty when it could not tell or agreed.
+    second_reading = models.CharField(
+        max_length=8, choices=Verdict.choices, blank=True, default="", verbose_name="teine lugemine"
+    )
 
     class Meta:
         verbose_name = "koja ettepanek (AI)"
@@ -463,6 +472,10 @@ class KodaProposal(BaseModel):
             models.CheckConstraint(
                 condition=models.Q(verdict__in=["", *Verdict.values]),
                 name="ai_helpers_koda_proposal_verdict",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(second_reading__in=["", *Verdict.values]),
+                name="ai_helpers_koda_proposal_second",
             ),
         ]
 
@@ -498,6 +511,12 @@ class ProposalOutcome(BaseModel):
     official = models.BooleanField(default=False, verbose_name="ametlik tõend")
     quote = models.TextField(blank=True, verbose_name="tsitaat allikast")
     explanation = models.CharField(max_length=1000, blank=True, verbose_name="selgitus")
+    #: The model's own explanation once a person reworded it (ADR 0283 §3). A later reading
+    #: with the same result never writes over a reworded one (`outcomes.record`).
+    proposed_explanation = models.CharField(
+        max_length=1000, blank=True, default="", verbose_name="mudeli selgitus"
+    )
+    explanation_edited = models.BooleanField(default=False, verbose_name="selgitus muudetud")
     source_title = models.CharField(max_length=500, blank=True, verbose_name="allikas")
     source_url = models.URLField(max_length=1000, blank=True, verbose_name="allika aadress")
     #: The source document's own id (a Riigikogu file's uuid, a register document's id).
@@ -717,3 +736,84 @@ class PastPositions(BaseModel):
 
     def __str__(self) -> str:
         return f"{self.matter_id} {self.status} {len(self.items or [])}"
+
+
+class SuggestionChange(BaseModel):
+    """One thing a person did to a prepared suggestion, kept for good (docs/adr/0283 §3).
+
+    `ProposalChange` is the same for the ledger of koda's proposals; this is for the kinds
+    without a history of their own, and for «Pole kindel» of every kind. ``item`` is the
+    suggestion's own id: the kinds live in different tables. ``before`` and ``after`` hold
+    what changed, so «Võta tagasi» knows what an acceptance wrote.
+    """
+
+    kind = models.CharField(max_length=8, choices=SuggestionKind.choices, verbose_name="liik")
+    item = models.UUIDField(verbose_name="ettepanek")
+    matter = models.ForeignKey(
+        "matters.Matter", on_delete=models.CASCADE, related_name="+", verbose_name="teema"
+    )
+    action = models.CharField(
+        max_length=8, choices=SuggestionAction.choices, verbose_name="tegevus"
+    )
+    before = models.JSONField(default=dict, blank=True, verbose_name="enne")
+    after = models.JSONField(default=dict, blank=True, verbose_name="pärast")
+    actor = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name="+",
+        verbose_name="tegija",
+    )
+
+    class Meta:
+        verbose_name = "ettepaneku otsuse ajalugu"
+        verbose_name_plural = "ettepanekute otsuste ajalugu"
+        ordering = ["created_at"]
+        indexes = [
+            models.Index(fields=["kind", "item", "-created_at"], name="ai_helpers_suggchange_item")
+        ]
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(kind__in=SuggestionKind.values),
+                name="ai_helpers_suggchange_kind",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(action__in=SuggestionAction.values),
+                name="ai_helpers_suggchange_action",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.kind} {self.item} {self.action}"
+
+
+class UnsureMark(BaseModel):
+    """«Pole kindel»: somebody looked at a waiting suggestion and could not say (ADR 0283 §2).
+
+    The suggestion keeps waiting and counts nowhere; it only moves to its own filter. Not the
+    verdict «Ei tea» the owner removed on 20.12.2026: nothing is answered.
+    """
+
+    kind = models.CharField(max_length=8, choices=SuggestionKind.choices, verbose_name="liik")
+    item = models.UUIDField(verbose_name="ettepanek")
+    matter = models.ForeignKey(
+        "matters.Matter", on_delete=models.CASCADE, related_name="+", verbose_name="teema"
+    )
+    marked_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name="+",
+        verbose_name="märkija",
+    )
+
+    class Meta:
+        verbose_name = "ettepanek, milles pole kindel"
+        verbose_name_plural = "ettepanekud, milles pole kindel"
+        constraints = [
+            models.UniqueConstraint(fields=["kind", "item"], name="ai_helpers_unsure_one"),
+            models.CheckConstraint(
+                condition=models.Q(kind__in=SuggestionKind.values), name="ai_helpers_unsure_kind"
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.kind} {self.item}"

@@ -93,6 +93,27 @@ class ProposalAction(models.TextChoices):
     RESTORE = "RESTORE", "Taastas"
     ADD = "ADD", "Lisas"
     SOURCE = "SOURCE", "Valis allika"
+    #: «Võta tagasi»: the mark is gone and the proposal waits again (ADR 0283).
+    UNMARK = "UNMARK", "Võttis tagasi"
+
+
+class SuggestionKind(models.TextChoices):
+    """The kinds of prepared suggestions Haldus → «Ootab otsust» gathers (ADR 0283)."""
+
+    OUTCOME = "OUTCOME", "Koja ettepanekud"
+    VALDKOND = "VALDKOND", "Valdkond ja menetlusliik"
+    SENDER = "SENDER", "Saatja ja valdkond"
+    SURVEY = "SURVEY", "Küsimustikud"
+
+
+class SuggestionAction(models.TextChoices):
+    """What a person did to a suggestion (`SuggestionChange`)."""
+
+    EDIT = "EDIT", "Muutis"
+    ACCEPT = "ACCEPT", "Kinnitas"
+    DISMISS = "DISMISS", "Jättis kõrvale"
+    UNDO = "UNDO", "Võttis tagasi"
+    UNSURE = "UNSURE", "Pole kindel"
 
 
 class ListingState(models.TextChoices):

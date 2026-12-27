@@ -1,0 +1,82 @@
+{% extends "haldus/base.html" %}
+{% load static %}
+{% block title %}Ootab otsust · Haldus — {{ application_name|lower }}{% endblock %}
+
+{% comment %}
+Haldus → Ootab otsust (docs/adr/0283). Every prepared suggestion that waits for a person, one
+kind at a time, answered row by row or, for the clear ones, ticked and confirmed together.
+Reached from Haldus only (KO, 27.12.2026). The rows are templates/haldus/_waiting_row.html.
+{% endcomment %}
+
+{% block haldus_title %}Ootab otsust{% endblock %}
+{% block haldus_context %}<span class="pagehead__context" id="dec-total">{{ total }}</span>{% endblock %}
+
+{% block haldus_content %}
+<link rel="stylesheet" href="{% static 'css/ootab-otsust.css' %}">
+<script src="{% static 'js/ootab-otsust.js' %}" defer></script>
+
+<nav class="dec__kinds" aria-label="Ettepaneku liik">
+  {% for tab in tabs %}
+  <a class="tabs__tab{% if tab.key == kind.key %} is-active{% endif %}" href="?liik={{ tab.key }}"{% if tab.key == kind.key %} aria-current="page"{% endif %}>{{ tab.label }} <span class="tabs__count" id="dec-count-{{ tab.key }}">{{ tab.count }}</span></a>
+  {% endfor %}
+</nav>
+
+<form class="dec__filters" method="get" action="{% url 'haldus:waiting' %}">
+  <input type="hidden" name="liik" value="{{ kind.key }}">
+  <select class="field__input" name="olek" aria-label="Olek" data-autosubmit>
+    {% for key, label in states %}<option value="{{ key }}"{% if filters.olek == key %} selected{% endif %}>{{ label }}</option>{% endfor %}
+  </select>
+  <select class="field__input" name="aasta" aria-label="Aasta" data-autosubmit>
+    <option value="">Kõik aastad</option>
+    {% for year in years %}<option value="{{ year }}"{% if filters.aasta == year|stringformat:'s' %} selected{% endif %}>{{ year }}</option>{% endfor %}
+  </select>
+  <select class="field__input" name="jurist" aria-label="Jurist" data-autosubmit>
+    <option value="">Kõik juristid</option>
+    {% for person in owners %}<option value="{{ person.pk }}"{% if filters.jurist == person.pk|stringformat:'s' %} selected{% endif %}>{{ person.display_name }}</option>{% endfor %}
+  </select>
+  {% if suggestions %}
+  <select class="field__input" name="pakub" aria-label="AI pakub" data-autosubmit>
+    <option value="">Kõik vastused</option>
+    {% for key, label in suggestions %}<option value="{{ key }}"{% if filters.pakub == key %} selected{% endif %}>{{ label }}</option>{% endfor %}
+  </select>
+  {% endif %}
+  <noscript><button type="submit" class="button button--quiet button--tiny">Näita</button></noscript>
+</form>
+
+<div>
+<div id="dec-said" role="status"></div>
+
+{% for group in groups %}{% with head=group.head %}
+<section class="dec__group">
+  <div class="dec__ghead">
+    {% if may_answer and group.tickable %}<label class="dec__tick"><input type="checkbox" data-dec-group aria-label="Vali rühm: {{ head.group_title }}" autocomplete="off"></label>{% else %}<span></span>{% endif %}
+    <h2 class="dec__gtitle">{% if head.group_url %}<a href="{{ head.group_url }}">{{ head.group_title }}</a>{% else %}{{ head.group_title }}{% endif %}</h2>
+    <span class="dec__meta dec__gmeta">{{ head.group_meta }}</span>
+  </div>
+  {% for row in group.rows %}{% include "haldus/_waiting_row.html" with pk=row.pk %}{% endfor %}
+</section>
+{% endwith %}{% empty %}
+<p class="statpanel__empty">Ettepanekuid ei ole.</p>
+{% endfor %}
+</div>
+
+{% if may_answer %}
+<form class="dec__bar" id="dec-bar" method="post" action="{% url 'haldus:waiting_confirm' kind=kind.key %}" hx-post="{% url 'haldus:waiting_confirm' kind=kind.key %}" hx-swap="none" hidden>
+  {% csrf_token %}<input type="hidden" name="tagasi_paring" value="{{ back }}">
+  <span role="status">Valitud <strong data-dec-number></strong>: <span data-dec-answers></span></span>
+  <button type="button" class="button button--quiet" data-dec-clear>Tühista valik</button>
+  <button type="submit" class="button button--primary">Kinnita valitud</button>
+</form>
+{% endif %}
+
+{% include "components/pagination.html" with nouns="ettepanek,ettepanekut" %}
+
+{% if elsewhere %}
+<section class="panel" aria-labelledby="dec-mujal">
+  <h2 class="acctsection__title" id="dec-mujal">Ootab otsust mujal</h2>
+  <ul class="dec__else">
+    {% for other in elsewhere %}<li><a href="{{ other.url }}">{{ other.label }} <span class="dec__meta">{{ other.count }}</span></a></li>{% endfor %}
+  </ul>
+</section>
+{% endif %}
+{% endblock %}
