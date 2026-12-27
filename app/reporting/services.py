@@ -213,54 +213,9 @@ class Page:
     matrices: list[MetricResult] = field(default_factory=list)
     comparisons: list[MetricResult] = field(default_factory=list)
     #: Extra named groups a single tab needs — the archive block on Koja
-    #: tegevus, the portfolio and coverage blocks on Üldpilt.
+    #: tegevus.
     groups: dict[str, list[MetricResult]] = field(default_factory=dict)
 
-
-#: Üldpilt, in five groups: the headline counts, how much work there is over
-#: time, how much archived advocacy there is over time, what the department is
-#: holding right now, and how far the data reaches.
-#:
-#: Deliberately not every metric. A landing page that tries to say everything
-#: says nothing, and every group here is a question somebody arrives with
-#: (brief 11, 56).
-OVERVIEW_CARDS = [
-    keys.MATTERS_TOTAL,
-    keys.ACTIVE_FULL_MATTERS,
-    keys.NEW_NATIVE_FULL_MATTERS,
-    keys.OPINION_ARCHIVE_DISTINCT_BINARIES,
-    keys.SUBMISSIONS_SENT,
-]
-
-#: Period-over-period cards. Both sides of each are cut at the same date, and
-#: neither direction is framed as good news (brief 33, 34).
-OVERVIEW_COMPARISONS = [
-    keys.NEW_NATIVE_MATTERS_YOY_CHANGE,
-    keys.OPINION_ARCHIVE_YOY_CHANGE,
-]
-
-#: Two long trends with deliberately different starting years: the register
-#: begins in 2011 and the opinions archive in 2020. Aligning them by drawing
-#: nine years of archive zeros would be the false fact this workspace exists to
-#: refuse (brief 43).
-OVERVIEW_TRENDS = [
-    keys.MATTERS_BY_REPORTING_YEAR,
-    keys.OPINION_ARCHIVE_BY_YEAR,
-]
-
-#: What is on the department's desk today — the point-in-time pair.
-OVERVIEW_PORTFOLIO = [
-    keys.ACTIVE_FULL_MATTERS_BY_STAGE,
-    keys.ACTIVE_FULL_MATTERS_BY_RESPONSIBILITY,
-]
-
-#: How far the data reaches. Coverage rather than achievement, and the wording
-#: on each card says so.
-OVERVIEW_COVERAGE = [
-    keys.OPINION_ARCHIVE_LINK_COVERAGE,
-    keys.MATTERS_WITH_HISTORICAL_SOURCE,
-    keys.DATA_QUALITY_ATTENTION,
-]
 
 MATTERS_CARDS = [
     keys.MATTERS_TOTAL,
@@ -422,11 +377,6 @@ QUALITY_CHARTS = [
 #: which is exactly what happened the first time a section was added and the
 #: test kept passing against the six groups it still knew about.
 PAGE_GROUPS: tuple[tuple[str, list[str]], ...] = (
-    ("OVERVIEW_CARDS", OVERVIEW_CARDS),
-    ("OVERVIEW_COMPARISONS", OVERVIEW_COMPARISONS),
-    ("OVERVIEW_TRENDS", OVERVIEW_TRENDS),
-    ("OVERVIEW_PORTFOLIO", OVERVIEW_PORTFOLIO),
-    ("OVERVIEW_COVERAGE", OVERVIEW_COVERAGE),
     ("MATTERS_CARDS", MATTERS_CARDS),
     ("MATTERS_TRENDS", MATTERS_TRENDS),
     ("MATTERS_MATRICES", MATTERS_MATRICES),
