@@ -1570,7 +1570,7 @@ What a release has to do about it is in step 9 above.
   tree is the one thing in this system that cannot be regenerated.
 - **No `docker system prune`, no `docker volume prune`, no host reboot as a
   troubleshooting step.** This host runs other people's services.
-- **Nothing that stops or removes `juristid-test`** or any unrelated container.
+- **Nothing that stops or removes an unrelated container.**
 - **No `git clean`** in the checkout.
 - **No image build.** Not `docker build`, not `docker compose build`, not
   `up --build`. The release image comes from `release-image.yml`, verified and
@@ -1636,10 +1636,6 @@ this stack's tunnel, not creating a second name.
 cloudflared tunnel route dns juristid-main juristid.orgusaar.ee
 docker compose -p juristid-main -f deploy/unraid-main/compose.yml up -d tunnel
 ```
-
-`juristid-test` is not stopped, not removed, and not migrated. If it needs a
-public name of its own afterwards, give it an internal one — never a second
-live one.
 
 ## Before calling it live
 
