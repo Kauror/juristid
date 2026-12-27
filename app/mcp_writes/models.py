@@ -100,9 +100,9 @@ class McpWriteProposal(BaseModel):
 
     ``arguments_digest`` is the SHA-256 of the canonical JSON of the operation,
     the canonical arguments, the user and the grant
-    (`app.mcp_writes.proposals.arguments_digest`). The approval stores the
-    digest it approved; the commit recomputes it from the stored arguments and
-    refuses if either differs — a row edited after approval approves nothing.
+    (`app.mcp_writes.proposals.arguments_digest`). The approval keeps a copy of
+    it; what an approval is bound to is its own ``binding_digest``, over the
+    change the approval page derived again and showed.
     """
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
@@ -172,10 +172,9 @@ class McpWriteApproval(AppendOnlyModel):
     """The person's approval of one proposal, with their own authenticator.
 
     One per proposal (the one-to-one is the constraint). ``user``, ``grant``
-    and ``arguments_digest`` are what was approved, copied from the proposal as
-    the person saw it; the commit compares all three with the proposal again.
-    ``expires_at`` bounds how long the approval waits for its commit
-    (`MCP_WRITE_APPROVAL_SECONDS`).
+    and ``arguments_digest`` are copied from the proposal. The approval is
+    written in the transaction that saves the change (`app.mcp_writes.approval`),
+    so ``expires_at`` is its own moment: nothing waits for a later step.
     """
 
     proposal = models.OneToOneField(
