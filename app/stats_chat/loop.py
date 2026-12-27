@@ -57,11 +57,17 @@ How to work:
   not have, and say that its count is «records as stored», not a Statistika figure.
 - Whether koda's opinions or proposals were taken into account («arvesse võeti»,
   «arvestati», «läks läbi») is get_opinion_outcomes, and only that: never töövõidud, and
-  never a guess from other figures. Give opinions and proposals each their own count. A
-  result nobody has marked is unknown, not a refusal: when it says that no lawyer has
-  answered yet, say that first. It has no figure for one lawyer, Valdkond, addressee or
-  sender, or for opinions sent before 2026: say that this is not counted (status
-  «cannot»), never 0.
+  never a guess from other figures. Give opinions and proposals each their own count. What
+  koda asked for in a law or on a Teema, and which proposals went through, is
+  get_koda_proposals: name each proposal with its result and its source.
+- A result a lawyer has confirmed and an AI reading (the «ai_…» keys, basis «ai») are two
+  figures: give both, say of the second that it is «AI hinnangul», and never add them. When
+  no lawyer has answered yet, say that first. A result neither has is unknown, not a refusal.
+  The application writes under the answer how much is confirmed: do not repeat that line.
+- Neither tool has a figure for one lawyer, Valdkond, addressee or sender, or for opinions
+  sent before 2016: say that this is not counted (status «cannot»), never 0. They cover only
+  the opinions that have been read: a Teema missing there is not one where koda asked for
+  nothing.
 - Call query_data with no entity first when you do not know the catalogue.
 - Read who is meant: «kellele», «kuhu», «adressaat» ask for the opinion's addressee (the
   institution the opinion was sent to): get_opinion_statistics' «by_addressee», which
@@ -315,6 +321,23 @@ def ask(
     return found
 
 
+def _disclaimer(steps: list[dict[str, Any]]) -> str:
+    """How much of what the answer rests on a lawyer has confirmed (owner, 27.12.2026).
+
+    Written here from the tools' own results, never by the model. Reads that say different
+    things have no one count, so then it is said without figures."""
+    said = {
+        str(result["disclaimer"])
+        for result in (step.get("result") for step in steps)
+        if isinstance(result, dict) and result.get("disclaimer")
+    }
+    if len(said) > 1:
+        from app.reporting.proposal_outcomes import DISCLAIMER
+
+        return DISCLAIMER
+    return said.pop() if said else ""
+
+
 def _finish(found: Outcome, said: dict[str, Any], question: str, today: str) -> Outcome:
     tables: list[dict[str, Any]] = []
     dropped: list[str] = []
@@ -336,6 +359,7 @@ def _finish(found: Outcome, said: dict[str, Any], question: str, today: str) -> 
         "answer": sentence,
         "definition": str(said.get("definition") or "").strip()[:1000],
         "suggestion": str(said.get("suggestion") or "").strip()[:500],
+        "disclaimer": _disclaimer(found.steps),
         "tables": tables,
         "dropped": dropped,
     }

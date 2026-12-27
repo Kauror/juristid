@@ -17,6 +17,7 @@ from app.ai_helpers.models import KodaProposal
 from app.reporting import opinion_views, proposal_outcomes, read_table
 from app.stats_chat import loop, tools
 from tests import factories
+from tests.test_proposal_results import AI_NO, AI_PARTLY, AI_YES, _block, _mixed
 from tests.test_statistika_opinion_success import _read
 from tests.test_statistika_proposal_outcomes import YEAR_2026, _on
 
@@ -73,13 +74,14 @@ def test_the_numbers_are_the_pages_own(specialist):
     result = _result(specialist)
 
     figures = opinion_views.figures_for(specialist, YEAR_2026)
-    success = proposal_outcomes.success(figures.facts, figures.period)
+    success = proposal_outcomes.success(specialist, figures.facts, figures.period)
     block = proposal_outcomes.block(specialist, figures.period, lambda **_: "")
     assert success is not None and block is not None
     keys = ("taken_into_account", "not_taken_into_account", "result_unknown", "without_proposals")
     for row, tally in zip(result["opinions_and_teemad"], success.tallies, strict=True):
         assert (row["what"], row["total"]) == (tally.label, tally.total)
         assert [row[key] for key in keys] == [part.count for part in tally.parts]
+        assert (row["ai_taken_into_account"], row["ai_not_taken_into_account"]) == (0, 0)
     opinions, teemad = result["opinions_and_teemad"]
     assert [opinions["total"], *(opinions[k] for k in keys)] == [5, 2, 1, 1, 1]
     assert [teemad["total"], *(teemad[k] for k in keys)] == [4, 2, 0, 1, 1]
@@ -91,8 +93,13 @@ def test_the_numbers_are_the_pages_own(specialist):
         "yes": 1,
         "partly": 1,
         "no": 2,
+        "ai_read": 0,
+        "ai_yes": 0,
+        "ai_partly": 0,
+        "ai_no": 0,
+        "result_unknown": 2,
     }
-    assert (proposals["total"], proposals["answered"]) == (block.total, block.counted)
+    assert (proposals["total"], proposals["answered"]) == (block.total, block.confirmed.count)
     assert "No lawyer has answered" not in result["note"]
 
 
@@ -109,21 +116,21 @@ def test_nobody_has_answered_yet_is_said(specialist):
 @pytest.mark.django_db
 def test_an_earlier_year_is_not_counted_and_has_no_number(specialist):
     _on()
-    _read(YES, sent=dt.datetime(2025, 6, 1, 10, tzinfo=dt.UTC))
-    result = _result(specialist, year=2025)
+    _read(YES, sent=dt.datetime(2015, 6, 1, 10, tzinfo=dt.UTC))
+    result = _result(specialist, year=2015)
     assert result["status"] == "not_counted"
     assert _numbers(result) == []
     assert "never say 0" in result["note"]
 
 
 @pytest.mark.django_db
-def test_a_period_from_before_2026_says_where_the_count_starts(specialist):
+def test_a_period_from_before_2016_says_where_the_count_starts(specialist):
     _on()
-    _read(YES, sent=dt.datetime(2025, 6, 1, 10, tzinfo=dt.UTC))
+    _read(YES, sent=dt.datetime(2015, 6, 1, 10, tzinfo=dt.UTC))
     _read(NO)
-    result = _result(specialist, **{"from": "2025-01-01", "to": "2026-12-25"})
-    assert result["period"]["counted_from"] == "2026-01-01"
-    assert "from 1.1.2026 on" in result["note"]
+    result = _result(specialist, **{"from": "2015-01-01", "to": "2026-12-25"})
+    assert result["period"]["counted_from"] == "2016-01-01"
+    assert "from 1.1.2016 on" in result["note"]
     assert result["opinions_and_teemad"][0]["total"] == 1
     assert "counted_from" not in _result(specialist)["period"]
 
@@ -206,3 +213,61 @@ def test_the_mcp_server_does_not_offer_it():
     assert NAME not in {spec.name for spec in tool_specs()}
     assert NAME in tools.ALLOWED
     assert NAME in loop.system_prompt("2026-12-25")
+
+
+# -- the lawyers' and the AI's, apart (27.12.2026) ---------------------------------------
+
+
+def test_kusis_figures_keep_the_two_apart_and_are_the_pages(specialist):
+    _on()
+    _mixed(YES, NO, AI_YES, AI_PARTLY, OPEN)
+    _mixed(AI_NO)
+    result = _result(specialist, **{"from": "2026-01-01", "to": "2026-06-30"})
+    block = _block(specialist)
+    proposals = result["proposals"]
+    assert proposals["total"] == 6 == block.total
+    assert (proposals["answered"], proposals["ai_read"], proposals["result_unknown"]) == (2, 3, 1)
+    assert [proposals[k] for k in ("yes", "partly", "no")] == [1, 0, 1]
+    assert [proposals[k] for k in ("ai_yes", "ai_partly", "ai_no")] == [1, 1, 1]
+    for row in result["opinions_and_teemad"]:
+        assert row["taken_into_account"] == 1 and row["ai_not_taken_into_account"] == 1
+        parts = {k: v for k, v in row.items() if k not in ("what", "total")}
+        assert sum(parts.values()) == row["total"] == 2
+    assert result["disclaimer"] == (
+        "Juristi kinnitatud: 2. AI hinnang, ootab juristi kinnitust: 3. Tulemus teadmata: 1."
+    )
+
+
+def test_the_application_writes_the_line_under_kusis_answer():
+    line = proposal_outcomes.standing(confirmed=1, by_ai=2, unknown=3)
+    said = {"answer": "Vastus.", "disclaimer": "Mudeli enda lause."}
+
+    def card(*steps: Any) -> dict[str, Any]:
+        found = loop.Outcome(status="failed", steps=[{"result": step} for step in steps])
+        return loop._finish(found, said, "Mitu?", "2026-12-27").card
+
+    assert card({"disclaimer": line}, None, {"rows": []})["disclaimer"] == line
+    assert card({"disclaimer": line}, {"disclaimer": line})["disclaimer"] == line
+    other = proposal_outcomes.standing(confirmed=0, by_ai=2, unknown=3)
+    # Two reads with different counts: said without figures.
+    assert card({"disclaimer": line}, {"disclaimer": other})["disclaimer"] == (
+        proposal_outcomes.DISCLAIMER
+    )
+    assert card({"rows": []})["disclaimer"] == ""
+
+
+def test_kusi_ends_an_answer_from_it_with_the_line(specialist, settings):
+    settings.JURISTID_PUBLIC_ORIGIN = "https://juristid.example.test"
+    _on()
+    _mixed(YES, AI_YES)
+    step = tools.run(specialist, "get_koda_proposals", {}).as_step()
+    card = loop._finish(
+        loop.Outcome(status="failed", steps=[step]), {"answer": "Kaks."}, "Mitu?", "2026-12-27"
+    ).card
+    assert card["disclaimer"] == step["result"]["disclaimer"]
+
+
+def test_the_model_is_told_what_the_proposals_tool_covers():
+    (told,) = [d["description"] for d in tools.definitions() if d["name"] == "get_koda_proposals"]
+    for text in (told, loop.system_prompt("2026-12-27")):
+        assert "been read" in " ".join(text.split())

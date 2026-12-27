@@ -1,11 +1,11 @@
 """Statistika's «Koja ettepanekute arvestamine» block (docs/adr/0264; owner, 19.12.2026).
 
-The block counts the ledger of koda's proposals for the department: drawn only while the
-helper is on for the whole department and the period holds a proposal; a proposal counts
-only once a lawyer marked it «Jah», «Osaliselt» or «Ei» (owner, 20.12.2026), whatever
-the model found, official or not; a merged or removed proposal is out of the ledger; coverage
-is always beside it. Every number opens exactly the proposals it counted. No figure is ever
-one person's, and the block is not on the MCP surface.
+The block counts the ledger of koda's proposals for the department: drawn only while the helper
+is on for the whole department and the period holds a proposal; a proposal counts as confirmed
+only once a lawyer marked it «Jah», «Osaliselt» or «Ei» (owner, 20.12.2026); what only the model
+found is its own figure (27.12.2026, tests/test_proposal_results.py); a merged or removed
+proposal is out of the ledger; coverage is always beside it. Every number opens exactly the
+proposals it counted. No figure is ever one person's, and the block is not on the MCP surface.
 """
 
 from __future__ import annotations
@@ -108,7 +108,8 @@ def _block(user: Any) -> proposal_outcomes.Block | None:
 
 
 def _count(block: Any, key: str) -> int:
-    lines = {line.key: line for line in [*block.coverage, *block.outcomes]}
+    lines = {line.key: line for line in [*block.coverage, *block.confirmed.lines]}
+    lines[block.confirmed.key] = block.confirmed
     return int(lines[key].count)
 
 
@@ -171,7 +172,8 @@ def test_the_block_is_drawn_for_the_whole_department(client, specialist):
     assert TITLE in body
     _mark(proposal)
     body = _page(client, specialist)
-    for label in ("Ettepanekud", "Tulemusega", "Vastamata", "Jah", "Osaliselt", "Ei"):
+    assert "Juristi kinnitatud" in body and "AI:" not in body
+    for label in ("Ettepanekud", "Tulemus teadmata", "Jah", "Osaliselt", "Ei"):
         assert f'<span class="statkey__label">{label}</span>' in body
     # «Ei tea» is no longer an answer (owner, 20.12.2026, mockup 3).
     for gone in ("Arvestatud", "Otsene tõend", "Sisuline kokkulangevus", "Ei tea"):
@@ -201,7 +203,7 @@ def test_with_the_helper_off_the_page_is_unchanged_and_costs_one_lookup(
 # -- what counts ---------------------------------------------------------------------
 
 
-def test_nothing_the_model_found_counts_until_a_lawyer_marks_the_proposal(specialist):
+def test_nothing_the_model_found_is_confirmed_until_a_lawyer_marks_the_proposal(specialist):
     official, matched = _proposals("Ametlik", "Tekst")
     _outcome(official, official=True)
     outcomes.decide(
@@ -212,11 +214,12 @@ def test_nothing_the_model_found_counts_until_a_lawyer_marks_the_proposal(specia
     _on()
     block = _block(specialist)
     assert block is not None
-    assert _count(block, "tulemusega") == 0 and _count(block, "tulemuseta") == 2
+    assert _count(block, "tulemusega") == 0 and _count(block, "tulemuseta") == 0
+    assert block.ai.count == 2
     _mark(official, Verdict.NO)
     _mark(matched, Verdict.PARTLY)
     block = _block(specialist)
-    assert block is not None and _count(block, "tulemusega") == 2
+    assert block is not None and _count(block, "tulemusega") == 2 and block.ai.count == 0
     assert _count(block, Verdict.NO) == 1 and _count(block, Verdict.PARTLY) == 1
     assert _count(block, Verdict.YES) == 0
 
@@ -259,12 +262,13 @@ def test_coverage_is_shown_beside_the_result(client, specialist):
     body = _page(client, specialist)
     rows = dict(
         re.findall(
-            r'<span class="statkey__label">(Ettepanekud|Tulemusega|Vastamata)</span>\s*'
+            r'<span class="statkey__label">(Ettepanekud|Tulemus teadmata)</span>\s*'
             r'<span class="statkey__value"><a href="[^"]*">(\d+)</a></span>',
             body,
         )
     )
-    assert rows == {"Ettepanekud": "3", "Tulemusega": "1", "Vastamata": "2"}
+    assert rows == {"Ettepanekud": "3", "Tulemus teadmata": "2"}
+    assert re.search(r'Juristi kinnitatud <a class="statsuccess__value" href="[^"]*">1</a>', body)
 
 
 def test_the_period_follows_the_opinions_sent_date(specialist):
@@ -282,14 +286,14 @@ def test_the_period_follows_the_opinions_sent_date(specialist):
         assert [r.proposal.text for r in rows] == [text]
 
 
-def test_an_opinion_sent_before_2026_is_never_counted_or_listed(client, specialist):
+def test_an_opinion_sent_before_2016_is_never_counted_or_listed(client, specialist):
     _on()
-    new_years_eve = dt.datetime(2025, 12, 31, 21, 59, tzinfo=dt.UTC)  # 23:59 in Tallinn
+    new_years_eve = dt.datetime(2015, 12, 31, 21, 59, tzinfo=dt.UTC)  # 23:59 in Tallinn
     old = _proposals("Vana", "Vana vastusega", submission=_opinion(sent=new_years_eve))
     _mark(old[1])
-    long_period = {"periood": "vali", "alates": "2024-01-01", "kuni": "2026-12-19"}
+    long_period = {"periood": "vali", "alates": "2014-01-01", "kuni": "2026-12-19"}
     period = stats.parse_period(long_period, dt.date(2026, 12, 19))
-    assert (period.start, period.end) == (dt.date(2024, 1, 1), dt.date(2026, 12, 19))
+    assert (period.start, period.end) == (dt.date(2014, 1, 1), dt.date(2026, 12, 19))
 
     # Nothing but older opinions: no block, and nothing in the list behind it.
     assert proposal_outcomes.block(specialist, period, lambda **p: "") is None
@@ -300,7 +304,7 @@ def test_an_opinion_sent_before_2026_is_never_counted_or_listed(client, speciali
     _proposals("Uus", submission=_opinion(sent=new_years_eve + dt.timedelta(minutes=1)))
     block = proposal_outcomes.block(specialist, period, lambda **p: "")
     assert block is not None
-    assert (block.total, block.counted) == (1, 0)
+    assert (block.total, block.confirmed.count) == (1, 0)
     assert [row.proposal.text for row in proposal_outcomes.rows(specialist, period)] == ["Uus"]
     assert len(_listed(client, **long_period)) == 1
 
@@ -354,7 +358,10 @@ def test_every_numbers_list_holds_exactly_the_proposals_counted(client, speciali
     assert "<td>Jah</td>" in listed and f"<td>{EvidenceLevel.DIRECT.label}</td>" in listed
     # Each number on the page links to a list of exactly that many rows.
     block = body[body.index(TITLE) :]
-    for href, count in re.findall(r'<a href="(/statistika/ettepanekud/[^"]+)">(\d+)</a>', block):
+    for href, count in re.findall(
+        r'<a(?: class="statsuccess__value")? href="(/statistika/ettepanekud/[^"]+)">(\d+)</a>',
+        block,
+    ):
         listed = client.get(href.replace("&amp;", "&")).content.decode()
         assert len(re.findall(r'#ai-outcomes">[^<]+</a></td>', listed)) == int(count), href
     # Every row opens the Teema's «AI» tab at the outcomes.
@@ -386,10 +393,10 @@ def test_no_figure_is_one_persons(client, specialist):
     assert TITLE not in mine
 
 
-# -- not on the MCP surface («Küsi andmetelt»: test_stats_chat_proposal_outcomes.py) -----
+# -- not in the other tools' figures (get_koda_proposals: test_koda_proposals_tool.py) -----
 
 
-def test_the_mcp_surface_does_not_expose_it(specialist):
+def test_no_other_mcp_figure_holds_it(specialist):
     from app.mcp_server import query_data, readers
     from app.reporting.metric_catalogue import CATALOGUE
 

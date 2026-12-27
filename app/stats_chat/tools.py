@@ -3,8 +3,8 @@
 The tools are the MCP server's own (`app.mcp_server.server.tool_specs`): the same names,
 descriptions, argument models and readers, so the chat cannot know or show more than
 ChatGPT's connector does for the same person. The one exception is the module's own
-`get_opinion_outcomes` (`outcome_tool`; amendment 25.12.2026): Statistika's figures of what
-was taken into account, which the connector does not have. Each call:
+`get_opinion_outcomes` (`outcome_tool`; amendment 25.12.2026): Statistika's figures of how
+many opinions and Teemad were taken into account, which the connector does not have. Each call:
 
 * validates the model's arguments with the tool's own argument model (an invalid one is
   answered with the field names at fault, never the value);
@@ -42,6 +42,7 @@ ALLOWED: tuple[str, ...] = (
     "get_metric",
     "get_opinion_statistics",
     "get_opinion_outcomes",
+    "get_koda_proposals",
     "query_data",
     "list_matters",
     "search_everything",

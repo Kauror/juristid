@@ -384,9 +384,9 @@ def panel_data(found: Figures) -> dict[str, Any]:
     }
 
 
-def success_block(found: Figures) -> Any:
+def success_block(user: Any, found: Figures) -> Any:
     """«Koja arvamuste arvestamine» (ADR 0264): the department's, never one lawyer's."""
-    return None if found.jurist else proposal_outcomes.success(found.facts, found.period)
+    return None if found.jurist else proposal_outcomes.success(user, found.facts, found.period)
 
 
 def proposal_block(user: Any, found: Figures) -> Any:
@@ -494,7 +494,7 @@ def dashboard(request: HttpRequest) -> HttpResponse:
             "record_items": record_links(found),
             # «Koja ettepanekute arvestamine» (ADR 0264): the department's only, never
             # one lawyer's, and only while its helper is on for the whole department.
-            "success_block": success_block(found),
+            "success_block": success_block(request.user, found),
             "proposal_block": proposal_block(request.user, found),
             # The bar every Statistika tab shares (KO 18.12.2026).
             "period_bar": period_bar.for_opinions(

@@ -1,9 +1,9 @@
 """The proposals behind a number of «Koja ettepanekute arvestamine» (docs/adr/0264).
 
 `/statistika/ettepanekud/`: one row per proposal of the period, as the block counted it
-(`proposal_outcomes.rows`), with the lawyer's mark, each opening its Teema's «AI» tab. No
-column names a person: the block is the department's (owner, 19.12.2026). While the helper
-is not on for the whole department there is no block, and no list behind it.
+(`proposal_outcomes.rows`), with the lawyer's answer or the model's reading, each opening its
+Teema's «AI» tab. No column names a person: the block is the department's (owner, 19.12.2026).
+While the helper is not on for the whole department there is no block, and no list behind it.
 """
 
 from __future__ import annotations
@@ -32,12 +32,18 @@ def proposal_rows(request: HttpRequest) -> HttpResponse:
     show = show if show in proposal_outcomes.LABELS else proposal_outcomes.ALL
     verdict = str(request.GET.get("tulemus", "") or "")
     verdict = verdict if verdict in Verdict.values else ""
+    guess = str(request.GET.get("ai", "") or "")
+    guess = guess if guess in Verdict.values else ""
     rows = [
         row
         for row in proposal_outcomes.rows(request.user, period)
-        if proposal_outcomes.matches(row, show, verdict)
+        if proposal_outcomes.matches(row, show, verdict, guess)
     ]
-    label = Verdict(verdict).label if verdict else proposal_outcomes.LABELS[show]
+    label = proposal_outcomes.LABELS[show]
+    if verdict:
+        label = str(Verdict(verdict).label)
+    elif guess:
+        label = proposal_outcomes.ai_label(Verdict(guess).label)
     return render(
         request,
         "reporting/proposal_rows.html",
