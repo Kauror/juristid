@@ -350,34 +350,12 @@ def _opinion(matter: Matter, facts: Facts) -> str:
 
 def _later_sends(last_sent: dict[Any, date], ids: Any) -> None:
     """Merge the sending days that are not documents into ``last_sent``."""
-    from app.legacy_import.current_state import CurrentRegisterState, RegisterCurrency
-    from app.legacy_import.lovable_sync_models import LovableOpinionOutcome, OpinionOutcome
-    from app.matters.enums import ResponseAnswerKind, ResponseDeadlineOutcome
-    from app.matters.models import MatterResponseDeadline
+    from app.matters.register_filters import sending_days_without_a_document
 
-    days: list[tuple[Any, date | None]] = [
-        *LovableOpinionOutcome.objects.filter(
-            matter_id__in=ids,
-            superseded_by__isnull=True,
-            outcome=OpinionOutcome.SENT,
-            sent_on__isnull=False,
-        ).values_list("matter_id", "sent_on"),
-        *CurrentRegisterState.objects.filter(
-            matter_id__in=ids,
-            currency=RegisterCurrency.CURRENT,
-            opinion_sent_date__isnull=False,
-        ).values_list("matter_id", "opinion_sent_date"),
-        *MatterResponseDeadline.objects.filter(
-            matter_id__in=ids,
-            outcome=ResponseDeadlineOutcome.ANSWERED,
-            submission__isnull=True,
-            answer_kind=ResponseAnswerKind.WRITTEN,
-            answered_on__isnull=False,
-        ).values_list("matter_id", "answered_on"),
-    ]
-    for matter_id, day in days:
-        if day is not None and (matter_id not in last_sent or day > last_sent[matter_id]):
-            last_sent[matter_id] = day
+    for rows, field_name in sending_days_without_a_document():
+        for matter_id, day in rows.filter(matter_id__in=ids).values_list("matter_id", field_name):
+            if matter_id not in last_sent or day > last_sent[matter_id]:
+                last_sent[matter_id] = day
 
 
 def _sent(matter: Matter, facts: Facts) -> Any:
