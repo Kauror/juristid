@@ -106,6 +106,7 @@ included: a proposal is inserted PENDING with no result; afterwards what it prop
 arguments, digest, target, state, preview, expiry, correlation id, creation time) never
 changes, its status only moves forward, only EXECUTED carries a result, and it is never
 deleted. Approvals and events stay append-only (0189).
+*(27.12.2026: their text is emptied when their Teema is deleted for good — ADR 0165 §5.)*
 
 So a compromised gateway can still *prepare* proposals for the people whose tokens pass
 through it — which its person then sees, derived by trusted code, and must approve with
