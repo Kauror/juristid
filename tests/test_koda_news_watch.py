@@ -10,6 +10,7 @@ from django.utils import timezone
 
 from app.ai_helpers import news_watch
 from app.ai_helpers.models import NewsMatch
+from app.core import nightly_outcome
 from app.core.enums import Visibility
 from app.core.management.commands import nightly_maintenance
 from app.documents.models import Document
@@ -156,11 +157,25 @@ def test_switched_off_reads_nothing(site, settings):
 
 
 @pytest.mark.parametrize("down", [news_watch.LIST_URL, f"{SITE}/sitemap.xml?page=4", "all"])
-def test_a_night_that_could_not_read_koda_ee_says_so(site, down):
+def test_koda_ee_not_answering_alarms_on_the_third_night(site, down):
     url = site.add("kriisiplaan", f"{FILE}.pdf")
     site.down.add(url if down == "all" else down)
+    for night, outcome in enumerate(
+        (nightly_outcome.SUCCEEDED_NO_NEW, nightly_outcome.SUCCEEDED_NO_NEW, nightly_outcome.FAILED)
+    ):
+        since = NOW + dt.timedelta(days=night)
+        counts = nightly_maintenance.run(now=NOW)
+        assert (counts["unread"], counts["failed"], counts["status"]) == (["koda_news"], [], "ok")
+        verdict = nightly_outcome.classify("maintenance", since=since, rc=0, reported=counts)
+        assert verdict.outcome == outcome and "koda_news" in verdict.reason
+        assert verdict.counts["unread_koda_news"] == 1
+        nightly_outcome.remember(verdict, rc=0, seconds=1, night="", cycle_start=since)
+
+
+def test_a_fault_of_our_own_fails_the_same_night(site, monkeypatch):
+    monkeypatch.setattr(news_watch, "_documents", lambda since: 1 / 0)
     counts = nightly_maintenance.run(now=NOW)
-    assert counts["failed"] == ["koda_news"] and counts["status"] == nightly_maintenance.FAILED
+    assert counts["failed"] == ["koda_news"] and counts["unread"] == []
 
 
 def test_one_night_reads_a_bounded_number_and_a_dry_run_none(site, monkeypatch):

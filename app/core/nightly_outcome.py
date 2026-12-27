@@ -26,7 +26,8 @@ The sources are the steps' own ledgers:
   rewritten); no new publication (weekend, holiday) = SUCCEEDED_NO_NEW;
 * ``maintenance`` — the MCP call log's 90-day retention and expired sessions (audit A-05,
   `manage.py nightly_maintenance --outcome-json`): no run ledger; its machine line. A part that
-  failed, a non-zero exit or no line at all = FAILED; nothing past its time = SUCCEEDED_NO_NEW;
+  failed, a non-zero exit or no line at all = FAILED; koda.ee unread = FAILED on the third
+  night in a row; nothing past its time = SUCCEEDED_NO_NEW;
 * ``documents`` — the files added since the last night read into search (`manage.py
   nightly_read_documents --outcome-json`): no run ledger; its machine line. The file reader
   unavailable, an error, a non-zero exit or no line = FAILED; nothing waiting =
@@ -149,7 +150,7 @@ def classify(
     elif step == "ecb-fx":
         found = _ecb_fx(rc, reported)
     elif step == "maintenance":
-        found = _maintenance(rc, reported)
+        found = _maintenance(since, rc, reported)
     elif step == "documents":
         found = _documents(rc, reported)
     elif step == "survey-stats":
@@ -569,7 +570,7 @@ RETENTION_COUNTS = (
 )
 
 
-def _maintenance(rc: int, reported: dict[str, Any] | None) -> StepOutcome:
+def _maintenance(since: dt.datetime, rc: int, reported: dict[str, Any] | None) -> StepOutcome:
     """The retention step from its own machine line; never a success it cannot show."""
     step = "maintenance"
     if reported is None:
@@ -580,14 +581,24 @@ def _maintenance(rc: int, reported: dict[str, Any] | None) -> StepOutcome:
     counts_kept = {k: int(reported[k] or 0) for k in kept if k in reported}
     done = any(counts.values()) or bool(counts_kept.get("koda_news_suggested"))
     counts |= counts_kept
+    # Somebody else's server that did not answer: the alarm is for several nights of it.
+    unread = [str(name)[:20] for name in reported.get("unread") or []]
+    counts |= {f"unread_{name}": 1 for name in unread}
+    long_unread = [
+        name for name in unread if _nights_with(step, f"unread_{name}", since) >= NIGHTS_IN_A_ROW
+    ]
     failed = [str(name)[:20] for name in reported.get("failed") or []]
     if failed or reported.get("status") != "ok":
         return StepOutcome(step, FAILED, "failed: " + (", ".join(failed) or "unknown"), counts)
     if rc != 0:
         return StepOutcome(step, FAILED, f"exit {rc}", counts)
+    if long_unread:
+        reason = f"not read for {NIGHTS_IN_A_ROW} nights: " + ", ".join(long_unread)
+        return StepOutcome(step, FAILED, reason, counts)
+    note = "not read: " + ", ".join(unread) if unread else ""
     if not done:
-        return StepOutcome(step, SUCCEEDED_NO_NEW, "nothing past its time", counts)
-    return StepOutcome(step, SUCCEEDED, "", counts)
+        return StepOutcome(step, SUCCEEDED_NO_NEW, note or "nothing past its time", counts)
+    return StepOutcome(step, SUCCEEDED, note, counts)
 
 
 def _documents(rc: int, reported: dict[str, Any] | None) -> StepOutcome:
@@ -653,26 +664,27 @@ def _survey_stats(rc: int, reported: dict[str, Any] | None) -> StepOutcome:
     return StepOutcome(step, FAILED, f"unknown status {status[:20]!r}", counts)
 
 
-#: The same helper out of time this many nights in a row is a night the monitor reports.
-OUT_OF_TIME_NIGHTS = 3
+#: The same helper out of time, or the same source unread, this many nights in a row is a
+#: night the monitor reports.
+NIGHTS_IN_A_ROW = 3
 
 
-def _nights_out_of_time(helper: str, since: dt.datetime) -> int:
-    """How many nights in a row ``helper`` has run out of time, tonight's included, from the
-    counts the earlier nights' records keep (at most `OUT_OF_TIME_NIGHTS`)."""
+def _nights_with(step: str, count: str, since: dt.datetime) -> int:
+    """How many nights in a row ``step`` has recorded ``count``, tonight's included, from the
+    counts the earlier nights' records keep (at most `NIGHTS_IN_A_ROW`)."""
     from app.core.models import NightlyStepRecord
 
     nights = 1
     earlier = NightlyStepRecord.objects.filter(
-        step="ai-helpers",
+        step=step,
         manual=False,
         cycle_start__lt=since,
-        cycle_start__gte=since - dt.timedelta(days=OUT_OF_TIME_NIGHTS - 1, hours=12),
+        cycle_start__gte=since - dt.timedelta(days=NIGHTS_IN_A_ROW - 1, hours=12),
     ).order_by("-cycle_start")
     before = since
-    for record in earlier[: OUT_OF_TIME_NIGHTS - 1]:
+    for record in earlier[: NIGHTS_IN_A_ROW - 1]:
         gap = before - record.cycle_start  # a night with no record breaks the row
-        if gap > dt.timedelta(hours=36) or f"waiting_{helper}" not in (record.counts or {}):
+        if gap > dt.timedelta(hours=36) or count not in (record.counts or {}):
             break
         before = record.cycle_start
         nights += 1
@@ -686,7 +698,7 @@ def _ai_helpers(since: dt.datetime, rc: int, reported: dict[str, Any] | None) ->
     spending limit stopping them is a good night (the rest waits for the next).
 
     The step's time running out is said, with how many items wait, and is a good night too
-    until the same helper has run out `OUT_OF_TIME_NIGHTS` nights in a row: then PARTIAL."""
+    until the same helper has run out `NIGHTS_IN_A_ROW` nights in a row: then PARTIAL."""
     step = "ai-helpers"
     if reported is None:
         if rc != 0:
@@ -704,7 +716,9 @@ def _ai_helpers(since: dt.datetime, rc: int, reported: dict[str, Any] | None) ->
     stopped = " (spending limit reached; the rest next night)" if reported.get("stopped") else ""
     waiting = {str(h)[:20]: int(n or 0) for h, n in (reported.get("out_of_time") or {}).items()}
     counts.update({f"waiting_{h}": n for h, n in waiting.items()})
-    long = [h for h in waiting if _nights_out_of_time(h, since) >= OUT_OF_TIME_NIGHTS]
+    long = [
+        h for h in waiting if _nights_with("ai-helpers", f"waiting_{h}", since) >= NIGHTS_IN_A_ROW
+    ]
     waits = ""
     if waiting:
         names = ", ".join(f"{h} {n}" for h, n in waiting.items())
@@ -727,7 +741,7 @@ def _ai_helpers(since: dt.datetime, rc: int, reported: dict[str, Any] | None) ->
         return StepOutcome(
             step,
             PARTIAL,
-            f"out of time {OUT_OF_TIME_NIGHTS} nights in a row: {', '.join(long)}{stopped}",
+            f"out of time {NIGHTS_IN_A_ROW} nights in a row: {', '.join(long)}{stopped}",
             counts,
         )
     if not counts["sent"] and not waiting:

@@ -45,7 +45,7 @@ or wording is wrong.
     days that are neither filed nor suggested. One is suggested when a file on its page has the same name as a document
     received within 60 days of it, on at most three Teemad. No model is asked. A document marked «Piiratud» is never
     the reason. An article without such a file is looked at again until its 14 days are over, because the lawyer may
-    add the document later.
+    add the document later. koda.ee not answering is noted, and fails the step only on the third night in a row.
 
 ## Consequences
 

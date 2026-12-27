@@ -30,6 +30,11 @@ class Tab:
 NIGHTLY_PARTS: dict[str, Callable[..., int]] = {}
 
 
+class OutsideUnavailable(Exception):
+    """A nightly part could not read somebody else's server. Not a fault here: the step
+    fails only when it has gone on for several nights (`app.core.nightly_outcome`)."""
+
+
 def register_nightly_part(key: str, part: Callable[..., int]) -> None:
     NIGHTLY_PARTS[key] = part
 

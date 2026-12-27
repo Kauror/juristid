@@ -24,6 +24,7 @@ from django.utils.dateparse import parse_datetime
 from app.ai_helpers import news_match
 from app.ai_helpers.models import NewsMatch
 from app.core.enums import Visibility
+from app.core.extensions import OutsideUnavailable
 from app.documents.models import DocumentVersion
 from app.matters.enums import WebsiteOverviewKind
 from app.matters.models import Matter
@@ -58,8 +59,8 @@ _FILE = re.compile(
 )
 
 
-class ListUnreadable(Exception):
-    """koda.ee's list of pages could not be read: the night's check did not happen."""
+class KodaUnreadable(OutsideUnavailable):
+    """koda.ee could not be read: the night's check did not happen."""
 
 
 def file_key(name: str) -> str:
@@ -93,13 +94,13 @@ def changed_since(since: dt.datetime) -> list[str]:
     """The news articles changed since then, newest first."""
     pages = [loc for loc, _ in _entries(read_koda_page(LIST_URL, max_bytes=LIST_BYTES))]
     if not pages:
-        raise ListUnreadable
+        raise KodaUnreadable
     found: list[tuple[dt.datetime, str]] = []
     with_news = 0
     for page in reversed(pages):
         listed = _entries(read_koda_page(page, max_bytes=LIST_BYTES))
         if not listed:
-            raise ListUnreadable
+            raise KodaUnreadable
         news = [
             (when, url)
             for url, when in listed
@@ -183,5 +184,5 @@ def run(*, now: dt.datetime | None = None) -> int:
         if article is not None:
             articles.append(article)
     if looked and unread == len(looked):
-        raise ListUnreadable
+        raise KodaUnreadable
     return news_match.load(articles).added

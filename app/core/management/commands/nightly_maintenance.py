@@ -24,8 +24,10 @@ Deletions that each had no schedule of their own, and one record:
   registers it (`app.core.extensions`), so it runs last. Deletes nothing; a dry run reads nothing.
 
 Each part runs on its own: one that fails does not stop the other, and the step is FAILED if
-either failed (exit 1), never reported as success. ``--outcome-json`` ends with one machine line
-of counts for `app.core.nightly_outcome`; no row content is ever printed. Running it twice
+either failed (exit 1), never reported as success. A part that could not read somebody else's
+server is named under ``unread`` instead; `app.core.nightly_outcome` counts the nights.
+``--outcome-json`` ends with one machine line of counts for `app.core.nightly_outcome`; no row
+content is ever printed. Running it twice
 deletes nothing the second time. ``--dry-run`` counts only.
 """
 
@@ -39,7 +41,7 @@ from typing import Any
 from django.core.management.base import BaseCommand
 from django.utils import timezone
 
-from app.core.extensions import NIGHTLY_PARTS
+from app.core.extensions import NIGHTLY_PARTS, OutsideUnavailable
 
 logger = logging.getLogger(__name__)
 
@@ -110,11 +112,15 @@ PARTS = (
 
 def run(*, dry_run: bool = False, now: dt.datetime | None = None) -> dict[str, Any]:
     """Every part, each on its own; the counts and which part failed (by name, never a message)."""
-    counts: dict[str, Any] = {"dry_run": dry_run, "failed": []}
+    counts: dict[str, Any] = {"dry_run": dry_run, "failed": [], "unread": []}
     for key, part in (*PARTS, *NIGHTLY_PARTS.items()):
         name = key.rsplit("_", 1)[0]
         try:
             counts[key] = part(dry_run=dry_run, now=now)
+        except OutsideUnavailable:
+            logger.warning("nightly maintenance: %s could not read its source", name)
+            counts[key] = 0
+            counts["unread"].append(name)
         except Exception as exc:  # recorded by name and type; the step is FAILED, never silent
             logger.error("nightly maintenance: %s failed: %s", name, type(exc).__name__)
             counts[key] = 0
@@ -149,6 +155,8 @@ class Command(BaseCommand):
             f"{counts.get('lovable_parity_recorded', 0)} Lovable comparison(s); suggested "
             f"{counts.get('koda_news_suggested', 0)} koda.ee article(s)."
         )
+        if counts["unread"]:
+            self.stderr.write("UNREAD: " + ", ".join(counts["unread"]))
         if counts["failed"]:
             self.stderr.write("FAILED: " + ", ".join(counts["failed"]))
         if options["outcome_json"]:
