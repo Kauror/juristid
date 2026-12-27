@@ -1,19 +1,15 @@
-"""One next-step rule, two panels, the differences kept on purpose (ENG-127).
+"""One next-step rule, two doors, the differences kept on purpose (ENG-127).
 
-`NextActionForm` (PRAEGUNE TEGEVUS) and `MatterProgressForm` (+ Märge) each
-restated «a date with no sentence is refused on the sentence», and so did the
-superseded composer's form until ENG-050A2 retired it. The rule now lives once
-(`form_fields.clean_next_step_sentence`), and the table below pins what each panel
-does with the same five inputs, so a change to the shared rule shows up in both
-and a difference between them is visibly deliberate:
+«A date with no sentence is refused on the sentence» holds for `NextActionForm`
+(PRAEGUNE TEGEVUS) and for a `Märge` that is also the next step
+(`workspace.add_procedural_development`). The table below pins what each does
+with the same inputs, so a difference between them is visibly deliberate:
 
 * `NextActionForm` *is* the step, so a missing sentence is always refused;
-* `+ Märge` carries a step as an extra, so both boxes empty is «no step».
+* a `Märge` carries a step as an extra, so nothing answered is «no step».
 
-`MatterProgressForm` has had no step boxes of its own since docs/adr/0124: its
-step is the activity itself — `Tegevus` on a day after today with `Märgi
-järgmiseks tegevuseks` ticked — so its «sentence» is `title` and its «date» is
-that ticked day ahead. The rule is the same call on the same refusal.
+A `Märge`'s step is the activity itself (docs/adr/0124): its «sentence» is the
+title and its «date» a day after today with the step asked for.
 """
 
 from __future__ import annotations
@@ -24,8 +20,9 @@ import pytest
 from django.utils import timezone
 
 from app.matters.action_forms import NextActionForm
-from app.matters.rail_and_note_forms import MatterProgressForm
 from app.workflow.enums import DatePrecision
+from tests import factories
+from tests.marge import file_marge
 
 pytestmark = pytest.mark.django_db
 
@@ -60,14 +57,15 @@ def _next_action(shape):
         },
     }[shape]
     form = NextActionForm(data, periods=True)
-    return form, "text"
+    form.is_valid()
+    return form.errors.get("text", [])
 
 
 def _progress(shape):
     today = timezone.localdate().isoformat()
     data = {
-        # No sentence and no step: a stage-free, file-free press is refused as
-        # empty, but not on the sentence, which is the only thing asked here.
+        # No sentence and no step: refused as empty, but not for a missing
+        # sentence of a step, which is the only thing asked here.
         "empty": {"occurred_on": today},
         # A sentence on a day that is not ahead: the box is inert.
         "sentence": {"title": "Vaatan eelnõu üle", "occurred_on": today, "as_next_step": "on"},
@@ -78,19 +76,16 @@ def _progress(shape):
             "as_next_step": "on",
         },
     }[shape]
-    return MatterProgressForm(data), "title"
+    matter = factories.MatterFactory()
+    filed = file_marge(matter=matter, author=matter.owner, data=data)
+    return [filed.error] if filed.error else []
 
 
 @pytest.mark.parametrize(("panel", "shape"), sorted(EXPECTED))
-def test_each_panel_applies_the_rule_as_the_table_says(panel, shape):
-    if panel == "next_action":
-        form, field = _next_action(shape)
-    else:
-        form, field = _progress(shape)
+def test_each_door_applies_the_rule_as_the_table_says(panel, shape):
+    refusals = _next_action(shape) if panel == "next_action" else _progress(shape)
 
-    form.is_valid()
-    refused = REFUSAL in form.errors.get(field, [])
-    assert refused is EXPECTED[(panel, shape)], (panel, shape, form.errors)
-    if not refused:
+    assert (REFUSAL in refusals) is EXPECTED[(panel, shape)], (panel, shape, refusals)
+    if shape != "empty":
         # Nothing else about the step refused it either.
-        assert field not in form.errors, (panel, shape, form.errors)
+        assert [r for r in refusals if r != REFUSAL] == [], (panel, shape, refusals)

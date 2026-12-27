@@ -941,13 +941,6 @@ class TimelineItem:
         return ""
 
     @property
-    def excerpt_source(self) -> str:
-        """The text the closed accordion quotes. Sanitised HTML from the entry,
-        which the template strips — never a summary line, which would quote the
-        application back at the reader instead of the colleague."""
-        return self.entry.body if self.entry is not None else ""
-
-    @property
     def closed_by(self) -> Any:
         """Who pressed `Lõpeta teema` (or chose the stage that closed the file),
         on the «Teema suletud» row — the files under it are theirs too."""
@@ -2795,7 +2788,7 @@ def matter_timeline(
     The association itself is untouched where it is stored:
     `MatterProceduralDevelopment.process_phase` is still corrected on a row that
     carries one and is still what marks a node `Kirjas` on the rail
-    (`app.matters.legal_process.recorded_phases`). `+ Märge` no longer asks for
+    (`app.matters.legal_process.recorded_phase_keys`). `+ Märge` no longer asks for
     it (docs/adr/0105, amended 2026-09-27).
 
     Entries are filtered through their own visibility so a restricted entry

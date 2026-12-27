@@ -39,9 +39,9 @@ from django.urls import reverse
 from app.core.enums import Visibility
 from app.documents.enums import DocumentRole
 from app.documents.models import Document
-from app.matters.matter_edit_services import set_position
 from app.submissions.enums import SubmissionStatus
 from tests import factories
+from tests.stored_position import store_position
 
 pytestmark = pytest.mark.django_db
 
@@ -156,7 +156,7 @@ def test_every_editable_fact_keeps_its_editor_inside_its_row(signed_in, speciali
 def test_the_rail_no_longer_carries_a_koja_seisukoht_block(signed_in, specialist):
     """Removed, not renamed, and not replaced by another text field."""
     matter = factories.MatterFactory(owner=specialist)
-    set_position(
+    store_position(
         matter=matter,
         position_summary="Koda ei toeta pakendiaktsiisi tõusu.",
         actor=specialist,
@@ -174,7 +174,7 @@ def test_the_rail_no_longer_carries_a_koja_seisukoht_block(signed_in, specialist
 
 def test_the_retired_block_is_gone_from_every_surface_the_rail_reaches(signed_in, specialist):
     matter = factories.MatterFactory(owner=specialist)
-    set_position(matter=matter, position_summary="Koda toetab.", actor=specialist)
+    store_position(matter=matter, position_summary="Koda toetab.", actor=specialist)
 
     for name in ("matters:matter_detail", "matters:matter_position", "matters:matter_documents"):
         # Followed: `matter_position` is a compatibility redirect since the
@@ -192,7 +192,7 @@ def test_the_position_column_is_untouched(signed_in, specialist):
     column, which is not a reason to drop a column somebody's history is in.
     """
     matter = factories.MatterFactory(owner=specialist)
-    set_position(matter=matter, position_summary="Koda toetab.", actor=specialist)
+    store_position(matter=matter, position_summary="Koda toetab.", actor=specialist)
 
     matter.refresh_from_db()
     assert matter.position_summary == "Koda toetab."

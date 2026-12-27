@@ -854,15 +854,10 @@ class MatterFieldForm(forms.Form):
     # `7.9.2026` from a text one; ISO stays accepted so nothing that already
     # posts it breaks (app/core/dates.py).
     received_date = EstonianDateField(required=False)
-    response_deadline = EstonianDateField(required=False)
     #: `visibility` is deliberately absent, as it is from every other form the
     #: ordinary Teema product renders. It was the one field on this form with
     #: no control anywhere on the page it serves — the header's ⋯ menu carried
     #: the only one, and that went with it (docs/adr/0096 §3).
-    # Editable after creation like every other fact on the record. Blank is a
-    # legitimate value here — it is how somebody clears a note that turned out
-    # to belong under a real PolicyArea after all (Stage-2E.1 brief 20).
-    policy_area_other = forms.CharField(max_length=400, required=False)
     # The governed vocabulary, edited in the header where the value is shown.
     # A multiple field for the same reason `source_organisations` is one: the
     # control replaces the whole set, and an untouched checkbox posts nothing.

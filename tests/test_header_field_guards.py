@@ -75,7 +75,6 @@ def test_every_inline_header_field_is_either_guarded_or_named_unguarded():
         "brief_summary"
     }
     assert UNGUARDED_MATTER_FIELDS <= set(FIELD_SERVICES)
-    assert set(UNGUARDED_MATTER_FIELDS) == {"response_deadline", "policy_area_other"}
 
 
 def test_every_guarded_field_has_a_revision(normal_matter):

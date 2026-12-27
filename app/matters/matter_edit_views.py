@@ -93,7 +93,6 @@ from app.matters.matter_edit_services import (
     set_brief_summary,
     set_matter_dates,
     set_organisations,
-    set_policy_area_other,
     set_policy_areas,
 )
 from app.matters.matter_page_support import (
@@ -144,7 +143,6 @@ FIELD_SERVICES = {
     "stage",
     "source_organisations",
     "received_date",
-    "response_deadline",
     # `visibility` is deliberately absent, so this endpoint answers 404 for it.
     # The ordinary Teema UI does not ask who may see a Matter, and a field left
     # in this set would be an accepted POST parameter behind a control nobody
@@ -161,7 +159,10 @@ FIELD_SERVICES = {
     #
     # Nothing about the stored columns changed. The importers, the register
     # refresh and the cutover all still write both.
-    "policy_area_other",
+    #
+    # `response_deadline` and `policy_area_other` are absent for the same
+    # reason: the header's `Arvamuse tähtaeg` posts to `response_deadline_view`,
+    # and `Muu valdkond` is written on `Muuda teemat`.
     "policy_areas",
 }
 
@@ -941,9 +942,9 @@ def update_field(request: HttpRequest, pk: Any, field: str) -> HttpResponse:
         response["HX-Retarget"] = "#teema-vaade"
         response["HX-Reswap"] = "outerHTML"
         return response
-    # Each field re-renders the surface it lives on. `Muu valdkond` sits in the
-    # facts rail rather than the header strip, and swapping the header for it
-    # would leave the value on screen unchanged while claiming it had saved.
+    # Each field re-renders the surface it lives on. `Saatja` sits in the facts
+    # rail rather than the header strip, and swapping the header for it would
+    # leave the value on screen unchanged while claiming it had saved.
     response = render(request, surface, _field_surface_context(request, matter, surface))
     if was_open and not matter.is_open:
         # «Jõustunud» or «Rohkem ei tegele» chosen here closed the Matter
@@ -1140,13 +1141,6 @@ def _apply_inline_field(
             )
     elif field == "received_date":
         set_matter_dates(matter=matter, received_date=value, actor=request.user)
-    elif field == "response_deadline":
-        # A deadline set where there is none is a new request; changing or
-        # clearing one asks what it means, which is `response_deadline_view`'s
-        # form. This door only ever gives a first one or none.
-        change_response_deadline(matter=matter, deadline=value, actor=request.user)
-    elif field == "policy_area_other":
-        set_policy_area_other(matter=matter, value=value or "", actor=request.user)
     elif field == "policy_areas":
         # `list(...)` rather than the queryset, for the same reason the
         # sender set uses one: an empty POST means "none of them", which is
@@ -1175,13 +1169,6 @@ def _field_surface_context(request: HttpRequest, matter: Matter, surface: str) -
 #: where they are now shown. Swapping the header for one of them would leave the
 #: value on screen unchanged while claiming it had saved (Teema redesign §22.1).
 _FIELD_SURFACES = {
-    # **`policy_area_other` renders the header now.** It is read in the
-    # `Valdkond` slot beside the canonical areas — the filing decision and the
-    # words qualifying it are one answer and belong in one place — so a save
-    # that swapped the rail would leave the value on screen unchanged while
-    # claiming it had saved, which is the exact failure this mapping exists to
-    # prevent (post-QA R2-07, `templates/matters/partials/header.html`).
-    "policy_area_other": "matters/partials/header.html",
     "source_organisations": "matters/partials/rail.html",
     # **`received_date` renders the header now.** It moved into the metaline
     # with the approved target, so the surface it re-renders has to move with
@@ -1271,6 +1258,9 @@ def save_note(request: HttpRequest, pk: Any) -> HttpResponse:
             author=request.user,
             body=form.cleaned_data.get("body") or "",
             expected_revision=form.cleaned_data.get("revision") or "",
+            # What this page sent earlier and has had no answer to, if anything
+            # (static/js/app.js, `autosaveUnanswered`).
+            sent_before=request.POST.getlist(f"{NOTE_PREFIX}-sent"),
         )
     except PersonalNoteConflict as conflict:
         return _note_conflict(request, conflict)

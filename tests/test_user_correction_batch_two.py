@@ -199,7 +199,7 @@ def test_the_marge_panel_saves_yesterday_today_and_tomorrow(specialist, offset):
         data={"title": "Kohtumine ministeeriumis", "occurred_on": day.strftime("%d.%m.%Y")},
     )
 
-    assert filed.stored, filed.errors or filed.error
+    assert filed.stored, filed.error
     assert matter.procedural_developments.get().occurred_on == day
 
 

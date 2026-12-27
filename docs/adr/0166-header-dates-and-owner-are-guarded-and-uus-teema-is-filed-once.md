@@ -141,3 +141,12 @@ uniqueness. A digest collision only makes two saves take turns briefly.
 No migration, no schema or data change. Reversible by removing the
 `hold_title` call. Tests: `tests/test_uus_teema_two_tabs_concurrency.py`
 (interleaving forced via `pg_blocking_pids`, no sleeps).
+
+## Amendment of 2026-12-26 — two fields leave the header route
+
+No page posted `response_deadline` or `policy_area_other` to `update_field`, so
+the route no longer takes them: a post naming either is a 404, like any other
+field the header does not have. `Arvamuse tähtaeg` is set and changed through its
+own editor (`matters:response_deadline`, with `deadline_revision`), and the free
+text beside `Valdkond` on `Muuda teemat`. `UNGUARDED_MATTER_FIELDS` is therefore
+empty, and the partition test still makes a new header field choose a side.

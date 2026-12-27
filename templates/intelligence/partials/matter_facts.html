@@ -11,11 +11,8 @@ helpers. It does not reach into `app.matters`' context builders, which is the
 coupling ADR 0018 refused and this still refuses — what ADR 0065 changed is
 that a fact section may re-render *itself* (docs/adr/0065).
 
-`inline_fact` is deliberately absent from the Matter view's context. Rendered
-from there the variable resolves to nothing, every `{% if %}` below is false and
-the block is the closed state — which is what the Matter page always wants, and
-is one intelligence-specific key that does not have to travel through
-`app.matters.matter_page_support` to say so.
+The Teema page does not include it (docs/adr/0074): only the add routes of
+`app.intelligence.views` answer with it, for an HTMX request.
 {% endcomment %}
 <div class="factsections" id="teema-faktid">
   {% include "intelligence/partials/matter_sections.html" %}

@@ -299,37 +299,6 @@ def set_matter_dates(
 
 
 @transaction.atomic
-def set_position(
-    *,
-    matter: Matter,
-    position_summary: str | None = None,
-    rationale_summary: str | None = None,
-    actor: Any = None,
-) -> Matter:
-    """Record Koda's substantive position and the reasoning behind it."""
-    fields: list[str] = []
-    if position_summary is not None and position_summary != matter.position_summary:
-        matter.position_summary = position_summary
-        fields.append("position_summary")
-    if rationale_summary is not None and rationale_summary != matter.rationale_summary:
-        matter.rationale_summary = rationale_summary
-        fields.append("rationale_summary")
-
-    if not fields:
-        return matter
-
-    matter.save(update_fields=[*fields, "updated_at"])
-    record_change_event(
-        event_type=ChangeEventType.MATTER_POSITION_UPDATED,
-        matter=matter,
-        actor=actor,
-        obj=matter,
-        payload={"fields": fields},
-    )
-    return matter
-
-
-@transaction.atomic
 def set_brief_summary(*, matter: Matter, value: str, actor: Any = None) -> Matter:
     """Record — or clear — the plain-language `Lühikokkuvõte`.
 
@@ -492,18 +461,8 @@ GUARDED_MATTER_FIELDS = frozenset(
 #: each with its reason. `tests/test_header_field_guards.py` asserts that every
 #: field `update_field` accepts is in exactly one of the two sets, so a new
 #: header field cannot silently arrive without a token (docs/adr/0166 §1).
-UNGUARDED_MATTER_FIELDS = frozenset(
-    {
-        # Through `update_field` this only ever *gives a first* `Arvamuse
-        # tähtaeg` (no control on the page posts it there); changing or ending
-        # one goes through `response_deadline_view`, which carries
-        # `deadline_revision` (app/matters/response_deadlines.py).
-        "response_deadline",
-        # Free text qualifying the canonical areas in the `Valdkond` slot. Not
-        # part of QA-WORKFLOW-03; guarding it is a separate decision.
-        "policy_area_other",
-    }
-)
+#: None is today: the two that were have no inline control any more.
+UNGUARDED_MATTER_FIELDS: frozenset[str] = frozenset()
 
 
 class MatterFieldConflict(MatterEditConflict):
@@ -850,8 +809,26 @@ def personal_note_revision(record: MatterPersonalNote | None) -> str:
     return record.updated_at.isoformat() if record is not None else ""
 
 
+def _same_note_text(stored: str, sent: str) -> bool:
+    """Whether a stored note is the text a page says it sent.
+
+    Compared as the form stores it: trimmed, and with one kind of line end, as
+    the two ways a page sends a note write a line break differently.
+    """
+
+    def plain(text: str) -> str:
+        return text.replace("\r\n", "\n").replace("\r", "\n").strip()
+
+    return plain(stored) == plain(sent)
+
+
 def save_personal_note(
-    *, matter: Matter, author: Any, body: str, expected_revision: str | None = None
+    *,
+    matter: Matter,
+    author: Any,
+    body: str,
+    expected_revision: str | None = None,
+    sent_before: Sequence[str] = (),
 ) -> MatterPersonalNote:
     """Autosave a private draft.
 
@@ -881,6 +858,13 @@ def save_personal_note(
     ``expected_revision=None`` means «no opinion», and is not an unchecked
     door: it is for the caller that is creating a Matter and its first note in
     one act, where there is no earlier version for a second tab to be holding.
+
+    ``sent_before`` is what the same page has already sent and had no answer to.
+    A page that is left while an autosave is travelling sends its last words
+    with the revision from before that autosave, and cannot know the new one. A
+    stored note that is exactly such a text is this page's own earlier save, so
+    writing over it loses nothing the page has not seen. Any other stored text
+    is another tab's, and is refused as above.
     """
     if author is None or not getattr(author, "is_authenticated", False):
         raise DomainError("Märkmeid saab salvestada ainult sisselogitud kasutaja.")
@@ -893,19 +877,25 @@ def save_personal_note(
             .filter(matter=matter, author=author)
             .first()
         )
-        if expected_revision is not None and personal_note_revision(locked) != expected_revision:
+        if (
+            expected_revision is not None
+            and personal_note_revision(locked) != expected_revision
+            and not (locked and any(_same_note_text(locked.body, text) for text in sent_before))
+        ):
             # Read *after* the lock, so the version compared against is the one
             # that is committed rather than the one that was on screen.
             raise PersonalNoteConflict(locked or MatterPersonalNote(matter=matter, author=author))
         if locked is None:
             # Two tabs saving the first note at once: the second waits here on
             # the unique row, and is told of the other's note like any later one.
-            written, created = MatterPersonalNote.objects.get_or_create(
-                matter=matter, author=author, defaults={"body": body or ""}
-            )
-            if not created and written.body != (body or ""):
+            written, created = MatterPersonalNote.objects.select_for_update(
+                no_key=True
+            ).get_or_create(matter=matter, author=author, defaults={"body": body or ""})
+            if created or written.body == (body or ""):
+                return written
+            if not any(_same_note_text(written.body, text) for text in sent_before):
                 raise PersonalNoteConflict(written)
-            return written
+            locked = written
         locked.body = body or ""
         locked.save(update_fields=["body", "updated_at"])
         return locked

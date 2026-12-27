@@ -17,17 +17,12 @@ Every Matter lookup goes through :func:`_matter_for` and raises 404 rather than
 ``app.matters.views`` established: a 403 would confirm that a restricted record
 with that id exists.
 
-Adding a `Jõustumine` or a `Töövõit` opens inline on the Matter. The same route
-answers both shapes: an ordinary request gets the standalone page it always got,
-and an HTMX request gets :func:`_facts_fragment` — this app's own fact block,
-built from this app's own selector.
-
-That is not the coupling ADR 0018 refused. What it refused was reaching into
-``app.matters.matter_page_support``'s context builders to swap a fragment of the Matter
-overview; nothing here reads them, and the Matter view still renders this block
-by including the same partial. What changed is that a fact section may
-re-render *itself* after a write, which is what keeps ordinary work on the page
-the work is about (docs/adr/0065, superseding Stage-2G brief 74).
+The routes that add a `Jõustumine` or a `Töövõit` answer two shapes: an ordinary
+request gets a standalone page, and an HTMX request gets :func:`_facts_fragment`
+— this app's own fact block, built from this app's own selector
+(docs/adr/0065). **The Teema page uses neither**: it records both facts through
+`+ Lisa` and no longer includes the block. The routes were kept on purpose when
+the page stopped linking to them (docs/adr/0074, Consequences).
 
 Correcting and cancelling an existing record are still full-page POSTs that
 redirect back to the section anchor.
@@ -70,25 +65,6 @@ def _matter_for(request: HttpRequest, matter_id: Any) -> Matter:
 
 def _matter_anchor(matter: Matter, anchor: str) -> str:
     return f"{reverse('matters:matter_detail', kwargs={'pk': matter.pk})}#{anchor}"
-
-
-# ---------------------------------------------------------------------------
-# The three reading pages, and where they went
-# ---------------------------------------------------------------------------
-#
-# `important_dates`, `effective_dates` and `work_victories` used to live here:
-# three generated department-wide lists behind one navigation item, each
-# showing the Matters that carry one structured fact.
-#
-# They are gone as destinations. Discovery of a Teema happens in one place now
-# — the register — so `Töövõit` and `Jõustumine` are structured filters on
-# Teemad, and an `Oluline tähtaeg` is the Matter owner's own upcoming work and
-# appears in Minu asjad, which it already did (docs/adr/0071).
-#
-# Nothing about the *facts* moved. The models, the rows, their history and the
-# write surfaces below are untouched; what moved is where a reader consumes
-# them. The old addresses are answered by `app.intelligence.urls`, which sends
-# each one to the destination that now answers its question.
 
 
 # ---------------------------------------------------------------------------
@@ -162,8 +138,7 @@ def _facts_fragment(
     """The Matter's structured facts, with at most one add form open.
 
     Read here rather than taken from the Matter view: ``matter_intelligence``
-    is this app's selector and scopes every child record to this reader, which
-    is the same read the Matter page makes and the only read this needs. The
+    is this app's selector and scopes every child record to this reader. The
     two authorization answers the block renders controls from are asked again
     for the same reason — a fragment that trusted what a previous page decided
     would be a second, weaker gate (docs/adr/0065).

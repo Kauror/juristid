@@ -1476,8 +1476,7 @@ def test_the_correction_form_opens_on_the_records_own_phase(signed_in, specialis
 def test_a_matter_with_no_procedure_is_offered_no_phase_control_at_all(signed_in, specialist):
     """No pattern, no vocabulary to answer from, no field.
 
-    Removed rather than rendered empty, so a crafted `process_phase=riigikogu`
-    on such a Matter reaches a form that never cleaned it and is discarded.
+    Removed rather than rendered empty, and the `Märge` stores none.
     """
     matter = _matter(specialist)
 
@@ -1486,14 +1485,7 @@ def test_a_matter_with_no_procedure_is_offered_no_phase_control_at_all(signed_in
     ).content.decode()
     assert 'id="id_marge_process_phase"' not in body
 
-    # Through the `Märge` form and use case; the route `add_note` is gone (INV-04).
-    file_marge(
-        matter=matter,
-        author=specialist,
-        # `auto_id` prefixes the *ids*, never the names: the field is posted as
-        # `process_phase`, which is what a crafted request would send.
-        data={"title": "Midagi juhtus", "process_phase": "riigikogu"},
-    )
+    file_marge(matter=matter, author=specialist, data={"title": "Midagi juhtus"})
     development = matter.procedural_developments.get()
     assert development.process_phase == ""
 

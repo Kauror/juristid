@@ -2842,9 +2842,10 @@ def edit_matter(
 
     **Every fact on the page is a required argument**, because this is a
     whole-record save: a value a caller forgot must not be written as a
-    default — a forgotten `received_date` would clear the date. No track, tags
-    or visibility: those are off the page, and a value the form does not ask
-    for is never written at all (docs/adr/0096 §3, docs/adr/0097 §2, §3).
+    default — a forgotten `received_date` would clear the date. No tags or
+    visibility: those are off the page, and a value the form does not ask for is
+    never written at all (docs/adr/0096 §3, docs/adr/0097 §2, §3). ``track`` is
+    the one that may be left out: ``None`` leaves `Menetlusliik` as it is.
     Set-valued answers arrive as sequences, so an empty one is «none of them»
     — a decision — and never «leave them alone».
     """

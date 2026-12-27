@@ -1457,9 +1457,8 @@ def test_the_matter_page_does_not_explode_into_queries(
     the updates and the engagements leaves all eight where they are.
 
     The catalogue is read **once** for that panel and both halves of the
-    control are sliced out of it in Python; `organisations_by_usage`, which
-    re-reads the rows it ranked and tops the row up with a second catalogue
-    query, is deliberately not called here (`external_position_forms.attach_organisation_picker`).
+    control are sliced out of it in Python
+    (`external_position_forms.attach_organisation_picker`).
     That is three reads turned into one, and it is why this ceiling moved by
     six rather than by nine.
 

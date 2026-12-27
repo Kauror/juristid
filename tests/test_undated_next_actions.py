@@ -33,7 +33,6 @@ from app.core.dates import format_estonian_date
 from app.matters import my_work, selectors, work_items
 from app.matters.action_forms import NextActionForm
 from app.matters.models import MatterProceduralDevelopment
-from app.matters.rail_and_note_forms import MatterProgressForm
 from app.workflow.enums import ActionKind, ActionStatus, DatePrecision, DateSemantics
 from app.workflow.models import NO_DATE_LABEL, NextAction
 from app.workflow.services import set_next_action, set_next_action_for_new_work
@@ -246,33 +245,6 @@ def test_next_action_form_still_refuses_a_malformed_period(normal_matter):
     assert "next_month" in form.errors
 
 
-def test_the_progress_form_makes_no_undated_step(normal_matter):
-    """12, for `+ Märge` since docs/adr/0124: an undated activity is never a step.
-
-    The box is ignored with no day, because no day is ever ahead; the save is
-    an ordinary `Märge`. An undated step is made through `NextActionForm`.
-    """
-    form = MatterProgressForm(
-        {"title": "Helistan ministeeriumisse", "occurred_on": "", "as_next_step": "on"}
-    )
-
-    assert form.is_valid(), form.errors
-    assert form.cleaned_data["as_next_step"] is False
-    assert "next_text" not in form.fields
-    assert "next_date" not in form.fields
-
-
-def test_the_progress_form_refuses_a_step_ahead_with_no_sentence(normal_matter):
-    """And it lands on `Tegevus`, never as a panel-level sentence."""
-    ahead = timezone.localdate() + dt.timedelta(days=3)
-    form = MatterProgressForm({"occurred_on": format_estonian_date(ahead), "as_next_step": "on"})
-
-    assert not form.is_valid()
-    assert form.errors["title"] == ["Kirjuta järgmine tegevus."]
-    assert "occurred_on" not in form.errors
-    assert not form.non_field_errors()
-
-
 def test_editing_an_existing_action_can_clear_its_date(signed_in, normal_matter, specialist):
     """13, 28, 29. Emptying the box is how a date comes off, and it persists."""
     dated = _dated(normal_matter, specialist, timezone.localdate() + dt.timedelta(days=9))
@@ -346,7 +318,7 @@ def test_a_marge_ticked_with_no_day_saves_and_makes_no_step(signed_in, normal_ma
         data={"title": "Helistan ministeeriumisse", "occurred_on": "", "as_next_step": "on"},
     )
 
-    assert filed.stored, filed.errors or filed.error
+    assert filed.stored, filed.error
     assert MatterProceduralDevelopment.objects.filter(matter=normal_matter).exists()
     assert not NextAction.objects.filter(matter=normal_matter).exists()
 
@@ -363,7 +335,7 @@ def test_a_marge_ahead_and_ticked_is_the_comment_and_the_step(signed_in, normal_
         },
     )
 
-    assert filed.stored, filed.errors or filed.error
+    assert filed.stored, filed.error
     record = MatterProceduralDevelopment.objects.get(matter=normal_matter)
     assert record.title == "Ootan uut versiooni"
     step = NextAction.objects.get(matter=normal_matter)
@@ -383,7 +355,7 @@ def test_a_marge_of_a_state_change_and_a_step_saves(signed_in, normal_matter, st
         },
     )
 
-    assert filed.stored, filed.errors or filed.error
+    assert filed.stored, filed.error
     normal_matter.refresh_from_db()
     assert normal_matter.stage_id == stage.pk
     assert NextAction.objects.get(matter=normal_matter).target_date == _ahead()
@@ -402,7 +374,7 @@ def test_a_marge_of_a_file_and_a_step_saves(signed_in, normal_matter, stage, evi
         },
     )
 
-    assert filed.stored, filed.errors or filed.error
+    assert filed.stored, filed.error
     from app.documents.links import DocumentLink
 
     record = MatterProceduralDevelopment.objects.get(matter=normal_matter)
