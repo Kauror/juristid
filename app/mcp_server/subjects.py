@@ -11,7 +11,7 @@ from __future__ import annotations
 from collections.abc import Iterable, Mapping
 from typing import Any
 
-from django.db.models import Q
+from django.db.models import F, Q
 
 from app.mcp_server import ids
 
@@ -94,7 +94,9 @@ def opinions_named(user: Any, queries: Iterable[str]) -> list[Any]:
                 | Q(summary__icontains=stem)
             )
             every &= here
-            every_wider &= here | Q(subjects__words__icontains=stem)
+            every_wider &= here | Q(
+                subjects__words__icontains=stem, subjects__version=F("final_version")
+            )
         own |= every
         wider |= every_wider
     if not own:

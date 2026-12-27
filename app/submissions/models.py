@@ -663,10 +663,19 @@ class OpinionSubjects(BaseModel):
     passage of the opinion each rests on, found word for word before it was kept. No lawyer has
     confirmed them, so they are shown nowhere, are no source, and are not in the search index:
     the ordinary search box finds what it found before.
+
+    ``version`` is the letter they were read from. Once the opinion stands on another file they
+    find nothing, and may be replaced.
     """
 
     submission = models.OneToOneField(
         Submission, on_delete=models.CASCADE, related_name="subjects", verbose_name="arvamus"
+    )
+    version = models.ForeignKey(
+        "documents.DocumentVersion",
+        on_delete=models.CASCADE,
+        related_name="+",
+        verbose_name="loetud fail",
     )
     words = models.TextField(verbose_name="teemasõnad")
     passages = models.JSONField(default=list, verbose_name="lõigud arvamusest")

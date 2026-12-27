@@ -314,6 +314,12 @@ A search finds the words it is given, and koda's opinions on «alampalk» are ca
   (`ai_helpers.subjects.checked`). «Piiratud» opinions are not read.
 - **New opinions.** «Mida koda ütles» asks for them in the request it already makes, so no opinion is asked about that
   was not before. An opinion whose Kokkuvõte a person wrote is not asked about, and so has none.
+- **Never at the line's cost.** The words come last in the answer. One cut off among them keeps its line, and bad or
+  missing words are left out. An opinion that has its answer is not asked again.
+- **A letter replaced.** The words name the file they were read from. Once the opinion stands on another one they find
+  nothing, until new ones are loaded: the night does not ask again.
+- **Going back.** A version older than this cannot permanently delete a Teema whose opinion has words (the database
+  refuses). Going back empties `submissions_opinionsubjects` before the older version starts (tried 27.12.2026).
 - **Older opinions.** `load_opinion_subjects` loads a file prepared outside the application. Each passage is looked for
   again in the letter, and an opinion that has its words is left alone.
 - **What they are for.** Only for finding (ADR 0247, amendment of the same day). Nobody has confirmed them, so they are

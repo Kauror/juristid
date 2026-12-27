@@ -20,6 +20,7 @@ use (`subjects`, 27.12.2026). It asks about no opinion it did not ask about befo
 from __future__ import annotations
 
 import functools
+import json
 import logging
 import re
 from operator import itemgetter
@@ -283,6 +284,20 @@ def _quote_found(quote: str, text: str) -> bool:
     return quote_in(quote, [Source(document="opinion", text=text, digest="")], "opinion")
 
 
+def _before_the_cut(failure: ai_call.Failure) -> dict[Any, Any]:
+    """The line and its passage of an answer cut off among the subjects, which come last.
+
+    Without this the line would be lost and the opinion asked, and paid for, again each night.
+    """
+    whole, found, _ = failure.text.partition('"subjects"')
+    if failure.stop_reason != "max_tokens" or not found:
+        return {}
+    try:
+        return {row["id"]: row for row in json.loads(whole.rstrip().rstrip(",") + "}]}")["items"]}
+    except (ValueError, KeyError, TypeError):
+        return {}
+
+
 @runner.register(Helper.KODA_SAID)
 def run(switch: HelperSwitch, limit: int, dry_run: bool, client: Any = None) -> runner.Result:
     return ask(switch, limit, dry_run, client)
@@ -326,7 +341,9 @@ def ask(
         if isinstance(answers, ai_call.Failure) and runner.cut_short(result):
             runner.leave(result, min(limit - result.considered + 1, len(picked) - at))
             break
-        row = None if isinstance(answers, ai_call.Failure) else answers.get(str(submission.pk))
+        if isinstance(answers, ai_call.Failure):
+            answers = _before_the_cut(answers)
+        row = answers.get(str(submission.pk))
         if row is None:
             result.failed += 1
             continue
@@ -347,12 +364,13 @@ def ask(
         )
         if not new:
             continue  # another run was first
-        subjects.store(submission, subjects.checked(row.get("subjects"), text), model=usage.model)
         if ok:
             fill_summary(created)
             result.kept += 1
         else:
             result.rejected += 1
+        # Last, so that nothing about the words can cost the line.
+        subjects.store(submission, subjects.checked(row.get("subjects"), text), model=usage.model)
     return result
 
 

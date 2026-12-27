@@ -10,12 +10,15 @@ import pytest
 from django.core.management import CommandError, call_command
 
 from app.ai_helpers import koda_said, subjects
+from app.ai_helpers.enums import ProposalStatus
+from app.ai_helpers.models import OpinionLine
 from app.core.enums import Visibility
+from app.matters.deletion import permanently_delete_matter, plan_matter_deletion
 from app.mcp_server import readers
 from app.mcp_server import subjects as naming
 from app.search.indexing import rebuild_all
 from app.search.services import search
-from app.submissions.models import OpinionSubjects
+from app.submissions.models import OpinionSubjects, Submission
 from tests import factories
 from tests.test_ai_helper_koda_said import _gate, _on, _sent  # noqa: F401
 from tests.test_register_ai_call_characterization import FakeClient, response
@@ -81,8 +84,6 @@ def test_every_word_of_a_query_is_looked_for(specialist):
 
 
 def test_too_many_by_the_ais_words_leaves_those_the_opinion_names(specialist, monkeypatch):
-    from app.submissions.models import Submission
-
     named = _with_words("muu asi")
     Submission.objects.filter(pk=named.pk).update(title="Elatustase Eestis")
     _with_words("elatustase")
@@ -139,6 +140,106 @@ def test_a_night_without_words_keeps_the_line():
     _run(submission)
     submission.refresh_from_db()
     assert submission.summary and not OpinionSubjects.objects.exists()
+
+
+def test_an_opinion_answered_before_the_change_is_not_asked_again():
+    """What counts is the kept answer, never the prompt or the schema."""
+    kept, refused = _sent(LETTER), _sent(LETTER)
+    for submission, status in (
+        (kept, ProposalStatus.ACCEPTED),
+        (refused, ProposalStatus.REJECTED),  # its Kokkuvõte is still empty
+    ):
+        OpinionLine.objects.create(submission=submission, line="Koda ütles.", status=status)
+    client = FakeClient(lambda request: response(json.dumps({"items": []})))
+    koda_said.run(_on(), 5, False, client)
+    assert client.requests == [] and not OpinionSubjects.objects.exists()
+
+
+def _cut(submission: Any, written: str, stop: str = "max_tokens") -> FakeClient:
+    client = FakeClient(lambda request: response(written, stop=stop))
+    koda_said.run(_on(), 5, False, client)
+    return client
+
+
+def _written(submission: Any) -> str:
+    item = {
+        "id": str(submission.pk),
+        "line": 'Koda ei toeta "järsku" tõstmist.',
+        "quote": LETTER[:80],
+        "subjects": [_said(), _said("teine")],
+    }
+    return json.dumps({"items": [item]}, ensure_ascii=False)
+
+
+@pytest.mark.parametrize("left", [1, 12, 60, 120])
+def test_an_answer_cut_among_the_words_keeps_the_line(left):
+    submission = _sent(LETTER)
+    whole = _written(submission)
+    assert whole.index('"subjects"') < len(whole) - left
+    _cut(submission, whole[:-left])
+    submission.refresh_from_db()
+    assert submission.summary == OpinionLine.objects.get().line != ""
+    assert not OpinionSubjects.objects.exists()
+    assert _cut(submission, whole).requests == []  # and is not paid for again
+
+
+def test_an_answer_cut_before_the_words_or_refused_is_no_answer():
+    submission = _sent(LETTER)
+    whole = _written(submission)
+    _cut(submission, whole[: whole.index('"subjects"') - 20])
+    _cut(submission, whole, stop="refusal")
+    assert not OpinionLine.objects.exists()
+
+
+@pytest.mark.parametrize("bad", [None, "x", 5, [None], [{"subject": 1}], [_said("a\x00bc")]])
+def test_bad_words_never_cost_the_line(bad):
+    submission = _sent(LETTER)
+    item = {"id": str(submission.pk), "line": "Koda ei toeta.", "quote": LETTER[:80]}
+    answer = json.dumps({"items": [{**item, "subjects": bad}]})
+    koda_said.run(_on(), 5, False, FakeClient(lambda request: response(answer)))
+    submission.refresh_from_db()
+    assert submission.summary and not OpinionSubjects.objects.exists()
+
+
+def test_words_of_a_letter_since_replaced_find_nothing_and_may_be_replaced(specialist):
+    submission, other = _with_words("elatustase"), _sent(LETTER)
+    assert not subjects.store(submission, [_said("uus sõna")], model="proov")
+    Submission.objects.filter(pk=submission.pk).update(final_version=_another_file(submission))
+    submission.refresh_from_db()
+    assert naming.opinions_named(specialist, ["elatustase"]) == []
+    assert subjects.store(submission, [_said("uus sõna")], model="proov")
+    assert naming.opinions_named(specialist, ["elatustase"]) == []
+    assert naming.opinions_named(specialist, ["uus sõna"]) == [submission]
+    assert not OpinionSubjects.objects.filter(submission=other).exists()
+
+
+def _another_file(submission: Any) -> Any:
+    from app.documents.enums import DocumentRole
+    from app.documents.services import add_evidence_version, create_document
+
+    document = create_document(
+        matter=submission.matter,
+        title="Parandatud",
+        role=DocumentRole.KODA_SUBMISSION_FINAL,
+        created_by=factories.UserFactory(),
+    )
+    return add_evidence_version(
+        document=document,
+        content=b"%PDF-1.4 parandatud",
+        original_filename="parandatud.pdf",
+        mime_type="application/pdf",
+    )
+
+
+def test_deleting_the_teema_for_good_takes_the_words_and_passages():
+    submission = _with_words(WORD)
+    head = factories.DepartmentHeadFactory()
+    matter = submission.matter
+    permanently_delete_matter(
+        matter=matter, actor=head, confirmation=plan_matter_deletion(matter).digest
+    )
+    assert not Submission.objects.filter(pk=submission.pk).exists()
+    assert not OpinionSubjects.objects.exists()
 
 
 def _file(tmp_path: Any, opinions: Any, **more: Any) -> Any:

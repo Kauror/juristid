@@ -37,6 +37,7 @@ def checked(said: Any, text: str) -> list[dict[str, str]]:
         if (
             not SHORTEST <= len(subject) <= LONGEST
             or len(subject.split()) > MOST_WORDS
+            or not subject.isprintable()
             or koda_said.scrub(subject) != subject
             or len(passage.split()) < PASSAGE_WORDS
             or len(passage) > PASSAGE_CHARS
@@ -48,18 +49,25 @@ def checked(said: Any, text: str) -> list[dict[str, str]]:
 
 
 def store(submission: Submission, rows: list[dict[str, str]], *, model: str) -> bool:
-    """Keep the opinion's subjects; False when it has some already or there are none."""
+    """Keep the opinion's subjects; False when there are none, or it has some of this letter.
+
+    Those read from a letter the opinion no longer stands on are replaced.
+    """
     if not rows:
         return False
-    _, new = OpinionSubjects.objects.get_or_create(
-        submission=submission,
-        defaults={
-            "words": "\n".join(row["subject"] for row in rows),
-            "passages": rows,
-            "model": model,
-        },
-    )
-    return new
+    said = {
+        "version_id": submission.final_version_id,
+        "words": "\n".join(row["subject"] for row in rows),
+        "passages": rows,
+        "model": model,
+    }
+    held, new = OpinionSubjects.objects.get_or_create(submission=submission, defaults=said)
+    if new or held.version_id == submission.final_version_id:
+        return new
+    for name, value in said.items():
+        setattr(held, name, value)
+    held.save(update_fields=[*said, "updated_at"])
+    return True
 
 
 def readable(pks: Iterable[Any]) -> Any:

@@ -512,7 +512,9 @@ def test_no_answer_changes_when_restricted_records_appear(
     loose = _hidden_records(world, which, hidden)
     _hidden_proposals(hidden)
     OpinionSubjects.objects.create(
-        submission=hidden["submission"], words=f"{HIDDEN_LOOSE}\n{SHARED_WORD}"
+        submission=hidden["submission"],
+        version=hidden["submission"].final_version,
+        words=f"{HIDDEN_LOOSE}\n{SHARED_WORD}",
     )
     rebuild_all()
 
