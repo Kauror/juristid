@@ -202,6 +202,11 @@ second reader: they run as the person asking, with that person's access.
     linked to a Kaasamine or to an answer to one, also as another copy of the same bytes or as an attachment of such an
     e-mail. The data has no «survey file» mark. **Known gap:** a survey file in PDF or Word that nobody linked to its
     Kaasamine is not recognised.
+  - **Another known gap:** an old OneNote page is read in full, and one may hold pasted survey answers or a member's
+    e-mail.
+  What a lawyer typed on a Kaasamine, its «Tagasiside» included, is read, and stands in search extracts. That is on
+  purpose: it is the department's own record of what members said, while a file may hold the answers as they came in,
+  with names.
   The extracts `search_everything` returns to «Küsi» follow the last two rules too. The refusal comes after the
   reader's own check, so it tells nobody of a file they may not open.
 - **How much.** One reading is at most 20 000 characters and one question about 120 000. The calls and requests stay
