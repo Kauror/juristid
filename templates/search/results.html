@@ -146,9 +146,10 @@ reaches the page as HTML (app/search/services.py, Stage-2B brief 42, 70).
           {% comment %}
             Which rows are on screen, as a range. Every result is reachable
             through the numbered pages below it; the fifty-first used to be the
-            first one that could not be (ENG-048).
+            first one that could not be (ENG-048). Under their Teemad the range
+            is of Teemad while «Vasted» counts hits, so both numbers are said.
           {% endcomment %}
-          <span class="sectionlabel__note">{{ page.start_index }}–{{ page.end_index }}</span>
+          <span class="sectionlabel__note">{% if groups %}· {{ page.paginator.count|counted:"Teema,Teemat" }} · {% endif %}{{ page.start_index }}–{{ page.end_index }}</span>
         {% endif %}
       </p>
       {% if as_table %}
