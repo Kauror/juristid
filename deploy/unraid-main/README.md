@@ -594,7 +594,9 @@ log `$APPDATA/maintenance.log`): it deletes MCP call-log rows older than 90 days
 and Django sessions whose expiry has passed; a live session is never touched. It also deletes what
 has been out of use for 90 days: an AI client's one-time links and codes, the tokens of a
 connection that has ended, one-time sign-in links, and counters of failed attempts and writes. The
-grants, the access events and a lockout still in force stay. Nothing is fetched.
+grants, the access events and a lockout still in force stay. The picture on a page comment goes 180
+days after the comment was closed (docs/adr/0263; the text stays), and a used one-time mark of a saved
+form after 90 days (docs/adr/0135). Nothing is fetched.
 A part failing makes the step FAILED (exit 1) and the other parts still run; a night with
 nothing past its time reads «SUCCEEDED_NO_NEW».
 

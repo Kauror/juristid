@@ -13,6 +13,10 @@ Deletions that each had no schedule of their own, and one record:
   access events stay (`app.mcp_writes.retention`).
 * **Old sign-in state** (the same decision): one-time links and counters of failed attempts,
   90 days out of use. A lockout still in force stays (`app.accounts.cleanup`).
+* **Pictures on comments** (docs/adr/0263 §5): of a comment closed more than 180 days ago. The
+  comment and its text stay (`app.feedback` registers this part itself).
+* **Used one-time marks of saved forms** (docs/adr/0135): older than 90 days. A mark only stops the
+  same drawn form from being saved twice (`app.matters.save_marks`).
 * **Lovable comparison** (13.12.2026): one full stored-reading comparison
   (`manage.py lovable_parity --record`) after the night's synchronisation, so Haldus →
   «Lovable'i võrdlus» always has one from the last night. Read-only towards Lovable and the
@@ -35,6 +39,8 @@ from typing import Any
 
 from django.core.management.base import BaseCommand
 from django.utils import timezone
+
+from app.core import extensions
 
 logger = logging.getLogger(__name__)
 
@@ -93,12 +99,19 @@ def purge_sign_ins(*, dry_run: bool = False, now: dt.datetime | None = None) -> 
     return cleanup.purge_expired(now=now, dry_run=dry_run)
 
 
+def purge_save_marks(*, dry_run: bool = False, now: dt.datetime | None = None) -> int:
+    from app.matters import save_marks
+
+    return save_marks.purge_expired(now=now, dry_run=dry_run)
+
+
 PARTS = (
     ("mcp_calls_deleted", purge_mcp_calls),
     ("sessions_deleted", clear_expired_sessions),
     ("failures_deleted", purge_failures),
     ("connections_deleted", purge_connections),
     ("sign_ins_deleted", purge_sign_ins),
+    ("save_marks_deleted", purge_save_marks),
     ("lovable_parity_recorded", record_lovable_parity),
 )
 
@@ -107,7 +120,7 @@ def run(*, dry_run: bool = False, now: dt.datetime | None = None) -> dict[str, A
     """Every part, each on its own; the counts and which part failed or had nothing to work on
     (by name, never a message)."""
     counts: dict[str, Any] = {"dry_run": dry_run, "failed": [], "skipped": []}
-    for key, part in PARTS:
+    for key, part in (*PARTS, *extensions.nightly_parts()):
         name = key.rsplit("_", 1)[0]
         try:
             done = part(dry_run=dry_run, now=now)
@@ -124,8 +137,8 @@ def run(*, dry_run: bool = False, now: dt.datetime | None = None) -> dict[str, A
 
 class Command(BaseCommand):
     help = (
-        "Delete log rows, old connection and sign-in state past their retention, and expired "
-        "sessions (nightly)."
+        "Delete log rows, old connection and sign-in state, pictures of closed comments and "
+        "used save marks past their retention, and expired sessions (nightly)."
     )
 
     def add_arguments(self, parser: Any) -> None:
@@ -144,7 +157,9 @@ class Command(BaseCommand):
             f"{counts.get('failures_deleted', 0)} failure row(s) past retention and "
             f"{counts.get('sessions_deleted', 0)} expired session(s), "
             f"{counts.get('connections_deleted', 0)} old connection row(s) and "
-            f"{counts.get('sign_ins_deleted', 0)} old sign-in row(s); recorded "
+            f"{counts.get('sign_ins_deleted', 0)} old sign-in row(s), "
+            f"{counts.get('pictures_deleted', 0)} picture(s) of closed comments and "
+            f"{counts.get('save_marks_deleted', 0)} used save mark(s); recorded "
             f"{counts.get('lovable_parity_recorded', 0)} Lovable comparison(s)."
         )
         if counts["skipped"]:
