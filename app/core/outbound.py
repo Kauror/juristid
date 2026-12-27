@@ -37,6 +37,16 @@ def instance_role() -> str:
     return str(getattr(settings, "JURISTID_INSTANCE_ROLE", "") or "").strip().lower()
 
 
+def instance_name() -> str:
+    """The role as the health answer says it: ``live``, ``test`` or ``unknown``.
+
+    ``unknown`` when nothing was set or the word is neither: the answer never repeats a
+    setting's text, and never calls an unnamed instance the live one.
+    """
+    role = instance_role()
+    return role if role in ROLES else "unknown"
+
+
 def is_closed() -> bool:
     """Closed for ``test`` and for a role nobody knows: a typing mistake must not open it.
 

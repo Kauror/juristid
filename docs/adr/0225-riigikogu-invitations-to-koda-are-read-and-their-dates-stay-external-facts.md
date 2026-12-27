@@ -80,7 +80,9 @@ anybody's work by itself.
    once (`RegisterNotice.invitations`, added to the Teema's unread notice) or, with no
    followed Teema or no active owner, the department head and the Monitooring audience
    (`CandidateNotice.invitations`, a count that names no Teema). An unchanged rediscovery
-   tells nobody. No e-mail or other channel.
+   tells nobody. *(Amended 2026-12-27, owner's decision: that count has its own words in the
+   bell. Alone it is titled «Riigikogu kutsed» and opens Monitooring → «Riigikogu»; beside new
+   drafts or an agenda it is added to their line.)* No e-mail or other channel.
 
 ## Consequences
 

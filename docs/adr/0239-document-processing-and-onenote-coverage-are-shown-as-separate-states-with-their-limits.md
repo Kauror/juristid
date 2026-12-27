@@ -18,7 +18,7 @@ Date: 2026-11-28 · Status: Implemented (R98-14, R98-15) and **deployed with rel
    parser sockets are probed with a one-second connect **only when this process can see them**; otherwise the
    page says «ei kontrollitud». No socket or file path is ever shown.
 4. **OneNote** (`legacy_import.onenote_diagnostics`) regroups `coverage_summary()` and `held_counts()` into
-   imported / captured-not-applied / awaiting capture / held for review / changed since capture / failed, with
+   imported / captured-not-applied / awaiting capture / held for review / changed since capture / failed pages / failed files, with
    a link to the existing review workflow. «Unknown coverage» is printed: Juristid keeps no complete list of
    the notebook, so «the archive is captured» is never claimed (`archive_complete` is False).
 

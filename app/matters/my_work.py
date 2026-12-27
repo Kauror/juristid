@@ -260,6 +260,8 @@ def undated_items(
 
 #: The query parameter the segmentation lives in, and its values.
 VIEW_PARAM = "vaade"
+#: The heading of the list the chips narrow (templates/matters/my_work.html).
+PORTFOLIO_ANCHOR = "aktiivsed-teemad"
 VIEW_ALL = "koik"
 VIEW_ATTENTION = "sekkumist"
 VIEW_NO_ACTION = "jargmiseta"
@@ -920,10 +922,10 @@ def build_my_work(
     # The owner rejected the r97 overview design on Minu asjad: the figures are
     # back in their established order — work in hand first, the two opinion
     # figures last — and «vajab tähelepanu» is no longer a strip figure (its
-    # population stays the manager's Kiirvaade «Vajab sekkumist» and the
-    # register's `too=` filter). «Selle nädala ülevaade» is not built (its dormant
-    # builder was removed 18.12); its records pages (`matters:my_week_records`,
-    # app/matters/week_overview.py) still answer on their own.
+    # population stays the register's `too=` filter). «Selle nädala ülevaade» is
+    # not built (its dormant builder was removed 18.12); its records pages
+    # (`matters:my_week_records`, app/matters/week_overview.py) still answer on
+    # their own.
     seis = [
         SeisFigure(
             "open",
@@ -977,14 +979,18 @@ def build_my_work(
 
     quick: list[QuickRow] = []
     if not is_self:
-        # The manager's Kiirvaade. Four counts, each one a link into the same
-        # register population the number came from; no scratchpad and nothing
+        # The manager's Kiirvaade. Four counts, each one a link to the very
+        # list the number came from; no scratchpad and nothing
         # that reads as a judgement of a colleague.
         quick = [
+            # The chip above «Aktiivsed teemad» carries the same words on this very
+            # page, so this is that chip: its number and its list (owner, 27.12.2026).
+            # It used to be the register's wider population, which also counts the
+            # Teemad of the next line and steps this person carries for a colleague.
             QuickRow(
                 "Vajab sekkumist",
-                population(wi.WORK_NEEDS_ATTENTION),
-                _work_url(subject, wi.WORK_NEEDS_ATTENTION),
+                sum(1 for row in portfolio.all_rows if row.needs_attention),
+                f"?{VIEW_PARAM}={VIEW_ATTENTION}#{PORTFOLIO_ANCHOR}",
                 "bad",
             ),
             QuickRow(

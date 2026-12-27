@@ -228,7 +228,7 @@ def test_over_budget_a_call_is_refused_with_retry_information_and_reads_nothing(
         for r in caplog.records
         if r.name == "app.mcp_server.calls"
     ]
-    assert outcomes == ["ok", "ok", "ok", "rate_limited", "rate_limited"]
+    assert outcomes == ["ok", "ok", "ok", "rate_limited"], "the first refusal in a row only"
     warnings = [r for r in caplog.records if "read budget exhausted" in r.getMessage()]
     assert len(warnings) == 1, "one warning per exhaustion, not one per refused call"
     assert fx.GOOD_TOKEN not in caplog.text

@@ -1231,6 +1231,7 @@ async def call_tool(
     request = _request_of(ctx)
     access = verified_access(request)
     outcome = "error"
+    repeated = False  # a refusal right after another: the first one is in the log
     count: int | None = None
     try:
         if access is None:
@@ -1242,6 +1243,7 @@ async def call_tool(
         over = runtime.read_budget.admit(budget_key(access))
         if over is not None:
             outcome = "rate_limited"
+            repeated = not over.first
             if over.first:
                 logger.warning(
                     "MCP read budget exhausted: user %s, %s calls per %s; retry after %ss",
@@ -1269,28 +1271,29 @@ async def call_tool(
         outcome = "error"
         return _error(FAILED_TEXT)
     finally:
-        _record_call(
-            request,
-            access,
-            spec.name,
-            outcome,
-            round((time.monotonic() - started) * 1000),
-            count,
-            arguments,
-        )
-        call_log.info(
-            "mcp_tool_call %s",
-            json.dumps(
-                {
-                    "tool": spec.name,
-                    "user_id": str(access.user_id) if access is not None else None,
-                    "outcome": outcome,
-                    "duration_ms": round((time.monotonic() - started) * 1000),
-                    "result_count": count,
-                },
-                sort_keys=True,
-            ),
-        )
+        if not repeated:
+            _record_call(
+                request,
+                access,
+                spec.name,
+                outcome,
+                round((time.monotonic() - started) * 1000),
+                count,
+                arguments,
+            )
+            call_log.info(
+                "mcp_tool_call %s",
+                json.dumps(
+                    {
+                        "tool": spec.name,
+                        "user_id": str(access.user_id) if access is not None else None,
+                        "outcome": outcome,
+                        "duration_ms": round((time.monotonic() - started) * 1000),
+                        "result_count": count,
+                    },
+                    sort_keys=True,
+                ),
+            )
 
 
 # -- the server and the application ---------------------------------------------

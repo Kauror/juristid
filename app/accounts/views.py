@@ -25,7 +25,7 @@ from django.shortcuts import redirect, render
 from django.urls import reverse
 from django.views.decorators.http import require_http_methods
 
-from app.accounts import admin_session, cloudflare_access, local_auth, shared_gate
+from app.accounts import admin_session, cloudflare_access, known_browser, local_auth, shared_gate
 from app.accounts.enums import AuthMode
 from app.accounts.models import User
 from app.accounts.selectors import persona_candidates, persona_from_id
@@ -337,7 +337,9 @@ def gate(request: HttpRequest) -> HttpResponse:
             user_agent=request.META.get("HTTP_USER_AGENT", ""),
             detail=shared_gate.audit_detail(request),
         )
-        return _after_gate(request)
+        response = _after_gate(request)
+        known_browser.remember(request, response)
+        return response
 
     return render(request, "accounts/shared_gate.html", context)
 
