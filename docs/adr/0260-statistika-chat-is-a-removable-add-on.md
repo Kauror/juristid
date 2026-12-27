@@ -200,18 +200,24 @@ second reader: they run as the person asking, with that person's access.
   - a «Piiratud» record, by any tool, search and figures included (`without_restricted`, ADR 0282; owner,
     27.12.2026: «Küsi should leave out piiratud»). While such records exist, a figure of «Küsi» can be smaller than
     the same one on Statistika, which counts them for who may see them. The model is told never to claim otherwise;
-  - a file locked by the virus check. ADR 0270 locks the file and leaves its text; this is «Küsi»'s own rule;
-  - a file that may hold survey answers, and with them people's personal data: every spreadsheet, and every file
-    linked to a Kaasamine or to an answer to one, also as another copy of the same bytes or as an attachment of such an
-    e-mail. The data has no «survey file» mark. **Known gap:** a survey file in PDF or Word that nobody linked to its
-    Kaasamine is not recognised.
-  - **Another known gap:** an old OneNote page is read in full, and one may hold pasted survey answers or a member's
-    e-mail.
-  What a lawyer typed on a Kaasamine, its «Tagasiside» included, is read, and stands in search extracts. That is on
-  purpose: it is the department's own record of what members said, while a file may hold the answers as they came in,
-  with names.
-  The extracts `search_everything` returns to «Küsi» follow the last two rules too. The refusal comes after the
-  reader's own check, so it tells nobody of a file they may not open.
+  - a file locked by the virus check. ADR 0270 locks the file and leaves its text; this is «Küsi»'s own rule.
+    The refusal comes after the reader's own check, so it tells nobody of a file they may not open.
+- **Survey answers and spreadsheets are read** (owner, 27.12.2026: «Don't close survey answers and spreadsheets …
+  Küsi, should be able to use them»; an earlier draft of this amendment left them out). A file that may hold answers is
+  every spreadsheet, and every file linked to a Kaasamine or to an answer to one, also as another copy of the same bytes
+  or as an attachment of such an e-mail. For those:
+  - e-mail addresses and phone numbers are taken out before the text or an extract goes to the provider;
+  - the model is told to sum the answers up and to name no private person. **This is a rule for the model, not a check:**
+    a name in the file does reach the provider, and code cannot tell a person's name from another word;
+  - the quote shown is only the words the model chose, never widened, because the next cell can be a name.
+  **Known gap:** a survey file in PDF or Word that nobody linked to its Kaasamine is not recognised, and an old OneNote
+  page may hold pasted answers. Both are read as any other text, contacts included.
+- **A part of a file.** A source whose file has more pages or sheets than were read says «loetud ainult osa failist».
+  The application works that out from the readings, not the model.
+- **Everyday and official words.** The shared search finds the words it is given. In the trial of 27.12.2026 «alampalk»
+  missed koda's opinions called «töötasu alammäär». `search_everything` now hands «Küsi» the other names of a subject
+  from a short list (`reading._SAME_SUBJECT`), and the model is told to search with them. The shared search is
+  unchanged. Whether the model does it is not checked by code.
 - **How much.** One reading is at most 20 000 characters and one question about 120 000. The calls and requests stay
   at 12 and 6; the time for a question is 150 seconds instead of 90, and a question still running after five minutes
   (was three) is closed as failed. The daily limit and the monthly cap are unchanged.

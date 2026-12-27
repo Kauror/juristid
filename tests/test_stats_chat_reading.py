@@ -28,7 +28,8 @@ from tests.test_stats_chat import _final, _script, _tool_use
 
 pytestmark = pytest.mark.django_db
 XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-ANSWERS = "Vastaja Mari Maasikas ütles seda"
+ANSWERS = "Vastaja Mari Maasikas, mari@example.test, tel 5123 4567, ütles seda"
+WITHOUT_CONTACTS = "Vastaja Mari Maasikas, [e-post], [telefon], ütles seda"
 
 
 @pytest.fixture
@@ -84,6 +85,19 @@ def _closed(user: Any, document: Any) -> bool:
     return True
 
 
+def _as_answers(user: Any, document: Any) -> bool:
+    """Whether the file is read as one that may hold survey answers."""
+    run = _fetch(user, document)
+    assert run.outcome == "ok", run.error
+    marked = run.result["metadata"].get("survey_answers") == reading.ANSWERS
+    text = run.result["text"]
+    assert (WITHOUT_CONTACTS in text) is marked and (ANSWERS in text) is not marked
+    listed = tools.run(user, "get_matter_documents", {"matter": str(document.matter_id)})
+    (row,) = [r for r in listed.result["documents"] if r["id"] == f"doc:{document.pk}"]
+    assert row["fetch_id"] and "not_read_here" not in row
+    return marked
+
+
 def test_a_file_is_read_and_the_question_keeps_the_version_and_not_the_text(asker):
     document = _file()
     run = _fetch(asker, document)
@@ -114,11 +128,11 @@ def test_a_page_of_an_earlier_version_names_that_version(asker):
         ("vastused", XLSX),
     ],
 )
-def test_a_spreadsheet_is_not_read_wherever_it_stands(asker, name, mime):
-    assert _closed(asker, _file(b"PK\x03\x04 rows", name, mime, ANSWERS))
+def test_a_spreadsheet_is_read_without_contacts_wherever_it_stands(asker, name, mime):
+    assert _as_answers(asker, _file(b"PK\x03\x04 rows", name, mime, ANSWERS))
 
 
-def test_a_file_on_a_consultation_or_on_an_answer_to_one_is_not_read(asker):
+def test_a_file_on_a_consultation_or_on_an_answer_to_one_is_read_without_contacts(asker):
     from app.matters.models import MatterEngagement, MatterExternalPosition
 
     matter = factories.MatterFactory()
@@ -131,11 +145,11 @@ def test_a_file_on_a_consultation_or_on_an_answer_to_one_is_not_read(asker):
     )
     DocumentLink.objects.create(document=on_round, engagement=round_)
     DocumentLink.objects.create(document=on_answer, external_position=answer)
-    assert _closed(asker, on_round) and _closed(asker, on_answer)
-    assert not _closed(asker, plain)
+    assert _as_answers(asker, on_round) and _as_answers(asker, on_answer)
+    assert not _as_answers(asker, plain)
 
 
-def test_another_copy_and_an_attachment_of_a_consultations_file_are_not_read(asker):
+def test_another_copy_and_an_attachment_of_a_consultations_file_are_read_the_same(asker):
     from app.matters.models import MatterEngagement
 
     matter = factories.MatterFactory()
@@ -150,7 +164,7 @@ def test_another_copy_and_an_attachment_of_a_consultations_file_are_not_read(ask
         ordinal=1,
         declared_filename="vastus.pdf",
     )
-    assert _closed(asker, copy) and _closed(asker, attachment)
+    assert _as_answers(asker, copy) and _as_answers(asker, attachment)
 
 
 def test_a_file_locked_by_the_virus_check_is_not_read(asker):
@@ -184,38 +198,113 @@ def test_a_removed_file_and_a_stranger_are_told_the_same(asker):
     assert _fetch(asker, survey).outcome == "not_found"
 
 
-def test_a_search_row_of_a_closed_file_has_no_extract(asker, monkeypatch):
+def test_a_locked_survey_file_is_not_read(asker):
+    content = b"PK\x03\x04 locked"
+    survey = _file(content, "vastused.xlsx", XLSX, ANSWERS)
+    FileScan.objects.create(
+        sha256=hashlib.sha256(content).hexdigest(), state=FileScanState.FOUND, detail="Made-Up"
+    )
+    assert _closed(asker, survey)
+
+
+def test_extracts_lose_their_contacts_or_go(asker, monkeypatch):
     from app.mcp_server import readers
 
     survey = _file(b"PK\x03\x04 x", "vastused.xlsx", XLSX, ANSWERS)
+    locked = _file(b"%PDF-1.4 locked", text=ANSWERS)
     plain = _file(b"%PDF-1.4 z")
+    FileScan.objects.create(
+        sha256=hashlib.sha256(b"%PDF-1.4 locked").hexdigest(),
+        state=FileScanState.FOUND,
+        detail="Made-Up",
+    )
     page = DocumentTextFragment.objects.get(derivative__version_id=survey.current_version_id)
     rows = [
         {"id": f"doc:{survey.pk}", "snippet": ANSWERS},
         {"id": f"frag:{page.pk}", "snippet": ANSWERS},
+        {"id": f"doc:{locked.pk}", "snippet": ANSWERS},
         {"id": f"doc:{plain.pk}", "snippet": "üleminekuaeg"},
         {"id": f"matter:{plain.matter_id}", "snippet": "Teema"},
     ]
-    monkeypatch.setattr(readers, "search_everything", lambda *a, **k: {"results": rows, "total": 4})
+    monkeypatch.setattr(readers, "search_everything", lambda *a, **k: {"results": rows, "total": 5})
     run = tools.run(asker, "search_everything", {"query": "x"})
-    assert [row["snippet"] for row in run.result["results"]] == ["", "", "üleminekuaeg", "Teema"]
-    assert run.result["total"] == 4
+    assert [row["snippet"] for row in run.result["results"]] == [
+        WITHOUT_CONTACTS,
+        WITHOUT_CONTACTS,
+        "",
+        "üleminekuaeg",
+        "Teema",
+    ]
+    assert run.result["total"] == 5
 
 
-def test_the_real_search_finds_the_file_and_gives_no_extract_of_it(asker):
+def test_the_real_search_gives_a_survey_file_without_contacts(asker):
     from app.search.indexing import rebuild_all
 
     survey = _file(b"PK\x03\x04 x", "vastused.xlsx", XLSX, "Metsandusvaidlus: " + ANSWERS)
-    plain = _file(b"%PDF-1.4 z", text="Metsandusvaidlus jätkub.")
     rebuild_all()
     run = tools.run(asker, "search_everything", {"query": "Metsandusvaidlus"})
     assert run.outcome == "ok", run.error
-    extracts = {row["matter"]["id"]: row["snippet"] for row in run.result["results"]}
-    assert len(extracts) == 2
-    assert "Mari Maasikas" not in run.for_model() and "jätkub" in run.for_model()
-    assert {str(survey.matter_id), str(plain.matter_id)} == {
-        key.removeprefix("matter:") for key in extracts
-    }
+    assert str(survey.matter_id) in run.for_model()
+    assert "mari@" not in run.for_model() and "5123" not in run.for_model()
+
+
+@pytest.mark.parametrize(
+    ("query", "others"),
+    [
+        ("alampalk", ["töötasu alammäär", "alampalga", "miinimumpalk"]),
+        ("Alampalga tõus", ["töötasu alammäär", "alampalga", "miinimumpalk"]),
+        ("töötasu alammäär", ["alampalga", "miinimumpalk"]),
+        ("automaks", ["mootorsõidukimaks"]),
+        ("aastaaruanne", None),
+    ],
+)
+def test_a_search_names_the_subjects_other_words(asker, query, others):
+    run = tools.run(asker, "search_everything", {"query": query})
+    assert run.outcome == "ok", run.error
+    assert run.result.get("search_also") == others
+
+
+def test_every_other_word_leads_back_to_its_own_subject():
+    for beginnings, searches in reading._SAME_SUBJECT:
+        assert all(any(b in words.lower() for b in beginnings) for words in searches)
+
+
+def _reading(source: str, covered: str, *, next_id: str | None = None, cut: bool = False) -> Any:
+    about = {"covered": covered, "truncated": bool(next_id), "next_id": next_id}
+    return {"id": source, "metadata": {**about, **({"fragment_cut": {"x": 1}} if cut else {})}}
+
+
+def test_a_file_read_in_part_is_known_as_such():
+    first = _reading("doc:a", "lk 1–lk 2 (parts 1–2 of 3)", next_id="doc:a@3")
+    last = _reading("doc:a@3", "lk 3 (parts 3–3 of 3)")
+    long_sheet = _reading("doc:b", "Leht1 (parts 1–1 of 1)", next_id="frag:c@9", cut=True)
+    rest = _reading("frag:c@9", "Leht1 (parts 1–1 of 1)")
+    assert reading.in_part([first]) and reading.in_part([last])
+    assert not reading.in_part([first, last])
+    assert reading.in_part([long_sheet]) and not reading.in_part([long_sheet, rest])
+    assert not reading.in_part([{"id": "matter:x", "metadata": {}}]) and not reading.in_part([])
+
+
+def test_a_survey_quote_is_not_widened_and_a_part_says_so(asker, monkeypatch, settings):
+    settings.MCP_FETCH_MAX_CHARS = 1_000
+    text = "Peeter Pirn | Tähtaeg on liiga lühike | Mari Maasikas\n" + "Muu vastus. " * 300
+    survey = _file(b"PK\x03\x04 long", "vastused.xlsx", XLSX, text)
+    client = _script(
+        _tool_use("t1", "fetch", {"id": f"doc:{survey.pk}"}),
+        _final(
+            points=[
+                {
+                    "text": "Vastaja pidas tähtaega lühikeseks.",
+                    "sources": [{"call": 1, "quote": "Tähtaeg on liiga lühike"}],
+                }
+            ]
+        ),
+    )
+    question = services.ask(asker, "Mida vastati?", client_factory=lambda left, rec: client)
+    (source,) = question.card["sources"]
+    assert source["quote"] == "Tähtaeg on liiga lühike"
+    assert source["part"] is True
 
 
 def test_a_number_read_in_a_text_is_known_and_the_text_is_not_stored(asker):

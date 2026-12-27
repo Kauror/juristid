@@ -16,6 +16,9 @@ from django.utils.safestring import SafeString, mark_safe
 
 from app.reporting.table_present import URL_RE, link_html
 
+#: Beside a source whose file has more text than was read for the answer.
+PART = "loetud ainult osa failist"
+
 
 def answer_html(text: str) -> list[SafeString]:
     """The answer's paragraphs, escaped, with every web address a named link."""
@@ -59,6 +62,7 @@ def source(row: Mapping[str, Any]) -> dict[str, Any]:
         "number": row.get("number"),
         "name": f"{title}, {place}" if place else title,
         "where": " · ".join(part for part in (str(row.get("matter") or ""), when) if part),
+        "part": PART if row.get("part") else "",
         "url": url if url.startswith(("https://", "http://", "/")) else "",
         "quote": row.get("quote"),
         "label": {
@@ -76,7 +80,7 @@ def source_lines(card: Mapping[str, Any]) -> list[str]:
     for row in card.get("sources") or []:
         found = source(row)
         named = " · ".join(
-            part for part in (found["name"], found["where"], found["label"], found["url"]) if part
+            found[key] for key in ("name", "where", "part", "label", "url") if found[key]
         )
         lines.append(f"[{found['number']}] {named}: «{found['quote']}»")
     return lines

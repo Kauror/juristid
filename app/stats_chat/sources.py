@@ -163,7 +163,10 @@ def _fetched(quote: Any, result: Mapping[str, Any]) -> dict[str, Any] | None:
     }
     if not metadata.get("version_id"):
         return source
-    place, sent, words = _in_the_file(metadata["version_id"], words)
+    place, sent, sentence = _in_the_file(metadata["version_id"], words)
+    if not metadata.get("survey_answers"):
+        # In a file of answers the words around the quote can be a person's name.
+        words = sentence
     source.update(
         id=str(metadata.get("document_id") or source["id"]),
         title=str(metadata.get("document_title") or source["title"]),
