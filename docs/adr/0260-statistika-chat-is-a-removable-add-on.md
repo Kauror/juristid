@@ -181,3 +181,8 @@ service.
 - **A process that ends** (a release, a restart) takes its threads with it. A question still running after three
   minutes, twice the longest answer, is closed as failed the next time anybody opens the page, asks, or waits
   (`services.settle_broken`), so no card waits for ever.
+- **Whose work it is.** The thread runs as the request that asked: its audit rows carry that request's provenance
+  and correlation id, and a read through an emergency grant is recorded as `BREAK_GLASS_USED`, once a request.
+- **The sign-in's idle clock.** The waiting card's questions do not restart it: an open page is not a person working.
+- **Without JavaScript** the waiting card does not refresh by itself; the answer is there when the page is loaded
+  again. This is accepted.

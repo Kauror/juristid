@@ -14,6 +14,7 @@ from typing import Any
 from django.conf import settings
 from django.db import connection, transaction
 
+from app.audit import provenance
 from app.core import failures
 from app.stats_chat import services
 from app.stats_chat.enums import QuestionStatus
@@ -32,17 +33,27 @@ def start(user: Any, text: str, conversation: Any, request: Any) -> Question:
     if not getattr(settings, "STATS_CHAT_IN_BACKGROUND", True):
         services.answer(question)
         return question
+    correlation = provenance.current_correlation_id()
     transaction.on_commit(
         lambda: threading.Thread(
-            target=_off_the_request, args=(question, request), name=THREAD, daemon=True
+            target=_off_the_request,
+            args=(question, request, correlation),
+            name=THREAD,
+            daemon=True,
         ).start()
     )
     return question
 
 
-def _off_the_request(question: Question, request: Any) -> None:
+def _off_the_request(question: Question, request: Any, correlation: Any) -> None:
+    """The answer is still the press's work: what it reads and writes is recorded as the
+    request's, under its correlation id, as when it was made inside the request."""
     try:
-        with failures.off_the_request(request):
+        with (
+            provenance.request_context(request),
+            provenance.correlated(correlation),
+            failures.off_the_request(request),
+        ):
             services.answer(question)
     except Exception as error:
         # `services.answer` has stored the failure; the type alone is logged, never a message.

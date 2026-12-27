@@ -15,10 +15,17 @@ from django.db import connection
 from django.urls import reverse
 from django.utils import timezone
 
+from app.accounts import shared_gate
+from app.accounts.services import grant_break_glass
+from app.audit.enums import SecurityEventType
+from app.audit.models import SecurityAuditEvent
+from app.audit.provenance import current_correlation_id
+from app.matters.models import Matter
 from app.stats_chat import access, background, limits, loop, services
 from app.stats_chat.enums import Audience, QuestionStatus
 from app.stats_chat.models import ChatSettings, Question
 from tests import factories
+from tests.gate import apply_shared_gate
 
 LIVE = pytest.mark.django_db(transaction=True, serialized_rollback=True)
 WAITING = "Koostan vastust"
@@ -149,3 +156,53 @@ def test_a_follow_up_is_told_the_earlier_answers(asker, monkeypatch):
     first = services.ask(asker, "Mitu?")
     services.ask(asker, "Ja mullu?", first.conversation)
     assert seen == [[], [("Mitu?", "Seitse.")]]
+
+
+@LIVE
+def test_a_read_through_an_emergency_grant_is_recorded_as_the_requests(
+    client, asker, settings, monkeypatch
+):
+    settings.STATS_CHAT_IN_BACKGROUND = True
+    admin = factories.AdministratorFactory()
+    grant = grant_break_glass(
+        user=admin,
+        granted_by=factories.DepartmentHeadFactory(),
+        reason="Katse",
+        duration=dt.timedelta(hours=1),
+    )
+    matter = factories.MatterFactory()
+    correlation: list[Any] = []
+
+    def reads(user: Any, *_: Any, **__: Any) -> loop.Outcome:
+        for _again in range(2):
+            assert Matter.objects.visible_to(user).filter(pk=matter.pk).exists()
+        correlation.append(current_correlation_id())
+        return loop.Outcome(status="answered", card={"answer": "Loetud."})
+
+    monkeypatch.setattr(loop, "ask", reads)
+    client.force_login(admin)
+    client.post(reverse("stats_chat:ask_post"), {"kysimus": "Mis seis on?"})
+    _ended()
+    assert Question.objects.get().status == QuestionStatus.ANSWERED
+    (used,) = SecurityAuditEvent.objects.filter(event_type=SecurityEventType.BREAK_GLASS_USED)
+    assert used.actor_id == admin.pk and used.subject_id == grant.pk
+    assert used.detail["route"] == "stats_chat:ask_post"
+    assert used.correlation_id == correlation[0] is not None
+
+
+@pytest.mark.django_db
+def test_the_waiting_card_does_not_keep_the_session_alive(client, asker, settings):
+    apply_shared_gate(settings, "seda-parooli-ei-ole-kusagil-mujal")
+    client.post(reverse("accounts:shared_gate"), {"password": "seda-parooli-ei-ole-kusagil-mujal"})
+    client.force_login(asker)
+    session = client.session
+    earlier = (timezone.now() - dt.timedelta(hours=1)).isoformat()
+    session[shared_gate.GATE_LAST_SEEN] = earlier
+    session.save()
+    question = Question.objects.create(
+        user=asker, conversation="00000000-0000-0000-0000-000000000003", text="x"
+    )
+    assert _state(client, question).status_code == 204
+    assert client.session.get(shared_gate.GATE_LAST_SEEN) == earlier
+    client.get(reverse("stats_chat:ask"))
+    assert client.session.get(shared_gate.GATE_LAST_SEEN) != earlier
