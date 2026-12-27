@@ -21,6 +21,7 @@ import hashlib
 import json
 import uuid
 from datetime import timedelta
+from itertools import pairwise
 from types import SimpleNamespace
 from typing import Any
 
@@ -34,6 +35,7 @@ from app.core.authorization import (
     without_restricted,
 )
 from app.core.enums import Visibility
+from app.documents.derivatives import EmailAttachmentLink
 from app.documents.models import Document
 from app.feedback.models import PageComment
 from app.legacy_import.opinion_archive import (
@@ -319,6 +321,36 @@ def _reply_to_a_restricted_round(world: dict[str, Any], matter: Any) -> Any:  # 
     return reply
 
 
+def _attachments_of_a_restricted_message(world: dict[str, Any], matter: Any) -> list[Any]:  # noqa: F811
+    """A letter in a message in a «Piiratud» message, both marked NORMAL themselves (ADR 0282)."""
+    files = [
+        factories.DocumentVersionFactory(
+            document=factories.DocumentFactory(
+                matter=matter,
+                title=f"{HIDDEN_LOOSE} {SHARED_WORD} {name}",
+                visibility_override=override,
+            ),
+            sha256=hashlib.sha256(name.encode()).hexdigest(),
+            original_filename=f"{HIDDEN_LOOSE}-{name}",
+        )
+        for name, override in (
+            ("kiri.eml", Visibility.RESTRICTED),
+            ("edasi.eml", Visibility.NORMAL),
+            ("lisa.pdf", Visibility.NORMAL),
+        )
+    ]
+    for file in files:
+        Document.objects.filter(pk=file.document_id).update(current_version=file)
+    for message, attachment in pairwise(files):
+        EmailAttachmentLink.objects.create(
+            parent_version=message,
+            attachment_version=attachment,
+            ordinal=1,
+            declared_filename=attachment.original_filename,
+        )
+    return [Document.objects.get(pk=file.document_id) for file in files]
+
+
 def _invitation(title: str, **ties: Any) -> Any:
     now = timezone.now()
     document = ParliamentDocument.objects.create(
@@ -376,6 +408,10 @@ def _hidden_records(world: dict[str, Any], which: str, hidden: dict[str, Any]) -
         "imported letter": _imported_letter(f"{title} import", hidden["submission"]),
         "paired letter": _paired_letter(f"{title} paar", submission=hidden["submission"]),
         "reply": _reply_to_a_restricted_round(world, matter),
+        "attachments": _attachments_of_a_restricted_message(world, matter),
+        "same bytes as an attachment": _letter(
+            f"{title} manus", sha=hashlib.sha256(b"lisa.pdf").hexdigest()
+        ),
         "comment": _comment(90, world["owner"], matter, title),
         "dated invitation": _invitation(
             f"{title} tähtaeg",
@@ -464,7 +500,7 @@ def test_no_answer_changes_when_restricted_records_appear(
 
     # Letter by letter: every tie hides its own, and the ordinary ones are still found.
     letters = {key: made for key, made in loose.items() if isinstance(made, OpinionArchiveBinary)}
-    assert len(letters) == (5 if which == "restricted-matter" else 3)
+    assert len(letters) == (6 if which == "restricted-matter" else 4)
     whole = set(visible_archive(world["reader"]).values_list("binary_id", flat=True))
     assert {letter.pk for letter in letters.values()} <= whole
     everything = search_archive(user=world["reader"], filters=ArchiveFilters(query=HIDDEN_LOOSE))
@@ -579,6 +615,42 @@ def test_an_opinion_does_not_name_a_file_that_a_restricted_round_brought(ask, wo
     assert readers._opinion_file(opinion)["id"].endswith(str(document.pk))
     with without_restricted():
         assert readers._opinion_file(opinion) is None
+
+
+def test_an_attachment_follows_its_message(world, reader):  # noqa: F811
+    message, forwarded, letter = _attachments_of_a_restricted_message(world, world["host"])
+    ordinary = factories.DocumentVersionFactory(
+        document=factories.DocumentFactory(matter=world["host"])
+    )
+    # The same letter also came with an ordinary message: the restricted one decides.
+    EmailAttachmentLink.objects.create(
+        parent_version=ordinary,
+        attachment_version=letter.current_version,
+        ordinal=1,
+        declared_filename="lisa.pdf",
+    )
+    mine = [message.pk, forwarded.pk, letter.pk, ordinary.document_id]
+    opinion = SimpleNamespace(final_version=SimpleNamespace(document=letter))
+
+    def readable() -> set[Any]:
+        return set(
+            Document.objects.visible_to(reader).filter(pk__in=mine).values_list("pk", flat=True)
+        )
+
+    assert readable() == set(mine), "in the application «Piiratud» is a label"
+    with without_restricted():
+        assert readable() == {ordinary.document_id}
+        assert readers._opinion_file(opinion) is None
+    labels = sensitivity.of_sources(f"doc:{pk}" for pk in mine)
+    assert [labels[f"doc:{pk}"] for pk in mine] == [
+        *[sensitivity.RESTRICTED] * 3,
+        sensitivity.NORMAL,
+    ]
+
+    # Live: once the message is ordinary, so is what came with it.
+    Document.objects.filter(pk=message.pk).update(visibility_override="")
+    with without_restricted():
+        assert readable() == set(mine)
 
 
 def test_somebody_who_reads_nothing_is_not_told_that_it_is_restricted(restricted, administrator):

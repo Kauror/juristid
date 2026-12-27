@@ -105,8 +105,9 @@ def key(source: ids.SourceId | str) -> str:
 
 def of_sources(sources: Iterable[ids.SourceId | str]) -> dict[str, str]:
     """``{key(source): RESTRICTED | NORMAL}`` for every source found, one query per family."""
-    from app.core.derived_visibility import replies_to_restricted_rounds
+    from app.core.derived_visibility import documents_restricted_by_origin
     from app.core.enums import Visibility
+    from app.documents.models import Document
 
     by_prefix: dict[str, set[Any]] = defaultdict(set)
     for source in sources:
@@ -136,9 +137,9 @@ def of_sources(sources: Iterable[ids.SourceId | str]) -> dict[str, str]:
         if document_column:
             documents = {row[-1] for row in rows}
             derived = set(
-                replies_to_restricted_rounds()
-                .filter(document__in=documents)
-                .values_list("document_id", flat=True)
+                Document._base_manager.filter(pk__in=documents)
+                .filter(pk__in=documents_restricted_by_origin())
+                .values_list("pk", flat=True)
             )
         for row in rows:
             pk, values = row[0], row[1 : 1 + len(columns)]

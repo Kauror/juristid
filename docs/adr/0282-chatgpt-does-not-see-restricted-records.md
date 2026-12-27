@@ -21,6 +21,8 @@ connection's text asked the model to give no content of one. That was a request 
    lower than Statistika's while something is `Piiratud`.
 4. **Records without a visibility of their own follow their Teema**: draft candidates, Riigikogu invitations, page
    comments, and archive letters, by their links, their import, their Postipoiss pairing, or the same file.
+   An attachment follows the message it came in, and a file in a signed container the container, however deep and
+   read live (`app.core.derived_visibility.documents_restricted_by_origin`).
 5. **A Teema asked for by its reference or id is answered with one sentence**: it is `Piiratud`, its data is not
    available here, and the user can sign in to Juristid or contact its responsible person, by name. No title, no
    dates. A plain «not found» would have ChatGPT tell a colleague that the Teema does not exist, and the owner's
