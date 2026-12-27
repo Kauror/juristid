@@ -27,8 +27,6 @@ from app.core.enums import Visibility
 from app.matters.matter_create_services import create_matter
 from app.matters.matter_edit_services import set_organisations
 from app.matters.models import Matter, MatterSourceOrganisation
-from app.matters.register_services import refresh_matter_from_register
-from app.matters.service_support import _UNSET
 from tests import factories
 from tests.sender_shortlist import sender_shortlist
 
@@ -247,73 +245,6 @@ def test_the_addressee_is_still_one_organisation(normal_matter, specialist):
     normal_matter.refresh_from_db()
     assert normal_matter.addressee_organisation == second
     assert not hasattr(Matter, "addressee_organisations")
-
-
-# -- the register refresh ---------------------------------------------------
-
-
-def _imported(specialist, **kwargs):
-    from app.matters.enums import MatterOrigin, RecordMode
-
-    return factories.MatterFactory(
-        owner=specialist,
-        origin=MatterOrigin.LEGACY_IMPORT,
-        record_mode=RecordMode.FULL,
-        **kwargs,
-    )
-
-
-def test_the_register_replaces_the_sender_set_rather_than_adding_to_it(specialist):
-    """The authority rule the singular field had, kept (brief 27, 61)."""
-    old = factories.OrganisationFactory(name="Aamet")
-    fresh = factories.OrganisationFactory(name="Bliit")
-    matter = _imported(specialist, source_organisations=[old])
-
-    refresh_matter_from_register(matter=matter, source_organisations=[fresh], actor=specialist)
-
-    assert senders_of(matter) == {"Bliit"}
-
-
-def test_the_register_refresh_distinguishes_unset_from_empty(specialist):
-    organisation = factories.OrganisationFactory(name="Aamet")
-    matter = _imported(specialist, source_organisations=[organisation])
-
-    refresh_matter_from_register(
-        matter=matter, source_organisations=_UNSET, received_date=None, actor=specialist
-    )
-    assert senders_of(matter) == {"Aamet"}
-
-    refresh_matter_from_register(matter=matter, source_organisations=[], actor=specialist)
-    assert senders_of(matter) == set()
-
-
-def test_the_register_refresh_files_one_refresh_event(specialist):
-    """Not a second organisation-change event beside it (brief 26)."""
-    fresh = factories.OrganisationFactory(name="Bliit")
-    matter = _imported(specialist)
-
-    _, changed = refresh_matter_from_register(
-        matter=matter, source_organisations=[fresh], actor=specialist
-    )
-
-    assert changed["source_organisations"] == {"from": [], "to": [str(fresh.pk)]}
-    assert organisation_events(matter).count() == 0
-    assert (
-        ChangeEvent.objects.filter(
-            matter=matter, event_type=ChangeEventType.MATTER_SOURCE_FIELDS_REFRESHED
-        ).count()
-        == 1
-    )
-
-
-def test_an_unchanged_sender_set_makes_the_refresh_a_no_op(specialist):
-    organisation = factories.OrganisationFactory()
-    matter = _imported(specialist, source_organisations=[organisation])
-
-    _, changed = refresh_matter_from_register(
-        matter=matter, source_organisations=[organisation], actor=specialist
-    )
-    assert changed == {}
 
 
 # -- the create form and the detail page ------------------------------------

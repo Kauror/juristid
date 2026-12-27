@@ -937,3 +937,9 @@ day, these each will have their own point».
 **§14 a note's closed line carries its first words** (owner's plan, run 3): «Marko · 22.12.2026» alone said nothing. Open, the
 line is the author and day again, above the note. A closed Teema's banner no longer repeats the work status its badge
 says, and every button on the page is the same outlined one (`static/css/sizes.css`).
+
+## Amendment, 2026-12-27: the fragment routes of the facts block are deleted
+
+«Consequences» kept the `#teema-faktid` routes because they were then the only path to a correction. Corrections have
+had their own places since: the chronology's rows, the rail and «Minu asjad» link to the edit and cancel pages. The
+two add routes and the block are deleted (docs/adr/0065, the amendment of the same day).

@@ -1437,10 +1437,6 @@
       "seconds": 10.875,
       "tests": 25
     },
-    "tests/test_current_register_refresh.py": {
-      "seconds": 9.07,
-      "tests": 66
-    },
     "tests/test_current_work_chronology.py": {
       "seconds": 3.776,
       "tests": 17
@@ -1448,10 +1444,6 @@
     "tests/test_current_work_refreshes_after_round_answer.py": {
       "seconds": 1.32,
       "tests": 8
-    },
-    "tests/test_cutover_dashboard.py": {
-      "seconds": 11.067,
-      "tests": 10
     },
     "tests/test_dashboard.py": {
       "seconds": 1.154,
@@ -1673,10 +1665,6 @@
       "seconds": 3.188,
       "tests": 36
     },
-    "tests/test_drafting_presence.py": {
-      "seconds": 8.208,
-      "tests": 11
-    },
     "tests/test_drilldown_arrival.py": {
       "seconds": 4.031,
       "tests": 15
@@ -1835,14 +1823,6 @@
     },
     "tests/test_file_intake_robustness.py": {
       "seconds": 3.843,
-      "tests": 23
-    },
-    "tests/test_final_register_cutover.py": {
-      "seconds": 32.316,
-      "tests": 45
-    },
-    "tests/test_final_register_scope.py": {
-      "seconds": 4.915,
       "tests": 23
     },
     "tests/test_followup_ux_round.py": {
@@ -3085,10 +3065,6 @@
       "seconds": 16.543,
       "tests": 63
     },
-    "tests/test_onenote_export.py": {
-      "seconds": 0.052,
-      "tests": 29
-    },
     "tests/test_onenote_import_presentation.py": {
       "seconds": 19.564,
       "tests": 35
@@ -3121,18 +3097,6 @@
       "seconds": 0.347,
       "tests": 4
     },
-    "tests/test_opinion_apply_hardening.py": {
-      "seconds": 4.821,
-      "tests": 38
-    },
-    "tests/test_opinion_apply_state.py": {
-      "seconds": 5.381,
-      "tests": 41
-    },
-    "tests/test_opinion_archive.py": {
-      "seconds": 3.326,
-      "tests": 58
-    },
     "tests/test_opinion_archive_evidence.py": {
       "seconds": 1.211,
       "tests": 19
@@ -3152,10 +3116,6 @@
     "tests/test_opinion_archive_workspace.py": {
       "seconds": 9.507,
       "tests": 46
-    },
-    "tests/test_opinion_catalogue_phase.py": {
-      "seconds": 1.578,
-      "tests": 23
     },
     "tests/test_opinion_counts_reconcile.py": {
       "seconds": 6.535,
@@ -3185,10 +3145,6 @@
       "seconds": 5.707,
       "tests": 54
     },
-    "tests/test_opinion_register_snapshot.py": {
-      "seconds": 0.473,
-      "tests": 12
-    },
     "tests/test_opinion_sent_files.py": {
       "seconds": 6.671,
       "tests": 22
@@ -3208,10 +3164,6 @@
     "tests/test_opinion_working_documents.py": {
       "seconds": 15.458,
       "tests": 43
-    },
-    "tests/test_opinion_zip_paths.py": {
-      "seconds": 0.055,
-      "tests": 20
     },
     "tests/test_opinions_under_documents.py": {
       "seconds": 15.857,
@@ -3824,10 +3776,6 @@
     "tests/test_register_parser.py": {
       "seconds": 0.473,
       "tests": 37
-    },
-    "tests/test_register_retirement_closure.py": {
-      "seconds": 15.507,
-      "tests": 22
     },
     "tests/test_register_search.py": {
       "seconds": 11.905,

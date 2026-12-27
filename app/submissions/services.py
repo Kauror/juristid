@@ -1163,9 +1163,9 @@ def bind_further_sent_files(
 # immutable» is not the rule and never was (docs/adr/0075 §12, R2-02).
 #
 # The services above do not carry that rule, deliberately. They are the
-# canonical primitives, and the archive apply composes them into records of
-# letters Koda really sent about work that finished years ago
-# (`app/legacy_import/opinion_apply.py`). Stating «the Matter must be open»
+# canonical primitives, and an import composes them into records of letters Koda
+# really sent about work that finished years ago
+# (`app/legacy_import/postipoiss.py`). Stating «the Matter must be open»
 # down there would refuse the historical record, which is the one thing this
 # boundary must not do.
 #

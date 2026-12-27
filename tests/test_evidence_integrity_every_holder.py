@@ -21,17 +21,14 @@ from django.core.management import call_command
 from app.documents.integrity import MISSING_OBJECT, SHA_MISMATCH, SIZE_MISMATCH, check_evidence
 from app.documents.references import EVIDENCE_REFERENCES
 from app.legacy_import.opinion_binary import OpinionArchiveBinary
-from app.legacy_import.opinion_materialize import materialize
-from tests.test_opinion_archive_evidence import catalogued  # noqa: F401 - fixture
+from tests.test_opinion_archive_evidence import held  # noqa: F401 - fixture
 
 pytestmark = pytest.mark.django_db
 
 
 @pytest.fixture
-def archive_binary(catalogued, settings):  # noqa: F811 - the imported fixture
-    path, digest, letters = catalogued
-    materialize(archive_path=path, expected_archive_sha256=digest)
-    binary = OpinionArchiveBinary.objects.get(sha256=letters[0].sha256)
+def archive_binary(held, settings):  # noqa: F811 - the imported fixture
+    binary = OpinionArchiveBinary.objects.get(sha256=held[0].sha256)
     return binary, settings.EVIDENCE_ROOT / binary.storage_key
 
 

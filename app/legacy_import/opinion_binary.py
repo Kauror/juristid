@@ -33,6 +33,8 @@ Submissions asserting four dispatches that never happened.
 
 from __future__ import annotations
 
+import posixpath
+
 from django.conf import settings
 from django.db import models
 
@@ -45,6 +47,23 @@ from app.legacy_import.opinion_enums import (
     ArchiveLinkBasis,
     ArchiveTextState,
 )
+
+#: Where archive binaries live inside the evidence store. A namespace of its own, so a
+#: storage listing tells archive evidence from Matter evidence without a database, and
+#: the two can never collide on a key.
+ARCHIVE_PREFIX = "opinion-archive"
+
+
+def storage_key_for(sha256: str) -> str:
+    """A key derived from the content, never from the archive's own path.
+
+    The archive contains names that were mojibake before they were zipped, names
+    with quotes, and paths that would escape a directory if joined naively. None
+    of that is a storage layout. The SHA-256 is unique per binary by definition,
+    which is also what makes the key stable across re-runs, and the two-level
+    fan-out keeps any one directory small.
+    """
+    return posixpath.join(ARCHIVE_PREFIX, sha256[:2], sha256[2:4], sha256)
 
 
 class OpinionArchiveBinary(BaseModel):

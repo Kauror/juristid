@@ -1453,6 +1453,17 @@ def choose_organisation(page, picker: str, name: str = "Näidisministeerium") ->
     page.locator(f"#{picker}-tulemused").get_by_role("option", name=name, exact=True).click()
 
 
+def open_commencement_correction(page, base_url: str, matter_url: str):
+    """«Muuda» of the Teema's one Jõustumine, from its row under Minu asjad → Jõustumised."""
+    matter_id = matter_url.rstrip("/").rsplit("/", 1)[-1]
+    page.goto(f"{base_url}/minu-asjad/joustumised/")
+    page.locator(f'a[href*="/{matter_id}/joustumine/"][href$="/muuda/"]').first.click()
+    page.wait_for_load_state("networkidle")
+    form = page.locator("form.factform")
+    expect(form).to_be_visible()
+    return form
+
+
 def accept_leave_prompts(page) -> None:
     """Answer every dialog on ``page`` with OK, the leave-page prompt included.
 

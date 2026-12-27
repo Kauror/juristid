@@ -817,24 +817,6 @@ WRITE_ROUTES: tuple[WriteRoute, ...] = (
         probe=lambda w: w["matter"].important_dates.count(),
     ),
     WriteRoute(
-        name="intelligence:add_effective_date",
-        label="Jõustumise lisamine",
-        request=lambda w: (
-            {"matter_id": w["matter"].pk},
-            {"kind": "KNOWN_DATE", "precision": "YEAR", "year": "2030"},
-        ),
-        probe=lambda w: w["matter"].effective_dates.count(),
-    ),
-    WriteRoute(
-        name="intelligence:add_work_victory",
-        label="Töövõidu lisamine",
-        request=lambda w: (
-            {"matter_id": w["matter"].pk},
-            {"title": "Loata töövõit", "precision": "YEAR", "year": "2030"},
-        ),
-        probe=lambda w: w["matter"].work_victories.count(),
-    ),
-    WriteRoute(
         name="submissions:register_sent",
         label="Saatmise registreerimine",
         request=lambda w: (
@@ -1974,9 +1956,9 @@ CLASSIFIED_ELSEWHERE: dict[str, str] = {
     "matters:update_engagement": "A: gated; sibling of matters:add_engagement_compact",
     "intelligence:edit_important_date": "A: gated; sibling of add_important_date",
     "intelligence:cancel_important_date": "A: gated; sibling of add_important_date",
-    "intelligence:edit_effective_date": "A: gated; sibling of add_effective_date",
-    "intelligence:cancel_effective_date": "A: gated; sibling of add_effective_date",
-    "intelligence:edit_work_victory": "A: gated; sibling of add_work_victory",
+    "intelligence:edit_effective_date": "A: gated; sibling of add_important_date",
+    "intelligence:cancel_effective_date": "A: gated; sibling of add_important_date",
+    "intelligence:edit_work_victory": "A: gated; sibling of add_important_date",
     "submissions:attach_evidence": "A: gated; needs a bound evidence version",
     "documents:add_version": "A: gated; needs an existing document",
     # F — a read that travels by POST. `Sarnased teemad` answers the half-filled

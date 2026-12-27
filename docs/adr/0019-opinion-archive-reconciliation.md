@@ -171,3 +171,20 @@ a register value.
 - Nothing here can be re-run destructively. Every write is a get-or-create
   against a stable source identity, and a plan refuses to apply if the register
   snapshot or the OneNote capture moved after it was reviewed.
+
+## Amendment, 2026-12-27: the loader's code is deleted
+
+On the owner's word: no more letters will be filed from the archive. The code that read the ZIP and the KodaDash workbook,
+matched letters to Teemad, stored their bytes and filed the opinions is deleted, with the phases of `opinion_archive` that
+ran it. It is in the history at commit `ddcfb8bf7890`.
+
+No letter, file, proposal, opinion or table changes, and there is no migration. What stays:
+
+- the archive's pages, its search, the links between letters and Teemad, and the export;
+- `opinion_archive status` and `verify`, which only read;
+- the review queue, where a letter can still be linked to a Teema, rejected or put off. «Kinnita saadetuks» and its date are
+  gone: they recorded an approval that only the loader turned into an opinion;
+- `resolve_archive_recipients` and `credit_imported_opinions`, which work on the opinions already filed.
+
+The rules of matching in ADR 0023 (second pass) and ADR 0055 describe how the existing proposals came about. They no longer
+run. The loader's rows in ADR 0184 no longer apply.

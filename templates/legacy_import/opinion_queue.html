@@ -10,9 +10,7 @@
   page was, which signals fired and which conflicts held it back. A reviewer who
   has to open three other pages will decide badly, or not at all.
 
-  Two different buttons on purpose. "Seo teemaga" says which matter the letter
-  belongs to. "Kinnita saadetuks" additionally asserts Koda sent it on a date,
-  which is a bigger claim and needs a date to stand behind it.
+  "Seo teemaga" says which matter the letter belongs to, and no more than that.
 
   Under Admin. This is migration work, not legal work (Stage-2H brief 62, 63).
 {% endcomment %}
@@ -145,18 +143,9 @@
             <form class="reviewcard__actions" method="post"
                   action="{% url 'legacy_import:opinion_decide' pk=candidate.pk %}">
               {% csrf_token %}
-              <label class="field field--inline">
-                <span class="field__label">Saatmise kuupäev</span>
-                <input class="field__input field__input--compact" type="date" name="sent_date"
-                       value="{{ candidate.excel_sent_date|date:'Y-m-d' }}">
-              </label>
               <input class="field__input reviewcard__note" type="text" name="note"
                      aria-label="Otsuse märkus"
                      placeholder="Märkus" maxlength="2000">
-              <button type="submit" class="button button--primary" name="decision" value="confirm-sent"
-                      {% if not row.matter %}disabled{% endif %}>
-                Kinnita saadetuks
-              </button>
               <button type="submit" class="button" name="decision" value="link"
                       {% if not row.matter %}disabled{% endif %}>
                 Seo teemaga

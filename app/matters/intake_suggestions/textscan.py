@@ -1022,9 +1022,7 @@ def find_references(document: SourceDocument) -> list[ReferenceFinding]:
     return findings
 
 
-#: A Riigikogu proceeding number — the one official identifier the codebase
-#: already parses (app/legacy_import/opinion_sources.py). Restated rather
-#: than imported so this module does not depend on the opinion archive.
+#: A Riigikogu proceeding number.
 _LAW_REFERENCE = re.compile(r"\b(\d{1,4})\s*(SE|OE|UA)\b")
 
 

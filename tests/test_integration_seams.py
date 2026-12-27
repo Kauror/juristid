@@ -55,30 +55,17 @@ from app.documents.extraction.orchestrator import (
 from app.documents.integrity import INTEGRITY_FAILURES, check_evidence
 from app.documents.models import DocumentDerivative, DocumentVersion
 from app.legacy_import.current_state import CurrentRegisterState, RegisterCurrency
-from app.legacy_import.final_cutover import apply_cutover_plan, build_cutover_plan
-from app.legacy_import.opinion_apply import apply_plan, open_batch
-from app.legacy_import.opinion_archive import (
-    OpinionMatchCandidate,
-    OpinionSubmissionImport,
-)
-from app.legacy_import.opinion_enums import OpinionCandidateState
-from app.legacy_import.opinion_plan import build_plan
 from app.organisations.models import Organisation, OrganisationType
 from app.search.indexing import rebuild_all
 from app.search.models import SearchDocument, SearchSourceKind
 from app.search.services import search
 from app.submissions.enums import SubmissionStatus
 from app.submissions.models import Submission
+from tests import factories
 from tests import synthetic_corpus as corpus
 from tests import synthetic_opinions as syn
-from tests.synthetic_cutover import (
-    CURRENT_DRAFTING,
-    CURRENT_SENT,
-    FINAL_SNAPSHOT,
-    approve_snapshot,
-    build_world,
-)
-from tests.test_opinion_apply_state import register_matter
+from tests.opinion_archive_rows import filed_letter
+from tests.register_state import DRAFTING, SENT, register_world
 
 pytestmark = pytest.mark.django_db
 
@@ -202,30 +189,20 @@ def ministry():
     return Organisation.objects.create(name=MINISTRY, organisation_type=OrganisationType.MINISTRY)
 
 
-@pytest.fixture
-def archive_path(tmp_path):
-    def build(opinions):
-        return syn.write_archive(tmp_path / "Opinions.zip", opinions)
-
-    return build
-
-
-def strict_pair(number: int):
-    """A register row and an archive file matching on three exact signals."""
-    matter = register_matter(
-        year=2024,
-        number=number,
-        title="Näidisregistri seaduse muutmise seadus",
-        sent="2024-04-10",
-        counterparty=MINISTRY,
+def filed_opinion(ministry, number: int) -> Submission:
+    """An opinion the archive's load filed, addressed to the ministry it named."""
+    matter = factories.ArchiveMatterFactory(
+        reference_year=2024, reference_number=number, title="Näidisregistri seaduse muutmine"
     )
-    item = syn.opinion(
+    letter = syn.opinion(
         date="2024-04-10",
         recipient=MINISTRY,
         title="Arvamus näidisregistri seaduse muutmise kohta",
         marker=f"seam-{number}",
     )
-    return matter, item
+    return filed_letter(
+        letter, matter=matter, recipient_raw=MINISTRY, addressees=[ministry]
+    ).submission
 
 
 def submission_hits(query: str, user) -> list:
@@ -233,13 +210,9 @@ def submission_hits(query: str, user) -> list:
 
 
 def test_an_archived_opinion_is_findable_under_the_ministry_it_was_sent_to(
-    archive_path, ministry, specialist
+    ministry, specialist
 ) -> None:
-    matter, item = strict_pair(301)
-    plan = build_plan(archive_path=archive_path([item]), kodadash_path=None)
-    apply_plan(plan, batch=open_batch(plan))
-
-    submission = Submission.objects.get(matter=matter)
+    submission = filed_opinion(ministry, 301)
     assert submission.status == SubmissionStatus.SENT
     assert submission.recipients.filter(pk=ministry.pk).exists()
     assert any(
@@ -247,34 +220,7 @@ def test_an_archived_opinion_is_findable_under_the_ministry_it_was_sent_to(
     ), "a canonical SENT opinion that no search for its addressee can find"
 
 
-def test_a_failed_evidence_write_leaves_no_record_in_either_store(
-    archive_path, ministry, specialist, monkeypatch
-) -> None:
-    """Evidence first; if evidence fails there is no record of any kind.
-
-    The filesystem caveat stands and is not contradicted here: an outer
-    rollback can still leave a recoverable orphan object behind, which
-    ``prune_orphaned_evidence`` reclaims. What must not survive is anything a
-    reader would take for a decision — a Submission, an import row, an APPLIED
-    candidate, or a search result.
-    """
-    from app.legacy_import import opinion_apply
-
-    matter, item = strict_pair(302)
-    monkeypatch.setattr(opinion_apply, "_final_version_for", lambda *a, **k: (None, False))
-
-    plan = build_plan(archive_path=archive_path([item]), kodadash_path=None)
-    apply_plan(plan, batch=open_batch(plan))
-
-    assert not Submission.objects.filter(matter=matter).exists()
-    assert not OpinionSubmissionImport.objects.exists()
-    assert OpinionMatchCandidate.objects.get(matter=matter).state == OpinionCandidateState.PENDING
-    assert not submission_hits(MINISTRY, specialist)
-
-
-def test_deleting_an_opinion_that_has_a_recipient_actually_deletes_it(
-    archive_path, ministry, specialist
-) -> None:
+def test_deleting_an_opinion_that_has_a_recipient_actually_deletes_it(ministry, specialist) -> None:
     """The operator flow the review queue is built around, with a real ministry.
 
     Deleting a wrong Submission is what a reviewer does before recording why in
@@ -288,10 +234,7 @@ def test_deleting_an_opinion_that_has_a_recipient_actually_deletes_it(
     Both halves are asserted: the delete succeeds, and it leaves no row behind
     for the constraint to trip over at the end of the transaction.
     """
-    matter, item = strict_pair(304)
-    plan = build_plan(archive_path=archive_path([item]), kodadash_path=None)
-    apply_plan(plan, batch=open_batch(plan))
-    submission = Submission.objects.get(matter=matter)
+    submission = filed_opinion(ministry, 304)
     assert submission.recipients.filter(pk=ministry.pk).exists(), "no recipient, no regression"
 
     Submission.objects.filter(pk=submission.pk).delete()
@@ -306,7 +249,7 @@ def test_deleting_an_opinion_that_has_a_recipient_actually_deletes_it(
         cursor.execute("SET CONSTRAINTS ALL IMMEDIATE")
 
 
-def test_replacing_recipients_still_reindexes(archive_path, ministry, specialist) -> None:
+def test_replacing_recipients_still_reindexes(ministry, specialist) -> None:
     """The direction the guard must not break.
 
     `set_recipients` deletes the recipient rows and bulk-creates the new ones,
@@ -317,11 +260,10 @@ def test_replacing_recipients_still_reindexes(archive_path, ministry, specialist
 
     On an archive-created submission specifically, which is the case
     `test_search_reliability.py` cannot cover: it builds its submission by hand,
-    and this one comes out of the importer with a provenance note attached.
+    and this one carries the load's provenance note.
 
-    **The old ministry stays findable, and that is correct.** The importer
-    writes the raw recipient it read into `notes` — "Saaja alus:
-    EXCEL_ADDRESSEE — …" — and that sentence is evidence of what the archive
+    **The old ministry stays findable, and that is correct.** The load
+    wrote the raw recipient it read into `notes`, and that sentence is evidence of what the archive
     said, not an index artefact. Replacing the addressee today does not
     un-address the letter that was sent in 2024. So the assertion here is about
     the recipient relation and about the new ministry arriving, not about the
@@ -329,10 +271,7 @@ def test_replacing_recipients_still_reindexes(archive_path, ministry, specialist
     """
     from app.submissions.services import set_recipients
 
-    matter, item = strict_pair(306)
-    plan = build_plan(archive_path=archive_path([item]), kodadash_path=None)
-    apply_plan(plan, batch=open_batch(plan))
-    submission = Submission.objects.get(matter=matter)
+    submission = filed_opinion(ministry, 306)
     assert submission.recipients.filter(pk=ministry.pk).exists()
     other = Organisation.objects.create(
         name="Näidiskliimaministeerium", organisation_type=OrganisationType.MINISTRY
@@ -345,67 +284,6 @@ def test_replacing_recipients_still_reindexes(archive_path, ministry, specialist
     )
     assert not submission.recipients.filter(pk=ministry.pk).exists()
     assert list(submission.recipients.all()) == [other]
-
-
-@pytest.mark.parametrize(
-    "decision",
-    [
-        OpinionCandidateState.REJECTED,
-        OpinionCandidateState.DUPLICATE,
-        OpinionCandidateState.NOT_AN_OPINION,
-        OpinionCandidateState.DEFERRED,
-    ],
-)
-def test_a_rerun_resurrects_neither_the_submission_nor_its_search_row(
-    archive_path, ministry, specialist, administrator, decision
-) -> None:
-    """A person answered; a cron job must not answer again, in either store.
-
-    The shape that loses a decision: somebody applied the archive, saw the
-    result was wrong, deleted the Submission — which takes the import row with
-    it — and recorded why in the queue. Nothing in the sources changed, so the
-    next run proposes exactly the same automatic match.
-    """
-    matter, item = strict_pair(303)
-    archive = archive_path([item])
-    first = build_plan(archive_path=archive, kodadash_path=None)
-    apply_plan(first, batch=open_batch(first))
-
-    Submission.objects.filter(matter=matter).delete()
-    OpinionMatchCandidate.objects.filter(matter=matter).update(
-        state=decision,
-        review_approves_submission=False,
-        decided_by=administrator,
-        decided_at=timezone.now(),
-    )
-    assert not submission_hits(MINISTRY, specialist), "the deleted submission is out of the index"
-    # The submission rows specifically, rather than every row in the table. The
-    # claim is about resurrection, and a projection that legitimately refreshes
-    # a Matter row would change primary keys without changing what is findable.
-    before = set(
-        SearchDocument.objects.filter(source_kind=SearchSourceKind.SUBMISSION).values_list(
-            "source_object_id", flat=True
-        )
-    )
-    assert before == set(), "the deleted submission left a search row behind"
-
-    second = build_plan(archive_path=archive, kodadash_path=None)
-    apply_plan(second, batch=open_batch(second))
-
-    assert not Submission.objects.filter(matter=matter).exists(), (
-        f"a rerun overturned a reviewer's {decision} and filed a canonical record"
-    )
-    assert not OpinionSubmissionImport.objects.exists()
-    assert OpinionMatchCandidate.objects.get(matter=matter).state == decision
-    assert (
-        set(
-            SearchDocument.objects.filter(source_kind=SearchSourceKind.SUBMISSION).values_list(
-                "source_object_id", flat=True
-            )
-        )
-        == before
-    )
-    assert not submission_hits(MINISTRY, specialist)
 
 
 # =========================================================================
@@ -471,18 +349,12 @@ def test_a_rebuild_after_a_restore_brings_the_projection_back(pdf_version, extra
 # =========================================================================
 
 
-@pytest.fixture
-def reviewed(monkeypatch: pytest.MonkeyPatch) -> None:
-    approve_snapshot(monkeypatch, sha256=FINAL_SNAPSHOT)
-
-
-def test_a_current_matter_is_still_current_after_a_search_rebuild(reviewed) -> None:
-    world = build_world()
-    apply_cutover_plan(build_cutover_plan(snapshot_sha256=FINAL_SNAPSHOT))
+def test_a_current_matter_is_still_current_after_a_search_rebuild() -> None:
+    world = register_world()
     before = list(
         CurrentRegisterState.objects.order_by("matter_id").values_list("matter_id", "currency")
     )
-    assert before, "the synthetic cutover produced no register state to protect"
+    assert before, "the synthetic register has no state to protect"
 
     rebuild_all()
 
@@ -490,14 +362,14 @@ def test_a_current_matter_is_still_current_after_a_search_rebuild(reviewed) -> N
         CurrentRegisterState.objects.order_by("matter_id").values_list("matter_id", "currency")
     )
     assert after == before, "rebuilding search moved a Matter in or out of the current register"
-    drafting = CurrentRegisterState.objects.get(matter=world[CURRENT_DRAFTING])
+    drafting = CurrentRegisterState.objects.get(matter=world[DRAFTING])
     assert drafting.currency == RegisterCurrency.CURRENT
     assert drafting.is_drafting
-    sent = CurrentRegisterState.objects.get(matter=world[CURRENT_SENT])
+    sent = CurrentRegisterState.objects.get(matter=world[SENT])
     assert sent.currency == RegisterCurrency.CURRENT
     assert not sent.is_drafting, "VÄLJA is a send date, not a closure"
     assert SearchDocument.objects.filter(
-        matter=world[CURRENT_DRAFTING], source_kind=SearchSourceKind.MATTER
+        matter=world[DRAFTING], source_kind=SearchSourceKind.MATTER
     ).exists()
 
 

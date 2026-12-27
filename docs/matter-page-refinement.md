@@ -86,6 +86,8 @@ column. The badge that said «Märkus» on almost every entry is hidden.
 | Kaasamine add / edit / refusal reopen | **B** | `engagement_add_open` still governs the disclosure |
 | Six register observation notes | **B** | member feedback, «ei saatnud», recorded send date, unreadable VÄLJA, multiple addressees, continuation — all still rendered in the section |
 
+(`#teema-faktid` was deleted on 2026-12-27, docs/adr/0065.)
+
 `#teema-faktid` and `#kaasamine` are two HTMX swap targets inside one visual
 panel. Nesting Kaasamine inside the intelligence wrapper would have made an
 `+ Jõustumine` save silently delete it; the panel is a surface, not an owner.

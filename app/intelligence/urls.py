@@ -57,11 +57,6 @@ urlpatterns = [
     ),
     # -- Jõustumine, on one Matter ----------------------------------------
     path(
-        "teemad/<uuid:matter_id>/joustumine/lisa/",
-        views.add_effective_date,
-        name="add_effective_date",
-    ),
-    path(
         "teemad/<uuid:matter_id>/joustumine/<uuid:pk>/muuda/",
         views.edit_effective_date,
         name="edit_effective_date",
@@ -72,11 +67,6 @@ urlpatterns = [
         name="cancel_effective_date",
     ),
     # -- Töövõidud, on one Matter -----------------------------------------
-    path(
-        "teemad/<uuid:matter_id>/toovoidud/lisa/",
-        views.add_work_victory,
-        name="add_work_victory",
-    ),
     path(
         "teemad/<uuid:matter_id>/toovoidud/<uuid:pk>/muuda/",
         views.edit_work_victory,

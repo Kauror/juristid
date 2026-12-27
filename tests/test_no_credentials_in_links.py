@@ -366,32 +366,6 @@ def _edit_victory(client, record, *, source_url, title="Ettepanek arvestati"):
     )
 
 
-def test_joustumine_add_refuses_a_credentialed_source(signed_in, normal_matter):
-    response = signed_in.post(
-        reverse("intelligence:add_effective_date", kwargs={"matter_id": normal_matter.pk}),
-        {
-            "kind": EffectiveDateKind.GENERAL_ORDER,
-            "description": "põhiosa",
-            "source_url": CREDENTIALED,
-        },
-    )
-
-    assert response.status_code == 400
-    assert LINK_HAS_CREDENTIALS in response.content.decode()
-    assert not MatterEffectiveDate.objects.filter(matter=normal_matter).exists()
-
-
-def test_toovoit_add_refuses_a_credentialed_source(signed_in, normal_matter):
-    response = signed_in.post(
-        reverse("intelligence:add_work_victory", kwargs={"matter_id": normal_matter.pk}),
-        {"title": "Ettepanek arvestati", "precision": "", "source_url": CREDENTIALED},
-    )
-
-    assert response.status_code == 400
-    assert LINK_HAS_CREDENTIALS in response.content.decode()
-    assert not MatterWorkVictory.objects.filter(matter=normal_matter).exists()
-
-
 def test_joustumine_correction_refuses_new_and_keeps_untouched(
     signed_in, normal_matter, specialist
 ):

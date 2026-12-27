@@ -1362,18 +1362,6 @@ STALE_OTHER_ROUTE_WRITES = [
         {"title": "Hiline tähtaeg", "precision": "YEAR", "year": "2030"},
         lambda m: m.important_dates.count(),
     ),
-    (
-        "intelligence:add_effective_date",
-        {"matter_id": None},
-        {"kind": "KNOWN_DATE", "precision": "YEAR", "year": "2030"},
-        lambda m: m.effective_dates.count(),
-    ),
-    (
-        "intelligence:add_work_victory",
-        {"matter_id": None},
-        {"title": "Hiline töövõit", "precision": "YEAR", "year": "2030"},
-        lambda m: m.work_victories.count(),
-    ),
 ]
 
 
