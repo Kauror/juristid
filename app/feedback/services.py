@@ -21,6 +21,7 @@ from django.utils import timezone
 from app.feedback import models as m
 from app.feedback import pages
 from app.feedback.models import FeedbackStatus, PageComment
+from app.matters.deletion import TOMBSTONE_TITLE
 
 logger = logging.getLogger(__name__)
 
@@ -40,6 +41,16 @@ CLIENT_KEYS = (
     "scroll",
     "release",
     "spot",
+)
+#: What a comment quotes of the page it was left on, and what was answered to it.
+TEXT_ABOUT_THE_PAGE = (
+    "page_title",
+    "element_text",
+    "context_heading",
+    "selected_text",
+    "selection_before",
+    "selection_after",
+    "resolution_note",
 )
 
 
@@ -168,6 +179,31 @@ def create(user: Any, data: dict[str, Any]) -> PageComment:
         )
     logger.info("feedback comment %s saved on %s", comment.code, comment.page_type)
     return comment
+
+
+def clear_text_about(matter_id: Any) -> int:
+    """A permanently deleted Teema's comments stop saying anything about it.
+
+    The number, the author, the page's kind and the status stay, so the list keeps its
+    count; the words, the picture and the address's query go (docs/adr/0263, 0165 §5).
+    """
+    comments = PageComment.objects.select_for_update().filter(matter_id=matter_id)
+    cleared = 0
+    for comment in comments.defer("screenshot"):
+        comment.path = pages.path_only(comment.path)
+        comment.body = TOMBSTONE_TITLE
+        for name in TEXT_ABOUT_THE_PAGE:
+            setattr(comment, name, "")
+        comment.screenshot = None
+        comment.save(
+            update_fields=["path", "body", "screenshot", *TEXT_ABOUT_THE_PAGE, "updated_at"]
+        )
+        cleared += 1
+    return cleared
+
+
+def on_matter_deleted_for_good(*, matter_id: Any, **_kwargs: Any) -> None:
+    clear_text_about(matter_id)
 
 
 def visible(user: Any, *, sees_all: bool) -> QuerySet[PageComment]:

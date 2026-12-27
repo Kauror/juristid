@@ -106,6 +106,15 @@ teema» and `brief_summary`, `position_summary`, `rationale_summary`,
 `disposition_reason`, `policy_area_other` and `legal_instrument_other` are
 emptied. The reference (`YYYY_N`) stays as the identifier the audit names.
 
+**Amended 27.12.2026 (owner's decision).** The Teema's other names (`aliases`),
+its earlier titles (`alternate_titles`) and `former_owner_name` are emptied too.
+Text about it kept by an app that `matters` does not know is cleared by that app,
+in the same transaction, on the signal `matter_deleted_for_good`: a page comment
+(«Tagasiside», ADR 0263) left on the Teema keeps its number, author and status,
+and loses its words, its quotations and its picture. Its text reads «Kustutatud
+teema». This holds for deletions from now on; what was deleted earlier is a
+question of its own.
+
 Two audit rows are written in the deleting transaction, both minimal:
 
 * `ChangeEvent MATTER_DELETED` — summary «Teema kustutati jäädavalt»; payload
