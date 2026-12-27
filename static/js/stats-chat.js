@@ -1,82 +1,46 @@
-/* «Küsi andmetelt»: show that the answer is being made (owner, 18.12.2026).
+/* «Küsi andmetelt»: the seconds on the waiting card, and one press for one question.
  *
- * The question is an ordinary form post that takes up to a minute and a half,
- * and until now the only sign of life was the browser tab's spinner. On submit
- * this script shows the waiting card (templates/stats_chat/ask.html) above the
- * form with the question as typed, a moving mark and the seconds counting, and
- * turns the button into a disabled «Küsin…» so the question is not sent twice.
- * The post itself is unchanged: without script it still works, just silently.
- * When the browser restores the page from its back/forward cache, or the page
- * is still here well after the longest answer could take (the post failed
- * without leaving the page), the form is put back as it was. */
+ * The answer is made on the server while the page stands (docs/adr/0260, amendment
+ * 27.12.2026): the card (templates/stats_chat/_turn.html) asks for it by itself, with
+ * htmx. This script counts the seconds on that card from the moment the question was
+ * sent, and turns the button into a disabled «Küsin…» so the question is not sent twice.
+ * When the browser restores the page from its back/forward cache, the button is put back. */
 (function () {
   "use strict";
 
-  var timer = null;
-  var giveUp = null;
-  // Longer than the slowest answer (about 90 s) plus the server's own margin.
-  var GIVE_UP_MS = 150000;
+  var opened = Date.now();
 
-  function reset(form) {
-    var card = document.querySelector("[data-kusi-waiting]");
-    var button = form.querySelector("[data-kusi-submit]");
-    if (timer) {
-      window.clearInterval(timer);
-      timer = null;
-    }
-    if (giveUp) {
-      window.clearTimeout(giveUp);
-      giveUp = null;
-    }
-    if (card) card.hidden = true;
-    form.hidden = false;
-    if (button) {
-      button.disabled = false;
-      button.textContent = button.getAttribute("data-kusi-label") || button.textContent;
-    }
+  function count() {
+    document.querySelectorAll("[data-kusi-elapsed]").forEach(function (mark) {
+      var before = Number(mark.getAttribute("data-kusi-elapsed")) || 0;
+      mark.textContent = before + Math.floor((Date.now() - opened) / 1000) + " s";
+    });
   }
 
   document.addEventListener("submit", function (event) {
     var form = event.target;
     if (!form.matches || !form.matches("[data-kusi-form]")) return;
     if (event.defaultPrevented) return;
-    var field = form.querySelector("textarea[name]");
-    var text = field ? field.value.trim() : "";
-    if (!text) return;
-    var card = document.querySelector("[data-kusi-waiting]");
     var button = form.querySelector("[data-kusi-submit]");
-    if (button) {
-      if (!button.getAttribute("data-kusi-label")) {
-        button.setAttribute("data-kusi-label", button.textContent);
-      }
-      // Disabled after the browser has taken the submission, so it still posts.
-      window.setTimeout(function () {
-        button.disabled = true;
-        button.textContent = "Küsin…";
-      }, 0);
-    }
-    if (!card) return;
-    var echo = card.querySelector("[data-kusi-echo]");
-    var elapsed = card.querySelector("[data-kusi-elapsed]");
-    if (echo) echo.textContent = text;
-    card.hidden = false;
-    form.hidden = true;
-    var started = Date.now();
-    if (elapsed) {
-      elapsed.textContent = "0 s";
-      timer = window.setInterval(function () {
-        elapsed.textContent = Math.floor((Date.now() - started) / 1000) + " s";
-      }, 1000);
-    }
-    giveUp = window.setTimeout(function () {
-      reset(form);
-    }, GIVE_UP_MS);
-    card.scrollIntoView({ block: "center", behavior: "smooth" });
+    if (!button) return;
+    button.setAttribute("data-kusi-label", button.textContent);
+    // Disabled after the browser has taken the submission, so it still posts.
+    window.setTimeout(function () {
+      button.disabled = true;
+      button.textContent = "Küsin…";
+    }, 0);
   });
 
   window.addEventListener("pageshow", function (event) {
     if (!event.persisted) return;
-    var form = document.querySelector("[data-kusi-form]");
-    if (form) reset(form);
+    var button = document.querySelector("[data-kusi-submit][data-kusi-label]");
+    if (!button) return;
+    button.disabled = false;
+    button.textContent = button.getAttribute("data-kusi-label");
   });
+
+  if (document.querySelector("[data-kusi-elapsed]")) {
+    count();
+    window.setInterval(count, 1000);
+  }
 })();

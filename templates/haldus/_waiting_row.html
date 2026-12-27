@@ -41,10 +41,10 @@ app/haldus/waiting.py; the ledger classes are the Teema «AI» tab's own.
   <div class="dec__evi">
     {% for place in row.places %}
     <div class="dec__place">
-      {% if row.several and may_answer %}<input type="radio" name="allikas" value="{{ place.key }}" form="dec-form-{{ pk }}" id="dec-{{ place.key }}" aria-label="{{ place.label }}"{% if place.chosen %} checked{% endif %}>{% endif %}
+      {% if row.several and may_answer and kind.many %}<input type="checkbox" name="teema" value="{{ place.key }}" form="dec-form-{{ pk }}" aria-label="{% for text, hit in place.runs %}{{ text }}{% endfor %}">{% elif row.several and may_answer %}<input type="radio" name="allikas" value="{{ place.key }}" form="dec-form-{{ pk }}" id="dec-{{ place.key }}" aria-label="{{ place.label }}"{% if place.chosen %} checked{% endif %}>{% endif %}
       <div>
         <span class="ledger__label">{% if place.url %}<a href="{{ place.url }}" rel="noopener" target="_blank">{{ place.label }}</a>{% else %}{{ place.label }}{% endif %}</span>
-        <p class="dec__quote">{% for text, hit in place.runs %}{% if hit %}<mark class="ledger__hit">{{ text }}</mark>{% else %}{{ text }}{% endif %}{% if not forloop.last %} {% endif %}{% endfor %}</p>
+        <p class="dec__quote">{% if place.text_url %}<a href="{{ place.text_url }}">{% endif %}{% for text, hit in place.runs %}{% if hit %}<mark class="ledger__hit">{{ text }}</mark>{% else %}{{ text }}{% endif %}{% if not forloop.last %} {% endif %}{% endfor %}{% if place.text_url %}</a>{% endif %}</p>
         {% if place.explanation %}<p class="dec__ai"><span class="ledger__label">{% if place.edited %}Selgitus:{% else %}AI:{% endif %}</span> {{ place.explanation }}</p>{% endif %}
       </div>
     </div>
@@ -91,6 +91,10 @@ app/haldus/waiting.py; the ledger classes are the Teema «AI» tab's own.
     {% endif %}
     {% if form.rounds %}
     <label class="dec__field">Kaasamine<select class="field__input" name="kaasamine">{% for value, label, on in form.rounds %}<option value="{{ value }}"{% if on %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
+    {% endif %}
+    {% if form.teema %}
+    <label class="dec__field">Teema<input class="field__input" type="text" name="teema" value="{{ form.teema }}" list="dec-teemad-{{ pk }}" autocomplete="off" required hx-get="{% url 'haldus:waiting_teemad' %}" hx-trigger="input changed delay:250ms" hx-params="teema" hx-target="#dec-teemad-{{ pk }}" hx-swap="innerHTML"></label>
+    <datalist id="dec-teemad-{{ pk }}"></datalist>
     {% endif %}
     <div class="dec__editbtns">
       <button type="submit" name="otsus" value="salvesta" class="button button--primary button--tiny">Salvesta</button>

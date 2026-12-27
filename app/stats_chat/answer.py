@@ -9,6 +9,8 @@ is never filled in.
 The sentence is the one place the model writes numbers. `unverified_numbers` lists those
 that appear in no tool result, no question and not today's date; the card shows them as
 «kontrolli tabelist» instead of letting them pass as checked.
+
+What an answer says about content is in `points`, each with its source (`sources`).
 """
 
 from __future__ import annotations
@@ -18,6 +20,7 @@ from decimal import Decimal, InvalidOperation
 from typing import Any
 
 from app.reporting.read_table import CHART_TYPES
+from app.stats_chat import sources
 
 MAX_TABLES = 3
 
@@ -26,6 +29,7 @@ SCHEMA: dict[str, Any] = {
     "properties": {
         "status": {"type": "string", "enum": ["answered", "cannot"]},
         "answer": {"type": "string"},
+        "points": sources.SCHEMA,
         "definition": {"type": "string"},
         "suggestion": {"type": "string"},
         "tables": {
@@ -57,7 +61,7 @@ SCHEMA: dict[str, Any] = {
             },
         },
     },
-    "required": ["status", "answer", "definition", "suggestion", "tables"],
+    "required": ["status", "answer", "points", "definition", "suggestion", "tables"],
     "additionalProperties": False,
 }
 
@@ -69,7 +73,11 @@ _NUMBER = re.compile(r"(?<![\w.,])\d{1,3}(?:[  ]\d{3})+(?:[.,]\d+)?|(?<![\w])\d
 _DIGITS = re.compile(r"\d+(?:[.,]\d+)?")
 #: A number standing on its own in a text: not a piece of an id, an address or a reference.
 _OWN_NUMBER = re.compile(r"(?<![\w./-])\d+(?:[.,]\d+)?(?![\w/]|[-.,]\d)")
+#: A sum as a letter writes it: «75 000», also after a dash («200–75 000 eurot»).
+_GROUPED = re.compile(r"(?<![\w.,/])\d{1,3}(?:[ \u00a0\u202f]\d{3})+(?![\w/])")
 _ISO_DATE = re.compile(r"(?<!\d)(\d{4})-(\d{2})-(\d{2})(?!\d)(?:[T ]\d{2}:\d{2}\S*)?")
+#: A whole day as an Estonian letter writes it: 04.11.2026.
+_FULL_DATE = re.compile(r"(?<![\w.,])(\d{1,2})\.\s?(\d{1,2})\.\s?(\d{4})(?!\d)")
 _MONTH_NAME = (
     r"(?:jaan|veebr|märts|apr|mai|juuni|juuli|aug|sept|okt|nov|dets"
     r"|jan|feb|mar|may|june?|july?|oct|dec)"
@@ -120,9 +128,13 @@ def _collect_text(text: str, out: Known) -> None:
     for year, month, day in _ISO_DATE.findall(text):
         out.add(Decimal(year))
         out.date_parts.update((Decimal(year), Decimal(month), Decimal(day)))
+    for written in _FULL_DATE.findall(text):
+        out.date_parts.update(Decimal(part) for part in written)
     for chunk in text.split():
         if any(c.isdigit() for c in chunk):
             out.marks.add(chunk.strip(_MARK_EDGES))
+    for match in _GROUPED.findall(text):
+        out.add(Decimal(re.sub(r"\D", "", match)))
     for match in _OWN_NUMBER.findall(_ISO_DATE.sub(" ", text)):
         found = _decimal(match)
         if found is not None:
@@ -250,6 +262,9 @@ def unverified_numbers(
 
 #: How far after a row's label the sentence's number may stand to be read as that row's.
 _LABEL_REACH = 30
+#: Holds a code of the reader's own and no row's name: the trend «koda» is not the koda that
+#: «saatis koda 251 arvamust» speaks of (trial, 27.12.2026).
+_CODE_KEYS = frozenset({"trend"})
 
 
 def _row_labels(node: Any, out: dict[str, set[Decimal]]) -> None:
@@ -261,7 +276,9 @@ def _row_labels(node: Any, out: dict[str, set[Decimal]]) -> None:
     if not isinstance(node, dict):
         return
     numbers = known_numbers({k: v for k, v in node.items() if not isinstance(v, dict | list)})
-    for value in node.values():
+    for key, value in node.items():
+        if key in _CODE_KEYS:
+            continue
         if isinstance(value, str) and len(value) >= 4 and not any(c.isdigit() for c in value):
             out.setdefault(value, set()).update(numbers)
         elif isinstance(value, dict | list):

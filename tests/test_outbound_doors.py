@@ -192,6 +192,7 @@ def test_a_real_data_instance_without_a_role_is_refused(settings) -> None:
 
 SWITCHES = {
     "JURISTID_PUBLICATION_TITLE_FETCH": "PUBLICATION_TITLE_FETCH",
+    "JURISTID_KODA_NEWS_CHECK": "KODA_NEWS_CHECK",
     "JURISTID_REGISTER_WATCH_FETCH": "REGISTER_WATCH_FETCH",
     "JURISTID_REGISTER_WATCH_AI": "REGISTER_WATCH_AI",
     "JURISTID_REGISTER_AUTO_LINKS": "REGISTER_AUTO_LINKS",
@@ -298,6 +299,7 @@ def test_limesurvey_and_koda_ee_are_not_read(test_instance) -> None:
     with pytest.raises(limesurvey.SurveyError):
         limesurvey.fetch("koda.limesurvey.net", 123456)
     assert publication_title.fetch_publication_title("https://www.koda.ee/et/uudised/x") == ""
+    assert publication_title.read_koda_page("https://www.koda.ee/sitemap.xml") == ""
 
 
 def test_no_model_is_asked(test_instance) -> None:

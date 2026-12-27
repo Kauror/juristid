@@ -19,11 +19,12 @@ from app.stats_chat import access
 from app.stats_chat.enums import QuestionStatus
 
 SERVICE = "stats_chat"
-#: Questions running at once, all people together: each holds one of the web container's
-#: twelve gunicorn threads (3 workers × 4) for up to 90 s, so three leave nine for everybody
-#: else. Checked under the settings row's lock (`services.ask`), so it holds at any instant.
-RUNNING_AT_ONCE = 3
-#: A question still RUNNING after this long is treated as finished (its process died).
+#: Questions running at once, all people together. Each has a thread and a database connection
+#: of its own in the web container and holds no gunicorn thread (`background`). Checked under
+#: the settings row's lock (`services.begin`), so it holds at any instant.
+RUNNING_AT_ONCE = 5
+#: A question still RUNNING after this long has lost its process: twice the time an answer may
+#: take (`loop.DEADLINE_SECONDS`). `services.settle_broken` then closes it.
 RUNNING_STALE = dt.timedelta(minutes=5)
 
 NO_KEY = "Mudeli võti on seadistamata, küsimusi ei saa praegu esitada."
@@ -49,6 +50,23 @@ def month_spend(today: dt.date | None = None) -> Spend:
     start, end = report.period("month", today)
     summary = report.summarise(start, end, service=SERVICE)
     return Spend(summary.totals.cost_eur, tuple(summary.unpriced_models))
+
+
+def may_cache(model: str) -> bool:
+    """Whether the provider may be asked to keep repeated text (docs/adr/0260, 27.12.2026).
+
+    Only while today's price for the model has both cache prices: without them the month's
+    spend would be unknown and the cap could not be checked. So adding the price to the
+    register is what switches this on.
+    """
+    from app.ai_usage import report
+
+    price = report.PriceBook.load().price(model, timezone.localdate())
+    return (
+        price is not None
+        and price.cache_read_per_mtok is not None
+        and price.cache_creation_per_mtok is not None
+    )
 
 
 def _today_start() -> dt.datetime:

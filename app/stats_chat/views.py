@@ -29,7 +29,7 @@ from app.core.errors import DomainError
 from app.mcp_server import saved_reads
 from app.reporting import board, board_blocks, board_views, table_present
 from app.reporting import context as ctx
-from app.stats_chat import access, admin, present, services
+from app.stats_chat import access, admin, background, present, services, sources
 from app.stats_chat.enums import Audience, Feedback, QuestionStatus
 from app.stats_chat.models import DAILY_LIMIT_MAX, NOTE_MAX, QUESTION_MAX, Question
 
@@ -58,12 +58,20 @@ def _asker(request: HttpRequest) -> Any:
 
 
 def _turn(
-    request: HttpRequest, question: Question, pinned: dict[str, Any], *, technical: bool = False
+    request: HttpRequest,
+    question: Question,
+    pinned: dict[str, Any],
+    reader: sources.Reader,
+    *,
+    technical: bool = False,
 ) -> dict[str, Any]:
     """One question as the page draws it: the card, each table as read, and — for a
     technical administrator only — the tool steps (owner, 16.12.2026: the user does not
     need the technical working)."""
-    card = dict(question.card or {})
+    card = sources.shown(question.card, reader)
+    card["paragraphs"] = sources.paragraphs(card)
+    card["sources"] = [present.source(row) for row in card.get("sources") or []]
+    card["unread_title"] = present.UNREAD
     tables = [
         table_present.table_view(table, index)
         for index, table in enumerate(card.get("tables") or [], start=1)
@@ -74,6 +82,12 @@ def _turn(
             draft = _draft(question, table)
             view["may_pin"] = draft is not None and _offered(request, draft)
     answer = present.answer_html(str(card.get("answer") or ""))
+    elapsed = max(0, int((timezone.now() - question.created_at).total_seconds()))
+    said = str(card.get("answer") or "")
+    # A mark about a sentence that is gone would tell a piece of it.
+    unverified = [
+        mark for mark in question.unverified or [] if not card.get("gone") or str(mark) in said
+    ]
     if not technical:
         return {
             "question": question,
@@ -81,6 +95,8 @@ def _turn(
             "answer": answer,
             "tables": tables,
             "steps": None,
+            "elapsed": elapsed,
+            "unverified": unverified,
         }
     steps = [
         {
@@ -103,6 +119,8 @@ def _turn(
         "answer": answer,
         "tables": tables,
         "steps": steps,
+        "elapsed": elapsed,
+        "unverified": unverified,
     }
 
 
@@ -113,6 +131,7 @@ def ask_page(request: HttpRequest) -> HttpResponse:
     from app.haldus.sections import may_open_system
 
     access.require_ask(request.user)
+    services.settle_broken()
     technical = may_open_system(request)
     turns = services.conversation_of(request.user, request.GET.get(PARAM_CONVERSATION))
     history = list(
@@ -121,15 +140,17 @@ def ask_page(request: HttpRequest) -> HttpResponse:
         .order_by("-created_at")[:HISTORY_SIZE]
     )
     pinned = {tile.source: tile.pk for tile in board.tiles(request.user) if tile.source}
+    reader = sources.Reader(request.user)
     # A question a limit refused stands in the box again, to be sent once the limit allows.
     refused = turns[-1].text if turns and turns[-1].status == QuestionStatus.REFUSED else ""
     return render(
         request,
         "stats_chat/ask.html",
         {
-            "turns": [_turn(request, q, pinned, technical=technical) for q in turns],
+            "turns": [_turn(request, q, pinned, reader, technical=technical) for q in turns],
             "technical": technical,
             "conversation": turns[0].conversation if turns else "",
+            "running": any(t.status == QuestionStatus.RUNNING for t in turns),
             "history": history,
             "question_max": QUESTION_MAX,
             # «Küsi andmetelt: …» from the search page: the question typed there,
@@ -150,13 +171,50 @@ def ask_post(request: HttpRequest) -> HttpResponse:
     access.require_ask(request.user)
     conversation = request.POST.get(PARAM_CONVERSATION) or None
     try:
-        question = services.ask(request.user, request.POST.get("kysimus", ""), conversation)
+        question = background.start(
+            request.user, request.POST.get("kysimus", ""), conversation, request
+        )
     except DomainError as error:
         messages.error(request, str(error))
         return HttpResponseRedirect(
             _conversation_url(conversation) if conversation else reverse("stats_chat:ask")
         )
     return HttpResponseRedirect(_conversation_url(question.conversation) + f"#k-{question.pk}")
+
+
+@never_cache
+@login_required
+@require_GET
+def state(request: HttpRequest, pk: Any) -> HttpResponse:
+    """What the waiting card asks: nothing to change yet (204), or the answer and the box."""
+    from app.haldus.sections import may_open_system
+
+    access.require_ask(request.user)
+    services.settle_broken()
+    question = Question.objects.filter(pk=pk, user=_asker(request)).first()
+    if question is None:
+        raise Http404(access.NOT_HERE)
+    if question.status == QuestionStatus.RUNNING:
+        return HttpResponse(status=204)
+    pinned = {tile.source: tile.pk for tile in board.tiles(request.user) if tile.source}
+    return render(
+        request,
+        "stats_chat/_state.html",
+        {
+            "turn": _turn(
+                request,
+                question,
+                pinned,
+                sources.Reader(request.user),
+                technical=may_open_system(request),
+            ),
+            "turns": [question],
+            "conversation": question.conversation,
+            "question_max": QUESTION_MAX,
+            "note_max": NOTE_MAX,
+            "feedback": Feedback,
+        },
+    )
 
 
 @never_cache
@@ -246,7 +304,7 @@ def answer_xlsx(request: HttpRequest, pk: Any) -> HttpResponse:
     question, tables = _own_answer(request, pk)
     if question.status != QuestionStatus.ANSWERED:
         raise Http404(access.NOT_HERE)
-    card = dict(question.card or {})
+    card = sources.shown(question.card, sources.Reader(request.user))
     book = xs.new_workbook()
     asked = timezone.localtime(question.created_at).strftime("%d.%m.%Y %H:%M")
     xs.info_sheet(
@@ -255,6 +313,7 @@ def answer_xlsx(request: HttpRequest, pk: Any) -> HttpResponse:
         [
             f"Küsimus: {question.text}",
             f"Vastus: {card.get('answer') or ''}",
+            *present.source_lines(card),
             *([str(card["disclaimer"])] if card.get("disclaimer") else []),
             *([f"Kuidas arvutati: {card['definition']}"] if card.get("definition") else []),
             f"Küsitud {asked}. Allikas: eelnõude töölaud, Eesti Kaubandus-Tööstuskoda.",

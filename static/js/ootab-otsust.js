@@ -74,7 +74,7 @@
     draw();
     var row = event.target;
     if (!row.matches || !row.matches(".dec__row") || row.contains(document.activeElement)) return;
-    var next = row.querySelector(".dec__edit textarea, .dec__edit select, button");
+    var next = row.querySelector(".dec__edit textarea, .dec__edit select, .dec__edit input[type=text], button");
     if (next && document.activeElement === document.body) next.focus({ preventScroll: true });
   });
 

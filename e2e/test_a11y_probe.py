@@ -54,6 +54,7 @@ from e2e.conftest import (
     open_matter,
     sign_in,
     unique_title,
+    wait_for_htmx,
 )
 
 pytestmark = pytest.mark.e2e
@@ -122,7 +123,7 @@ def _record_sent_opinion(page) -> None:
     form.locator("[name=sent_on]").fill("2.11.2026")
     choose_organisation(page, "koja-adressaat")
     form.get_by_role("button", name="Salvesta", exact=True).click()
-    page.wait_for_load_state("networkidle")
+    wait_for_htmx(page)
 
 
 @pytest.mark.parametrize("width", [320, 375, 390, 768])
