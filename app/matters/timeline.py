@@ -43,6 +43,7 @@ from app.audit.models import ChangeEvent
 from app.audit.visibility import scope_change_events
 from app.core.authorization import ROLES_WITH_BUSINESS_READ
 from app.core.dates import format_estonian_date, start_of_local_day
+from app.core.templatetags.counts import counted
 from app.matters import selectors
 from app.matters.entry_enums import EntryKind
 from app.matters.enums import EngagementKind, WebsiteOverviewStatus
@@ -1833,7 +1834,7 @@ def _survey_line(engagement: MatterEngagement) -> str:
         return ""
     moment = timezone.localtime(stat.read_at)
     read = f"{format_estonian_date(moment.date())} {moment:%H:%M}"
-    return f"Küsimustikus {stat.completed} vastust, seisuga {read}"
+    return f"Küsimustikus {counted(stat.completed, 'vastus,vastust')}, seisuga {read}"
 
 
 def engagement_milestone(engagement: MatterEngagement) -> ChronologyMilestone:
