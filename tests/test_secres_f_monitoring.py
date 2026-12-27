@@ -127,7 +127,7 @@ def test_healthz_answers_without_the_gate_and_names_no_secret(client, settings) 
     response = client.get("/healthz")
     assert response.status_code == 200
     body = json.loads(response.content)
-    assert set(body) == {"status", "database", "environment", "stage", "revision"}
+    assert set(body) == {"status", "database", "environment", "instance", "stage", "revision"}
     assert body["status"] == "ok"
 
 

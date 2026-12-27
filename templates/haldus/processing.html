@@ -44,7 +44,8 @@
       <div><dt>Ootab hõivet</dt><dd>{{ onenote.rows.awaiting_capture }}</dd></div>
       <div><dt>Ootel ülevaatuseks</dt><dd>{% if onenote.rows.held %}<a href="{% url 'haldus:onenote_holds' %}">{{ onenote.rows.held }}</a>{% else %}0{% endif %}</dd></div>
       <div><dt>Muutunud pärast hõivet</dt><dd>{{ onenote.rows.changed_since_capture }}</dd></div>
-      <div><dt>Ebaõnnestunud</dt><dd>{{ onenote.rows.failed }}</dd></div>
+      <div><dt>Ebaõnnestunud lehti</dt><dd>{{ onenote.rows.failed_pages }}</dd></div>
+      <div><dt>Ebaõnnestunud faile</dt><dd>{{ onenote.rows.failed_files }}</dd></div>
     </dl>
     <p class="regwatch__meta">Tegevusse kuuluvaid lehti: {{ onenote.pages }}; täpse lehelingita teemasid: {{ onenote.teemad_without_page_link }}; mitmetähenduslikke linke: {{ onenote.teemad_with_ambiguous_link }}; avatud teemasid, mille leht on hõivamata: {{ onenote.open_teemad_without_capture }}.</p>
     <p class="regwatch__meta"><span class="statechip">Katvus teadmata</span> {{ onenote.archive_note }} Kogu ajalugu ei ole hõivatud ega väideta olevat.</p>

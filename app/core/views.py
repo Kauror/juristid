@@ -18,6 +18,7 @@ from django.shortcuts import redirect, render
 from django.templatetags.static import static
 from django.views.decorators.http import require_safe
 
+from app.core import outbound
 from app.core.authorization import is_department_head, may_read_business_content
 from app.core.development_status import ITEMS as DEVELOPMENT_STATUS_ITEMS
 from app.core.holidays import estonian_public_holidays
@@ -45,6 +46,8 @@ def healthz(request: HttpRequest) -> JsonResponse:
             "status": "ok" if status == 200 else "degraded",
             "database": database,
             "environment": settings.APPLICATION_ENVIRONMENT,
+            # The live instance or a test copy (docs/adr/0271).
+            "instance": outbound.instance_name(),
             "stage": settings.APPLICATION_STAGE,
             "revision": settings.APPLICATION_REVISION,
         },
