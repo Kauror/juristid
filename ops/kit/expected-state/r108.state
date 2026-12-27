@@ -28,11 +28,11 @@
 # the fix is a reviewed change to THIS file (with the release that changes the code), never «take what production has».
 #
 # Sources:
-#   app/mcp_server/db_role.py WITHHELD_TABLES (13 since r106 #785: SEC-08's 11 + django_session + accounts_user)
-#   app/mcp_writes/db_role.py READABLE (20, incl. the view accounts_user_mcp) and WRITE_ALLOWLIST (4 tables)
+#   app/mcp_server/db_role.py WITHHELD_TABLES (19; 13 at r106 #785: SEC-08's 11 + django_session + accounts_user)
+#   app/mcp_writes/db_role.py READABLE (21, incl. the view accounts_user_mcp) and WRITE_ALLOWLIST (5 tables)
 #   accounts 0008 (r106): the view accounts_user_mcp, readable by both MCP roles
 #   reporting 0006 (r135, speed review): reporting_factschange + reporting_factsgeneration, readable by the reader
-#   catalogue at r108: 180 public tables (relkind r/p) + 1 view (relkind v) the MCP roles read; 0055 added a column, no table
+#   catalogue at r108: 180 public tables (relkind r/p) + 1 view (relkind v) the MCP roles read; the later ones are listed above
 KIT_STATE_REVISION=c4beea3a3c2327714eed06e41a4fcb13ee3c1a27
 KIT_READER_ROLE=juristid_mcp
 KIT_WRITER_ROLE=juristid_mcp_writer
