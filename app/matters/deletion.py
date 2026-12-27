@@ -355,12 +355,14 @@ def _append_only_blockers(owned: _Owned) -> list[DeletionBlocker]:
     An append-only model reached straight off the Matter — `audit.ChangeEvent`,
     `legacy_import.ImportRowLedger` — is the audit proof the tombstone exists to
     carry, and is retained deliberately. One reached further down hangs off a
-    row this deletion has to remove, and the database will refuse that removal:
-    `matters.EntryRevision` under `Entry` is the case that exists today.
+    row this deletion has to remove, and the database will refuse that removal.
 
-    Refusing is the decision, not a limitation nobody noticed. The alternative
-    would be to leave the `Entry` behind, and a tombstone that keeps ordinary
-    child business records is a deletion pretending to be one.
+    **Nothing is in that class today.** `matters.EntryRevision` was, until r107:
+    it is now retained, and the `Entry` it hangs off stays as a scrubbed, removed
+    anchor (`RETAINED_WITH_AUDIT`, docs/adr/0096 §4.4 as amended). The check
+    stands for the next append-only model somebody hangs under a business record:
+    until it is decided how that one is kept, the deletion is refused rather than
+    stopped halfway by the database.
     """
     blockers: list[DeletionBlocker] = []
     for label in sorted(owned.ids):

@@ -7,8 +7,8 @@ round named both separately:
 * `Teema käik` — **what actually happened on this file**. Evidence and history:
   the ministry sent a draft, the Chamber asked its members, feedback came back,
   Koda's opinion went out. That is the chronology, projected from canonical
-  records by `app/matters/timeline.py` and grouped into phases by
-  `app/matters/phase_history.py`.
+  records by `app/matters/timeline.py` and grouped under the file's `Hetkeseis`
+  periods by `app/matters/episode_timeline.py`.
 * `Menetluse kulg` — **where the procedure is now**, which stages are actually
   recorded, what may plausibly come later, and which earlier parts nobody knows
   about.
@@ -981,40 +981,6 @@ def anchored_phase_keys(*, matter: Matter, user: Any) -> frozenset[str]:
     return frozenset(keys)
 
 
-def recorded_phase_dates(
-    *, matter: Matter, user: Any, phase_keys: frozenset[str]
-) -> dict[str, Any]:
-    """The earliest recorded business date in each phase, from what the file has.
-
-    **Reused, never duplicated.** A phase that actually happened is dated by the
-    `Menetluse areng` the lawyer filed in it — the same record the chronology
-    groups on — so the rail asks that record rather than storing the day a second
-    time. Only a phase with no such record can carry an expectation of its own.
-
-    Undated developments contribute nothing: «kuupäev teadmata» is an answer, and
-    it is not a day to print beside a phase.
-    """
-    from app.matters.models import MatterProceduralDevelopment
-
-    found: dict[str, Any] = {}
-    rows = (
-        MatterProceduralDevelopment.objects.filter(
-            matter=matter, process_phase__in=phase_keys, occurred_on__isnull=False
-        )
-        .visible_to(user)
-        .values_list("process_phase", "occurred_on", "occurred_on_precision")
-        .order_by("occurred_on")
-    )
-    today = timezone.localdate()
-    for phase_key, occurred_on, precision in rows:
-        # A `Märge` dated ahead of today dates no phase until its day comes
-        # (docs/adr/0121 §3): the rail's phase date is when it happened.
-        if period_starts_after(occurred_on, precision, day=today):
-            continue
-        found.setdefault(phase_key, (occurred_on, precision))
-    return found
-
-
 def matter_rail(
     *,
     matter: Matter,
@@ -1784,7 +1750,6 @@ __all__ = [
     "legal_process_rail",
     "matter_rail",
     "phase_context",
-    "recorded_phase_dates",
     "recorded_phase_keys",
     "recorded_stage_keys",
 ]

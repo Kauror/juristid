@@ -117,10 +117,9 @@ page from before the closure (docs/adr/0076 §2, docs/adr/0084 §8).
           be one `Salvesta` away from silently re-filing it, which is the rule the
           day box above keeps for the same reason.
 
-          This is also where an unplaced history gets placed. Recording or
-          correcting the development that opened a phase re-groups everything
-          dated inside it — one correction that fixes a section rather than a row
-          (§7 of the brief, app/matters/phase_history.py).
+          `Teema käik` is not grouped by it (docs/adr/0131 §7). It is what marks
+          the phase as recorded on the rail
+          (app/matters/legal_process.py `recorded_phase_keys`).
         {% endcomment %}
         <label class="cx-f" for="{{ development_edit_form.process_phase.id_for_label }}">
           <span class="cx-f__lab">{% field_label development_edit_form.process_phase %}</span>

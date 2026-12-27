@@ -464,7 +464,6 @@ def _overview_context(request: HttpRequest, matter: Matter) -> dict[str, Any]:
         "timeline_next_offset": next_offset,
         "timeline_count": len(items) + (1 if has_more else 0),
         "timeline_only": timeline_only,
-        "timeline_filters": TIMELINE_FILTERS,
         # The eight workspace forms, unbound. `PRAEGUNE TEGEVUS` takes one and
         # `LISA TEEMALE` takes the rest; a refused save replaces exactly one of
         # them with its bound self and opens that panel alone
@@ -1947,9 +1946,6 @@ def workspace_forms(
             next_stages=next_stages,
             ai_will_write=ai_will_write,
         ),
-        # **No `closure_form`** (docs/adr/0131 §11). `+ Lõpeta teema` is gone:
-        # a Matter ends when its `Hetkeseis` says so — «Jõustunud» or «Rohkem ei
-        # tegele» — and `close_matter` behind it is unchanged.
         "open_panel": "",
         "open_choice": "",
         **_workspace_choices("", has_open_round=bool(open_rounds)),

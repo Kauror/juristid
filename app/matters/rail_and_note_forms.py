@@ -207,11 +207,11 @@ class TimelineStepsForm(forms.Form):
     control offering it invites somebody to record a phase the procedure does not
     have (`app/matters/process_phases.py`).
 
-    **A phase that actually happened is not given a date box.** Where the file
-    records a `Menetluse areng` in a phase, that record dates it — so the panel
-    shows the day and says where it comes from rather than offering a second
-    place to type it. That is the whole of «reuse rather than duplicate»: the box
-    exists only where there is nothing to reuse.
+    **Every phase has a date box, and it holds the roadmap's own date.** A
+    recorded commencement is a different fact with its own editor: it is listed
+    beside the box (`records`), which then says it is the estimate and not the
+    record (QA-04). A phase holding a recorded date, and the one the file stands
+    on, cannot be taken off the rail (`_protection`).
 
     **And the steps the pattern did not draw** (docs/adr/0119). Each step a
     person added carries its own name, `Täpsus` composer, place and `Eemalda`,

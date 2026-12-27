@@ -341,11 +341,8 @@ def correct_procedural_link(
 ) -> MatterProceduralLink:
     """The kind, the name or the address was wrong, and is now right.
 
-    The only other thing that happens to this record. There is deliberately no
-    deletion, on an open Matter or a closed one: a mistaken row is corrected,
-    because what the file recorded and who recorded it is part of the file — the
-    rule `MatterEngagement` and `MatterExternalPosition` both keep
-    (docs/adr/0084 §8).
+    A link that should not be on the file at all is not corrected but taken off
+    it, with `Kustuta` on an open Matter (`app.matters.removal`, docs/adr/0102).
 
     **Allowed on a closed Matter, and that is the point.** Closure means no new
     business content; it has never meant that an address recorded wrongly must

@@ -672,8 +672,10 @@ def change_closure_from_source(
     # (LK-01). The payload is not so careful: its `reason` keeps the source's
     # words, which may name the successor, and the admin's ChangeEvent page
     # shows payloads raw — as `disposition_reason` and `MATTER_CLOSED` do. That
-    # is latent while every reader of the predecessor may read every Teema
-    # (docs/adr/0181), and listed as such in docs/adr/0213 §10.12.
+    # is latent while everybody who reads the predecessor in the application may
+    # read every Teema (docs/adr/0181), and listed as such in docs/adr/0213
+    # §10.12. The MCP connections, which do leave `Piiratud` out (docs/adr/0282),
+    # print neither.
     from app.workflow.enums import closure_reason_label
 
     record_change_event(
