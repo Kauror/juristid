@@ -17,12 +17,14 @@ from app.ai_helpers.enums import Helper, ProposalStatus
 from app.ai_helpers.models import FindingDecision
 from app.core.authorization import without_restricted
 from app.core.enums import Visibility
+from app.matters.models import Matter
 from app.mcp_server import instructions, readers, server
 from app.register_watch.models import WatchFinding, WatchSource
 from app.riigikogu import analysis
 from app.riigikogu.enums import AnalysisStatus, AnalysisType
 from app.riigikogu.models import Analysis
 from tests import factories
+from tests.test_ai_helper_koda_said import _sent
 from tests.test_ai_helper_positions import _follow, bill  # noqa: F401
 
 pytestmark = pytest.mark.django_db
@@ -185,6 +187,58 @@ def test_off_and_not_compared_are_never_nothing(specialist, bill, name, helper):
         getattr(readers, name.removeprefix("get_"))(
             factories.UserFactory(is_active=False), str(matter.pk)
         )
+
+
+@pytest.mark.parametrize("set_aside", [True, False])
+def test_compared_with_nothing_to_show_is_not_never_compared(
+    specialist,
+    bill,  # noqa: F811
+    set_aside,
+):
+    _on(Helper.POSITIONS)
+    matter = _follow(bill)
+    said = position("Liit")
+    _positions(bill, *([said] if set_aside else []))
+    if set_aside:
+        _decide(matter, said, ProposalStatus.DISMISSED)
+    found = _ask(specialist, POSITIONS, matter=str(matter.pk))
+    assert found["status"] == "compared_nothing_to_show" and found["positions"] == []
+    assert "have been read" in found["note"] and found["bills"][0]["compared_on"]
+    assert "Liit" not in json.dumps(found, ensure_ascii=False)
+
+
+@pytest.mark.parametrize("empty", [True, False])
+def test_a_comparison_with_a_closed_opinion_reads_as_never_made(
+    specialist,
+    bill,  # noqa: F811
+    empty,
+):
+    _on(Helper.POSITIONS)
+    matter = _follow(bill)
+    with without_restricted():
+        never = _ask(specialist, POSITIONS, matter=str(matter.pk))
+    closed = _sent()
+    said = [] if empty else [position("Liit")]
+    _positions(bill, *said, read=("a", f"arvamus-{closed.pk}"))
+    with without_restricted():  # while it is open
+        assert _ask(specialist, POSITIONS, matter=str(matter.pk))["status"] != never["status"]
+    Matter.objects.filter(pk=closed.matter_id).update(visibility=Visibility.RESTRICTED)
+    with without_restricted():
+        assert _ask(specialist, POSITIONS, matter=str(matter.pk)) == never
+
+
+def test_a_helper_limited_to_other_teemad_shows_what_the_tab_shows(specialist, bill):  # noqa: F811
+    from app.ai_helpers import teema
+
+    matter, other = _follow(bill), factories.MatterFactory()
+    _positions(bill, position("Liit"))
+    _changes(bill, change("§ 2."))
+    for helper in (Helper.POSITIONS, Helper.BILL_CHANGES):
+        switches.update(helper, enabled=True, matters=[other], owners=[], batch_size=5, actor=None)
+    tab = {panel["key"]: panel for panel in teema.panels(specialist, matter)}
+    assert "Liit" in str(tab[Helper.POSITIONS]) and tab[Helper.BILL_CHANGES]["bills"][0]["analysis"]
+    assert _ask(specialist, POSITIONS, matter=str(matter.pk))["total"] == 1
+    assert _ask(specialist, CHANGES, matter=str(matter.pk))["total"] == 1
 
 
 def test_nothing_simulated_is_read_in_production(specialist, bill, settings):  # noqa: F811

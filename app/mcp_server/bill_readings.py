@@ -31,6 +31,7 @@ WORDS_CHARS = 600
 LINE_CHARS = 400
 
 FOUND, NOT_AVAILABLE, NOTHING_READ = "found", "not_available", "nothing_compared"
+NOTHING_SHOWN = "compared_nothing_to_show"
 CONFIRMED, BY_AI = "confirmed", "ai"
 #: koda's own sent opinion as an analysis names it (`positions._sent_source`).
 KODA_SENT = "arvamus-"
@@ -49,6 +50,11 @@ SWITCHED_OFF = "This is not available at the moment. Say so; never say that ther
 NO_POSITIONS = (
     "No other organisation's opinion has been read and compared for this matter. That does not "
     "mean nobody gave one: say that none has been read."
+)
+NONE_SHOWN = (
+    "Other organisations' opinions have been read and compared for this matter, and no position "
+    "stands on its «AI» tab: the AI found none, or a lawyer set aside what it found. Say that; "
+    "never say that nobody gave an opinion."
 )
 NO_CHANGES = (
     "No two versions of a draft have been compared for this matter. That does not mean the draft "
@@ -167,9 +173,18 @@ def run_positions(user: Any, *, matter: str, page: int = 1) -> dict[str, Any]:
     bills = _bills(user, found_in)
     rows = _position_rows(bills)
     shown, paging = _paged(rows, page, POSITIONS_PER_PAGE)
+    # A comparison this reader may not have is None here, so it reads as one never made.
+    made_any = any(row["analysis"] is not None for row in bills)
+    status, note = (
+        (FOUND, POSITIONS_NOTE)
+        if rows
+        else (NOTHING_SHOWN, NONE_SHOWN)
+        if made_any
+        else (NOTHING_READ, NO_POSITIONS)
+    )
     confirmed = sum(1 for row in rows if row["basis"] == CONFIRMED)
     return {
-        "status": FOUND if rows else NOTHING_READ,
+        "status": status,
         "matter": readers._matter_ref(found_in),
         "url": links.matter_ai_url(found_in.pk),
         "bills": [
@@ -186,7 +201,7 @@ def run_positions(user: Any, *, matter: str, page: int = 1) -> dict[str, Any]:
         "totals": {"confirmed": confirmed, "ai_unconfirmed": len(rows) - confirmed},
         "positions": shown,
         **paging,
-        "note": POSITIONS_NOTE if rows else NO_POSITIONS,
+        "note": note,
     }
 
 
