@@ -50,6 +50,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from app.core.authorization import may_read_business_content
+from app.core.templatetags.counts import counted
 from app.legacy_import import lovable_review, lovable_sync
 from app.legacy_import.lovable_display import JuristidNames, juristid_names, juristid_text
 from app.legacy_import.lovable_observation_models import (
@@ -1679,7 +1680,8 @@ def status(user: Any, *, now: dt.datetime | None = None) -> SyncStatus:
     """The mode, freshness, source counts and outstanding review, with warnings.
 
     Reads only — it never calls `lovable_sync.control()` (which creates the
-    switch row) or `sync_health()`/`due()` (which call it). Everything here is a
+    switch row) or `sync_health()`/`due()` (which call it); the operator's rule is
+    asked through `lovable_sync.health_of()`, which reads only. Everything here is a
     count or a time, never a title or a value, so it answers a technical
     administrator too; the period's pilot changes are counted through
     `lovable_review` and so only as far as the reader may see them (the rest are
@@ -1748,6 +1750,19 @@ def status(user: Any, *, now: dt.datetime | None = None) -> SyncStatus:
         and (last_success is None or moment - last_success.started_at > lovable_sync.STALE_AFTER)
     ):
         warnings.append("Viimase 26 tunni jooksul pole ühtegi õnnestunud käivitust.")
+    # Whatever else makes the operator's check fail is said here too.
+    verdict = lovable_sync.health_of(mode=mode, cut_over=cut_over, now=moment)
+    if verdict.fault == lovable_sync.FAULT_ORPHANED:
+        # The newest run alone, left running, already has its line above.
+        if verdict.count > 1 or (last_run and last_run.status != SyncRunStatus.RUNNING):
+            warnings.append("Varasem käivitus jäi pooleli.")
+    elif verdict.fault == lovable_sync.FAULT_SEARCH_STALE:
+        warnings.append(f"Otsing on uuendamata: {counted(verdict.count, 'teema,teemat')}.")
+    elif verdict.fault == lovable_sync.FAULT_OLD_HOLDS:
+        warnings.append(
+            f"Sulgemine ootel üle {lovable_sync.MAX_CLOSURE_HOLD_AGE_DAYS} päeva: "
+            f"{counted(verdict.count, 'teema,teemat')}."
+        )
     if _freshness(snapshot_at, moment) == STALE:
         warnings.append(
             f"Viimane võrreldav Lovable'i lugemine on vanem kui 26 tundi ({_local(snapshot_at)})."

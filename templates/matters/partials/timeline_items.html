@@ -50,7 +50,7 @@ record, not professional chronology (master specification 16.5).
   whole name as the `title`; a first name two colleagues share is lengthened
   (`colleagues`, app/core/context_processors.py).
 {% endcomment %}
-{% load document_files matter_activity people %}
+{% load counts document_files matter_activity people %}
 {% for item in timeline_items %}
   {% comment %}
     **Historical OneNote rows** — a note the page held, and one day's imported
@@ -558,7 +558,7 @@ record, not professional chronology (master specification 16.5).
             are listed in full under the line.
           {% endcomment %}
           {% if item.files %}
-            <span class="uxtl__filegist" title="{{ item.files.0.label }}">{{ item.files.0.label }}</span>{% if item.files|length > 1 %}<span class="uxtl__filegist uxtl__filegist--more">+ {{ item.files|length|add:"-1" }} muud</span>{% endif %}
+            <span class="uxtl__filegist" title="{{ item.files.0.label }}">{{ item.files.0.label }}</span>{% if item.files|length > 1 %}<span class="uxtl__filegist uxtl__filegist--more">+ {{ item.files|length|add:"-1"|counted:"muu,muud" }}</span>{% endif %}
           {% endif %}
           {% if item.entry.organisation %}
             <span class="uxtl__where">{{ item.entry.organisation.name }}</span>

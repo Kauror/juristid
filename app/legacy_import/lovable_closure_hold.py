@@ -228,11 +228,8 @@ def _as_hold(row: dict[str, Any]) -> ClosureHold | None:
     )
 
 
-def standing_holds(matter_ids: Any = None) -> list[ClosureHold]:
-    """Every standing hold — on its state's newest reading, on an open Teema of
-    a cohort that is not retired, before the final cutover — or only those of
-    ``matter_ids``. One query, however many."""
-    rows = (
+def _standing() -> Any:
+    return (
         _hold_decisions()
         .filter(
             _not_cut_over(),
@@ -241,6 +238,20 @@ def standing_holds(matter_ids: Any = None) -> list[ClosureHold]:
             state__matter__deleted_at__isnull=True,
         )
         .exclude(state__cohort__in=_retired_cohorts())
+    )
+
+
+def any_standing() -> bool:
+    """Whether any hold stands, without reading what the decisions recorded."""
+    return bool(_standing().exists())
+
+
+def standing_holds(matter_ids: Any = None) -> list[ClosureHold]:
+    """Every standing hold — on its state's newest reading, on an open Teema of
+    a cohort that is not retired, before the final cutover — or only those of
+    ``matter_ids``. One query, however many."""
+    rows = (
+        _standing()
         .values(
             "state__matter_id", "state__reference", "run_id", "current", "run__snapshot_taken_at"
         )
