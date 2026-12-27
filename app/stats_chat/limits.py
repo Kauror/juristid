@@ -52,6 +52,23 @@ def month_spend(today: dt.date | None = None) -> Spend:
     return Spend(summary.totals.cost_eur, tuple(summary.unpriced_models))
 
 
+def may_cache(model: str) -> bool:
+    """Whether the provider may be asked to keep repeated text (docs/adr/0260, 27.12.2026).
+
+    Only while today's price for the model has both cache prices: without them the month's
+    spend would be unknown and the cap could not be checked. So adding the price to the
+    register is what switches this on.
+    """
+    from app.ai_usage import report
+
+    price = report.PriceBook.load().price(model, timezone.localdate())
+    return (
+        price is not None
+        and price.cache_read_per_mtok is not None
+        and price.cache_creation_per_mtok is not None
+    )
+
+
 def _today_start() -> dt.datetime:
     now = timezone.localtime()
     return now.replace(hour=0, minute=0, second=0, microsecond=0)
