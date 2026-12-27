@@ -23,7 +23,7 @@ from typing import Any
 from django.db.models import Q
 
 from app.core.authorization import UNRESTRICTED_OVERRIDE_VALUES
-from app.core.derived_visibility import replies_to_restricted_rounds
+from app.core.derived_visibility import documents_restricted_by_origin
 from app.core.enums import Visibility
 from app.search.models import SOURCE_OVERRIDE_FIELDS, SearchDocument
 
@@ -33,15 +33,15 @@ def _not_left_out(field: str, column: str) -> Q:
     model: Any = SearchDocument._meta.get_field(field).related_model
     out = model._base_manager.exclude(**{f"{column}__in": UNRESTRICTED_OVERRIDE_VALUES})
     condition = Q(**{f"{field}__isnull": False}) & ~Q(**{f"{field}__in": out.values("pk")})
-    # A reply to a restricted round, and the file captured for it (docs/adr/0162).
+    # A reply to a restricted round, and a file that came with a restricted record
+    # (docs/adr/0162, docs/adr/0282).
     if field == "external_position":
         replies = model._base_manager.filter(engagement__isnull=False).exclude(
             engagement__visibility_override__in=UNRESTRICTED_OVERRIDE_VALUES
         )
         condition &= ~Q(external_position__in=replies.values("pk"))
     elif field == "document":
-        files = replies_to_restricted_rounds().filter(document__isnull=False)
-        condition &= ~Q(document__in=files.values("document"))
+        condition &= ~Q(document__in=documents_restricted_by_origin())
     return condition
 
 

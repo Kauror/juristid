@@ -20,6 +20,9 @@ Two halves, and both are needed:
   the readers the round excludes. It also covers a reply re-pointed at a
   restricted round later, and a round restricted after its replies were filed.
 
+The attachment of a message, and a file in a signed container, follow what they came
+in by the same live read (:func:`documents_restricted_by_origin`, docs/adr/0282).
+
 **Since docs/adr/0181 nothing here narrows anybody a request is served for.**
 `scope_for_user` is all-or-nothing: an authorized internal reader's scope sees
 all restricted work (so `_is_narrowed` is false and the plain child rule is
@@ -38,7 +41,9 @@ from __future__ import annotations
 from typing import Any
 
 from django.apps import apps
-from django.db.models import Exists, OuterRef, Q
+from django.db import connection
+from django.db.models import Q
+from django.db.models.expressions import RawSQL
 
 from app.core.authorization import (
     UNRESTRICTED_OVERRIDE_VALUES,
@@ -93,29 +98,66 @@ def external_position_visibility_q(scope: Scope, *, prefix: str = "") -> Q:
     return base & (Q(**{f"{prefix}engagement__isnull": True}) | round_)
 
 
-def replies_to_restricted_rounds() -> Any:
-    """`DocumentLink` rows tying a file to a reply whose round is restricted.
+def documents_restricted_by_origin() -> RawSQL:
+    """The ids of every `Document` a restricted record brought, for an ``__in`` lookup.
 
-    Whitelisted like every visibility clause: a round override that is not one
-    of the unrestricted values counts as restricted, so an unrecognised value
-    fails closed.
+    Read live, from three rules:
+
+    * a document whose own override restricts it;
+    * the file of a reply to a restricted round (docs/adr/0162 §3);
+    * the attachment of a message, or a file in a signed container, that is
+      itself in this set (docs/adr/0282). However deep: a letter in a message in
+      a message. A file that arrived in several messages follows the restricted
+      one, whatever the others are.
+
+    Whitelisted like every visibility clause: an override that is not one of the
+    unrestricted values counts as restricted, so an unrecognised value fails
+    closed. One statement that asks nothing of the row it is compared with, so
+    the database works the set out once, and it is empty while nothing is
+    restricted. ``UNION`` drops repeats, so a chain that turned back on itself
+    would still end.
     """
-    link = apps.get_model("documents", "DocumentLink")
-    return link.objects.filter(external_position__engagement__isnull=False).exclude(
-        external_position__engagement__visibility_override__in=UNRESTRICTED_OVERRIDE_VALUES
-    )
+
+    def table(app_label: str, model: str) -> str:
+        return connection.ops.quote_name(apps.get_model(app_label, model)._meta.db_table)
+
+    version = table("documents", "DocumentVersion")
+    sql = f"""
+        WITH RECURSIVE held (id) AS (
+            SELECT id FROM {table("documents", "Document")} WHERE visibility_override <> ALL (%s)
+            UNION
+            SELECT link.document_id
+              FROM {table("documents", "DocumentLink")} link
+              JOIN {table("matters", "MatterExternalPosition")} reply
+                ON reply.id = link.external_position_id
+              JOIN {table("matters", "MatterEngagement")} round
+                ON round.id = reply.engagement_id
+             WHERE round.visibility_override <> ALL (%s)
+            UNION
+            SELECT file.document_id
+              FROM held
+              JOIN {version} message ON message.document_id = held.id
+              JOIN {table("documents", "EmailAttachmentLink")} arrived
+                ON arrived.parent_version_id = message.id
+              JOIN {version} file ON file.id = arrived.attachment_version_id
+        )
+        SELECT id FROM held
+    """  # noqa: S608 - table names from the models; every value is a parameter
+    allowed = [str(value) for value in UNRESTRICTED_OVERRIDE_VALUES]
+    return RawSQL(sql, (allowed, allowed))  # noqa: S611 - as above
 
 
-def _derived_from_restricted_round(document_ref: str) -> Q:
-    """The document at ``document_ref`` is evidence for a reply to a restricted round."""
-    return Q(Exists(replies_to_restricted_rounds().filter(document=OuterRef(document_ref))))
+def _derived_from_a_restricted_record(document_ref: str) -> Q:
+    """The document at ``document_ref`` came with a restricted record."""
+    return Q(**{f"{document_ref}__in": documents_restricted_by_origin()})
 
 
 def document_visibility_q(scope: Scope, *, prefix: str = "") -> Q:
     """`Document` rows ``scope`` may read.
 
     The ordinary child rule on the document's own override, **and** not the file
-    of a reply to a restricted round — unless ``scope`` participates in the
+    of a reply to a restricted round, nor the attachment of a restricted message
+    (:func:`documents_restricted_by_origin`) — unless ``scope`` participates in the
     Matter, which reads restricted children of it anyway. Every link in this
     product is written by the evidence capture for a file created for that
     record (`capture_accepted_evidence`), so such a file *is* the reply's
@@ -132,7 +174,7 @@ def document_visibility_q(scope: Scope, *, prefix: str = "") -> Q:
     if not _is_narrowed(scope):
         return base
     participation = restricted_participation_q(scope, prefix=f"{prefix}matter__")
-    return base & (~_derived_from_restricted_round(f"{prefix}pk") | participation)
+    return base & (~_derived_from_a_restricted_record(f"{prefix}pk") | participation)
 
 
 def projected_derivation_q(
@@ -144,16 +186,17 @@ def projected_derivation_q(
 ) -> Q:
     """The search projection's half of the same rule (`visible_documents`).
 
-    A projection row of a document kind is hidden when its document is the file
-    of a reply to a restricted round; a row of the external-position kind when
-    its position answers a restricted round. Everything else passes. The
+    A projection row of a document kind is hidden when its document came with a
+    restricted record (:func:`documents_restricted_by_origin`); a row of the
+    external-position kind when its position answers a restricted round.
+    Everything else passes. The
     participation half is the subquery form the projection already uses, so
     nothing here fans rows out.
     """
     if not _is_narrowed(scope):
         return Q()
     document_ok = ~Q(**{f"{kind_field}__in": document_kinds}) | (
-        ~_derived_from_restricted_round("document_id")
+        ~_derived_from_a_restricted_record("document_id")
     )
     position_ok = (
         ~Q(**{kind_field: external_position_kind})

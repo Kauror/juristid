@@ -6,6 +6,8 @@ may appear in fixtures (master specification 5.3, 23.5).
 
 from __future__ import annotations
 
+import hashlib
+
 import factory
 from django.utils import timezone
 
@@ -13,7 +15,7 @@ from app.accounts.enums import UserRole
 from app.accounts.models import User
 from app.core.enums import Visibility
 from app.documents.enums import DocumentRole
-from app.documents.models import Document
+from app.documents.models import Document, DocumentVersion
 from app.intelligence.enums import EffectiveDateKind, FactStatus, WorkVictoryStatus
 from app.intelligence.models import (
     MatterEffectiveDate,
@@ -252,6 +254,22 @@ class DocumentFactory(factory.django.DjangoModelFactory):
     matter = factory.SubFactory(MatterFactory)
     title = factory.Sequence(lambda n: f"Näidisdokument {n}")
     role = DocumentRole.INCOMING_AUTHORITY
+
+
+class DocumentVersionFactory(factory.django.DjangoModelFactory):
+    """A version's row alone: no stored bytes behind it, and not made the current one."""
+
+    class Meta:
+        model = DocumentVersion
+
+    document = factory.SubFactory(DocumentFactory)
+    version_number = 1
+    storage_key = factory.Sequence(lambda n: f"naidis/{n}")
+    original_filename = "naidis.pdf"
+    mime_type = "application/pdf"
+    size_bytes = 1
+    sha256 = factory.Sequence(lambda n: hashlib.sha256(str(n).encode()).hexdigest())
+    acquired_at = factory.LazyFunction(timezone.now)
 
 
 class ImportBatchFactory(factory.django.DjangoModelFactory):

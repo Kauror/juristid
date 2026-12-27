@@ -1576,11 +1576,13 @@ AI_SUMMARY_NOTE = (
 def _opinion_file(submission: Any) -> dict[str, Any] | None:
     """The sent file, so a summary can always be checked against it; never a restricted one.
 
-    For ChatGPT a file is also restricted through a reply to a «Piiratud» round (ADR 0162).
+    For ChatGPT a file is also restricted through the reply or the message that brought it
+    (ADR 0162, ADR 0282).
     """
     from app.core.authorization import restricted_is_left_out
-    from app.core.derived_visibility import replies_to_restricted_rounds
+    from app.core.derived_visibility import documents_restricted_by_origin
     from app.core.enums import Visibility
+    from app.documents.models import Document
 
     version = getattr(submission, "final_version", None)
     document = getattr(version, "document", None) if version is not None else None
@@ -1588,7 +1590,9 @@ def _opinion_file(submission: Any) -> dict[str, Any] | None:
         return None
     if (
         restricted_is_left_out()
-        and replies_to_restricted_rounds().filter(document=document.pk).exists()
+        and Document._base_manager.filter(
+            pk=document.pk, pk__in=documents_restricted_by_origin()
+        ).exists()
     ):
         return None
     return {
