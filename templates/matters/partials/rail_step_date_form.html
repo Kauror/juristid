@@ -26,6 +26,9 @@ the panel and writes nothing.
   {% if rail_date_error %}
     <p class="formerror" role="alert">{{ rail_date_error }}</p>
   {% endif %}
+  {% if rail_date_held_now %}
+    <p class="kulgform__protected">{{ rail_date_held_now }}</p>
+  {% endif %}
   {% with composer=rail_date_form.composer %}
     {% include "matters/partials/period_composer.html" with chips=composer.chips date_field=composer.date_field month_field=composer.month_field quarter_field=composer.quarter_field year_field=composer.year_field only %}
   {% endwith %}
