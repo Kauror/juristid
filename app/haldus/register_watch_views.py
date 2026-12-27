@@ -22,6 +22,7 @@ from django.utils import timezone
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_http_methods
 
+from app.core.integration_status import STEP_LABELS
 from app.haldus.views import NOT_HERE, _context, _require
 from app.matters.models import Matter
 from app.register_watch import coverage
@@ -139,19 +140,7 @@ def _agenda_checks() -> list[dict[str, Any]]:
     ]
 
 
-#: The cycle's steps and outcomes in the page's words (app/core/nightly_outcome.py).
-NIGHTLY_STEP_LABELS = {
-    "lovable": "Lovable'i sünkroonimine",
-    "register-watch": "Registrite jälgimine",
-    "riigikogu": "Riigikogu kontroll",
-    "register-sweep": "Uute eelnõude otsing",
-    "government-agenda": "Valitsuse päevakord",
-    "ecb-fx": "EKP vahetuskurss (AI kasutus)",
-    "maintenance": "Hooldus (MCP kutsete ja aegunud seansside kustutamine)",
-    "documents": "Uute failide lugemine otsingu jaoks",
-    "survey-stats": "Küsimustike vastuste arvud (LimeSurvey)",
-    "ai-helpers": "AI abilised (Haldus → AI abilised)",
-}
+#: The cycle's outcomes in the page's words (app/core/nightly_outcome.py).
 NIGHTLY_OUTCOME_LABELS = {
     "SUCCEEDED": "Õnnestus",
     "SUCCEEDED_NO_NEW": "Õnnestus, uut ei olnud",
@@ -171,7 +160,7 @@ def _nightly_steps() -> list[dict[str, Any]]:
     except Exception:  # the cache table is a diagnostic aid, never the page's failure
         return []
     for row in rows:
-        row["label"] = NIGHTLY_STEP_LABELS.get(row["step"], row["step"])
+        row["label"] = STEP_LABELS.get(row["step"], row["step"])
         row["outcome_label"] = NIGHTLY_OUTCOME_LABELS.get(row["outcome"], row["outcome"])
         row["timeout"] = str(row.get("reason", "")).startswith(("TIMEOUT", "BUSY", "STUCK"))
     return rows
