@@ -49,8 +49,8 @@ KIT_READER_WITHHELD="accounts_accountcredentialtoken accounts_authenticationthro
 KIT_PUBLIC_TABLES=227
 KIT_READER_READABLE_TABLES=208
 KIT_READER_VIEWS="accounts_user_mcp"
-# The same figures the r104 catalogue query (relkind r,p,v,m) prints: readable|total = (206 + 1)|(225 + 1)
-KIT_READER_RELATIONS="207|226"
+# The same figures the r104 catalogue query (relkind r,p,v,m) prints: readable|total = (208 + 1)|(227 + 1)
+KIT_READER_RELATIONS="209|228"
 
 # The writer: SELECT on exactly these 21 relations (the view included), INSERT/UPDATE exactly as below, nothing else.
 KIT_WRITER_READABLE="accounts_breakglassgrant accounts_user_mcp audit_securityauditevent legacy_import_currentregisterstate legacy_import_lovablesynccohort legacy_import_lovablesynccontrol legacy_import_lovablesyncstate matters_matter matters_matterprocedurallink matters_matterresponsedeadline mcp_access_mcpaccessgrant mcp_access_mcptoken mcp_writes_mcpwriteapproval mcp_writes_mcpwritecounter mcp_writes_mcpwriteevent mcp_writes_mcpwriteproposal mcp_writes_mcptoolcall organisations_organisation submissions_submission workflow_nextaction workflow_stagevocabulary"
