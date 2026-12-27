@@ -110,9 +110,7 @@ def test_muuda_teemat_writes_the_value_and_the_page_reads_it(signed_in, speciali
 
     response = signed_in.post(
         reverse("matters:matter_edit", kwargs={"pk": matter.pk}),
-        edit_payload(
-            matter, policy_area_other_selected="on", policy_area_other="  Kosmoseõigus "
-        ),
+        edit_payload(matter, policy_area_other_selected="on", policy_area_other="  Kosmoseõigus "),
     )
 
     assert response.status_code == 302
