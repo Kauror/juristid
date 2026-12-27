@@ -488,3 +488,13 @@ def test_a_sum_with_a_space_in_a_text_is_known():
     known = answer.known_numbers("laenud 200–75 000 eurot")
     assert answer.unverified_numbers("Laenud 200 kuni 75 000 eurot.", known) == []
     assert answer.unverified_numbers("Laenud kuni 76 000 eurot.", known) == ["76 000"]
+
+
+def test_an_ending_is_forgiven_and_another_word_is_not(asker):
+    tax = _opinion("Mootorsõidukimaksu seaduse eelnõu", "2023-10-31", summary="Automaksust.")
+    _opinion("Maksuvõla automaatne ajatamine", "2024-07-02")
+    wage = _opinion("Alampalga tõus", "2023-04-24")
+    for query in ("automaks", "automaksu", "mootorsõidukimaks"):
+        assert reading.opinions_named(asker, [query]) == [tax]
+    for query in ("alampalk", "alampalga"):
+        assert reading.opinions_named(asker, [query]) == [wage]

@@ -19,7 +19,7 @@ from app.reporting.table_present import URL_RE, link_html
 #: Beside a source whose file has more text than was read for the answer.
 PART = "loetud ainult osa failist"
 #: Above koda's opinions on the subject that were found and not read.
-UNREAD = "Otsing leidis ka need koja arvamused, mida ma ei lugenud:"
+UNREAD = "Otsing leidis ka need koja arvamused:"
 
 
 def answer_html(text: str) -> list[SafeString]:

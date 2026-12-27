@@ -298,9 +298,17 @@ def _day(submission: Any) -> Any:
 
 
 def _stems(query: str) -> list[str]:
-    """What of each word an Estonian ending leaves: «alampalk» and «alampalga» are «alampa»."""
+    """What of each word an Estonian ending leaves: «alampalk» and «alampalga» are «alampal».
+
+    One letter less of a word that ends in a consonant and two of one that ends in a vowel. Not
+    more: «automa» would find «automaatne» for «automaks» (real titles, 27.12.2026).
+    """
     words = [word.strip(".,;:!?()«»\"'") for word in query.split()]
-    return [w if w.isdigit() else w[: max(4, len(w) - 2)] for w in words if len(w) > 2]
+    return [
+        w if w.isdigit() else w[: max(4, len(w) - (2 if w[-1].lower() in "aeiouõäöü" else 1))]
+        for w in words
+        if len(w) > 2
+    ]
 
 
 def opinions_named(user: Any, queries: Iterable[str]) -> list[Any]:
