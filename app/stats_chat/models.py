@@ -96,7 +96,8 @@ class Question(BaseModel):
     """One question and what became of it.
 
     ``steps`` holds each tool call: the tool, the arguments the model chose, the outcome
-    and the result as the tool returned it (so the card can be drawn again from history);
+    and the result as the tool returned it (so the card can be drawn again from history),
+    but never the text of a fetched source (`reading.kept`);
     ``card`` the answer as the page shows it. Both go with the row after `RETENTION_DAYS`.
     """
 
