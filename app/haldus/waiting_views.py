@@ -20,6 +20,7 @@ from django.http import Http404, HttpRequest, HttpResponse, HttpResponseRedirect
 from django.shortcuts import render
 from django.template.loader import render_to_string
 from django.urls import reverse
+from django.utils.html import format_html_join
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_http_methods
 
@@ -120,7 +121,7 @@ def waiting_list(request: HttpRequest) -> HttpResponse:
     if chosen["aasta"]:
         rows = rows.filter(**{kind.year_field: int(chosen["aasta"])})
     if chosen["jurist"]:
-        rows = rows.filter(**{kind.owner_field: chosen["jurist"]})
+        rows = kind.of_owner(rows, chosen["jurist"])
     choices = [*kind.answers, (UNCLEAR, "Ei selgu")]
     if offers and chosen["pakub"] in dict(choices):
         rows = kind.suggesting(rows, chosen["pakub"])
@@ -248,3 +249,15 @@ def confirm(request: HttpRequest, kind: str) -> HttpResponse:
         if chosen.exists(request.user, pk)
     ]
     return _answered(request, rows, said)
+
+
+@never_cache
+@login_required
+@business_write_required
+@require_http_methods(["GET"])
+def teemad(request: HttpRequest) -> HttpResponse:
+    """The Teemad offered under «Muuda» of a news article, as they are typed."""
+    _require(request, "ootab_otsust")
+    said = str(request.GET.get("teema", "") or "")[:200]
+    names = waiting.teemad_like(request.user, said)
+    return HttpResponse(format_html_join("", '<option value="{}"></option>', ((n,) for n in names)))

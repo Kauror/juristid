@@ -1,7 +1,7 @@
 # 0283 — Waiting suggestions are answered in one place
 
 Date: 2026-12-27 · Status: **Accepted** (owner, 27.12.2026: «Yes it needs to be accessible to all but just in haldus»).
-**Additive migration** `ai_helpers/0013`.
+**Additive migrations** `ai_helpers/0013` and, for §9, `0014`.
 
 ## Context
 
@@ -16,7 +16,7 @@ or wording is wrong.
    answer goes through the service the Teema itself uses, so Statistika, history and the Teema say the same.
 2. **Open to every business reader, linked from Haldus only.** Only who may write answers; a technical administrator
    without business content gets 404.
-3. **One class per kind** (`KINDS`): Koja ettepanekud, Valdkond ja menetlusliik, Saatja ja valdkond, Küsimustikud. A
+3. **One class per kind** (`KINDS`): Koja ettepanekud, Valdkond ja menetlusliik, Saatja ja valdkond, Küsimustikud, Uudised. A
    further kind is one more class. A kind whose helper is switched off is left out. What needs its own page (register
    documents, letters, invitations) is a count with a link.
 4. **«Kinnita valitud» takes one page at most, each row answered as suggested and with its own history entry.** The
@@ -32,6 +32,14 @@ or wording is wrong.
    an edited explanation.
 8. **«Pole kindel» is a mark beside the suggestion** (`UnsureMark`), not a verdict: it moves the row to its own filter,
    counts nowhere, and ends when anybody answers, on this page or on the Teema.
+9. **Uudised** (owner, 27.12.2026: «Review page should get news aswell»). `NewsMatch` holds a koda.ee article and the
+   Teemad it seems to be about; «Jah» files it there as an `Ülevaade / uudis`. With several Teemad the person ticks the
+   right ones. An article already on any Teema is never suggested, and one a lawyer adds while the suggestion waits
+   stops waiting by itself (owner: «if not added by lawyer»): the list leaves it out, nothing is written. The same page
+   is recognised however its address was written. **A closed Teema takes the article too**, and gives it back: most
+   articles are about finished Teemad, and the rule that a closed Teema takes no new content (ADR 0076) is about work,
+   not about recording what was published then. A suggestion naming a Teema the reader may not open is not listed.
+   The articles come from a file (`load_news_matches`).
 
 ## Consequences
 

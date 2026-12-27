@@ -391,7 +391,7 @@ GROUPS: tuple[Group, ...] = (
                 "Ootab otsust",
                 "haldus:waiting",
                 may_open_waiting,
-                also=("haldus:waiting_row", "haldus:waiting_confirm"),
+                also=("haldus:waiting_row", "haldus:waiting_confirm", "haldus:waiting_teemad"),
             ),
             Item(
                 "klassifikaatorid",
