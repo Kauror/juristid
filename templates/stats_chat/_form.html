@@ -8,7 +8,7 @@
       <label class="field__label" for="kysimus">{% if turns %}Täpsusta või küsi edasi{% else %}Mida soovid andmetest teada?{% endif %}</label>
       <textarea id="kysimus" class="field__input field__input--prose" name="kysimus" rows="3" maxlength="{{ question_max }}" required
                 placeholder="Nt: Mitu arvamust saatis koda 2026. aastal ja kui suur osa tähtajaks?">{{ prefill }}</textarea>
-      <p class="field__help">Vastamine võtab kuni poolteist minutit. Võid lehelt lahkuda, vastus jääb sellesse vestlusesse.</p>
+      <p class="field__help">Vastamine võtab kuni kaks ja pool minutit. Võid lehelt lahkuda, vastus jääb sellesse vestlusesse.</p>
     </div>
     <div class="form__actions">
       <button type="submit" class="button button--primary" data-kusi-submit>Küsi</button>

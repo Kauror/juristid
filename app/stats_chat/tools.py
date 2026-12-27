@@ -10,6 +10,7 @@ many opinions and Teemad were taken into account, which the connector does not h
   answered with the field names at fault, never the value);
 * runs the reader as the signed-in person, inside a transaction whose statements stop
   after `STATEMENT_TIMEOUT_MS`, and labels the answer for sensitivity (`read_labelled`);
+* leaves out what is not sent to the model (`reading`: closed files, «Piiratud» records);
 * returns the answer as plain JSON, or a short refusal the model may read.
 
 Only `ALLOWED` tools are offered. None of them writes; there are no write tools here.
@@ -32,6 +33,7 @@ from typing import Any
 from pydantic import ValidationError
 
 from app.core import failures
+from app.stats_chat import reading
 
 logger = logging.getLogger(__name__)
 
@@ -46,6 +48,9 @@ ALLOWED: tuple[str, ...] = (
     "query_data",
     "list_matters",
     "search_everything",
+    "get_matter",
+    "get_matter_documents",
+    "fetch",
     "get_upcoming_deadlines",
     "get_recent_activity",
     "get_data_freshness",
@@ -68,7 +73,7 @@ class ToolRun:
 
     name: str
     arguments: dict[str, Any]
-    outcome: str  # ok | invalid_argument | not_found | reader_error | error | unknown_tool
+    outcome: str  # ok | invalid_argument | not_found | reader_error | closed | error | unknown_tool
     result: dict[str, Any] | None
     error: str
     duration_ms: int
@@ -93,8 +98,14 @@ class ToolRun:
             "outcome": self.outcome,
             "error": self.error,
             "duration_ms": self.duration_ms,
-            "result": self.result,
+            "result": self._kept(),
         }
+
+    def _kept(self) -> dict[str, Any] | None:
+        """The result as the question stores it: a fetched text is not copied out of its record."""
+        if self.name != reading.FETCH or self.result is None:
+            return self.result
+        return reading.kept(self.result)
 
 
 def _specs() -> dict[str, Any]:
@@ -193,7 +204,13 @@ def run(user: Any, name: str, raw: Any) -> ToolRun:
         # The block only bounds the readers' statements: the kept opinion facts
         # may serve them (QA w3-04).
         with facts_cache.reading_only(), bounded_statement_timeout(STATEMENT_TIMEOUT_MS):
-            answer = read_labelled(spec, readers, user, validated)
+            with reading.scope(name):
+                answer = read_labelled(spec, readers, user, validated)
+            answer = reading.narrowed(name, answer)
+    except reading.ClosedFile:
+        return done("closed", error=reading.CLOSED)
+    except reading.ChangedFile:
+        return done("reader_error", error=reading.CHANGED)
     except Exception as exc:
         refusal = reader_refusal(exc, readers, not_found=NOT_FOUND, invalid=FAILED, failed=FAILED)
         if refusal is not None:

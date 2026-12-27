@@ -25,7 +25,7 @@ SERVICE = "stats_chat"
 RUNNING_AT_ONCE = 5
 #: A question still RUNNING after this long has lost its process: twice the time an answer may
 #: take (`loop.DEADLINE_SECONDS`). `services.settle_broken` then closes it.
-RUNNING_STALE = dt.timedelta(minutes=3)
+RUNNING_STALE = dt.timedelta(minutes=5)
 
 NO_KEY = "Mudeli võti on seadistamata, küsimusi ei saa praegu esitada."
 CAP_REACHED = (

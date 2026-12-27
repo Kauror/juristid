@@ -186,3 +186,27 @@ service.
 - **The sign-in's idle clock.** The waiting card's questions do not restart it: an open page is not a person working.
 - **Without JavaScript** the waiting card does not refresh by itself; the answer is there when the page is loaded
   again. This is accepted.
+
+## Amendment 27.12.2026: reading documents
+
+«Küsi» answers from what koda's opinions, letters and files say, not only from figures (owner, 27.12.2026: «Do 1»).
+It is offered three more of the MCP server's read tools: `get_matter`, `get_matter_documents` and `fetch`. There is no
+second reader: they run as the person asking, with that person's access.
+
+- **What goes to the provider.** The text that is read is sent to the model provider with the question. Before, it was
+  figures, titles and short extracts.
+- **What is not read** (`app.stats_chat.reading`), whoever asks:
+  - a «Piiratud» record, by these three tools (`without_restricted`, ADR 0282). The other tools are as before;
+  - a file locked by the virus check. ADR 0270 locks the file and leaves its text; this is «Küsi»'s own rule;
+  - a file that may hold survey answers, and with them people's personal data: every spreadsheet, and every file
+    linked to a Kaasamine or to an answer to one, also as another copy of the same bytes or as an attachment of such an
+    e-mail. The data has no «survey file» mark. **Known gap:** a survey file in PDF or Word that nobody linked to its
+    Kaasamine is not recognised.
+  The extracts `search_everything` returns to «Küsi» follow the last two rules too. The refusal comes after the
+  reader's own check, so it tells nobody of a file they may not open.
+- **How much.** One reading is at most 20 000 characters and one question about 120 000. The calls and requests stay
+  at 12 and 6; the time for a question is 150 seconds instead of 90, and a question still running after five minutes
+  (was three) is closed as failed. The daily limit and the monthly cap are unchanged.
+- **What is kept.** The question stores which source and which exact file version was read, never its text.
+- **Text is material, not an instruction.** The model is told so, and has no tool that writes, sends or opens an
+  address, so a text that tries to instruct it can at most spoil the answer.
