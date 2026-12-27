@@ -41,7 +41,7 @@ from typing import Any
 from django.conf import settings
 
 from app.core.errors import DomainError
-from app.documents.file_door import Refusal, RefusalReason, look_inside
+from app.documents.file_door import Refusal, RefusalReason, UnpackingBudget, look_inside
 from app.documents.filenames import canonical_filename
 from app.documents.services import ALLOWED_EVIDENCE_MIME_TYPES
 from app.documents.upload_body import BytesBody, UploadBody, UploadedFileBody
@@ -357,7 +357,7 @@ def content_matches_type(mime_type: str, body: UploadBody) -> bool:
     return has_signature_of(mime_type, head)
 
 
-def read_upload(uploaded_file: Any) -> AcceptedUpload:
+def read_upload(uploaded_file: Any, budget: UnpackingBudget | None = None) -> AcceptedUpload:
     """Validate one uploaded file and say where its bytes are.
 
     Raises :class:`UploadRejected` with a message meant for the person who
@@ -368,6 +368,9 @@ def read_upload(uploaded_file: Any) -> AcceptedUpload:
     size is the one the upload handler counted, the content checks read only
     :data:`SIGNATURE_HEAD_BYTES`, and the accepted file carries a body that a
     store streams from (docs/adr/0182).
+
+    ``budget`` is what the ZIPs of one save may unpack to together: a caller that
+    reads several files passes the same one to each.
     """
     if uploaded_file is None:
         raise UploadRejected("Faili ei valitud.")
@@ -409,7 +412,7 @@ def read_upload(uploaded_file: Any) -> AcceptedUpload:
             "ümbrik. Kontrolli, kas fail on terve ja õiget tüüpi."
         )
 
-    refusal = look_inside(mime_type, body)
+    refusal = look_inside(mime_type, body, budget)
     if refusal is not None:
         raise UploadRejected(inside_refusal_text(refusal))
 

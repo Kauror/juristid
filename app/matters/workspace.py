@@ -63,6 +63,7 @@ from app.core.derived_visibility import restriction_inherited_from
 from app.core.enums import Visibility
 from app.core.errors import DomainError
 from app.documents.enums import DocumentRole
+from app.documents.file_door import UnpackingBudget
 from app.documents.models import Document
 from app.documents.services import capture_supporting_evidence
 from app.matters import engagement_replies
@@ -1819,14 +1820,15 @@ def add_matter_koda_opinion(
         # ordinary evidence pipeline — same reader, same scan gate, same checksum,
         # same immutability — and the role is the one the product already has for
         # Koda's own opinion.
-        accepted = read_upload(sent_files[0])
-        further = [read_upload(item) for item in sent_files[1:]]
+        budget = UnpackingBudget()
+        accepted = read_upload(sent_files[0], budget)
+        further = [read_upload(item, budget) for item in sent_files[1:]]
         # The working documents too, and before the letter is stored: a refusal
         # here must leave no evidence bytes behind (docs/adr/0129 §6). Prefixed
         # with the box's own name, so a person told «file content does not
         # match its extension» knows it was the DOCX and not the letter.
         try:
-            working = read_uploads(_uploads(working_uploads))
+            working = read_uploads(_uploads(working_uploads), budget)
         except UploadRejected as error:
             raise UploadRejected(f"Töödokumendid: {error}") from error
         document = create_document(
