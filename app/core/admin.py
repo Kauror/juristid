@@ -38,7 +38,7 @@ from django.db.models import Q
 from app.accounts.enums import ProvisioningState
 from app.accounts.models import BreakGlassGrant, User
 from app.audit.models import ChangeEvent, SecurityAuditEvent
-from app.audit.visibility import change_log_event_types, scope_change_events
+from app.audit.visibility import change_log_event_types, scope_change_events, scope_security_events
 from app.core.authorization import apply as apply_scope
 from app.core.authorization import matter_visibility_q, scope_for_user
 from app.documents.models import Document, DocumentVersion
@@ -261,6 +261,9 @@ class ChangeEventAdmin(ReadOnlyAdmin):
 class SecurityAuditEventAdmin(ReadOnlyAdmin):
     list_display = ("occurred_at", "event_type", "actor", "succeeded")
     list_filter = ("event_type", "succeeded")
+
+    def get_queryset(self, request: Any) -> Any:
+        return scope_security_events(super().get_queryset(request), request.user)
 
 
 @admin.register(ImportBatch)
