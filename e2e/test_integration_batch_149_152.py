@@ -134,7 +134,7 @@ def test_the_date_forms_still_work_on_a_teema_filed_with_a_staged_file(page, bas
     expect(page.get_by_text("kaaskiri.pdf").first).to_be_visible()
     page.goto(where)
 
-    add_a_commencement(page, what="Pakendiseaduse muudatused", when="1.1.2027")
+    add_a_commencement(page, what="Pakendiseaduse muudatused", when=f"1.1.{date.today().year + 1}")
 
     page.goto(f"{where.rstrip('/')}/olulised-tahtajad/lisa/")
     page.wait_for_load_state("networkidle")
@@ -197,7 +197,7 @@ def test_the_commencement_form_does_not_reach_the_composers_own_period_control(
     expect(panel_precision).to_be_visible()
 
     # Now the commencement's own form, and the answer that removes its date control.
-    add_a_commencement(page, what="Pakendiseaduse muudatused", when="1.1.2027")
+    add_a_commencement(page, what="Pakendiseaduse muudatused", when=f"1.1.{date.today().year + 1}")
     form = open_commencement_correction(page, base_url, where)
     form.get_by_label("Jõustub üldises korras").check()
 
