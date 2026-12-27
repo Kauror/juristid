@@ -234,6 +234,20 @@ if [ -n "$ENV_FILE" ]; then
   done
 fi
 
+if [ -n "$ENV_FILE" ]; then
+  # A test instance reaches nobody and nobody reaches it (docs/adr/0271): the plan's plain
+  # `up -d` starts `tunnel` too, so a copy of the live server's tunnel folder must not be here.
+  tunnel_files="$(test_instance_tunnel_files "$ENV_FILE" "${DATA_ROOT:-$(dirname -- "$(dirname -- "$ENV_FILE")")}")"
+  [ -z "$tunnel_files" ] ||
+    fail "this is a test instance and $tunnel_files holds the public site's tunnel. Started here, it would answer for the live site's address. Move that folder off this server, and remove the tunnel container if there is one."
+
+  # `web` mounts this one file (compose.yml). When it is missing Docker makes a folder of
+  # that name, and the key put there later has nowhere to go.
+  key_file="$(dirname -- "$ENV_FILE")/register-watch.env"
+  [ -f "$key_file" ] ||
+    printf 'WARN %s\n' "$key_file is not a file. web mounts it, and Docker makes a folder in its place: create it first (empty is enough), group 10001, mode 640."
+fi
+
 # AI access (docs/adr/0185): the MCP server's and the tunnel client's own
 # environment files, beside the application's. Optional — a host where AI
 # access was never set up has neither, and that is not a problem — so they are
