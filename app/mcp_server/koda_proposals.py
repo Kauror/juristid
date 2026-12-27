@@ -154,50 +154,38 @@ def run(
         if not asked.words:
             raise readers.InvalidArgument("words must hold a word of at least two letters.")
         rows = asked.narrow(rows, "text", "quote", "provision", "matter__title")
-    keyed = list(
+    found = results.Readings(user).answers(
         rows.order_by("-submission__sent_at", "submission_id", "position").values_list(
             "pk", "verdict"
         )
     )
-    places = results.places(user, [pk for pk, verdict in keyed if not verdict])
-    standing: list[tuple[Any, str, str]] = []
-    for pk, verdict in keyed:
-        guess = "" if verdict else results.guessed(places.get(pk))[0]
-        standing.append((pk, results.basis_of(verdict, guess), str(verdict or guess)))
     if basis:
-        standing = [row for row in standing if row[1] == basis]
+        found = [row for row in found if row.basis == basis]
     if result:
-        standing = [row for row in standing if row[2] == RESULTS[result]]
-    confirmed = _count([said for _, by, said in standing if by == results.CONFIRMED])
-    by_ai = _count([said for _, by, said in standing if by == results.BY_AI])
-    unknown = sum(1 for _, by, _said in standing if by == results.UNKNOWN)
+        found = [row for row in found if row.said == RESULTS[result]]
+    confirmed = _count([row.said for row in found if row.basis == results.CONFIRMED])
+    by_ai = _count([row.said for row in found if row.basis == results.BY_AI])
+    unknown = sum(1 for row in found if row.basis == results.UNKNOWN)
 
-    shown = standing[(number - 1) * PER_PAGE : number * PER_PAGE]
+    shown = found[(number - 1) * PER_PAGE : number * PER_PAGE]
     proposals = {
         p.pk: p
-        for p in KodaProposal.objects.filter(pk__in=[pk for pk, _, _ in shown]).select_related(
+        for p in KodaProposal.objects.filter(pk__in=[row.pk for row in shown]).select_related(
             "submission", "matter"
         )
     }
-    resting = {pk: results.guessed(places[pk])[1] for pk, by, _ in shown if by == results.BY_AI}
-    sources = {
-        row.pk: row
-        for row in ProposalOutcome.objects.filter(
-            pk__in=[place.pk for place in resting.values() if place is not None]
-        )
-    }
+    sources = ProposalOutcome.objects.in_bulk(
+        [row.place.pk for row in shown if row.place is not None]
+    )
     chosen = _chosen(user, list(proposals.values()))
 
     items = []
-    for pk, by, said in shown:
-        proposal = proposals[pk]
-        place = chosen.get(pk)
-        guessed_at = resting.get(pk)
-        if guessed_at is not None:
-            place = sources.get(guessed_at.pk)
+    for row in shown:
+        proposal = proposals[row.pk]
+        place = sources.get(row.place.pk) if row.place is not None else chosen.get(row.pk)
         label = (
-            str(Verdict(said).label)
-            if said
+            str(Verdict(row.said).label)
+            if row.said
             else proposal_outcomes.LABELS[proposal_outcomes.WITHOUT]
         )
         sent = proposal.submission.sent_at
@@ -206,8 +194,10 @@ def run(
                 "proposal": proposal.text,
                 "provision": proposal.provision or None,
                 "koda_words": readers._clip(proposal.quote, PASSAGE_CHARS) or None,
-                "result": proposal_outcomes.ai_label(label) if by == results.BY_AI else label,
-                "basis": by,
+                "result": proposal_outcomes.ai_label(label)
+                if row.basis == results.BY_AI
+                else label,
+                "basis": row.basis,
                 "later_reversed": bool(place and place.outcome == Outcome.REVERSED),
                 "source": _source(place, readers._clip),
                 "opinion": {
@@ -222,7 +212,7 @@ def run(
     return {
         **answer,
         "totals": {
-            "total": len(standing),
+            "total": len(found),
             "confirmed": confirmed,
             "ai_unconfirmed": by_ai,
             "result_unknown": unknown,
@@ -233,6 +223,6 @@ def run(
         "proposals": items,
         "page": number,
         "per_page": PER_PAGE,
-        "has_more": readers._has_more(number, PER_PAGE, len(standing)),
-        "note": NOTE if standing else f"{NOTHING} {NOTE}",
+        "has_more": readers._has_more(number, PER_PAGE, len(found)),
+        "note": NOTE if found else f"{NOTHING} {NOTE}",
     }

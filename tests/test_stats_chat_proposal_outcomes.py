@@ -233,8 +233,10 @@ def test_kusis_figures_keep_the_two_apart_and_are_the_pages(specialist):
         assert row["taken_into_account"] == 1 and row["ai_not_taken_into_account"] == 1
         parts = {k: v for k, v in row.items() if k not in ("what", "total")}
         assert sum(parts.values()) == row["total"] == 2
+    assert result["disclaimer"] == proposal_outcomes.standing(confirmed=2, by_ai=3, unknown=1)
     assert result["disclaimer"] == (
-        "Juristi kinnitatud: 2. AI hinnang, ootab juristi kinnitust: 3. Tulemus teadmata: 1."
+        "Ettepanekud: juristi kinnitatud 2, AI hinnang ootab juristi kinnitust 3, "
+        "tulemus teadmata 1."
     )
 
 

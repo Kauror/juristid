@@ -282,7 +282,8 @@ def test_the_period_follows_the_opinions_sent_date(specialist):
         ("2026-02-01", "2026-02-28", "Väljas"),
     ):
         chosen = {"periood": "vali", "alates": start, "kuni": end}
-        rows = proposal_outcomes.rows(specialist, stats.parse_period(chosen, dt.date(2026, 12, 19)))
+        period = stats.parse_period(chosen, dt.date(2026, 12, 19))
+        rows = proposal_outcomes.rows(proposal_outcomes.answers(specialist, period))
         assert [r.proposal.text for r in rows] == [text]
 
 
@@ -305,7 +306,10 @@ def test_an_opinion_sent_before_2016_is_never_counted_or_listed(client, speciali
     block = proposal_outcomes.block(specialist, period, lambda **p: "")
     assert block is not None
     assert (block.total, block.confirmed.count) == (1, 0)
-    assert [row.proposal.text for row in proposal_outcomes.rows(specialist, period)] == ["Uus"]
+    assert [
+        row.proposal.text
+        for row in proposal_outcomes.rows(proposal_outcomes.answers(specialist, period))
+    ] == ["Uus"]
     assert len(_listed(client, **long_period)) == 1
 
 

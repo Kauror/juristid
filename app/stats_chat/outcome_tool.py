@@ -21,6 +21,7 @@ from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, Field
 
+from app.ai_helpers import results
 from app.ai_helpers.enums import Verdict
 from app.mcp_server.schemas import IsoDate, StrictArguments
 from app.mcp_server.server import ToolSpec
@@ -125,8 +126,9 @@ def read(readers: Any, user: Any, arguments: Mapping[str, Any]) -> dict[str, Any
     }
     if period.end.year < COUNTED_SINCE:
         return {**answer, "status": NOT_COUNTED, "note": BEFORE}
-    success = proposal_outcomes.success(user, found.facts, period)
-    block = proposal_outcomes.block(user, period, lambda **_: "")
+    readings = results.Readings(user)
+    success = proposal_outcomes.success(user, found.facts, period, readings)
+    block = proposal_outcomes.block(user, period, lambda **_: "", readings)
     notes = [NOTE]
     if period.start.year < COUNTED_SINCE:
         answer["period"]["counted_from"] = dt.date(COUNTED_SINCE, 1, 1).isoformat()

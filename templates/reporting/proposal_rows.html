@@ -12,7 +12,7 @@ one row per proposal, its Teema, the opinion's date, the lawyer's answer or the 
 <div class="page statdash">
   <div class="pagehead">
     <h1 class="pagehead__title">{{ title }}</h1>
-    <span class="pagehead__context">{{ period.span }} · {{ label }} · {{ rows|length }}</span>
+    <span class="pagehead__context">{{ period.span }} · {{ label }} · {{ total }}</span>
     <div class="pagehead__actions statspage__actions">
       <a class="button button--quiet" href="{{ back_url }}">← Statistika</a>
     </div>
@@ -50,6 +50,7 @@ one row per proposal, its Teema, the opinion's date, the lawyer's answer or the 
       </tbody>
     </table>
     </div>
+    {% include "components/pagination.html" with page=page query_string=query_string nouns="ettepanek,ettepanekut" %}
   {% else %}
     <p class="statpanel__empty">Andmed puuduvad.</p>
   {% endif %}

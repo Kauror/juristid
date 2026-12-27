@@ -165,9 +165,7 @@ def test_the_reading_is_the_one_the_teemas_tab_offers(specialist):
         for item in group["proposals"]
     }
     period = stats.parse_period(YEAR_2026, dt.date(2026, 12, 27))
-    assert {row.proposal.pk: row.guess for row in proposal_outcomes.rows(specialist, period)} == (
-        offered
-    )
+    assert {row.pk: row.guess for row in proposal_outcomes.answers(specialist, period)} == offered
     assert offered[kept.pk] == NO
 
 
@@ -328,6 +326,39 @@ def test_every_number_opens_the_proposals_it_counted(client, specialist):
         assert len(re.findall(r'#ai-outcomes">[^<]+</a></td>', body)) == int(count), href
     body = client.get(reverse("reporting:proposal_rows"), YEAR_2026).content.decode()
     assert "<td>AI: Jah</td>" in body and "<td>Jah</td>" in body
+
+
+def test_the_list_comes_in_pages_and_its_number_is_the_whole(client, specialist):
+    _on()
+    _mixed(*[AI_YES] * 30)
+    _mixed(*[AI_YES] * 25, YES, OPEN)
+    client.force_login(specialist)
+    address = reverse("reporting:proposal_rows")
+
+    def shown(**params: str) -> tuple[list[str], str]:
+        body = client.get(address, {**YEAR_2026, **params}).content.decode()
+        return re.findall(r'#ai-outcomes">([^<]+)</a></td>', body), body
+
+    first, body = shown(ai=YES)
+    assert len(first) == 50 and "AI: Jah · 55" in body and "Leht 1 / 2" in body
+    links = re.findall(r'href="(\?[^"]*leht=2)"', body)
+    assert links and all("ai=YES" in link and "aasta=2026" in link for link in links)
+    second, body = shown(ai=YES, leht="2")
+    assert len(second) == 5 and "AI: Jah · 55" in body
+    assert len(shown()[0]) == 50 and len(shown(leht="2")[0]) == 7
+    # Few enough for one page: no pager.
+    assert 'class="pagination"' not in shown(naita="tulemusega")[1]
+
+
+def test_the_page_reads_the_places_once_for_both_blocks(client, specialist):
+    _on()
+    first = _mixed(YES, AI_NO, OPEN)
+    _mixed(AI_YES, AI_NO, on=first.matter)
+    client.force_login(specialist)
+    with CaptureQueriesContext(connection) as queries:
+        client.get(reverse("reporting:dashboard"), YEAR_2026)
+    table = ProposalOutcome._meta.db_table
+    assert sum(f'FROM "{table}"' in q["sql"] for q in queries.captured_queries) == 1
 
 
 def test_an_older_year_is_counted_like_any_other(client, specialist):

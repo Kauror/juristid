@@ -82,10 +82,12 @@ def ai_label(label: str) -> str:
 
 
 def standing(*, confirmed: int, by_ai: int, unknown: int) -> str:
-    """The line an answer ends with: how much a person has confirmed (owner, 27.12.2026)."""
+    """The line an answer ends with: how much a person has confirmed (owner, 27.12.2026).
+
+    It names the proposals: the question may have been about opinions. The words live here only."""
     return (
-        f"Juristi kinnitatud: {confirmed}. AI hinnang, ootab juristi kinnitust: {by_ai}. "
-        f"Tulemus teadmata: {unknown}."
+        f"Ettepanekud: juristi kinnitatud {confirmed}, AI hinnang ootab juristi kinnitust {by_ai}, "
+        f"tulemus teadmata {unknown}."
     )
 
 
@@ -110,52 +112,61 @@ def ledger(user: Any, period: stats.Period) -> QuerySet[KodaProposal]:
 
 @dataclass(frozen=True)
 class Row:
-    """One proposal of the list: the lawyer's answer, else the model's reading ("" for neither)."""
+    """One proposal of the list, with its result."""
 
     proposal: KodaProposal
-    guess: str = ""
-    #: The place the guess rests on.
-    place: ProposalOutcome | None = None
-
-    @property
-    def verdict(self) -> str:
-        return str(self.proposal.verdict or "")
-
-    @property
-    def basis(self) -> str:
-        return results.basis_of(self.verdict, self.guess)
+    answer: results.Answer
+    #: The place the answer rests on: the lawyer's proof, or the one the model's guess is from.
+    place: ProposalOutcome | None
 
     @property
     def outcome_label(self) -> str:
-        if self.verdict:
-            return str(Verdict(self.verdict).label)
-        return ai_label(Verdict(self.guess).label) if self.guess else ""
+        if not self.answer.said:
+            return ""
+        label = str(Verdict(self.answer.said).label)
+        return ai_label(label) if self.answer.basis == results.BY_AI else label
 
     @property
     def evidence_label(self) -> str:
-        shown = self.proposal.chosen_outcome if self.verdict else self.place
-        return str(EvidenceLevel(shown.evidence_level).label) if shown is not None else ""
+        return str(EvidenceLevel(self.place.evidence_level).label) if self.place else ""
 
 
-def rows(user: Any, period: stats.Period) -> list[Row]:
-    """Every proposal of the period with its result, newest opinion first."""
-    found = list(
+def answers(
+    user: Any, period: stats.Period, show: str = ALL, verdict: str = "", guess: str = ""
+) -> list[results.Answer]:
+    """The proposals behind the number the list's filter names, newest opinion first."""
+    keyed = (
         ledger(user, period)
-        .select_related("submission", "matter", "chosen_outcome")
         .order_by("-submission__sent_at", "submission_id", "position")
+        .values_list("pk", "verdict")
     )
-    places = results.places(user, [p.pk for p in found if not p.verdict])
-    return [Row(p, *results.guessed(places.get(p.pk))) for p in found]
-
-
-def matches(row: Row, show: str, verdict: str, guess: str = "") -> bool:
-    """Whether ``row`` is behind the number the list's filter names."""
+    found = results.Readings(user).answers(keyed)
     if verdict:
-        return row.verdict == verdict
+        return [answer for answer in found if answer.verdict == verdict]
     if guess:
-        return row.basis == results.BY_AI and row.guess == guess
+        return [answer for answer in found if answer.guess == guess]
     wanted = {WITH: results.CONFIRMED, GUESSED: results.BY_AI, WITHOUT: results.UNKNOWN}.get(show)
-    return wanted is None or row.basis == wanted
+    return [answer for answer in found if wanted is None or answer.basis == wanted]
+
+
+def rows(found: Iterable[results.Answer]) -> list[Row]:
+    """What the list shows of ``found`` (one page of `answers`), in the same order."""
+    asked = list(found)
+    proposals = KodaProposal.objects.select_related(
+        "submission", "matter", "chosen_outcome"
+    ).in_bulk([answer.pk for answer in asked])
+    places = ProposalOutcome.objects.in_bulk([a.place.pk for a in asked if a.place is not None])
+    return [
+        Row(
+            proposals[answer.pk],
+            answer,
+            places.get(answer.place.pk)
+            if answer.place is not None
+            else proposals[answer.pk].chosen_outcome,
+        )
+        for answer in asked
+        if answer.pk in proposals
+    ]
 
 
 #: Each mark's colour: green and red as in «Koja arvamuste arvestamine», amber between them
@@ -240,20 +251,25 @@ def _group(show: str, found: list[str], url: Callable[..., str]) -> Group:
     return Group(show, LABELS[show], len(found), url(naita=show), lines)
 
 
-def block(user: Any, period: stats.Period, url: Callable[..., str]) -> Block | None:
+def block(
+    user: Any,
+    period: stats.Period,
+    url: Callable[..., str],
+    readings: results.Readings | None = None,
+) -> Block | None:
     """The block for ``period``, or None when it is not drawn (see the module's docstring).
 
     ``url(**params)`` is the list behind a number: ``naita``, ``tulemus`` (a lawyer's answer)
-    or ``ai`` (the model's).
+    or ``ai`` (the model's). ``readings``: the page's, shared with `success`.
     """
     if not department_wide():
         return None
-    found = list(ledger(user, period).values_list("pk", "verdict"))
+    readings = readings or results.Readings(user)
+    found = readings.answers(ledger(user, period).values_list("pk", "verdict"))
     if not found:
         return None
-    places = results.places(user, [pk for pk, verdict in found if not verdict])
-    answered = [str(verdict) for _pk, verdict in found if verdict]
-    read = [guess for guess, _place in map(results.guessed, places.values()) if guess]
+    answered = [answer.said for answer in found if answer.basis == results.CONFIRMED]
+    read = [answer.said for answer in found if answer.basis == results.BY_AI]
     total, unknown = len(found), len(found) - len(answered) - len(read)
     return Block(
         total=total,
@@ -397,7 +413,12 @@ def _tally(label: str, found: list[str], *, with_ai: bool) -> Tally:
     )
 
 
-def success(user: Any, facts: Iterable[OpinionFact], period: stats.Period) -> Success | None:
+def success(
+    user: Any,
+    facts: Iterable[OpinionFact],
+    period: stats.Period,
+    readings: results.Readings | None = None,
+) -> Success | None:
     """The period's sent opinions and their Teemad by what became of them, or None (not drawn).
 
     ``facts`` are the page's own sent opinions, already narrowed to what the reader may see.
@@ -426,11 +447,12 @@ def success(user: Any, facts: Iterable[OpinionFact], period: stats.Period) -> Su
             "pk", "submission_id", "verdict", "merged_into_id", "merged_into__verdict"
         )
     ]
-    places = results.places(user, {pk for _opinion, pk, answer in asks if not answer})
+    readings = readings or results.Readings(user)
     verdicts: dict[str, list[tuple[str, str]]] = {}
-    for submission_id, pk, answer in asks:
-        guess = "" if answer else results.guessed(places.get(pk))[0]
-        verdicts.setdefault(submission_id, []).append((answer, guess))
+    for (submission_id, _pk, _own), answer in zip(
+        asks, readings.answers((pk, verdict) for _opinion, pk, verdict in asks), strict=True
+    ):
+        verdicts.setdefault(submission_id, []).append((answer.verdict, answer.guess))
     listed = {str(pk) for pk in listings.values_list("submission_id", flat=True)}
     by_matter: dict[Any, list[str]] = {}
     for fact in sent:

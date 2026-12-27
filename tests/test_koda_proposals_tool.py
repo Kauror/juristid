@@ -19,6 +19,7 @@ from app.ai_helpers import ledger
 from app.ai_helpers.enums import ProposalStage, Verdict
 from app.ai_helpers.models import KodaProposal, ProposalOutcome
 from app.mcp_server import instructions, readers, server
+from app.reporting import proposal_outcomes
 from tests import factories
 from tests.test_proposal_results import AI_NO, AI_PARTLY, AI_YES, _block, _mixed, _of
 from tests.test_statistika_proposal_outcomes import _on, _opinion
@@ -88,9 +89,7 @@ def test_what_did_we_ask_for_and_what_did_we_get(specialist):
         "ai_unconfirmed": {"total": 1, "yes": 0, "partly": 1, "no": 0},
         "result_unknown": 1,
     }
-    assert result["disclaimer"] == (
-        "Juristi kinnitatud: 1. AI hinnang, ootab juristi kinnitust: 1. Tulemus teadmata: 1."
-    )
+    assert result["disclaimer"] == proposal_outcomes.standing(confirmed=1, by_ai=1, unknown=1)
     assert answered.text == "Pikem üleminek"
 
 
