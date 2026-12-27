@@ -19,6 +19,10 @@ Deletions that each had no schedule of their own, and one record:
   Teemad; it adds one report row (``lovable_parity_recorded``). Its findings are shown on
   that Haldus row, not here; this step fails only if the comparison could not be made.
 
+* **New koda.ee news** (docs/adr/0283 §10): articles that carry a Teema's own file become
+  suggestions on «Ootab otsust» (``koda_news_suggested``). Off unless `KODA_NEWS_CHECK`; last,
+  because it waits for another server. Deletes nothing; a dry run reads nothing.
+
 Each part runs on its own: one that fails does not stop the other, and the step is FAILED if
 either failed (exit 1), never reported as success. ``--outcome-json`` ends with one machine line
 of counts for `app.core.nightly_outcome`; no row content is ever printed. Running it twice
@@ -92,6 +96,12 @@ def purge_sign_ins(*, dry_run: bool = False, now: dt.datetime | None = None) -> 
     return cleanup.purge_expired(now=now, dry_run=dry_run)
 
 
+def suggest_koda_news(*, dry_run: bool = False, now: dt.datetime | None = None) -> int:
+    from app.ai_helpers import news_watch
+
+    return 0 if dry_run else news_watch.run(now=now)
+
+
 PARTS = (
     ("mcp_calls_deleted", purge_mcp_calls),
     ("sessions_deleted", clear_expired_sessions),
@@ -99,6 +109,7 @@ PARTS = (
     ("connections_deleted", purge_connections),
     ("sign_ins_deleted", purge_sign_ins),
     ("lovable_parity_recorded", record_lovable_parity),
+    ("koda_news_suggested", suggest_koda_news),
 )
 
 
@@ -140,7 +151,8 @@ class Command(BaseCommand):
             f"{counts.get('sessions_deleted', 0)} expired session(s), "
             f"{counts.get('connections_deleted', 0)} old connection row(s) and "
             f"{counts.get('sign_ins_deleted', 0)} old sign-in row(s); recorded "
-            f"{counts.get('lovable_parity_recorded', 0)} Lovable comparison(s)."
+            f"{counts.get('lovable_parity_recorded', 0)} Lovable comparison(s); suggested "
+            f"{counts.get('koda_news_suggested', 0)} koda.ee article(s)."
         )
         if counts["failed"]:
             self.stderr.write("FAILED: " + ", ".join(counts["failed"]))

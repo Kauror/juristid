@@ -710,6 +710,10 @@ class Surveys(Kind):
         }
 
 
+#: Before the name of the file a koda.ee page and the Teema share.
+SAME_FILE = "Sama fail"
+
+
 class News(Kind):
     key = "uudised"
     label = "Uudised"
@@ -748,7 +752,9 @@ class News(Kind):
                     title=item.title,
                     title_url=item.url,
                     meta=_joined(
-                        display_host(item.url).removeprefix("www."), _day(item.published_on)
+                        display_host(item.url).removeprefix("www."),
+                        _day(item.published_on),
+                        f"{SAME_FILE}: {item.same_file}" if item.same_file else "",
                     ),
                     explanation=item.reason,
                     places=[

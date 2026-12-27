@@ -337,6 +337,11 @@ class NewsMatch(BaseModel):
     published_on = models.DateField(verbose_name="avaldamise kuupäev")
     matters = models.ManyToManyField("matters.Matter", related_name="+", verbose_name="teemad")
     reason = models.CharField(max_length=500, blank=True, verbose_name="põhjendus")
+    #: The file on the page that is also a document of the Teemad, when that is why it was
+    #: suggested (`news_watch`); no model said anything then.
+    same_file = models.CharField(
+        max_length=400, blank=True, default="", db_default="", verbose_name="sama fail"
+    )
     status = models.CharField(
         max_length=16,
         choices=ProposalStatus.choices,
