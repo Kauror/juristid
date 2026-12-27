@@ -794,9 +794,11 @@ def test_the_write_surfaces_on_the_matter_page_are_untouched(client, specialist)
     matter = factories.MatterFactory(owner=specialist)
     client.force_login(specialist)
 
-    for name in ("add_important_date", "add_effective_date", "add_work_victory"):
-        url = reverse(f"intelligence:{name}", kwargs={"matter_id": matter.pk})
-        assert client.get(url).status_code == 200, name
+    url = reverse("intelligence:add_important_date", kwargs={"matter_id": matter.pk})
+    assert client.get(url).status_code == 200
+    for name in ("add_effective_date", "add_work_victory"):
+        # The Teema page's own two, which are written and never opened.
+        assert client.get(reverse(f"matters:{name}", kwargs={"pk": matter.pk})).status_code == 405
 
 
 # ---------------------------------------------------------------------------

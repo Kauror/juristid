@@ -74,7 +74,7 @@ consequences and reversibility.
 | [0062](0062-related-materials-and-human-confirmed-links.md) | Seotud materjalid: derived suggestions, human-confirmed links | Accepted |
 | [0063](0063-one-organisation-catalogue-behind-saatja-and-adressaat.md) | One Organisation catalogue behind Saatja and Adressaat, and a sender may be named where it is used | Accepted; «two controls, on purpose» superseded by 0073 |
 | [0064](0064-assisted-intake-happens-while-the-teema-is-being-created.md) | Assisted intake happens while the Teema is being created | Accepted; session is the form token since 0112 |
-| [0065](0065-adding-a-structured-fact-happens-on-the-matter.md) | Adding a structured fact happens on the Matter, not on a page of its own | Accepted |
+| [0065](0065-adding-a-structured-fact-happens-on-the-matter.md) | Adding a structured fact happens on the Matter, not on a page of its own | Accepted; the forms it describes were deleted 2026-12-27, its amendment |
 | [0066](0066-the-malware-scan-gate-is-a-real-scanner.md) | The malware scan gate is a real scanner | Superseded by 0072 |
 | [0067](0067-uus-teema-asks-two-questions-about-one-catalogue.md) | `Uus teema` asks two questions about one catalogue, and creates real work | Accepted; the «Vali nimekirjast» disclosure superseded by 0073 |
 | [0068](0068-the-snapshot-records-which-step-it-photographed.md) | The operational snapshot records which step it photographed | Accepted |

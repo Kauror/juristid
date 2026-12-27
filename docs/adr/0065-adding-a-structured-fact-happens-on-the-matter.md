@@ -1,6 +1,6 @@
 # 0065 — Adding a structured fact happens on the Matter
 
-**Status:** accepted
+**Status:** accepted; the forms it describes are gone since 2026-12-27 (see the amendment)
 **Date:** 2026-09-08
 **Supersedes** ADR 0018's alternative *«HTMX fragment swapping for the capture
 forms»*, for the two add flows named below and for nothing else.
@@ -133,3 +133,16 @@ still what a non-HTMX request gets; reverting is removing the `hx-*` attributes
 from four controls and the inline branch from two views. Nothing about what a
 `MatterEffectiveDate` or a `MatterWorkVictory` *is* was touched, so there is no
 data to migrate back.
+
+## Amendment, 2026-12-27: the forms this decision describes are deleted
+
+The decision stands: a structured fact is added on the Teema. The two forms that carried it out are no
+longer what does it. Since ADR 0074 `+ Jõustumine` and `+ Töövõit` are panels of the Teema page's own
+composer (`matters:add_effective_date`, `matters:add_work_victory`), and no page has linked to the old forms.
+
+Deleted on the owner's word: the routes `intelligence:add_effective_date` and `intelligence:add_work_victory`
+(`/teemad/<id>/joustumine/lisa/`, `/teemad/<id>/toovoidud/lisa/`), in both their shapes, and the fact block
+`#teema-faktid` that only they still rendered, with its templates and styles. No record changes.
+
+Correcting and cancelling a fact, and deciding on a proposed töövõit, keep their own pages, reached from the
+chronology, the rail, «Minu asjad» and the department page. The «Reversibility» section above is therefore history.

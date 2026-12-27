@@ -149,10 +149,8 @@ MOVED = [
     "intelligence:add_important_date",
     "intelligence:edit_important_date",
     "intelligence:cancel_important_date",
-    "intelligence:add_effective_date",
     "intelligence:edit_effective_date",
     "intelligence:cancel_effective_date",
-    "intelligence:add_work_victory",
     "intelligence:edit_work_victory",
 ]
 

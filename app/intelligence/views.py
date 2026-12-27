@@ -40,11 +40,10 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.views.decorators.http import require_http_methods
 
-from app.core.authorization import may_review_work_victory, may_write_business_content
+from app.core.authorization import may_review_work_victory
 from app.core.decorators import business_write_required
 from app.core.errors import DomainError
-from app.core.middleware import is_htmx
-from app.intelligence import selectors, services
+from app.intelligence import services
 from app.intelligence.forms import (
     EffectiveDateForm,
     ImportantDateForm,
@@ -70,96 +69,6 @@ def _matter_anchor(matter: Matter, anchor: str) -> str:
 # ---------------------------------------------------------------------------
 # Writing, from the Matter page
 # ---------------------------------------------------------------------------
-
-
-#: Which add form the Matter page has open, as the fact block's own template
-#: reads it. Two values and an empty one, because only one may be open at a
-#: time and "none" is the ordinary state (docs/adr/0065).
-INLINE_EFFECTIVE_DATE = "joustumine"
-INLINE_WORK_VICTORY = "toovoit"
-
-#: ``?vorm=sulge`` — «give me the block with nothing open». Closing writes
-#: nothing, so it is a GET, and it is this route rather than a route of its own
-#: because a second address would be a second thing to authorize.
-FORM_CLOSED = "sulge"
-
-#: How a field's control is named when the form is rendered inside the Matter
-#: page rather than on one of its own.
-#:
-#: Django calls a control `id_<field>`, and the Matter page already carries a
-#: composer with a `kind` field on it. Two elements with one id is not a style
-#: question: a `<label for>` binds to the *first* of them, so the commencement
-#: form's «Jõustumine» radios would have addressed the composer's entry-kind
-#: select, and a browser test could not have told them apart either.
-#: `app.submissions.forms` takes the same precaution for the three forms
-#: Dokumendid renders side by side.
-#:
-#: Ids only. The field *names* are untouched, so the inline form and the
-#: standalone page post exactly the same request to exactly the same view.
-INLINE_AUTO_ID = "teemavorm_%s"
-
-#: The words each add surface carries, said once. The standalone page and the
-#: inline accordion are two renderings of one form, and a heading that differed
-#: between them would be two forms wearing one name.
-EFFECTIVE_DATE_HEADING = "Lisa jõustumine"
-EFFECTIVE_DATE_SUBMIT = "Salvesta"
-EFFECTIVE_DATE_HELP = (
-    "Ühel teemal võib olla mitu jõustumist — põhiosa ja hiljem jõustuvad sätted "
-    "on eraldi kirjed. Kui kuupäev ei ole veel teada, vali see liik; "
-    "kohatäite kuupäeva ei salvestata."
-)
-WORK_VICTORY_HEADING = "Lisa töövõit"
-WORK_VICTORY_SUBMIT = "Salvesta"
-WORK_VICTORY_HELP = "Kirje lisatakse töövõiduna sinu nimel."
-
-
-def _inline(request: HttpRequest) -> bool:
-    """Whether this request wants the fact block rather than a page.
-
-    The HTMX header and nothing else. A query parameter would let a link
-    somebody pasted into a browser produce a bare fragment with no shell around
-    it, and the standalone page is precisely what that reader should get.
-    """
-    return is_htmx(request)
-
-
-def _facts_fragment(
-    request: HttpRequest,
-    matter: Matter,
-    *,
-    fact: str = "",
-    form: Any = None,
-    heading: str = "",
-    submit: str = "",
-    help_text: str = "",
-    action: str = "",
-    status: int = 200,
-) -> HttpResponse:
-    """The Matter's structured facts, with at most one add form open.
-
-    Read here rather than taken from the Matter view: ``matter_intelligence``
-    is this app's selector and scopes every child record to this reader. The
-    two authorization answers the block renders controls from are asked again
-    for the same reason — a fragment that trusted what a previous page decided
-    would be a second, weaker gate (docs/adr/0065).
-    """
-    return render(
-        request,
-        "intelligence/partials/matter_facts.html",
-        {
-            "matter": matter,
-            "intelligence": selectors.matter_intelligence(matter, request.user),
-            "can_write": may_write_business_content(request.user),
-            "can_review_victory": may_review_work_victory(request.user),
-            "inline_fact": fact,
-            "inline_form": form,
-            "inline_heading": heading,
-            "inline_submit": submit,
-            "inline_help": help_text,
-            "inline_action": action,
-        },
-        status=status,
-    )
 
 
 def _render_form(
@@ -379,83 +288,6 @@ def cancel_important_date(request: HttpRequest, matter_id: Any, pk: Any) -> Http
 @login_required
 @business_write_required
 @require_http_methods(["GET", "POST"])
-def add_effective_date(request: HttpRequest, matter_id: Any) -> HttpResponse:
-    """`Jõustumine`, inline on the Matter or on this route's own page.
-
-    One route, one form, one service, two renderings. The inline branch is
-    reached only by an HTMX request, so every existing caller — a bookmark, a
-    deep link, a browser with scripting off, the write-boundary suite — still
-    gets the page and the redirect it always got (docs/adr/0065).
-    """
-    matter = _matter_for(request, matter_id)
-    action = reverse("intelligence:add_effective_date", kwargs={"matter_id": matter.pk})
-    inline = _inline(request)
-    ids: dict[str, Any] = {"auto_id": INLINE_AUTO_ID} if inline else {}
-
-    def open_inline(form: Any, *, status: int = 200) -> HttpResponse:
-        return _facts_fragment(
-            request,
-            matter,
-            fact=INLINE_EFFECTIVE_DATE,
-            form=form,
-            heading=EFFECTIVE_DATE_HEADING,
-            submit=EFFECTIVE_DATE_SUBMIT,
-            help_text=EFFECTIVE_DATE_HELP,
-            action=action,
-            status=status,
-        )
-
-    if request.method == "POST":
-        form = EffectiveDateForm(request.POST, **ids)
-        if form.is_valid():
-            try:
-                services.add_effective_date(
-                    matter=matter, actor=request.user, **form.as_service_kwargs()
-                )
-            except DomainError as error:
-                form.add_error(None, str(error))
-            else:
-                if inline:
-                    # No flash message: the record is on the screen the reader
-                    # is already looking at, and a banner queued here would
-                    # surface on whatever page they opened next.
-                    return _facts_fragment(request, matter)
-                messages.success(request, "Jõustumine lisatud.")
-                return redirect(_matter_anchor(matter, "joustumine"))
-        # Refused. The form comes back where it was, with what was typed still
-        # in it — 400, which the page's own HTMX configuration swaps
-        # (static/js/app.js).
-        if inline:
-            return open_inline(form, status=400)
-        return _render_form(
-            request,
-            matter,
-            form,
-            heading=EFFECTIVE_DATE_HEADING,
-            action=action,
-            submit=EFFECTIVE_DATE_SUBMIT,
-            status=400,
-        )
-
-    if inline:
-        if request.GET.get("vorm") == FORM_CLOSED:
-            return _facts_fragment(request, matter)
-        return open_inline(EffectiveDateForm(**ids))
-
-    return _render_form(
-        request,
-        matter,
-        EffectiveDateForm(),
-        heading=EFFECTIVE_DATE_HEADING,
-        action=action,
-        submit=EFFECTIVE_DATE_SUBMIT,
-        help_text=EFFECTIVE_DATE_HELP,
-    )
-
-
-@login_required
-@business_write_required
-@require_http_methods(["GET", "POST"])
 def edit_effective_date(request: HttpRequest, matter_id: Any, pk: Any) -> HttpResponse:
     matter = _matter_for(request, matter_id)
     record = get_object_or_404(
@@ -558,86 +390,6 @@ def cancel_effective_date(request: HttpRequest, matter_id: Any, pk: Any) -> Http
         action=action,
         submit="Tühista jõustumine",
         help_text="Kirje jääb teemale nähtavaks tühistatuna.",
-    )
-
-
-@login_required
-@business_write_required
-@require_http_methods(["GET", "POST"])
-def add_work_victory(request: HttpRequest, matter_id: Any) -> HttpResponse:
-    """A colleague writes down a work victory, and it is one.
-
-    The person filling this in has already made the judgement — they opened a
-    Matter they may write to and stated that Koda achieved something. Saving
-    that as a candidate for somebody else to approve asked them to seek
-    agreement with a decision they had just made, and left every manual entry
-    unconfirmed until it arrived.
-
-    ``may_review_work_victory`` still gates the *review* of a machine or
-    imported candidate, which is a judgement about somebody else's proposal.
-
-    Like `Jõustumine`, this opens inline on the Matter for an HTMX request and
-    keeps its own page for everybody else. What a work victory *is* did not
-    move: the same form, the same service, the same confirmed state
-    (docs/adr/0065).
-    """
-    matter = _matter_for(request, matter_id)
-    action = reverse("intelligence:add_work_victory", kwargs={"matter_id": matter.pk})
-    inline = _inline(request)
-    ids: dict[str, Any] = {"auto_id": INLINE_AUTO_ID} if inline else {}
-
-    def open_inline(form: Any, *, status: int = 200) -> HttpResponse:
-        return _facts_fragment(
-            request,
-            matter,
-            fact=INLINE_WORK_VICTORY,
-            form=form,
-            heading=WORK_VICTORY_HEADING,
-            submit=WORK_VICTORY_SUBMIT,
-            help_text=WORK_VICTORY_HELP,
-            action=action,
-            status=status,
-        )
-
-    if request.method == "POST":
-        form = WorkVictoryForm(request.POST, **ids)
-        if form.is_valid():
-            try:
-                services.add_confirmed_work_victory(
-                    matter=matter, actor=request.user, **form.as_service_kwargs()
-                )
-            except DomainError as error:
-                form.add_error(None, str(error))
-            else:
-                if inline:
-                    return _facts_fragment(request, matter)
-                messages.success(request, "Töövõit lisatud.")
-                return redirect(_matter_anchor(matter, "toovoidud"))
-        if inline:
-            return open_inline(form, status=400)
-        return _render_form(
-            request,
-            matter,
-            form,
-            heading=WORK_VICTORY_HEADING,
-            action=action,
-            submit=WORK_VICTORY_SUBMIT,
-            status=400,
-        )
-
-    if inline:
-        if request.GET.get("vorm") == FORM_CLOSED:
-            return _facts_fragment(request, matter)
-        return open_inline(WorkVictoryForm(**ids))
-
-    return _render_form(
-        request,
-        matter,
-        WorkVictoryForm(),
-        heading=WORK_VICTORY_HEADING,
-        action=action,
-        submit=WORK_VICTORY_SUBMIT,
-        help_text=WORK_VICTORY_HELP,
     )
 
 
