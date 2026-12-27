@@ -47,6 +47,13 @@ or wording is wrong.
     the reason. An article without such a file is looked at again until its 14 days are over, because the lawyer may
     add the document later. koda.ee not answering is noted, and fails the step only on the third night in a row.
 
+11. **Nothing is passed over while paging.** An answered row leaves the list, so the rest moves up. The page counts the
+    rows answered on it and the links to the other pages carry that number (`nihe`); each page then starts so much
+    earlier. A row may be shown twice, never skipped by one's own answers.
+12. **A refused «Salvesta» keeps what was typed,** also when a colleague has answered the row meanwhile: the words
+    then stay under the answered row, without «Salvesta». With several suggested Teemad «Muuda» keeps each one ticked
+    until the person takes it off, and the field adds one more.
+
 ## Consequences
 
 - Loading the «Vaata üle» marks is a command with `--dry-run`, run separately by the owner's word.

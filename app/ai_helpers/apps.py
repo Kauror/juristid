@@ -11,9 +11,10 @@ def _same_reading(version: Any) -> AbstractContextManager[list[Any]]:
 
 
 def _matter_deleted_for_good(*, matter_id: Any, **_kwargs: Any) -> None:
-    from app.ai_helpers import past_positions
+    from app.ai_helpers import news_match, past_positions
 
     past_positions.clear_passages_of(matter_id)
+    news_match.clear_reasons_of(matter_id)
 
 
 def _koda_news(*, dry_run: bool = False, now: Any = None) -> int:

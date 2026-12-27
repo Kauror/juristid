@@ -5,6 +5,9 @@ from __future__ import annotations
 import pytest
 from django.urls import reverse
 
+from app.accounts.enums import UserRole
+from tests import factories
+
 pytestmark = pytest.mark.django_db
 
 
@@ -48,3 +51,12 @@ def test_the_overview_links_uuendused_once_in_the_sidebar(client, specialist):
 
     assert f'href="{reverse("core:release_notes")}">Uuendused</a>' in _sidebar(body)
     assert reverse("core:release_notes") not in _main(body)
+
+
+def test_the_lovable_tab_is_not_offered_to_an_account_its_page_refuses(client, specialist):
+    link = f'href="{reverse("core:release_notes_lovable")}"'
+    client.force_login(specialist)
+    assert link in client.get(reverse("core:release_notes")).content.decode()
+    client.force_login(factories.UserFactory(role=UserRole.ADMINISTRATOR))
+    assert client.get(reverse("core:release_notes_lovable")).status_code == 403
+    assert link not in client.get(reverse("core:release_notes")).content.decode()

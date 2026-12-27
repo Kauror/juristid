@@ -15,12 +15,13 @@ from urllib.parse import urlencode
 from django.contrib import messages
 from django.contrib.auth import get_user_model
 from django.contrib.auth.decorators import login_required
-from django.core.paginator import Paginator
+from django.core.paginator import Page, Paginator
 from django.db.models import Q
 from django.http import Http404, HttpRequest, HttpResponse, HttpResponseRedirect, QueryDict
 from django.shortcuts import render
 from django.template.loader import render_to_string
 from django.urls import reverse
+from django.utils.functional import cached_property
 from django.utils.html import format_html_join
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_http_methods
@@ -41,6 +42,31 @@ STATES = (
     (waiting.DONE, "Otsustatud"),
 )
 UNCLEAR = "ei-selgu"
+MOST_LEFT = 10_000
+
+
+class _Pages(Paginator):
+    """The pages of a list that grows shorter while it is worked through.
+
+    ``left`` is how many rows the person has answered on the pages before this one
+    (`static/js/ootab-otsust.js` keeps the count): what waits has moved up by that many, and
+    each page starts so much earlier, so none is passed over (docs/adr/0283).
+    """
+
+    def __init__(self, rows: Any, left: int) -> None:
+        super().__init__(rows, PAGE_SIZE)
+        self.left = left
+
+    @cached_property
+    def num_pages(self) -> int:
+        if not self.count:
+            return 1
+        return -(-(self.count + self.left) // PAGE_SIZE)
+
+    def page(self, number: Any) -> Page:
+        number = self.validate_number(number)
+        start = max((number - 1) * PAGE_SIZE - self.left, 0)
+        return Page(self.object_list[start : start + PAGE_SIZE], number, self)
 
 
 def _kind(key: str) -> waiting.Kind:
@@ -57,6 +83,7 @@ def _filters(source: Any, kinds: list[waiting.Kind]) -> dict[str, str]:
     year = digits_or_none(source.get("aasta"), minimum=1, maximum=9999)
     owner = uuid_or_none(str(source.get("jurist", "") or ""))
     page = digits_or_none(source.get("leht"), minimum=1)
+    left = digits_or_none(source.get("nihe"), minimum=1, maximum=MOST_LEFT)
     return {
         "liik": kind if kind in keys else (keys[0] if keys else ""),
         "olek": state if state in dict(STATES) else waiting.OPEN,
@@ -64,6 +91,7 @@ def _filters(source: Any, kinds: list[waiting.Kind]) -> dict[str, str]:
         "jurist": str(owner) if owner else "",
         "pakub": str(source.get("pakub", "") or "")[:16],
         "leht": str(page) if page else "",
+        "nihe": str(left) if left else "",
     }
 
 
@@ -131,7 +159,7 @@ def waiting_list(request: HttpRequest) -> HttpResponse:
         rows = kind.suggesting(rows, chosen["pakub"])
     else:
         chosen["pakub"] = ""
-    page = Paginator(rows, PAGE_SIZE).get_page(chosen["leht"] or 1)
+    page = _Pages(rows, int(chosen["nihe"] or 0)).get_page(chosen["leht"] or 1)
     drawn = kind.rows(request.user, list(page.object_list))
     query = _query({**chosen, "leht": ""})
     return render(
@@ -215,7 +243,15 @@ def row(request: HttpRequest, kind: str, pk: Any) -> HttpResponse:
             messages.error(request, refused)
         return _back(request)
     folded = action == waiting.UNSURE and not refused
-    return _answered(request, [_row_html(request, chosen, pk, refused=refused, folded=folded)])
+    kept: dict[str, Any] = {}
+    if refused and action == waiting.SAVE:
+        # What was typed stays, also when somebody else has answered the row meanwhile.
+        found = chosen.find(request.user, pk)
+        if found is not None:
+            form = chosen.form(request.user, chosen.item(request.user, pk), found)
+            kept["form"] = chosen.typed(form, request.POST)
+    row_html = _row_html(request, chosen, pk, refused=refused, folded=folded, **kept)
+    return _answered(request, [row_html])
 
 
 @never_cache

@@ -82,6 +82,10 @@ changes = [
   "Haldus → «Ootab otsust»: samas saab kinnitada, millise teema juurde koda.ee uudis kuulub.",
   # KO 27.12.2026 («Yes, I agree with all 7»): jäädavalt kustutatud teemad ekspordis. Kuupäev = paigalduse päev; tõsta õigesse kirjesse, kui see on hiljem.
   "Ekspordis ei ole enam jäädavalt kustutatud teemade sisu. Kui pärast koostamist kustutatakse kas või üks teema, ka testteema, on eksport vananenud ja tuleb uuesti koostada.",
+  # KO 27.12.2026 («Fix all the issues that you found and merge and deploy them»): kontrolli leiud. Nende ridade tekst ootab KO kinnitust. Kuupäev = paigalduse päev; tõsta õigesse kirjesse, kui see on hiljem.
+  "Haldus → «Ootab otsust»: järgmisele lehele minnes ei jää enam ükski ettepanek vahele. Kui salvestamine ei õnnestu, jääb sisestatud tekst alles.",
+  "Haldus → «Ootab otsust»: kui uudis on seotud mitme teemaga, jäävad «Muuda» all kõik need teemad alles, kuni sa mõne ise eemaldad.",
+  "«Küsi andmetelt»: kui vastust ei õnnestunud koostada, jääb küsimus lahtrisse alles.",
 ]
 
 [[day]]

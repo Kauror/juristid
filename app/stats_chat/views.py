@@ -57,6 +57,12 @@ def _asker(request: HttpRequest) -> Any:
     return request.user
 
 
+def _to_send_again(question: Question) -> str:
+    """The question for the box again: a limit refused it, or its answer failed."""
+    again = (QuestionStatus.REFUSED, QuestionStatus.FAILED)
+    return question.text if question.status in again else ""
+
+
 def _turn(
     request: HttpRequest,
     question: Question,
@@ -141,8 +147,7 @@ def ask_page(request: HttpRequest) -> HttpResponse:
     )
     pinned = {tile.source: tile.pk for tile in board.tiles(request.user) if tile.source}
     reader = sources.Reader(request.user)
-    # A question a limit refused stands in the box again, to be sent once the limit allows.
-    refused = turns[-1].text if turns and turns[-1].status == QuestionStatus.REFUSED else ""
+    unanswered = _to_send_again(turns[-1]) if turns else ""
     return render(
         request,
         "stats_chat/ask.html",
@@ -155,7 +160,7 @@ def ask_page(request: HttpRequest) -> HttpResponse:
             "question_max": QUESTION_MAX,
             # «Küsi andmetelt: …» from the search page: the question typed there,
             # to be sent or changed; nothing is asked until it is.
-            "prefill": (request.GET.get("kysimus") or refused)[:QUESTION_MAX],
+            "prefill": (request.GET.get("kysimus") or unanswered)[:QUESTION_MAX],
             "note_max": NOTE_MAX,
             "tab_links": _statistika_tabs(),
             "nav_active": "statistika",
@@ -210,6 +215,7 @@ def state(request: HttpRequest, pk: Any) -> HttpResponse:
             ),
             "turns": [question],
             "conversation": question.conversation,
+            "prefill": _to_send_again(question),
             "question_max": QUESTION_MAX,
             "note_max": NOTE_MAX,
             "feedback": Feedback,

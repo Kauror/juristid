@@ -272,3 +272,13 @@ charges a twentieth of the price for text it still holds and a quarter more for 
   then the right one (ADR 0236).
 - **Calculated, not measured:** a figures question about 0.21 € to 0.14 €, one that reads four sources 0.43 € to
   0.27 €. The AI usage page shows the real figures once it is on.
+
+## Amendment 27.12.2026: a Teema deleted for good
+
+A stored answer keeps the rows it was made from. When a Teema is deleted for good (ADR 0165 §5), its rows leave the
+stored results and the tables, so the downloads too; a sentence that rests on it loses its words and says that the source
+is no longer available. Where the model or the person wrote the title out, «Kustutatud teema» stands instead; a title
+of one word is an ordinary word and stays. An answer still being made is cleared the same way before it is stored
+(`app/stats_chat/deleted_teema.py`).
+
+A question whose answer failed stands in the box again, as one refused by a limit already did.

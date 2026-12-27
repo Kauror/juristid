@@ -1,0 +1,47 @@
+{% comment %}
+«Muuda» on Haldus → Ootab otsust: the fields `Kind.form` offers, or after a refused «Salvesta» what
+was typed (`Kind.typed`), also under a row somebody else has answered meanwhile.
+{% endcomment %}
+<form class="dec__edit" method="post" action="{% url 'haldus:waiting_row' kind=kind.key pk=pk %}" hx-post="{% url 'haldus:waiting_row' kind=kind.key pk=pk %}" hx-target="#dec-{{ pk }}" hx-swap="outerHTML">
+  {% csrf_token %}<input type="hidden" name="nahtud" value="{{ row.token }}"><input type="hidden" name="tagasi_paring" value="{{ back }}">
+  {% if form.text_max %}
+  <label class="dec__field">Ettepanek<textarea class="field__input" name="tekst" rows="3"{% if form.text|length <= form.text_max %} maxlength="{{ form.text_max }}"{% endif %} required>{{ form.text }}</textarea></label>
+  {% for why in form.explanations %}<label class="dec__field">Selgitus{% if why.stage %} · {{ why.stage }}{% endif %}<textarea class="field__input" name="selgitus-{{ why.key }}" rows="3" maxlength="{{ form.explanation_max }}">{{ why.text }}</textarea></label>{% endfor %}
+  <label class="dec__field">Märkus<textarea class="field__input" name="markus" rows="3" maxlength="{{ form.note_max }}">{{ form.note }}</textarea></label>
+  {% endif %}
+  {% if form.areas %}
+  <div class="dec__field" role="group" aria-label="Valdkond">Valdkond
+    <span class="classify__areas">
+      {% for area in form.areas.chosen %}<label class="classify__chip"><input type="checkbox" name="valdkond" value="{{ area.key }}" checked> {{ area.name_et }}</label>{% endfor %}
+      <select class="field__input classify__add" name="valdkond" aria-label="Lisa valdkond">
+        <option value="">+ valdkond</option>
+        {% for area in form.areas.offered %}<option value="{{ area.key }}">{{ area.name_et }}</option>{% endfor %}
+      </select>
+    </span>
+  </div>
+  {% endif %}
+  {% if form.tracks %}
+  <label class="dec__field">Menetlusliik<select class="field__input" name="menetlusliik"><option value="">—</option>{% for value, label, on in form.tracks %}<option value="{{ value }}"{% if on %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
+  {% endif %}
+  {% if form.senders %}
+  <label class="dec__field">Saatja<select class="field__input" name="saatja"><option value="">Saatja teadmata</option>{% for value, label, on in form.senders %}<option value="{{ value }}"{% if on %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
+  {% endif %}
+  {% if form.rounds %}
+  <label class="dec__field">Kaasamine<select class="field__input" name="kaasamine">{% for value, label, on in form.rounds %}<option value="{{ value }}"{% if on %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
+  {% endif %}
+  {% if form.teemad %}
+  <div class="dec__field" role="group" aria-label="Teema">Teema
+    <span class="classify__areas">
+      {% for value, label, on in form.teemad %}<label class="classify__chip"><input type="checkbox" name="alles" value="{{ value }}"{% if on %} checked{% endif %}> {{ label }}</label>{% endfor %}
+    </span>
+  </div>
+  {% endif %}
+  {% if form.teema_field %}
+  <label class="dec__field">Teema<input class="field__input" type="text" name="teema" value="{{ form.teema }}" list="dec-teemad-{{ pk }}" autocomplete="off"{% if not form.teemad %} required{% endif %} hx-get="{% url 'haldus:waiting_teemad' %}" hx-trigger="input changed delay:250ms" hx-params="teema" hx-target="#dec-teemad-{{ pk }}" hx-swap="innerHTML"></label>
+  <datalist id="dec-teemad-{{ pk }}"></datalist>
+  {% endif %}
+  <div class="dec__editbtns">
+    {% if not row.answer %}<button type="submit" name="otsus" value="salvesta" class="button button--primary button--tiny">Salvesta</button>{% endif %}
+    <button type="button" class="button button--quiet button--tiny" hx-get="{% url 'haldus:waiting_row' kind=kind.key pk=pk %}?tagasi_paring={{ back|urlencode:'' }}" hx-target="#dec-{{ pk }}" hx-swap="outerHTML" hx-params="none">Loobu</button>
+  </div>
+</form>

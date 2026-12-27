@@ -152,6 +152,9 @@ def _haldus_shell(request: HttpRequest) -> dict[str, Any]:
     from app.haldus.sections import visible_sections
 
     return {
+        # A visitor who has not chosen a name is asked for it there; an account without
+        # business content is refused.
+        "lovable_tab": not request.user.is_authenticated or may_read_business_content(request.user),
         "haldus_sections": visible_sections(request),
         "haldus_active": "uuendused",
         "nav_active": "haldus",

@@ -10,7 +10,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from app.core.errors import DomainError
-from app.stats_chat import access, limits, loop, sources
+from app.stats_chat import access, deleted_teema, limits, loop, sources
 from app.stats_chat.enums import Feedback, QuestionStatus
 from app.stats_chat.models import (
     NOTE_MAX,
@@ -133,19 +133,23 @@ def answer(question: Question, **loop_options: Any) -> None:
     question.reason = found.reason
     question.unverified = found.unverified
     question.finished_at = timezone.now()
-    question.save(
-        update_fields=[
-            "status",
-            "card",
-            "steps",
-            "rounds",
-            "model",
-            "reason",
-            "unverified",
-            "finished_at",
-            "updated_at",
-        ]
-    )
+    with transaction.atomic():
+        # A Teema deleted for good while the answer was made is not in it (`deleted_teema`).
+        deleted_teema.clear_deleted(question)
+        question.save(
+            update_fields=[
+                "status",
+                "text",
+                "card",
+                "steps",
+                "rounds",
+                "model",
+                "reason",
+                "unverified",
+                "finished_at",
+                "updated_at",
+            ]
+        )
 
 
 def give_feedback(user: Any, question_id: Any, verdict: str, note: str = "") -> Question:

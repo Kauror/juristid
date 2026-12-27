@@ -139,21 +139,25 @@ def dismiss(match: NewsMatch, *, actor: Any) -> NewsMatch:
 
 
 @transaction.atomic
-def edit(match: NewsMatch, *, actor: Any, matter: Matter) -> NewsMatch:
-    """«Muuda»: another Teema for the article; the suggestion keeps waiting."""
+def edit(match: NewsMatch, *, actor: Any, matters: Iterable[Matter]) -> NewsMatch:
+    """«Muuda»: other Teemad for the article; the suggestion keeps waiting."""
     locked = _undecided(match)
+    chosen = list(matters)
+    if not chosen:
+        raise DomainError(NO_TEEMA)
     before = sorted(str(one.pk) for one in locked.matters.all())
-    if before == [str(matter.pk)]:
+    after = sorted({str(one.pk) for one in chosen})
+    if before == after:
         return locked
-    locked.matters.set([matter])
+    locked.matters.set(chosen)
     suggestions.log(
         SuggestionKind.NEWS,
         locked.pk,
-        matter.pk,
+        chosen[0].pk,
         SuggestionAction.EDIT,
         actor,
         {"matters": before},
-        {"matters": [str(matter.pk)]},
+        {"matters": after},
     )
     return locked
 
@@ -168,6 +172,8 @@ def take_back(match: NewsMatch, *, actor: Any) -> NewsMatch:
     if was == ProposalStatus.ACCEPTED:
         accepted = suggestions.last_acceptance(SuggestionKind.NEWS, locked.pk)
         made = accepted.after.get("overviews", []) if accepted is not None else []
+        # What was filed on a Teema deleted for good since went with it: not a change here.
+        made = MatterWebsiteOverview.objects.filter(pk__in=made).values_list("pk", flat=True)
         rows = list(
             MatterWebsiteOverview.objects.live().filter(
                 pk__in=made,
@@ -197,6 +203,19 @@ def take_back(match: NewsMatch, *, actor: Any) -> NewsMatch:
         before={"status": was},
     )
     return locked
+
+
+def clear_reasons_of(matter_id: Any) -> int:
+    """A Teema deleted for good: a suggestion left with no other Teema loses the words that
+    said why it was made (docs/adr/0165 §5); how many. The article itself is public."""
+    others = NewsMatch.matters.through.objects.filter(matter__deleted_at__isnull=True)
+    return (
+        NewsMatch.objects.filter(
+            pk__in=NewsMatch.matters.through.objects.filter(matter=matter_id).values("newsmatch")
+        )
+        .exclude(pk__in=others.values("newsmatch"))
+        .update(reason="", same_file="", updated_at=timezone.now())
+    )
 
 
 def _first(match: NewsMatch) -> Any:

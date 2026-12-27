@@ -49,6 +49,27 @@
     place.hidden = on.length === 0;
   }
 
+  /* The rows of the page as they came. One that was answered since is no longer in the list, so
+   * what waits has moved up by it: the links to the other pages say by how many (`nihe`), and
+   * none is passed over. */
+  var came = Array.prototype.map.call(document.querySelectorAll("[data-dec-state]"), function (row) {
+    return { id: row.id, state: row.dataset.decState };
+  });
+  var before = Number(new URLSearchParams(window.location.search).get("nihe")) || 0;
+
+  function page() {
+    var left = came.filter(function (row) {
+      var now = document.getElementById(row.id);
+      return !now || now.dataset.decState !== row.state;
+    }).length;
+    document.querySelectorAll(".pagination a[href]").forEach(function (link) {
+      var to = new URL(link.href);
+      if (before + left) to.searchParams.set("nihe", String(before + left));
+      else to.searchParams.delete("nihe");
+      link.href = to.search;
+    });
+  }
+
   document.addEventListener("change", function (event) {
     var box = event.target;
     if (!box.matches) return;
@@ -72,6 +93,7 @@
 
   document.body.addEventListener("htmx:afterSettle", function (event) {
     draw();
+    page();
     var row = event.target;
     if (!row.matches || !row.matches(".dec__row") || row.contains(document.activeElement)) return;
     // An open «Muuda» first: one selector for both would find «Jah», which stands before it.
