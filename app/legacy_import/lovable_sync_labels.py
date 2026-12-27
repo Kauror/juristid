@@ -266,16 +266,6 @@ LOVABLE_OBSERVED_KINDS = {
     "ENROLLED": "Lisandus võrdlusesse",
 }
 
-#: A synchronised topic's source activity, as Lovable's dashboard counts
-#: «ongoing» (docs/adr/0202 §6). Counts only.
-LOVABLE_ACTIVITY_LABELS = {
-    "ONGOING": "Käimas",
-    "FINISHED": "Lõpetatud (jõustunud või rohkem ei tegele)",
-    "CONTINUES": "Jätkub teise teema all",
-    "NOT_OPERATIONAL": "Väljaspool operatiivset ulatust",
-    "MISSING": "Lugemises puudu",
-}
-
 #: The synchronised cohorts, in the pages' words (docs/adr/0202 §6).
 LOVABLE_COHORT_LABELS = {
     "lovable-pilot": "Piloot",
