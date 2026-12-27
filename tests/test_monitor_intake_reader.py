@@ -64,7 +64,10 @@ def test_the_monitor_reads_the_mark_the_reader_leaves():
     assert Path(path.group(1)).name == "juristid-intake-reader.heartbeat"
     source = (Path(settings.BASE_DIR) / "config" / "settings.py").read_text(encoding="utf-8")
     assert 'tempfile.gettempdir()) / "juristid-intake-reader.heartbeat"' in source
-    assert Path(path.group(1)).parent.as_posix() == "/tmp"  # noqa: S108 - the container's
+    # The container's own temporary directory; no compose file points TMPDIR elsewhere.
+    assert Path(path.group(1)).parts[1:-1] == ("tmp",)
+    compose = Path(settings.BASE_DIR) / "deploy" / "unraid-main" / "compose.yml"
+    assert "TMPDIR" not in compose.read_text(encoding="utf-8")
     limit = re.search(r"^INTAKE_MARK_MAX_SECONDS=(\d+)$", MONITOR.read_text(encoding="utf-8"), re.M)
     assert limit is not None
     # Longer than the reader's own limit for one file, so a slow file is no alarm.
