@@ -78,7 +78,9 @@ def test_a_day_the_column_prints_is_in_the_window(specialist, record):
 
 def test_a_mark_without_a_day_is_in_no_window(specialist):
     matter = factories.MatterFactory(owner=specialist)
-    _register_row(matter, opinion_sent_state=OpinionSentState.RECORDED_OTHER, opinion_sent_date=None)
+    _register_row(
+        matter, opinion_sent_state=OpinionSentState.RECORDED_OTHER, opinion_sent_date=None
+    )
 
     assert _found(specialist, "1.1.2000", "31.12.2030") == set()
 
