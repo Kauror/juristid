@@ -300,6 +300,21 @@ class Kind:
         """What «Muuda» offers."""
         raise NotImplementedError
 
+    def typed(self, form: dict[str, Any], post: Any) -> dict[str, Any]:
+        """``form`` holding what the person sent, for a «Salvesta» that was refused."""
+        out = dict(form)
+        if form.get("areas"):
+            out["areas"] = _area_choices(_picked(post))
+        for key, name in (
+            ("tracks", "menetlusliik"),
+            ("senders", "saatja"),
+            ("rounds", "kaasamine"),
+        ):
+            if form.get(key):
+                said = str(post.get(name, "") or "")
+                out[key] = [(value, label, value == said) for value, label, _on in form[key]]
+        return out
+
 
 class Outcomes(Kind):
     key = "tulemus"
@@ -439,6 +454,17 @@ class Outcomes(Kind):
                     else "",
                 }
                 for place in found
+            ],
+        }
+
+    def typed(self, form: dict[str, Any], post: Any) -> dict[str, Any]:
+        return {
+            **form,
+            "text": str(post.get("tekst", "")),
+            "note": str(post.get("markus", "")),
+            "explanations": [
+                {**why, "text": str(post.get(f"selgitus-{why['key']}", why["text"]))}
+                for why in form["explanations"]
             ],
         }
 
@@ -786,10 +812,32 @@ class News(Kind):
 
     def save(self, user: Any, item: Any, row: Row, post: Any) -> None:
         said = " ".join(str(post.get("teema", "") or "").split())
-        news_match.edit(item, actor=user, matter=_teema_named(user, said))
+        teemad = []
+        if row.several:
+            kept = set(post.getlist("alles"))
+            teemad = [matter for matter in item.matters.all() if str(matter.pk) in kept]
+        if said or not row.several:
+            named = _teema_named(user, said)
+            teemad += [named] if named not in teemad else []
+        news_match.edit(item, actor=user, matters=teemad)
 
     def form(self, user: Any, item: Any, row: Row) -> dict[str, Any]:
-        return {"teema": _named(item.matters.all()[0])}
+        teemad = list(item.matters.all())
+        if row.several:
+            # Each suggested Teema, to be left out one by one; the field takes one more.
+            return {
+                "teemad": [(str(matter.pk), _named(matter), True) for matter in teemad],
+                "teema_field": True,
+                "teema": "",
+            }
+        return {"teema_field": True, "teema": _named(teemad[0])}
+
+    def typed(self, form: dict[str, Any], post: Any) -> dict[str, Any]:
+        out = {**form, "teema": str(post.get("teema", "") or "")[:500]}
+        if "teemad" in form:
+            kept = set(post.getlist("alles"))
+            out["teemad"] = [(key, name, key in kept) for key, name, _on in form["teemad"]]
+        return out
 
 
 def teemad_like(user: Any, said: str) -> list[str]:

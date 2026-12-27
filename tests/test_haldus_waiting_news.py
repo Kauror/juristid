@@ -293,3 +293,61 @@ def test_the_file_is_loaded_whole_or_not_at_all(tmp_path, teema, capsys):
     call_command("load_news_matches", str(path))
     assert NewsMatch.objects.count() == 1
     assert "varem_pakutud=1" in capsys.readouterr().out
+
+
+def _saved(client: Any, user: Any, row: Any, **post: Any) -> str:
+    return _press(client, user, "uudised", row, "salvesta", **post).content.decode()
+
+
+def test_edit_keeps_every_suggested_teema_until_one_is_left_out(
+    signed_in, specialist, teema, second
+):
+    third = factories.MatterFactory(owner=specialist, title="Kolmas teema")
+    row = _news(teema, second)
+    url = reverse("haldus:waiting_row", kwargs={"kind": "uudised", "pk": row.pk})
+    form = signed_in.get(url, {"muuda": "1"}).content.decode()
+    assert form.count('name="alles"') == 2 and " required" not in form
+    both = [str(teema.pk), str(second.pk)]
+    _saved(signed_in, specialist, row, alles=both, teema="")
+    assert set(row.matters.all()) == {teema, second}
+    assert not SuggestionChange.objects.filter(item=row.pk).exists()
+    named = f"{third.display_reference} {third.title}".strip()
+    _saved(signed_in, specialist, row, alles=[both[0]], teema=named)
+    assert set(row.matters.all()) == {teema, third}
+    said = _saved(signed_in, specialist, row, teema="")
+    assert news_match.NO_TEEMA in said and set(row.matters.all()) == {teema, third}
+
+
+def test_a_refused_teema_name_stays_in_the_field(signed_in, specialist, teema, second):
+    row = _news(teema, second)
+    said = _saved(signed_in, specialist, row, alles=[str(second.pk)], teema="midagi muud")
+    assert waiting.NOT_LISTED in said and 'value="midagi muud"' in said
+    assert f'name="alles" value="{second.pk}" checked' in said
+    assert f'name="alles" value="{teema.pk}">' in said
+
+
+def _delete(matter: Any) -> None:
+    permanently_delete_matter(
+        matter=matter,
+        actor=factories.DepartmentHeadFactory(),
+        confirmation=plan_matter_deletion(matter).digest,
+    )
+
+
+def test_take_back_works_after_one_of_the_teemad_was_deleted(signed_in, specialist, teema, second):
+    row = _news(teema, second)
+    _press(signed_in, specialist, "uudised", row, "jah", teema=[str(teema.pk), str(second.pk)])
+    _delete(second)
+    _press(signed_in, specialist, "uudised", row, "tagasi")
+    row.refresh_from_db()
+    assert row.status == ProposalStatus.PENDING and _filed(teema) == []
+
+
+def test_the_reason_goes_with_the_last_teema(teema, second):
+    row = _news(teema, second)
+    _delete(second)
+    row.refresh_from_db()
+    assert row.reason
+    _delete(teema)
+    row.refresh_from_db()
+    assert row.reason == ""

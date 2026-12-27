@@ -660,6 +660,15 @@ def test_the_filters_narrow_the_list(signed_in, specialist, other_specialist, op
     _list(signed_in, liik="x", olek="x", aasta="x", jurist="x", pakub="x", leht="x")
 
 
+def test_a_filter_stays_on_offer_when_nothing_is_left_under_it(
+    signed_in, other_specialist, opinion
+):
+    _yes(opinion)
+    page = _list(signed_in, aasta="2001", jurist=str(other_specialist.pk))
+    assert '<option value="2001" selected>2001</option>' in page
+    assert f'<option value="{other_specialist.pk}" selected>' in page
+
+
 def test_without_htmx_the_press_returns_to_the_same_list(signed_in, specialist, opinion):
     row = _yes(opinion)
     answer = signed_in.post(
@@ -749,3 +758,42 @@ def test_estonian_days_are_written_short():
     assert waiting._days(day(2025, 12, 28), day(2026, 1, 5)) == "28.12.2025–5.1.2026"
     assert waiting._days(day(2026, 2, 3), None) == "3.2.2026"
     assert re.fullmatch(r"1\xa0670", waiting.thousands(1670))
+
+
+def test_the_next_page_starts_where_the_answered_rows_left_it(signed_in, specialist, opinion):
+    rows = [_yes(opinion, text=f"Ettepanek number {n:02d}") for n in range(60)]
+    seen = [row for row in rows if f"dec-{row.pk}" in _list(signed_in, liik="tulemus")]
+    assert len(seen) == 25
+    for row in seen[:10]:
+        _press(signed_in, specialist, "tulemus", row, "YES")
+    left = [row for row in rows if row not in seen]
+    pages = [_list(signed_in, liik="tulemus", leht=str(n), nihe="10") for n in (2, 3)]
+    assert [sum(f"dec-{row.pk}" in page for row in left) for page in pages] == [25, 10]
+    assert "Leht 3 / 3" in pages[1] and "nihe=10&amp;leht=2" in pages[1]
+    # A made-up number is no error, and the list's own first page is the first again.
+    _list(signed_in, liik="tulemus", leht="9", nihe="999999999")
+    first = _list(signed_in, liik="tulemus", nihe="10")
+    assert sum(f"dec-{row.pk}" in first for row in seen[10:]) == 15
+
+
+def test_a_refused_save_keeps_what_was_typed(signed_in, specialist, opinion):
+    row = _yes(opinion)
+    place = row.outcomes.get()
+    typed = {
+        "tekst": "Uus sõnastus",
+        "markus": "Minu märkus",
+        f"selgitus-{place.pk}": "Minu põhjus",
+    }
+    shown = _token(specialist, "tulemus", row)
+    ledger_service.edit(row, actor=specialist, text="Kolleegi sõnastus")
+    said = _press(signed_in, specialist, "tulemus", row, "salvesta", nahtud=shown, **typed)
+    body = said.content.decode()
+    assert waiting.CHANGED in body and "Kolleegi sõnastus" in body
+    assert all(text in body for text in typed.values()) and "Salvesta" in body
+    # Answered by a colleague meanwhile: the words stay to be copied, nothing is to be saved.
+    shown = _token(specialist, "tulemus", row)
+    _press(signed_in, specialist, "tulemus", row, "YES")
+    said = _press(signed_in, specialist, "tulemus", row, "salvesta", nahtud=shown, **typed)
+    body = said.content.decode()
+    assert waiting.ANSWERED in body and all(text in body for text in typed.values())
+    assert "Salvesta" not in body and "Loobu" in body
