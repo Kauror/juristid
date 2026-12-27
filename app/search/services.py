@@ -848,7 +848,7 @@ def _reference_condition(term: str) -> Q | None:
     return Matter.reference_q(term, prefix="matter__")
 
 
-def _straight_quotes(term: str) -> str:
+def straight_quotes(term: str) -> str:
     """Closed „…“, “…” and «…» as "…"; a mark with no pair is left as typed, a non-word."""
     straight = term.translate(_QUOTE_MARKS)
     return term if straight.count('"') % 2 else straight
@@ -861,7 +861,7 @@ def _plain_words(term: str) -> tuple[str, ...]:
     ``or``): that query says exactly what it means, and the exact tiers answer
     it as written.
     """
-    if _WEBSEARCH_SYNTAX.search(_straight_quotes(term)):
+    if _WEBSEARCH_SYNTAX.search(straight_quotes(term)):
         return ()
     return tuple(_WORD.findall(term))
 
@@ -912,7 +912,7 @@ def _excluded(term: str) -> Q | None:
     Teema whose title holds the word is excluded with it: grouped under its
     Teema, that row would bring back the very title the reader excluded.
     """
-    term = _straight_quotes(term)
+    term = straight_quotes(term)
     phrases = _excluded_phrases(term)
     unquoted = _QUOTED.sub(" ", term)
     loose = tuple(dict.fromkeys(_EXCLUDED_WORD.findall(unquoted)))
@@ -1004,7 +1004,7 @@ def _build(term: str) -> tuple[Q, Expression, Expression]:
     if _LITERAL_ONLY.fullmatch(term):
         return _literal_build(term)
     normalized = normalize_for_matching(term)
-    asked = _straight_quotes(term)
+    asked = straight_quotes(term)
     estonian = SearchQuery(asked, config="estonian", search_type="websearch")
     simple = SearchQuery(asked, config="simple", search_type="websearch")
     phrase = SearchQuery(term, config="estonian", search_type="phrase")
@@ -1767,7 +1767,7 @@ def _snippets_for(
     if not with_body and not teemad:
         return {}
 
-    highlight: Any = SearchQuery(_straight_quotes(term), config="estonian", search_type="websearch")
+    highlight: Any = SearchQuery(straight_quotes(term), config="estonian", search_type="websearch")
     words = _plain_words(term)
     if words:
         # A word matched by its beginning is marked as well: the stem-prefix

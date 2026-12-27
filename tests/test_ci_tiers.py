@@ -290,7 +290,10 @@ def test_3_a_push_to_a_ready_pull_request_runs_full_again(workflow) -> None:
     """`synchronize` on a ready pull request is the READY context once more."""
     assert running(workflow, READY) == set(workflow["jobs"]) - FAST_ONLY
     concurrency = workflow["concurrency"]
-    assert concurrency["group"] == "${{ github.workflow }}-${{ github.ref }}"
+    # Pull requests carry no inputs, so the weekly run's own part is empty for them.
+    group, weekly, rest = concurrency["group"].partition("${{ inputs.historical_migrations")
+    assert group == "${{ github.workflow }}-${{ github.ref }}"
+    assert weekly + rest == "${{ inputs.historical_migrations && '-weekly' || '' }}"
     assert concurrency["cancel-in-progress"] is True
 
 

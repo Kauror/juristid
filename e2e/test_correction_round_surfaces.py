@@ -327,8 +327,8 @@ def test_a_save_leaves_the_keyboard_somewhere_useful(page, base_url):
     # sub-line its toggle opens (docs/adr/0074 §14).
     page.wait_for_selector("text=Ministeerium pikendas üleminekuaega", state="attached")
 
-    focused = page.evaluate("() => document.activeElement && document.activeElement.id")
-    assert focused == "lisa-teemale"
+    # The words arrive with the swap and the focus once it has settled.
+    page.wait_for_function("() => document.activeElement?.id === 'lisa-teemale'", timeout=5_000)
 
 
 def test_a_refusal_still_focuses_the_field_that_was_wrong(page, base_url):

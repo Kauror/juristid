@@ -32,6 +32,7 @@ from datetime import date, timedelta
 from statistics import mean, median
 from typing import Any
 
+from app.reporting.charts import PALETTE_SIZE
 from app.reporting.opinions import DeclinedFact, MatterFacts, OpinionFact
 from app.reporting.rounding import one_decimal, percent, whole
 
@@ -396,7 +397,7 @@ def monthly(facts: list[OpinionFact], period: Period) -> tuple[list[MonthBar], l
         {key for month in counts.values() for key in month},
         key=lambda key: (labels[key].casefold(), key),
     )
-    slots = {key: index % 8 for index, key in enumerate(keys)}
+    slots = {key: index % PALETTE_SIZE for index, key in enumerate(keys)}
     top = max((sum(month.values()) for month in counts.values()), default=0)
     bars = []
     cursor = date(period.start.year, period.start.month, 1)

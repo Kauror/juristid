@@ -132,6 +132,7 @@ CANNED: dict[str, dict[str, Any]] = {
     "upcoming_deadlines": {"deadlines": [], "overdue": [], "external": [], "total": 0},
     "draft_candidates": {"candidates": [], "summary": {"total": 0}, "total": 0},
     "opinion_statistics": {"figures": {}, "by_lawyer": []},
+    "koda_proposals": {"proposals": [], "totals": {"total": 0}, "page": 1},
     "data_freshness": {"sources": [], "needs_attention": []},
     "search_everything": {"results": [], "total": 0, "page": 1, "query": "x"},
     "query_data": {"rows": [], "entity": "matters", "matching_records": 0},

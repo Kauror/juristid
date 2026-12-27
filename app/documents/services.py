@@ -35,6 +35,7 @@ from app.core.ids import uuid7
 from app.core.web_addresses import normalize_web_address
 from app.documents.containers import is_signed_container_version, recorded_mime_type
 from app.documents.enums import DocumentRole, ExtractionState
+from app.documents.file_door import UnpackingBudget
 from app.documents.filenames import canonical_filename
 from app.documents.limits import WORKING_DOCUMENT_URL_MAX_LENGTH
 from app.documents.models import Document, DocumentVersion
@@ -734,7 +735,7 @@ def link_document_to_record(*, document: Document, record: Any, actor: Any = Non
     return link
 
 
-def read_uploads(uploads: Sequence[Any]) -> list[Any]:
+def read_uploads(uploads: Sequence[Any], budget: UnpackingBudget | None = None) -> list[Any]:
     """Validate every uploaded file before any of them is stored — or refuse all.
 
     The first half of :func:`capture_supporting_evidence`, public for the one
@@ -745,7 +746,8 @@ def read_uploads(uploads: Sequence[Any]) -> list[Any]:
 
     Returns the accepted files (`app.documents.uploads.AcceptedUpload`) in the
     order they came. The refusal names every unusable file at once, each by
-    name when there is more than one to tell apart.
+    name when there is more than one to tell apart. Their ZIPs share one
+    ``budget``, the caller's when the save has read other files already.
     """
     # Imported here rather than at module scope: `app.documents.uploads` reads
     # `ALLOWED_EVIDENCE_MIME_TYPES` from this module, so the two may not import
@@ -755,11 +757,12 @@ def read_uploads(uploads: Sequence[Any]) -> list[Any]:
     # The aggregate policy first, from the sizes the upload handler counted:
     # nothing is opened for a batch that could never be filed (docs/adr/0182).
     check_upload_batch([int(getattr(upload, "size", 0) or 0) for upload in uploads])
+    budget = budget or UnpackingBudget()
     accepted_files = []
     refusals: list[str] = []
     for upload in uploads:
         try:
-            accepted_files.append(read_upload(upload))
+            accepted_files.append(read_upload(upload, budget))
         except UploadRejected as error:
             # Named only when there is more than one file to tell apart.
             name = getattr(upload, "name", "") if len(uploads) > 1 else ""

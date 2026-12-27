@@ -380,8 +380,7 @@ def test_a_boolean_spelled_a_way_the_reader_knows_is_not_reported(value: str) ->
 def test_a_boolean_nobody_can_read_is_reported(value: str) -> None:
     """`config/env.py` reads anything it does not recognise as false.
 
-    That is the safe direction — every flag involved is dangerous only when true
-    — and it is silent: `REAL_DATA_ALLOWED=enabled` and `REAL_DATA_ALLOWED=0`
+    It does so silently: `REAL_DATA_ALLOWED=enabled` and `REAL_DATA_ALLOWED=0`
     behave identically and look nothing alike to whoever typed one of them.
     """
     reported = deployment.unparseable_boolean_variables({"REAL_DATA_ALLOWED": value})
@@ -394,10 +393,8 @@ def test_a_variable_that_is_not_a_flag_is_left_alone() -> None:
 
 
 def test_the_system_check_warns_rather_than_refusing_to_start(monkeypatch) -> None:
-    """A warning, because the fallback is already the safe one.
-
-    Refusing to start over a typo in a flag that is off anyway would be a worse
-    trade than saying so — and the value is a flag, so naming it leaks nothing.
+    """A warning: refusing to start over a typo in a flag that is off anyway
+    would be a worse trade than saying so.
     """
     from app.core.checks import check_runtime_safety
 

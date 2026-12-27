@@ -498,10 +498,15 @@ class KodaProposal(BaseModel):
     by_hand = models.BooleanField(default=False, verbose_name="käsitsi lisatud")
     #: Two readings of the sources differed, or one was unsure: a person answers it on its
     #: own, never with others in one press (ADR 0283 §4). Written by `ledger.flag`.
-    look_again = models.BooleanField(default=False, verbose_name="vaata üle")
+    look_again = models.BooleanField(default=False, db_default=False, verbose_name="vaata üle")
     #: What the second reading answered; empty when it could not tell or agreed.
     second_reading = models.CharField(
-        max_length=8, choices=Verdict.choices, blank=True, default="", verbose_name="teine lugemine"
+        max_length=8,
+        choices=Verdict.choices,
+        blank=True,
+        default="",
+        db_default="",
+        verbose_name="teine lugemine",
     )
 
     class Meta:
@@ -561,9 +566,11 @@ class ProposalOutcome(BaseModel):
     #: The model's own explanation once a person reworded it (ADR 0283 §3). A later reading
     #: with the same result never writes over a reworded one (`outcomes.record`).
     proposed_explanation = models.CharField(
-        max_length=1000, blank=True, default="", verbose_name="mudeli selgitus"
+        max_length=1000, blank=True, default="", db_default="", verbose_name="mudeli selgitus"
     )
-    explanation_edited = models.BooleanField(default=False, verbose_name="selgitus muudetud")
+    explanation_edited = models.BooleanField(
+        default=False, db_default=False, verbose_name="selgitus muudetud"
+    )
     source_title = models.CharField(max_length=500, blank=True, verbose_name="allikas")
     source_url = models.URLField(max_length=1000, blank=True, verbose_name="allika aadress")
     #: The source document's own id (a Riigikogu file's uuid, a register document's id).

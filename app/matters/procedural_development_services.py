@@ -35,8 +35,7 @@ from app.workflow.enums import DatePrecision
 #: next step — a press that would leave a dated row on the file saying nothing.
 #: So the sentence names the four ways to answer rather than one of them, and it
 #: is raised where the four can be seen together: the operation
-#: (`app.matters.workspace.add_procedural_development`), repeated by the panel
-#: beside the controls (`MatterProgressForm.clean`).
+#: (`app.matters.workspace.add_procedural_development`).
 #:
 #: «Kirjuta tegevus» because the one control that writes these asks `Tegevus`
 #: (docs/adr/0124): it was «Kirjuta, mis juhtus», and before that «mis

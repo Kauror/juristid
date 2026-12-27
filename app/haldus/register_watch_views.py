@@ -12,6 +12,7 @@ counts and show nothing of one.
 from __future__ import annotations
 
 import datetime as dt
+import logging
 from typing import Any
 
 from django.db.models import Count, Q, QuerySet, Sum
@@ -22,11 +23,14 @@ from django.utils import timezone
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_http_methods
 
+from app.core.integration_status import STEP_LABELS
 from app.haldus.views import NOT_HERE, _context, _require
 from app.matters.models import Matter
 from app.register_watch import coverage
 from app.register_watch.models import FindingStatus, WatchFinding, WatchRun, WatchTarget
 from app.register_watch.watch import watch_health
+
+logger = logging.getLogger(__name__)
 
 RUNS_SHOWN = 60
 TOTAL_DAYS = 30
@@ -139,19 +143,7 @@ def _agenda_checks() -> list[dict[str, Any]]:
     ]
 
 
-#: The cycle's steps and outcomes in the page's words (app/core/nightly_outcome.py).
-NIGHTLY_STEP_LABELS = {
-    "lovable": "Lovable'i sünkroonimine",
-    "register-watch": "Registrite jälgimine",
-    "riigikogu": "Riigikogu kontroll",
-    "register-sweep": "Uute eelnõude otsing",
-    "government-agenda": "Valitsuse päevakord",
-    "ecb-fx": "EKP vahetuskurss (AI kasutus)",
-    "maintenance": "Hooldus (MCP kutsete ja aegunud seansside kustutamine)",
-    "documents": "Uute failide lugemine otsingu jaoks",
-    "survey-stats": "Küsimustike vastuste arvud (LimeSurvey)",
-    "ai-helpers": "AI abilised (Haldus → AI abilised)",
-}
+#: The cycle's outcomes in the page's words (app/core/nightly_outcome.py).
 NIGHTLY_OUTCOME_LABELS = {
     "SUCCEEDED": "Õnnestus",
     "SUCCEEDED_NO_NEW": "Õnnestus, uut ei olnud",
@@ -163,15 +155,17 @@ NIGHTLY_OUTCOME_LABELS = {
 }
 
 
-def _nightly_steps() -> list[dict[str, Any]]:
+def _nightly_steps() -> list[dict[str, Any]] | None:
+    """Each step's last verdict, or ``None`` when the record cannot be read."""
     from app.core import nightly_outcome
 
     try:
         rows = nightly_outcome.remembered()
-    except Exception:  # the cache table is a diagnostic aid, never the page's failure
-        return []
+    except Exception as error:  # the cache table is a diagnostic aid, never the page's failure
+        logger.warning("nightly steps unreadable: %s", type(error).__name__)
+        return None
     for row in rows:
-        row["label"] = NIGHTLY_STEP_LABELS.get(row["step"], row["step"])
+        row["label"] = STEP_LABELS.get(row["step"], row["step"])
         row["outcome_label"] = NIGHTLY_OUTCOME_LABELS.get(row["outcome"], row["outcome"])
         row["timeout"] = str(row.get("reason", "")).startswith(("TIMEOUT", "BUSY", "STUCK"))
     return rows

@@ -56,6 +56,7 @@ from app.legacy_import.opinion_search_models import (
     OpinionArchiveSearchDocument,
 )
 from app.legacy_import.postipoiss_models import PostipoissPairing
+from app.search.services import clean_query, straight_quotes
 
 #: The same bound the global search enforces. Stated here rather than imported
 #: so the archive query cannot be widened by a change made for another reason,
@@ -640,9 +641,10 @@ def _without_restricted_letters(
 
     Every way a letter is tied to one: somebody linked it, the archive import
     made or found the opinion, a Postipoiss letter was paired with it, or the
-    same bytes are a «Piiratud» document of a Teema.
+    same bytes are a «Piiratud» document of a Teema, or a file that came with one.
     """
     from app.core.authorization import UNRESTRICTED_OVERRIDE_VALUES
+    from app.core.derived_visibility import documents_restricted_by_origin
     from app.core.enums import Visibility
     from app.documents.models import DocumentVersion
     from app.legacy_import.opinion_archive import OpinionSubmissionImport
@@ -663,11 +665,13 @@ def _without_restricted_letters(
         document__matter__visibility=Visibility.NORMAL,
         document__visibility_override__in=UNRESTRICTED_OVERRIDE_VALUES,
     )
+    came_with_one = DocumentVersion.objects.filter(document__in=documents_restricted_by_origin())
     return (
         rows.exclude(binary_id__in=linked.values("binary_id"))
         .exclude(binary_id__in=imported.values("item__binary_id"))
         .exclude(binary_id__in=paired.values("binary_id"))
         .exclude(binary__sha256__in=same_bytes.values("sha256"))
+        .exclude(binary__sha256__in=came_with_one.values("sha256"))
     )
 
 
@@ -680,11 +684,13 @@ def search_archive(*, user: Any, filters: ArchiveFilters) -> QuerySet[OpinionArc
     """
     rows = visible_archive(user)
 
-    term = (filters.query or "").strip()
-    if term:
-        if len(term) > MAX_QUERY_CHARACTERS:
+    typed = (filters.query or "").strip()
+    if typed:
+        if len(typed) > MAX_QUERY_CHARACTERS:
             raise ArchiveQueryRefused("Otsingutekst on liiga pikk.")
-        rows = rows.filter(_matches(term))
+        # Read as the main search reads it: letters composed, no control characters.
+        term = clean_query(typed)
+        rows = rows.filter(_matches(term)) if term else rows.none()
 
     if filters.year:
         # ASCII digits only, and a number an integer column can hold: `²`
@@ -735,8 +741,10 @@ def _matches(term: str) -> Q:
     on purpose: somebody pasting a SHA-256 or an archive path is not searching
     for words, and the Estonian stemmer would make a hash unrecognisable.
     """
-    estonian = SearchQuery(term, config="estonian", search_type="websearch")
-    simple = SearchQuery(term, config="simple", search_type="websearch")
+    # „…“ and «…» are a phrase, as "…" is.
+    words = straight_quotes(term)
+    estonian = SearchQuery(words, config="estonian", search_type="websearch")
+    simple = SearchQuery(words, config="simple", search_type="websearch")
     return (
         Q(search_estonian=estonian)
         | Q(search_simple=simple)

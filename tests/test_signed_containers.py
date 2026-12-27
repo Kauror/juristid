@@ -547,7 +547,7 @@ def test_every_file_field_a_form_renders_offers_the_allowlist():
                 found.append(f"{form.__name__}.{name}")
                 assert field.widget.attrs.get("accept") == UPLOAD_ACCEPT, f"{form.__name__}.{name}"
     assert "KodaOpinionForm.upload" in found
-    assert "MatterProgressForm.attachments" in found
+    assert "CompactMeetingForm.attachments" in found
 
 
 @pytest.mark.parametrize("route", ["uus_teema", "teema", "saabunud"])

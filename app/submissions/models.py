@@ -251,6 +251,15 @@ class Submission(VisibilityInheritingModel):
                 ),
                 name="submissions_visibility_vocabulary",
             ),
+            # A status or kind outside its list would leave every count unnoticed.
+            models.CheckConstraint(
+                condition=models.Q(status__in=SubmissionStatus.values),
+                name="submissions_status_vocabulary",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(kind__in=SubmissionKind.values),
+                name="submissions_kind_vocabulary",
+            ),
         ]
         indexes = [
             models.Index(fields=["matter", "-sent_at"], name="submissions_matter_sent"),

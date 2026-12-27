@@ -136,7 +136,7 @@ def crowded(specialist):
     """A catalogue the shortlist cannot hold, so there is a genuine tail.
 
     Twelve bodies against a shortlist of eight. Named so that the alphabet
-    decides which four fall out of it — `organisations_by_usage` fills the eight
+    decides which four fall out of it — the shortlist fills its eight
     from the catalogue in name order when there is no sender history — which
     makes «outside the quick row» a fact this fixture establishes rather than one
     the test has to hope for.
@@ -398,7 +398,7 @@ def test_a_refused_save_brings_a_non_shortlist_sender_back_in_sight_on_the_edit_
 
     It made this claim about Adressaat, which `Muuda teemat` no longer asks
     (docs/adr/0097 §4). The risk it was guarding is the shortlist's, not the
-    field's: `organisations_by_usage` fills eight chips and a body chosen
+    field's: the shortlist fills eight chips and a body chosen
     through the search is no more likely to be among them, so a refusal that
     re-rendered only the shortlist would hide the answer the person gave.
     """

@@ -52,7 +52,7 @@ def _read(*marks: str, sent: dt.datetime = SENT, on: Any = None) -> Submission:
 
 def _success(user: Any, **params: str) -> proposal_outcomes.Success | None:
     found = opinion_views.figures_for(user, params or YEAR_2026)
-    return proposal_outcomes.success(found.facts, found.period)
+    return proposal_outcomes.success(user, found.facts, found.period)
 
 
 def _counts(tally: proposal_outcomes.Tally) -> tuple[int, ...]:
@@ -129,12 +129,12 @@ def test_a_merged_proposal_takes_the_mark_it_was_merged_into(specialist):
     assert _counts(found.opinions) == (2, 2, 0, 0, 0)
 
 
-def test_only_opinions_sent_in_2026_or_later_count(specialist):
+def test_only_opinions_sent_in_2016_or_later_count(specialist):
     _on()
-    _read(YES, sent=dt.datetime(2025, 12, 31, 21, 59, tzinfo=dt.UTC))  # 23:59 in Tallinn
-    long_period = {"periood": "vali", "alates": "2024-01-01", "kuni": "2026-12-19"}
+    _read(YES, sent=dt.datetime(2015, 12, 31, 21, 59, tzinfo=dt.UTC))  # 23:59 in Tallinn
+    long_period = {"periood": "vali", "alates": "2014-01-01", "kuni": "2026-12-19"}
     assert _success(specialist, **long_period) is None
-    _read(NO, sent=dt.datetime(2025, 12, 31, 22, 0, tzinfo=dt.UTC))
+    _read(NO, sent=dt.datetime(2015, 12, 31, 22, 0, tzinfo=dt.UTC))
     found = _success(specialist, **long_period)
     assert found is not None
     assert _counts(found.opinions) == (1, 0, 1, 0, 0)
@@ -195,7 +195,7 @@ def test_a_mark_has_the_same_colour_in_both_blocks(specialist):
     success = _success(specialist)
     assert marks is not None and success is not None
     parts = {part.key: part.slot for part in success.opinions.parts}
-    slots = {line.key: line.slot for line in marks.outcomes}
+    slots = {line.key: line.slot for line in marks.confirmed.lines}
     assert slots[YES] == parts["arvestati"] == "yes"
     assert slots[NO] == parts["ei"] == "no"
     assert len(set(slots.values())) == 3

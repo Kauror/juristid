@@ -9,7 +9,7 @@ from django.db import migrations, models
 class Migration(migrations.Migration):
 
     dependencies = [
-        ('ai_helpers', '0012_past_positions'),
+        ('ai_helpers', '0013_change_histories_are_written_once'),
         ('matters', '0058_procedural_link_address_released_on_removal'),
         ('submissions', '0013_deleted_opinion_label'),
         migrations.swappable_dependency(settings.AUTH_USER_MODEL),
@@ -55,22 +55,22 @@ class Migration(migrations.Migration):
         migrations.AddField(
             model_name='kodaproposal',
             name='look_again',
-            field=models.BooleanField(default=False, verbose_name='vaata üle'),
+            field=models.BooleanField(db_default=False, default=False, verbose_name='vaata üle'),
         ),
         migrations.AddField(
             model_name='kodaproposal',
             name='second_reading',
-            field=models.CharField(blank=True, choices=[('YES', 'Jah'), ('PARTLY', 'Osaliselt'), ('NO', 'Ei')], default='', max_length=8, verbose_name='teine lugemine'),
+            field=models.CharField(blank=True, choices=[('YES', 'Jah'), ('PARTLY', 'Osaliselt'), ('NO', 'Ei')], db_default='', default='', max_length=8, verbose_name='teine lugemine'),
         ),
         migrations.AddField(
             model_name='proposaloutcome',
             name='explanation_edited',
-            field=models.BooleanField(default=False, verbose_name='selgitus muudetud'),
+            field=models.BooleanField(db_default=False, default=False, verbose_name='selgitus muudetud'),
         ),
         migrations.AddField(
             model_name='proposaloutcome',
             name='proposed_explanation',
-            field=models.CharField(blank=True, default='', max_length=1000, verbose_name='mudeli selgitus'),
+            field=models.CharField(blank=True, db_default='', default='', max_length=1000, verbose_name='mudeli selgitus'),
         ),
         migrations.AlterField(
             model_name='proposalchange',

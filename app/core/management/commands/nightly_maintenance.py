@@ -17,7 +17,8 @@ Deletions that each had no schedule of their own, and one record:
   (`manage.py lovable_parity --record`) after the night's synchronisation, so Haldus →
   «Lovable'i võrdlus» always has one from the last night. Read-only towards Lovable and the
   Teemad; it adds one report row (``lovable_parity_recorded``). Its findings are shown on
-  that Haldus row, not here; this step fails only if the comparison could not be made.
+  that Haldus row, not here; this step fails only if the comparison could not be made, and
+  says «skipped» when no reading is stored to compare.
 
 Each part runs on its own: one that fails does not stop the other, and the step is FAILED if
 either failed (exit 1), never reported as success. ``--outcome-json`` ends with one machine line
@@ -63,14 +64,14 @@ def clear_expired_sessions(*, dry_run: bool = False, now: dt.datetime | None = N
     return int(deleted)
 
 
-def record_lovable_parity(*, dry_run: bool = False, now: dt.datetime | None = None) -> int:
-    """One recorded full comparison of the newest stored reading; 0 rows when dry or none."""
+def record_lovable_parity(*, dry_run: bool = False, now: dt.datetime | None = None) -> int | None:
+    """One recorded full comparison of the newest stored reading; 0 when dry, None without one."""
     from app.legacy_import.management.commands.lovable_parity import NoReading, snapshot_report
 
     try:
         snapshot_report(record=not dry_run, now=now)
     except NoReading:
-        return 0
+        return None
     return 0 if dry_run else 1
 
 
@@ -103,12 +104,16 @@ PARTS = (
 
 
 def run(*, dry_run: bool = False, now: dt.datetime | None = None) -> dict[str, Any]:
-    """Every part, each on its own; the counts and which part failed (by name, never a message)."""
-    counts: dict[str, Any] = {"dry_run": dry_run, "failed": []}
+    """Every part, each on its own; the counts and which part failed or had nothing to work on
+    (by name, never a message)."""
+    counts: dict[str, Any] = {"dry_run": dry_run, "failed": [], "skipped": []}
     for key, part in PARTS:
         name = key.rsplit("_", 1)[0]
         try:
-            counts[key] = part(dry_run=dry_run, now=now)
+            done = part(dry_run=dry_run, now=now)
+            counts[key] = done or 0
+            if done is None:
+                counts["skipped"].append(name)
         except Exception as exc:  # recorded by name and type; the step is FAILED, never silent
             logger.error("nightly maintenance: %s failed: %s", name, type(exc).__name__)
             counts[key] = 0
@@ -142,6 +147,8 @@ class Command(BaseCommand):
             f"{counts.get('sign_ins_deleted', 0)} old sign-in row(s); recorded "
             f"{counts.get('lovable_parity_recorded', 0)} Lovable comparison(s)."
         )
+        if counts["skipped"]:
+            self.stdout.write("Skipped, nothing to work on: " + ", ".join(counts["skipped"]))
         if counts["failed"]:
             self.stderr.write("FAILED: " + ", ".join(counts["failed"]))
         if options["outcome_json"]:

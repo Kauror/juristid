@@ -141,12 +141,19 @@ def may_use_opinion_queue(user: Any) -> bool:
     return acting_role(user) == UserRole.ADMINISTRATOR
 
 
+#: What the archive answers somebody it is closed to: since docs/adr/0181 that is
+#: only technical administration without a break-glass grant.
+ARCHIVE_NEEDS_A_READER = (
+    "Arhiivi kirjad on äriandmed: haldur näeb neid ainult kehtiva hädaligipääsuga."
+)
+
+
 def require_archive_reader(user: Any) -> None:
     """Raise rather than return, for view code that must stop here."""
     from django.core.exceptions import PermissionDenied
 
     if not may_read_archive(user):
-        raise PermissionDenied("Arvamuste arhiiv on halduse töövahend.")
+        raise PermissionDenied(ARCHIVE_NEEDS_A_READER)
 
 
 def require_archive_link_reviewer(user: Any) -> None:

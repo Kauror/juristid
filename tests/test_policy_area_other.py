@@ -20,6 +20,7 @@ from app.matters.matter_edit_services import set_policy_area_other
 from app.matters.models import Matter
 from app.taxonomy.models import PolicyArea, Tag
 from tests import factories
+from tests.test_post_qa_read_surfaces import edit_payload
 
 pytestmark = pytest.mark.django_db
 
@@ -104,46 +105,24 @@ def test_an_unchanged_value_writes_nothing(specialist):
     assert ChangeEvent.objects.filter(matter=matter).count() == before
 
 
-def test_the_inline_edit_reaches_the_service(signed_in, specialist):
+def test_muuda_teemat_writes_the_value_and_the_page_reads_it(signed_in, specialist):
     matter = factories.MatterFactory(owner=specialist)
-    url = reverse("matters:update_field", kwargs={"pk": matter.pk, "field": "policy_area_other"})
 
-    response = signed_in.post(url, {"policy_area_other": "  Kosmoseõigus "})
+    response = signed_in.post(
+        reverse("matters:matter_edit", kwargs={"pk": matter.pk}),
+        edit_payload(matter, policy_area_other_selected="on", policy_area_other="  Kosmoseõigus "),
+    )
 
-    assert response.status_code == 200
+    assert response.status_code == 302
     matter.refresh_from_db()
     assert matter.policy_area_other == "Kosmoseõigus"
-
-
-def test_the_endpoint_still_writes_the_value(signed_in, specialist):
-    """The route, the service and the audit row are untouched.
-
-    **It answers with the header now, and that is the point of the mapping.**
-    It used to answer with the rail, from the days when `Muu valdkond` had a
-    control there; the target took that control out and the answer went on
-    pointing at a fragment that rendered nothing of this value
-    (docs/adr/0074 §17). Since R2-07 the value is read in the header's
-    `Valdkond` slot, beside the canonical areas it qualifies — so that is the
-    surface a save has to swap, or the write would succeed while the number on
-    screen stayed as it was (`_FIELD_SURFACES`).
-    """
-    matter = factories.MatterFactory(owner=specialist)
-    url = reverse("matters:update_field", kwargs={"pk": matter.pk, "field": "policy_area_other"})
-
-    body = signed_in.post(url, {"policy_area_other": "Kosmoseõigus"}).content.decode()
-
-    assert 'id="teema-pais"' in body
-    assert "Muu: Kosmoseõigus" in body
-    matter.refresh_from_db()
-    assert matter.policy_area_other == "Kosmoseõigus"
+    page = signed_in.get(reverse("matters:matter_detail", kwargs={"pk": matter.pk}))
+    assert "Muu: Kosmoseõigus" in page.content.decode()
 
 
 def test_a_matter_nobody_may_see_is_a_404_here_too(client, reader, restricted_matter):
     client.force_login(reader)
-    url = reverse(
-        "matters:update_field",
-        kwargs={"pk": restricted_matter.pk, "field": "policy_area_other"},
-    )
+    url = reverse("matters:matter_edit", kwargs={"pk": restricted_matter.pk})
     assert client.post(url, {"policy_area_other": "Midagi"}).status_code == 404
 
 

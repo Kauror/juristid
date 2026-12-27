@@ -9,11 +9,6 @@ sentence and day the Matter's `Järgmiseks` through the ordinary step service.
 
 Asserted here, each where it is decided:
 
-* **the offer** — `MatterProgressForm` offers the box only on a day ahead and
-  sends it disabled otherwise. The panel that drew it left `+ Lisa` on
-  2026-10-07 (docs/adr/0143), its route `add_note` with INV-04; the form and
-  use case still record a `Märge` (`tests.marge`), and its markup is no longer
-  asserted anywhere;
 * **the rule** — past, today and an empty day never make a step, whatever the
   POST carries; ahead and ticked does; ahead and unticked does not;
 * **the reuse** — the step is written by `set_next_action_for_new_work`, the
@@ -42,7 +37,7 @@ from app.core.errors import DomainError
 from app.documents.models import DocumentLink
 from app.intelligence.models import MatterEffectiveDate, MatterImportantDate, MatterWorkVictory
 from app.matters.models import MatterProceduralDevelopment
-from app.matters.rail_and_note_forms import MatterProgressForm, ProceduralDevelopmentEditForm
+from app.matters.rail_and_note_forms import ProceduralDevelopmentEditForm
 from app.matters.workspace import add_procedural_development
 from app.workflow import services as workflow_services
 from app.workflow.enums import ActionKind, ActionStatus, DatePrecision, DateSemantics
@@ -96,39 +91,6 @@ def matter(specialist):
 
 
 # ---------------------------------------------------------------------------
-# The offer, as the form decides it
-#
-# The panel that drew it is gone: `Tavaline` left `+ Lisa` on 2026-10-07
-# (docs/adr/0143), and with it every assertion about its markup — the label,
-# the placeholder, the offer drawn hidden, `data-today` — and since INV-04 its
-# route `add_note`. `MatterProgressForm` and the use case still decide, so the
-# rule is asserted on them (`tests.marge.file_marge` runs the two together).
-# ---------------------------------------------------------------------------
-
-
-@pytest.mark.parametrize(
-    ("offset", "offered"),
-    [(-1, False), (0, False), (1, True), (30, True)],
-    ids=["yesterday", "today", "tomorrow", "next-month"],
-)
-def test_the_offer_follows_the_day(offset, offered):
-    form = MatterProgressForm({"occurred_on": _et(_day(offset))})
-
-    assert form.next_step_offered is offered
-    assert ("disabled" in form.fields["as_next_step"].widget.attrs) is not offered
-
-
-@pytest.mark.parametrize("value", ["", "31.02.2026", "homme"])
-def test_no_day_or_no_readable_day_offers_nothing(value):
-    assert MatterProgressForm({"occurred_on": value}).next_step_offered is False
-
-
-def test_a_fresh_form_offers_nothing():
-    """Unbound, the box shows today — the one default the panel has."""
-    assert MatterProgressForm().next_step_offered is False
-
-
-# ---------------------------------------------------------------------------
 # A. / B. Past and today: a record, and never a step
 # ---------------------------------------------------------------------------
 
@@ -150,7 +112,7 @@ def test_a_past_or_today_activity_is_a_record_and_moves_no_step(
         },
     )
 
-    assert filed.stored, filed.errors or filed.error
+    assert filed.stored, filed.error
     record = MatterProceduralDevelopment.objects.get(matter=matter)
     assert record.title == "Saatsin ministeeriumile kirja"
     assert record.occurred_on == _day(offset)
@@ -173,7 +135,7 @@ def test_a_past_or_today_activity_creates_no_step_where_there_was_none(signed_in
         },
     )
 
-    assert filed.stored, filed.errors or filed.error
+    assert filed.stored, filed.error
     assert MatterProceduralDevelopment.objects.filter(matter=matter).count() == 1
     assert not NextAction.objects.filter(matter=matter).exists()
 
@@ -185,7 +147,7 @@ def test_an_undated_activity_is_never_a_step(signed_in, matter):
         data={"title": "Saadan ministeeriumile kirja", "occurred_on": "", "as_next_step": "on"},
     )
 
-    assert filed.stored, filed.errors or filed.error
+    assert filed.stored, filed.error
     assert MatterProceduralDevelopment.objects.get(matter=matter).occurred_on is None
     assert not NextAction.objects.filter(matter=matter).exists()
 
@@ -200,8 +162,8 @@ def test_a_past_day_with_the_box_ticked_and_no_sentence_is_not_refused_as_a_step
         data={"occurred_on": _et(_day(-2)), "as_next_step": "on", "stage": str(stage.pk)},
     )
 
-    assert filed.stored, filed.errors or filed.error
-    assert NEXT_STEP_NEEDS_SENTENCE not in filed.form.errors.get("title", [])
+    assert filed.stored, filed.error
+    assert NEXT_STEP_NEEDS_SENTENCE not in filed.error
     assert not NextAction.objects.filter(matter=matter).exists()
 
 
@@ -223,7 +185,7 @@ def test_an_activity_ahead_and_ticked_is_the_record_and_the_next_step(signed_in,
         },
     )
 
-    assert filed.stored, filed.errors or filed.error
+    assert filed.stored, filed.error
     record = MatterProceduralDevelopment.objects.get(matter=matter)
     assert record.title == "Saadan ministeeriumile täpsustava kirja"
     assert record.occurred_on == tomorrow
@@ -299,17 +261,14 @@ def test_praegune_tegevus_and_minu_asjad_show_the_step(signed_in, matter):
 def test_an_activity_ahead_and_ticked_needs_its_sentence(signed_in, matter, stage):
     """A step is its sentence: refused on `Tegevus`, and nothing is written.
 
-    The sentence on the form, the refusal on the save: the panel left on
-    2026-10-07 (docs/adr/0143), and its route `add_note` with INV-04.
+    The panel left on 2026-10-07 (docs/adr/0143), its route `add_note` with
+    INV-04; the use case refuses.
     """
     payload = {"occurred_on": _et(_day(1)), "as_next_step": "on", "stage": str(stage.pk)}
-    form = MatterProgressForm(payload)
-    assert not form.is_valid()
-    assert form.errors["title"] == [NEXT_STEP_NEEDS_SENTENCE]
-
     filed = file_marge(matter=matter, author=matter.owner, data=payload)
 
     assert not filed.stored
+    assert filed.error == NEXT_STEP_NEEDS_SENTENCE
     assert not MatterProceduralDevelopment.objects.filter(matter=matter).exists()
     assert not NextAction.objects.filter(matter=matter).exists()
     matter.refresh_from_db()
@@ -330,7 +289,7 @@ def test_an_activity_ahead_and_unticked_is_information(signed_in, matter, specia
         data={"title": "Ministeerium avaldab tulemused", "occurred_on": _et(_day(7))},
     )
 
-    assert filed.stored, filed.errors or filed.error
+    assert filed.stored, filed.error
     record = MatterProceduralDevelopment.objects.get(matter=matter)
     assert record.occurred_on == _day(7)
     assert list(_open_steps(matter)) == [existing]
@@ -400,30 +359,6 @@ def test_the_use_case_refuses_two_answers_to_one_question(matter, specialist):
     assert not MatterProceduralDevelopment.objects.filter(matter=matter).exists()
 
 
-def test_the_form_drops_the_box_on_any_day_that_is_not_ahead():
-    """The cleaned value is the answer the use case receives."""
-    for offset in (-1, 0):
-        form = MatterProgressForm(
-            {"title": "Saatsin kirja", "occurred_on": _et(_day(offset)), "as_next_step": "on"}
-        )
-        assert form.is_valid(), form.errors
-        assert form.cleaned_data["as_next_step"] is False
-
-    ahead = MatterProgressForm(
-        {"title": "Saadan kirja", "occurred_on": _et(_day(1)), "as_next_step": "on"}
-    )
-    assert ahead.is_valid(), ahead.errors
-    assert ahead.cleaned_data["as_next_step"] is True
-
-
-def test_an_absent_box_is_no_step_not_the_default():
-    """Unticked in HTML is absent; `initial=True` is only what the box first shows."""
-    form = MatterProgressForm({"title": "Saadan kirja", "occurred_on": _et(_day(1))})
-
-    assert form.is_valid(), form.errors
-    assert form.cleaned_data["as_next_step"] is False
-
-
 # ---------------------------------------------------------------------------
 # F. One save: file, state, record and step together
 # ---------------------------------------------------------------------------
@@ -445,7 +380,7 @@ def test_file_state_record_and_step_are_one_save(signed_in, matter, stage, evide
         },
     )
 
-    assert filed.stored, filed.errors or filed.error
+    assert filed.stored, filed.error
     record = MatterProceduralDevelopment.objects.get(matter=matter)
     linked = DocumentLink.objects.filter(procedural_development=record)
     assert sorted(link.document.title for link in linked) == ["eelnou_v3.pdf", "seletuskiri.pdf"]

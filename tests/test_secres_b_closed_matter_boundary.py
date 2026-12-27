@@ -42,7 +42,6 @@ CORRECTIONS_ALLOWED_WHEN_CLOSED: dict[tuple[str, str], str] = {
     # Not bound to any Matter's state.
     ("matters:matter_create", "Uus teema"): "creates a new Matter",
     ("matters:intake_stage", "Uus teema: faili ettevalmistamine"): "staging session, no Matter",
-    ("organisations:quick_create", "Asutuse kiirlisamine"): "reference data (docs/adr/0063)",
     # Personal data, outside the business-write boundary.
     ("matters:save_note", "Isikliku märkme salvestamine"): "docs/adr/0076 §6 «Personal notes»",
     # Documented corrections on a closed file. («Arvamuse tähtaja määramine»

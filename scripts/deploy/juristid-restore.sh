@@ -551,7 +551,9 @@ The data is back. Nothing has been verified and nothing is published yet.
        docker compose ... exec -T web python manage.py rebuild_document_derivatives --all
        docker compose ... exec -T web python manage.py rebuild_search_index
 
-  5. only then start the tunnel and let anybody in.
+  5. only then start the tunnel and let anybody in. NEVER on a test server: the
+     tunnel answers for the live site's address, so its folder (cloudflared/
+     in the data root) must not be copied there at all.
 
 deploy/unraid-main/RECOVERY.md has the full sequence, including the parts this
 script deliberately does not automate.

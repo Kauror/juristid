@@ -579,7 +579,7 @@ def test_the_workspace_does_not_offer_the_archive_tab_to_a_refused_reader(
     """
     body = individually(administrator).get(reverse("submissions:sent")).content.decode()
     assert reverse("submissions:archive") not in body
-    assert "arvamuste arhiiv on eraldi hoiul" in body
+    assert "Arhiivi kirjad on äriandmed" in body
 
 
 def test_the_workspace_offers_the_archive_tab_to_a_specialist(individually, specialist):

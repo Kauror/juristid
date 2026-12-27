@@ -20,7 +20,7 @@ def expect(name, verdicts, want_ok):
 
 
 def catalogue(mutate=lambda rows: rows):
-    rows = [(f"t{i:03d}", "r", True) for i in range(1, 168)]
+    rows = [(f"t{i:03d}", "r", True) for i in range(1, DECLARED["readable_tables"] + 1)]
     rows += [(t, "r", False) for t in sorted(DECLARED["withheld"])]
     rows += [("accounts_user_mcp", "v", True)]
     return mutate(rows)
@@ -28,7 +28,7 @@ def catalogue(mutate=lambda rows: rows):
 
 W = DECLARED["withheld"]
 expect(
-    "the r106/r108 shape passes every pin (13 withheld, 167 tables + view, 168|181)",
+    "the declared shape passes every pin (the withheld tables, the readable ones and the view)",
     catalogue_verdicts(catalogue(), W),
     True,
 )

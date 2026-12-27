@@ -42,7 +42,7 @@ from app.search.indexing import BATCH_SIZE, RebuildAlreadyRunning
 
 
 class Command(BaseCommand):
-    help = "Rebuild the SearchDocument projection from scratch, atomically."
+    help = "Rebuild the SearchDocument projection beside the one in use, then switch to it."
 
     def add_arguments(self, parser: CommandParser) -> None:
         parser.add_argument(

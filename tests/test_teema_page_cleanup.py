@@ -44,7 +44,7 @@ from app.matters.legal_process import (
 from app.matters.models import MatterProceduralDevelopment
 from app.matters.process_phases import PHASE_KOOSKOLASTUS
 from app.matters.process_timeline import process_steps
-from app.matters.rail_and_note_forms import MatterProgressForm, ProceduralDevelopmentEditForm
+from app.matters.rail_and_note_forms import ProceduralDevelopmentEditForm
 from app.matters.timeline import matter_timeline
 from app.workflow.enums import ActionStatus
 from app.workflow.models import NextAction
@@ -107,22 +107,15 @@ def _sent_opinion(matter, capture_evidence, *, days_ago: int):
 # ---------------------------------------------------------------------------
 
 
-def test_the_marge_form_declares_no_phase_field(procedure_matter):
-    """A1. Not hidden, not a hidden input, not pre-selected: not a field."""
-    form = MatterProgressForm(phases=phase_context(matter=procedure_matter))
-
-    assert "process_phase" not in form.fields
-
-
-def test_a_crafted_phase_on_the_marge_route_places_nothing(signed_in, procedure_matter):
-    """A4. The name a crafted request would send, on a file with that phase."""
+def test_a_marge_has_no_phase_and_none_is_inferred(signed_in, procedure_matter):
+    """A1, A4. On a file whose procedure has phases, and stands on one."""
     filed = file_marge(
         matter=procedure_matter,
         author=procedure_matter.owner,
-        data={"title": "Ministeerium saatis uue versiooni", "process_phase": PHASE_KOOSKOLASTUS},
+        data={"title": "Ministeerium saatis uue versiooni"},
     )
 
-    assert filed.stored, filed.errors or filed.error
+    assert filed.stored, filed.error
     development = MatterProceduralDevelopment.objects.get(matter=procedure_matter)
     assert development.process_phase == ""
 

@@ -116,6 +116,10 @@ def controlled_vocabulary(request: HttpRequest, key: str) -> HttpResponse:
 # -- organisations ---------------------------------------------------------------------
 
 
+#: How many rows the catalogue list shows; a longer answer says it was cut.
+ORGANISATIONS_SHOWN = 100
+
+
 def _organisations_page(
     request: HttpRequest, form: forms.OrganisationCreateForm, *, query: str = "", status: int = 200
 ) -> HttpResponse:
@@ -124,11 +128,19 @@ def _organisations_page(
     A refused «Lisa organisatsioon» shows the same rows the list does: an empty
     table under the error would read as an empty catalogue.
     """
-    rows = list(catalogue.search_organisations(query, limit=100).prefetch_related("aliases"))
+    found = catalogue.search_organisations(query, limit=ORGANISATIONS_SHOWN + 1)
+    rows = list(found.prefetch_related("aliases"))
+    cut = len(rows) > ORGANISATIONS_SHOWN
     return _render(
         request,
         "reference_data/organisations.html",
-        {"query": query, "rows": rows, "form": form},
+        {
+            "query": query,
+            "rows": rows[:ORGANISATIONS_SHOWN],
+            "cut": cut,
+            "shown": ORGANISATIONS_SHOWN,
+            "form": form,
+        },
         status=status,
     )
 

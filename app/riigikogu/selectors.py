@@ -81,6 +81,11 @@ class InvitationRow:
     candidate: Any = None
 
     @property
+    def open_teemad(self) -> list[Any]:
+        """The Teemad a reminder can be set on: a closed one takes none."""
+        return [matter for matter in self.teemad if matter.is_open]
+
+    @property
     def needs_check(self) -> bool:
         return self.deadline is None or not self.deadline.verified
 

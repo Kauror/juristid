@@ -316,17 +316,16 @@ class EngagementForm(forms.Form):
         required=False,
         widget=forms.CheckboxInput(attrs={"class": "field__check"}),
     )
-    #: `Tagasisidet ootame kuni`, and the box that opens or closes a waiting
-    #: activity on this file.
+    #: `Tagasisidet ootame kuni`, and the box that can start a wait on this
+    #: file (a round that had none; it never ends one).
     #:
     #: **No `initial` here, unlike the box beside it and unlike the creating
     #: panel.** A correction is filled from the stored value by
     #: `_engagement_edit_form`, which overrides this on every instance; a
     #: default on an *editor* would be a date nobody chose sitting one
-    #: `Salvesta` away from being saved. Emptying it means the round is no
-    #: longer waiting for anything, which also ends a wait somebody had already
-    #: finished — the closure has nothing left to be a closure *of*
-    #: (`update_engagement`, docs/adr/0086 §6).
+    #: `Salvesta` away from being saved. Emptying it clears the date and
+    #: nothing else: an open round stays open and a finished one stays finished.
+    #: Ending the wait is `Lõpeta kaasamine` (`update_engagement`).
     feedback_deadline = engagement_feedback_deadline_field()
     #: `Saadud tagasiside / arvamused`, correctable like everything else.
     #:

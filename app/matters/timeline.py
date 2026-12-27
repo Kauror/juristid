@@ -43,6 +43,7 @@ from app.audit.models import ChangeEvent
 from app.audit.visibility import scope_change_events
 from app.core.authorization import ROLES_WITH_BUSINESS_READ
 from app.core.dates import format_estonian_date, start_of_local_day
+from app.core.templatetags.counts import counted
 from app.matters import selectors
 from app.matters.entry_enums import EntryKind
 from app.matters.enums import EngagementKind, WebsiteOverviewStatus
@@ -941,13 +942,6 @@ class TimelineItem:
         return ""
 
     @property
-    def excerpt_source(self) -> str:
-        """The text the closed accordion quotes. Sanitised HTML from the entry,
-        which the template strips — never a summary line, which would quote the
-        application back at the reader instead of the colleague."""
-        return self.entry.body if self.entry is not None else ""
-
-    @property
     def closed_by(self) -> Any:
         """Who pressed `Lõpeta teema` (or chose the stage that closed the file),
         on the «Teema suletud» row — the files under it are theirs too."""
@@ -1833,7 +1827,7 @@ def _survey_line(engagement: MatterEngagement) -> str:
         return ""
     moment = timezone.localtime(stat.read_at)
     read = f"{format_estonian_date(moment.date())} {moment:%H:%M}"
-    return f"Küsimustikus {stat.completed} vastust, seisuga {read}"
+    return f"Küsimustikus {counted(stat.completed, 'vastus,vastust')}, seisuga {read}"
 
 
 def engagement_milestone(engagement: MatterEngagement) -> ChronologyMilestone:
@@ -2795,7 +2789,7 @@ def matter_timeline(
     The association itself is untouched where it is stored:
     `MatterProceduralDevelopment.process_phase` is still corrected on a row that
     carries one and is still what marks a node `Kirjas` on the rail
-    (`app.matters.legal_process.recorded_phases`). `+ Märge` no longer asks for
+    (`app.matters.legal_process.recorded_phase_keys`). `+ Märge` no longer asks for
     it (docs/adr/0105, amended 2026-09-27).
 
     Entries are filtered through their own visibility so a restricted entry

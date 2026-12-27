@@ -73,6 +73,13 @@ def test_every_published_metric_appears_on_some_tab() -> None:
         "MATTERS_BY_RECORD_MODE",
         "MATTERS_BY_ORIGIN",
         "HISTORICAL_SOURCE_COVERAGE_CLASSES",
+        # On no tab since Üldpilt gave way to Seis; kept for the definitions page
+        # and the MCP tools.
+        "ACTIVE_FULL_MATTERS_BY_STAGE",
+        "ACTIVE_FULL_MATTERS_BY_RESPONSIBILITY",
+        "NEW_NATIVE_MATTERS_YOY_CHANGE",
+        "OPINION_ARCHIVE_YOY_CHANGE",
+        "MATTERS_WITH_HISTORICAL_SOURCE",
         # Counterparts to cards that are shown; both reachable from the
         # definitions page, and both computed for the exports.
         "MATTERS_WITHOUT_HISTORICAL_SOURCE",

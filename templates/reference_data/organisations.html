@@ -28,6 +28,7 @@
 </form>
 
 {% if rows %}
+  {% if cut %}<p class="muted">Näidatud on esimesed {{ shown }}. Täpsusta otsingut.</p>{% endif %}
   <div class="accttable">
     <table class="data-table">
       <thead>

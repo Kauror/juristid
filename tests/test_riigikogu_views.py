@@ -443,3 +443,24 @@ def test_marking_read_records_no_date(client, world):
     invitation.refresh_from_db()
     assert invitation.review == InvitationReview.NO_ACTION
     assert invitation.important_date is None
+
+
+def test_a_reminder_is_offered_only_for_an_open_teema(client, world):
+    from app.matters.closure_services import close_matter
+
+    matter = world["one"]
+    invitation = _open_invitation(1201)
+    pages = (
+        (world["head"], reverse("register_watch:riigikogu")),
+        (world["lawyer"], reverse("matters:matter_registers", kwargs={"pk": matter.pk})),
+    )
+
+    def offers():
+        for user, url in pages:
+            html = _get(client, user, url).content.decode()
+            row = html.split(f'id="kutse-{invitation.pk}"')[1].split("</li>")[0]
+            yield 'value="meeldetuletus"' in row
+
+    assert list(offers()) == [True, True]
+    close_matter(matter=matter, disposition="COMPLETED", actor=world["lawyer"])
+    assert list(offers()) == [False, False]

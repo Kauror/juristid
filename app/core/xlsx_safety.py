@@ -54,6 +54,9 @@ _SHEET_FORBIDDEN = set("[]:*?/\\")
 #: What XML cannot hold beyond `ILLEGAL_CHARACTERS_RE`: lone surrogates, U+FFFE, U+FFFF.
 _NOT_XML = re.compile("[\ud800-\udfff\ufffe\uffff]")
 
+#: Excel's own limit of links on one sheet; past it Excel repairs the file and drops them.
+LINK_LIMIT = 65_530
+
 DATE_FORMAT = "dd.mm.yyyy"
 
 _HEADER_FONT = Font(bold=True)
@@ -96,7 +99,7 @@ class SheetWriter:
     Values: ``None`` and ``""`` → empty cell; ``str`` → text (never a formula);
     ``date`` → a real date; ``datetime`` → its Tallinn day as a real date;
     ``int``/``float``/``Decimal`` → a number; ``bool`` → «jah»/«ei»; ``Link`` → text
-    that opens its address.
+    that opens its address, until the sheet holds `LINK_LIMIT` of them; then the text alone.
     """
 
     def __init__(self, workbook: Workbook, title: str, columns: Sequence[Column]) -> None:
@@ -115,10 +118,16 @@ class SheetWriter:
             header.append(cell)
         self.sheet.append(header)
         self.rows = 0
+        self.links = 0
 
     def append(self, values: Sequence[Any]) -> None:
         cells = []
         for index, value in enumerate(values):
+            if isinstance(value, Link):
+                if self.links >= LINK_LIMIT:
+                    value = value.text
+                else:
+                    self.links += 1
             wrap = index < len(self.columns) and self.columns[index].wrap
             cells.append(typed_cell(self.sheet, value, wrap=wrap))
         self.sheet.append(cells)

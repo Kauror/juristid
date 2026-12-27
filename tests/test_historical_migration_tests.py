@@ -25,7 +25,6 @@ until the release that carries the migration is in production, and is marked
 from __future__ import annotations
 
 import ast
-import re
 import tomllib
 from pathlib import Path
 
@@ -58,6 +57,19 @@ PER_CHANGE: dict[str, str] = {
     "tests/test_procedural_link_removed_address.py::"
     "test_the_migration_goes_back_and_forward_over_rows": (
         "matters 0058 is not in production yet; mark it `historical_migration` once it is."
+    ),
+    "tests/test_change_histories_written_once.py::"
+    "test_the_rules_can_be_taken_back_and_added_again": (
+        "ai_helpers 0013 and legacy_import 0041 are not in production yet; mark it "
+        "`historical_migration` once they are."
+    ),
+    "tests/test_stats_chat_settings_history.py::test_the_rule_can_be_taken_back_and_added_again": (
+        "stats_chat 0003 is not in production yet; mark it `historical_migration` once it is."
+    ),
+    "tests/test_vocabularies_checked_by_the_database.py::"
+    "test_the_rules_can_be_taken_back_and_added_again": (
+        "submissions 0014, matters 0059 and documents 0019 are not in production yet; mark it "
+        "`historical_migration` once they are."
     ),
 }
 
@@ -271,7 +283,12 @@ def test_only_the_postgresql_shards_read_the_switch():
                 readers.append((job_id, step.get("name"), value))
         assert ci_skip_policy.HISTORICAL_MIGRATIONS_SWITCH not in (job.get("env") or {})
     assert readers == [("tests", "Test suite", expression)]
-    assert "inputs." not in re.sub(re.escape(expression), "", CI.read_text(encoding="utf-8"))
+    # Beside them only the run's name and its concurrency group ask, and neither runs a test.
+    ci = _ci()
+    text = CI.read_text(encoding="utf-8")
+    assert text.count("inputs.") == 3
+    assert "inputs." in ci["run-name"]
+    assert "inputs." in ci["concurrency"]["group"]
 
 
 def test_the_weekly_run_is_what_sets_it():

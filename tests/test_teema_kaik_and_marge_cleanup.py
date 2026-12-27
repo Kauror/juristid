@@ -33,7 +33,6 @@ from django.utils import timezone
 
 from app.matters.models import MatterProceduralDevelopment
 from app.matters.procedural_development_services import DEVELOPMENT_NEEDS_SOMETHING
-from app.matters.rail_and_note_forms import MatterProgressForm
 from app.workflow.enums import ActionStatus
 from app.workflow.models import NextAction
 from app.workflow.services import NEXT_STEP_NEEDS_SENTENCE
@@ -227,10 +226,10 @@ def test_an_arvamus_valja_row_carries_muuda_on_the_headline_row(
 # ---------------------------------------------------------------------------
 # §4 — `+ Märge` saves whatever there is
 #
-# Through `tests.marge.file_marge` — `MatterProgressForm` and the use case the
-# retired `matters:add_note` composed (INV-04; `Tavaline` left `+ Lisa` on
-# 2026-10-07, docs/adr/0143). A refusal is asserted on the form, which says it,
-# and on the records, which stay unwritten.
+# Through `tests.marge.file_marge` — the use case the retired
+# `matters:add_note` called (INV-04; `Tavaline` left `+ Lisa` on 2026-10-07,
+# docs/adr/0143). A refusal is asserted on the use case's sentence, and on the
+# records, which stay unwritten.
 # ---------------------------------------------------------------------------
 
 
@@ -240,7 +239,7 @@ def test_a_marge_saves_with_only_a_comment(signed_in, specialist, stage):
 
     filed = file_marge(matter=matter, author=specialist, data={"title": "Rääkisin ministeeriumiga"})
 
-    assert filed.stored, filed.errors or filed.error
+    assert filed.stored, filed.error
     record = MatterProceduralDevelopment.objects.get(matter=matter)
     assert record.title == "Rääkisin ministeeriumiga"
     assert record.occurred_on is None
@@ -256,7 +255,7 @@ def test_a_marge_saves_with_only_a_file(signed_in, specialist, stage, evidence_r
         data={"occurred_on": _today(), "attachments": [_pdf("ministeeriumi_kiri.pdf")]},
     )
 
-    assert filed.stored, filed.errors or filed.error
+    assert filed.stored, filed.error
     record = MatterProceduralDevelopment.objects.get(matter=matter)
     assert record.title == ""
     history = _history(signed_in.get(_teema(matter)).content.decode())
@@ -270,7 +269,7 @@ def test_a_marge_saves_with_only_a_state_change(signed_in, specialist, stage):
 
     filed = file_marge(matter=matter, author=specialist, data={"stage": str(stage.pk)})
 
-    assert filed.stored, filed.errors or filed.error
+    assert filed.stored, filed.error
     matter.refresh_from_db()
     assert matter.stage_id == stage.pk
     record = MatterProceduralDevelopment.objects.get(matter=matter)
@@ -291,7 +290,7 @@ def test_a_marge_saves_as_only_a_next_task(signed_in, specialist, stage):
         data={"title": "Vaatan uue versiooni üle", "occurred_on": _ahead(), "as_next_step": "on"},
     )
 
-    assert filed.stored, filed.errors or filed.error
+    assert filed.stored, filed.error
     action = NextAction.objects.get(matter=matter, status=ActionStatus.OPEN)
     assert action.text == "Vaatan uue versiooni üle"
     assert MatterProceduralDevelopment.objects.get(matter=matter).title == (
@@ -315,7 +314,7 @@ def test_a_marge_saves_all_four_together(signed_in, specialist, stage, evidence_
         },
     )
 
-    assert filed.stored, filed.errors or filed.error
+    assert filed.stored, filed.error
     record = MatterProceduralDevelopment.objects.get(matter=matter)
     assert record.title == "Vaatan uue eelnõu versiooni üle"
     matter.refresh_from_db()
@@ -334,13 +333,10 @@ def test_a_marge_carrying_nothing_is_refused_with_one_sentence(signed_in, specia
     matter = factories.MatterFactory(owner=specialist)
     payload = {"occurred_on": _today()}
 
-    form = MatterProgressForm(payload)
-    assert not form.is_valid()
-    assert form.errors == {"__all__": [DEVELOPMENT_NEEDS_SOMETHING]}
-
     filed = file_marge(matter=matter, author=specialist, data=payload)
 
     assert not filed.stored
+    assert filed.error == DEVELOPMENT_NEEDS_SOMETHING
     assert not MatterProceduralDevelopment.objects.filter(matter=matter).exists()
 
 
@@ -360,7 +356,7 @@ def test_an_undated_marge_is_never_a_step(signed_in, specialist, stage):
         data={"title": "Vaatan uue versiooni üle", "as_next_step": "on"},
     )
 
-    assert filed.stored, filed.errors or filed.error
+    assert filed.stored, filed.error
     assert not NextAction.objects.filter(matter=matter).exists()
     assert MatterProceduralDevelopment.objects.filter(matter=matter).exists()
 
@@ -370,13 +366,10 @@ def test_a_step_ahead_with_no_sentence_is_refused_on_the_sentence(signed_in, spe
     matter = factories.MatterFactory(owner=specialist)
     payload = {"occurred_on": _ahead(), "as_next_step": "on"}
 
-    form = MatterProgressForm(payload)
-    assert not form.is_valid()
-    assert form.errors["title"] == [NEXT_STEP_NEEDS_SENTENCE]
-
     filed = file_marge(matter=matter, author=specialist, data=payload)
 
     assert not filed.stored
+    assert filed.error == NEXT_STEP_NEEDS_SENTENCE
     assert not MatterProceduralDevelopment.objects.filter(matter=matter).exists()
     assert not NextAction.objects.filter(matter=matter).exists()
 

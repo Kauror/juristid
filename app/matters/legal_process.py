@@ -7,8 +7,8 @@ round named both separately:
 * `Teema käik` — **what actually happened on this file**. Evidence and history:
   the ministry sent a draft, the Chamber asked its members, feedback came back,
   Koda's opinion went out. That is the chronology, projected from canonical
-  records by `app/matters/timeline.py` and grouped into phases by
-  `app/matters/phase_history.py`.
+  records by `app/matters/timeline.py` and grouped under the file's `Hetkeseis`
+  periods by `app/matters/episode_timeline.py`.
 * `Menetluse kulg` — **where the procedure is now**, which stages are actually
   recorded, what may plausibly come later, and which earlier parts nobody knows
   about.
@@ -93,16 +93,13 @@ from app.audit.models import ChangeEvent
 from app.audit.visibility import scope_change_events
 from app.matters.models import Matter, MatterStageEpisode
 from app.matters.process_phases import (
-    CONFIRMABLE_STAGE_KEYS,
     PHASE_JOUSTUMINE,
     PHASE_KEYS,
     PHASE_ULEVOTMINE,
     PROCEDURE_ORDERS,
     ProcessPattern,
-    confirmable_phase,
     happens_before,
     pattern_for,
-    phase_date_bounds,
     phase_label,
 )
 from app.matters.process_timeline import (
@@ -334,64 +331,6 @@ def phase_context(
         track=track,
         disposition=disposition or "",
     )
-
-
-@dataclass(frozen=True)
-class PhaseDateOffer:
-    """`Märgi ka menetluse kulgu: <phase> <day>` — what one stage move may also date.
-
-    One per stage the `+ Märge` select offers whose move would date an undated
-    phase (docs/adr/0128 §1). ``earliest`` and ``latest`` are the days the
-    roadmap's order rule allows, ``None`` where nothing bounds a side; the day
-    itself must also not be after today, which the form and the service check on
-    their own clock.
-    """
-
-    stage_key: str
-    phase_key: str
-    phase_label: str
-    earliest: date | None = None
-    latest: date | None = None
-
-    def allows(self, day: date | None, today: date) -> bool:
-        if day is None or day > today:
-            return False
-        if self.earliest is not None and day < self.earliest:
-            return False
-        return not (self.latest is not None and day > self.latest)
-
-
-def phase_date_offers(*, phases: PhaseContext, rows: dict[str, Any]) -> dict[str, PhaseDateOffer]:
-    """For each stage a `+ Märge` could move this file to, the phase it may also date.
-
-    A read over the pattern, the stage the file stands on, and the phase rows
-    already read (:func:`timeline_step_rows`). A stage is offered only where
-    :func:`~app.matters.process_phases.confirmable_phase` names a phase **and that
-    phase carries no date yet** — an existing date is never overwritten, and a
-    date is never offered as though it were unset (docs/adr/0128 §1).
-    """
-    pattern = phases.pattern
-    if pattern is None:
-        return {}
-    dated = {
-        key: (row.occurs_on, period_end_for(row.occurs_on, row.occurs_on_precision))
-        for key, row in rows.items()
-        if row.occurs_on is not None
-    }
-    offers: dict[str, PhaseDateOffer] = {}
-    for stage_key in sorted(CONFIRMABLE_STAGE_KEYS):
-        phase_key = confirmable_phase(pattern, from_stage=phases.stage_key, to_stage=stage_key)
-        if not phase_key or phase_key in dated:
-            continue
-        earliest, latest = phase_date_bounds(pattern, phase_key, dated)
-        offers[stage_key] = PhaseDateOffer(
-            stage_key=stage_key,
-            phase_key=phase_key,
-            phase_label=phase_label(phase_key),
-            earliest=earliest,
-            latest=latest,
-        )
-    return offers
 
 
 # ---------------------------------------------------------------------------
@@ -912,9 +851,8 @@ def _last_dated_phase_not_after(steps: list[RailStep], when: date, *, start: int
 def timeline_step_rows(*, matter: Matter, user: Any) -> tuple[dict[str, Any], list[Any]]:
     """This Matter's own timeline rows, read once for every surface that needs them.
 
-    The rail's state (`legal_process_rail`), its placement (`matter_rail`) and
-    the `+ Märge` offer to date a phase (`phase_date_offers`) all read the same
-    rows; the Matter page reads them here once and hands them to each, so the
+    The rail's state (`legal_process_rail`) and its placement (`matter_rail`)
+    read the same rows; the Matter page reads them here once and hands them to each, so the
     page's query budget does not grow with the readers.
     """
     return _step_rows(matter=matter, user=user)
@@ -979,40 +917,6 @@ def anchored_phase_keys(*, matter: Matter, user: Any) -> frozenset[str]:
     ):
         keys.add(PHASE_ULEVOTMINE)
     return frozenset(keys)
-
-
-def recorded_phase_dates(
-    *, matter: Matter, user: Any, phase_keys: frozenset[str]
-) -> dict[str, Any]:
-    """The earliest recorded business date in each phase, from what the file has.
-
-    **Reused, never duplicated.** A phase that actually happened is dated by the
-    `Menetluse areng` the lawyer filed in it — the same record the chronology
-    groups on — so the rail asks that record rather than storing the day a second
-    time. Only a phase with no such record can carry an expectation of its own.
-
-    Undated developments contribute nothing: «kuupäev teadmata» is an answer, and
-    it is not a day to print beside a phase.
-    """
-    from app.matters.models import MatterProceduralDevelopment
-
-    found: dict[str, Any] = {}
-    rows = (
-        MatterProceduralDevelopment.objects.filter(
-            matter=matter, process_phase__in=phase_keys, occurred_on__isnull=False
-        )
-        .visible_to(user)
-        .values_list("process_phase", "occurred_on", "occurred_on_precision")
-        .order_by("occurred_on")
-    )
-    today = timezone.localdate()
-    for phase_key, occurred_on, precision in rows:
-        # A `Märge` dated ahead of today dates no phase until its day comes
-        # (docs/adr/0121 §3): the rail's phase date is when it happened.
-        if period_starts_after(occurred_on, precision, day=today):
-            continue
-        found.setdefault(phase_key, (occurred_on, precision))
-    return found
 
 
 def matter_rail(
@@ -1784,7 +1688,6 @@ __all__ = [
     "legal_process_rail",
     "matter_rail",
     "phase_context",
-    "recorded_phase_dates",
     "recorded_phase_keys",
     "recorded_stage_keys",
 ]

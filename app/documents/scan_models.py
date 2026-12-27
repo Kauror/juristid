@@ -72,6 +72,11 @@ class FileScan(BaseModel):
                 condition=models.Q(sha256__regex=r"^[0-9a-f]{64}$"),
                 name="documents_filescan_sha256_is_hex",
             ),
+            # The download lock asks for FOUND: a misspelt one would leave the file open.
+            models.CheckConstraint(
+                condition=models.Q(state__in=FileScanState.values),
+                name="documents_filescan_state_vocabulary",
+            ),
         ]
 
     def __str__(self) -> str:

@@ -20,8 +20,8 @@ import pytest
 from app.core.enums import Visibility
 from app.matters.matter_edit_forms import offered_policy_areas
 from app.matters.models import Matter
-from app.matters.organisation_fields import organisations_by_usage
 from tests import factories
+from tests.sender_shortlist import sender_shortlist
 
 pytestmark = pytest.mark.django_db
 
@@ -86,7 +86,7 @@ def test_organisation_ordering_counts_matters_not_collaborator_rows(shared_world
     for _ in range(3):
         factories.MatterFactory(owner=specialist, source_organisations=[other])
 
-    ordered = [organisation.name for organisation in organisations_by_usage(specialist)]
+    ordered = [organisation.name for organisation in sender_shortlist(specialist)]
 
     assert ordered.index("Teine ministeerium") < ordered.index("Näidisministeerium")
 

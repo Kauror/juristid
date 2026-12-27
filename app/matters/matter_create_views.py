@@ -24,12 +24,18 @@ from app.core.decorators import business_write_required
 from app.core.errors import DomainError
 from app.documents import pending as pending_uploads
 from app.documents.enums import ExtractionState
+from app.documents.file_door import UnpackingBudget
 from app.documents.pending import human_size
 from app.documents.uploads import check_upload_batch
 from app.matters import duplicate_intake, intake_staging
 from app.matters.enums import MatterDataClass
 from app.matters.initiative import names_koda_proposal
-from app.matters.intake import CreateFormAlreadySubmitted, create_from_form
+from app.matters.intake import (
+    MAX_INTAKE_FILES,
+    TOO_MANY_INTAKE_FILES,
+    CreateFormAlreadySubmitted,
+    create_from_form,
+)
 from app.matters.intake_suggestions import (
     CurrentValues,
     analyse_intake,
@@ -849,19 +855,26 @@ def _read_new_matter_files(request: HttpRequest) -> tuple[list[Any], tuple[str, 
     The good half of a batch still survives. The caller still refuses the save;
     what changes is that the person is told about all of what they have to
     replace, at once.
+
+    Only the first :data:`MAX_INTAKE_FILES` are opened, and their ZIPs share one
+    unpacking budget: what one press may cost does not grow with what it carries.
+    Every file past that count is refused by name, unopened.
     """
     from app.documents.uploads import read_upload
 
+    budget = UnpackingBudget()
     accepted: list[Any] = []
     refusals: list[str] = []
-    for handle in request.FILES.getlist("files"):
-        if not handle:
-            continue
+    chosen = [handle for handle in request.FILES.getlist("files") if handle]
+    for handle in chosen[:MAX_INTAKE_FILES]:
         try:
-            accepted.append(read_upload(handle))
+            accepted.append(read_upload(handle, budget))
         except DomainError as error:
             # The filename first, because a refusal that does not name its file
             # is unactionable the moment there is more than one. An em dash
             # rather than a colon: the reason is already a sentence of its own.
             refusals.append(f"{handle.name} — {error}")
+    refusals.extend(
+        f"{handle.name} — {TOO_MANY_INTAKE_FILES}" for handle in chosen[MAX_INTAKE_FILES:]
+    )
     return accepted, tuple(refusals)
