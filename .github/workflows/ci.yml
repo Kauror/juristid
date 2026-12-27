@@ -672,7 +672,11 @@ jobs:
     # predicted for each of the 14 shards) was tried in #1038 and its seven
     # runners still took 11.1 to 14.6 minutes: the spread is the CPU a runner
     # draws, not the partition. A cancelled runner costs a whole second round.
-    timeout-minutes: 20
+    #
+    # 30 since 27.12.2026: runner 5 in #1178 was cancelled at twenty minutes twice,
+    # on an AMD EPYC 7763 and an Intel Xeon 8370C, the second time with every test
+    # passed. On an AMD EPYC 9V45 the same tests had taken 14 minutes.
+    timeout-minutes: 30
     needs: [preflight]
     if: ${{ github.event_name != 'pull_request' || !github.event.pull_request.draft }}
 

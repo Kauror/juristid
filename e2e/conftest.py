@@ -1454,7 +1454,10 @@ def choose_organisation(page, picker: str, name: str = "Näidisministeerium") ->
 
 
 def open_commencement_correction(page, base_url: str, matter_url: str):
-    """«Muuda» of the Teema's one Jõustumine, from its row under Minu asjad → Jõustumised."""
+    """«Muuda» of the Teema's one Jõustumine, from its row under Minu asjad → Jõustumised.
+
+    The page opens on what is still ahead, so the commencement must be too.
+    """
     matter_id = matter_url.rstrip("/").rsplit("/", 1)[-1]
     page.goto(f"{base_url}/minu-asjad/joustumised/")
     page.locator(f'a[href*="/{matter_id}/joustumine/"][href$="/muuda/"]').first.click()

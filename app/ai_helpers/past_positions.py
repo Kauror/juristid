@@ -59,7 +59,7 @@ from collections.abc import Iterator
 from typing import Any
 
 from django.db import IntegrityError, connection, transaction
-from django.db.models import Count
+from django.db.models import Count, Q
 from django.http import Http404
 from django.utils import timezone
 
@@ -71,6 +71,7 @@ from app.core import failures, outbound, prompt_data
 from app.core.enums import Visibility
 from app.core.errors import DomainError
 from app.matters.continuations import historical_predecessors
+from app.matters.locks import lock_matters_in_order
 from app.matters.models import Matter
 from app.register_watch import ai_call
 from app.submissions.enums import NOT_AN_OPINION_KINDS, SubmissionStatus
@@ -377,8 +378,16 @@ def _save(matter: Any, current: str, *, asked: bool, **fields: Any) -> PastPosit
     ``attempts`` counts the requests made for the current words, so a Teema whose words
     changed starts again from none. A finding a person set aside is kept through every new
     answer: it is how the opinion stays set aside."""
-    Matter.objects.select_for_update(no_key=True).get(pk=matter.pk)
-    row = PastPositions.objects.filter(matter=matter).first()
+    # The Teemad of the new findings too, in the one order: a deletion holds its Teema's row,
+    # so either it is seen here or it finds this answer (`clear_passages_of`).
+    found = {item["matter"] for item in fields.get("items", ())}
+    locked = lock_matters_in_order(matter.pk, *found)
+    alive = {str(pk) for pk, row in locked.items() if row.deleted_at is None}
+    if str(matter.pk) not in alive:
+        raise Matter.DoesNotExist
+    if "items" in fields:
+        fields["items"] = [item for item in fields["items"] if item["matter"] in alive]
+    row = PastPositions.objects.select_for_update().filter(matter=matter).first()
     if (
         row is not None
         and (row.digest, row.status) == (current, ListingState.DONE)
@@ -402,6 +411,29 @@ def _save(matter: Any, current: str, *, asked: bool, **fields: Any) -> PastPosit
         row.attempts += 1
     row.save()
     return row
+
+
+def clear_passages_of(matter_id: Any) -> int:
+    """A permanently deleted Teema's opinions leave every other Teema's answer; how many answers.
+
+    An answer keeps a passage of each opinion it found, and the model's line about it. Its own
+    answer goes with the Teema (docs/adr/0165 §5), and is locked here with the others, in one
+    order: two Teemad that quote each other may be deleted at the same moment.
+    """
+    gone = str(matter_id)
+    touched = Q(matter=matter_id) | Q(items__contains=[{"matter": gone}])
+    ids = PastPositions.objects.filter(touched).order_by("pk").values_list("pk", flat=True)
+    cleared = 0
+    for pk in list(ids):  # one at a time, as `lock_matters_in_order` does
+        row = PastPositions.objects.select_for_update().filter(pk=pk).first()
+        if row is None:
+            continue  # it went with its own Teema meanwhile
+        kept = [item for item in row.items if item.get("matter") != gone]
+        if len(kept) != len(row.items):
+            row.items = kept
+            row.save(update_fields=["items", "updated_at"])
+            cleared += 1
+    return cleared
 
 
 def ask_one(

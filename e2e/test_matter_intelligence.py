@@ -231,7 +231,7 @@ def test_a_general_order_form_hides_the_date_control(page, base_url):
     create_matter(page, base_url, "Üldises korras jõustuva teema")
     remember_matter(page)
 
-    add_a_commencement(page, what="Pakendiseaduse muudatused", when="1.1.2027")
+    add_a_commencement(page, what="Pakendiseaduse muudatused", when=f"1.1.{date.today().year + 1}")
     form = open_commencement_correction(page, base_url, matter_url(page))
     form.get_by_label("Jõustub üldises korras").check()
 
@@ -244,7 +244,7 @@ def test_a_refused_commencement_comes_back_with_what_was_typed(page, base_url):
     create_matter(page, base_url, "Tagasi lükatud jõustumisega teema")
     remember_matter(page)
 
-    add_a_commencement(page, what="Pakendiseadus", when="1.1.2027")
+    add_a_commencement(page, what="Pakendiseadus", when=f"1.1.{date.today().year + 1}")
     form = open_commencement_correction(page, base_url, matter_url(page))
     form.get_by_label(re.compile(r"^Mis jõustub(?!\w)")).fill("Pakendiseaduse muudatused")
     # A known date with no date is the refusal this form makes.

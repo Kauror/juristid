@@ -186,8 +186,8 @@ TOMBSTONE_BLANKED_FIELDS: tuple[str, ...] = (
 #: Its other names, emptied the same way: lists, not text.
 TOMBSTONE_EMPTIED_LISTS: tuple[str, ...] = ("aliases", "alternate_titles")
 
-#: Sent inside the deleting transaction, after the tombstone is marked and its rows
-#: are gone, with ``matter_id``. For text about the Teema that lives in an app this
+#: Sent inside the deleting transaction, once the tombstone is marked and before its
+#: rows go, with ``matter_id``. For text about the Teema that lives in an app this
 #: one does not know: that app listens and clears its own (docs/adr/0165 §5). A
 #: receiver that fails rolls the whole deletion back.
 matter_deleted_for_good = Signal()
@@ -1192,6 +1192,10 @@ def delete_matter(
             **{name: [] for name in TOMBSTONE_EMPTIED_LISTS},
         )
 
+        # Before the purge: a receiver that changes other Teemad's rows locks them and this
+        # Teema's own in one order, which it no longer could once its own were removed.
+        matter_deleted_for_good.send(sender=Matter, matter_id=locked.pk)
+
         with suspend_indexing():
             for label in _deletion_order(owned):
                 model = owned.models[label]
@@ -1225,8 +1229,6 @@ def delete_matter(
         # business state from depending on derived data
         # (tests/test_search_reliability.py).
         forget_matter(locked.pk)
-        matter_deleted_for_good.send(sender=Matter, matter_id=locked.pk)
-
         # The audit rows point at the tombstone and are the thing that keeps it
         # from ever being removed — which is the architecture stating its own
         # reason. Written last, so they describe a deletion that happened.

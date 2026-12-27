@@ -25,6 +25,7 @@ from app.ai_helpers.models import FindingDecision, PastPositions
 from app.core.enums import Visibility
 from app.documents.derivatives import DocumentDerivative, DocumentTextFragment
 from app.documents.enums import DerivativeStatus
+from app.matters.deletion import permanently_delete_matter, plan_matter_deletion
 from app.matters.models import Matter
 from tests import factories
 from tests.admin_session import apply_admin_gate, full_admin, technical_admin, verified
@@ -605,6 +606,56 @@ def test_a_reader_cannot_run_it(client, specialist, reader):
     assert "Käivita kohe" not in client.get(_tab(current)).content.decode()
     client.post(_decide_url(current), {"otsus": "kaivita"})
     assert not PastPositions.objects.filter(matter=current).exists()
+
+
+# -- an earlier Teema deleted for good ------------------------------------------------
+
+
+def _delete_for_good(matter: Matter) -> None:
+    permanently_delete_matter(
+        matter=matter,
+        actor=factories.DepartmentHeadFactory(),
+        confirmation=plan_matter_deletion(matter).digest,
+    )
+
+
+@pytest.mark.django_db
+def test_a_deleted_teemas_passage_goes_from_every_other_teemas_answer(specialist):
+    current, gone = _pair(specialist)
+    other = _sent(_matter(specialist, "Jäätmeseaduse ja pakendiseaduse muutmine II", 860))
+    _run(_answer(_item(gone), _item(other)))
+    # One a person set aside is kept through every new answer, and goes all the same.
+    dismissed = PastPositions.objects.get(matter=current).items[0]
+    assert dismissed["submission"] == str(gone.pk)
+    FindingDecision.objects.create(
+        helper=Helper.PAST_POSITIONS,
+        matter=current,
+        fingerprint=dismissed["fingerprint"],
+        status=ProposalStatus.DISMISSED,
+    )
+
+    _delete_for_good(gone.matter)
+
+    row = PastPositions.objects.get(matter=current)
+    assert [item["submission"] for item in row.items] == [str(other.pk)]
+    assert row.items[0]["quote"] == QUOTE
+    assert row.status == ListingState.DONE
+
+
+@pytest.mark.django_db
+def test_an_answer_that_arrives_after_the_deletion_does_not_bring_the_passage_back(specialist):
+    current, gone = _pair(specialist)
+    other = _sent(_matter(specialist, "Jäätmeseaduse ja pakendiseaduse muutmine II", 860))
+
+    def answer(request: Any) -> Any:
+        _delete_for_good(gone.matter)
+        return response(json.dumps({"items": [_item(gone), _item(other)]}))
+
+    _on()
+    past_positions.run_now(specialist, current, FakeClient(answer))
+
+    row = PastPositions.objects.get(matter=current)
+    assert [item["submission"] for item in row.items] == [str(other.pk)]
 
 
 @pytest.mark.django_db
