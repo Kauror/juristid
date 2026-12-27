@@ -311,6 +311,8 @@ missing control with a lie about one is worse than not having it.
 
 ### The OneNote tool ends at an archive
 
+*(The tool was deleted on 2026-12-27; see the amendment at the end.)*
+
 `tools/onenote_export/` is outside the application: nothing in `app/` imports it
 and it does not import Django. It reads with delegated `Notes.Read` — the least
 privileged scope, and app-only authentication is not available for the OneNote
@@ -396,3 +398,10 @@ with a pause between files. The result is an `OpinionArchiveText` row with
 parser `postipoiss-letter-reader`; `opinion_archive_search extract-text` leaves
 those rows alone. The rest of the opinions archive is unchanged: still `BLOCKED`
 where real data is allowed.
+
+## Amendment, 2026-12-27: the OneNote export tool is deleted
+
+On the owner's word. `tools/onenote_export` read OneNote through Microsoft Graph for the bounded proof of Stage 2B. ADR 0204
+chose desktop OneNote and no Graph, and nothing has used the tool since. The pages come in through
+`tools/onenote_capture` and the nightly import, and the rule about which page a register link names is
+`app.legacy_import.onenote_capture.register_page_guids`; both stay as they are.

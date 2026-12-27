@@ -3085,10 +3085,6 @@
       "seconds": 16.543,
       "tests": 63
     },
-    "tests/test_onenote_export.py": {
-      "seconds": 0.052,
-      "tests": 29
-    },
     "tests/test_onenote_import_presentation.py": {
       "seconds": 19.564,
       "tests": 35

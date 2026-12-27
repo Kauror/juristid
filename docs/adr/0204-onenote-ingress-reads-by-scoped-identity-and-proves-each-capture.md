@@ -287,3 +287,8 @@ block, so no other block moves and a cell is neither a file's comment nor a date
 note. A page captured before gets one new reading (`CHANGED_TEXT`) the next time it
 is captured, only if one of its tables holds text; the first reading stays. Search
 finds a page by its first reading's text and by the tables of its latest one.
+
+## Amended 2026-12-27: `tools/onenote_export` is deleted
+
+What was left of it after D5, a Graph exporter nothing used and a `reconcile` command that refused, is gone (docs/adr/0014,
+the amendment of the same day).
