@@ -577,7 +577,14 @@ def _lovable_overview(user: Any, filters: LovableFilters) -> dict[str, Any]:
     return {"status": status, "indicator_groups": groups}
 
 
-def _lovable_nights(user: Any, filters: LovableFilters, page: int = 0) -> Any:
+def _paging(filters: LovableFilters, size: int, *, every: bool) -> dict[str, int]:
+    """The page the reader is on; ``every`` asks for all the export takes, as one page."""
+    if every:
+        return {"page": 1, "size": size * LOVABLE_EXPORT_PAGES}
+    return {"page": filters.page, "size": size}
+
+
+def _lovable_nights(user: Any, filters: LovableFilters, every: bool = False) -> Any:
     from app.legacy_import import lovable_observability as obs
 
     return obs.nights(
@@ -589,7 +596,7 @@ def _lovable_nights(user: Any, filters: LovableFilters, page: int = 0) -> Any:
         field_name=filters.field_name,
         reference=filters.reference,
         text=filters.text,
-        page=page or filters.page,
+        **_paging(filters, obs.NIGHTS_PAGE, every=every),
         now=_lovable_now(),
         full=True,
     )
@@ -628,7 +635,7 @@ def _lovable_history(user: Any, filters: LovableFilters) -> dict[str, Any]:
     }
 
 
-def _lovable_queue(user: Any, filters: LovableFilters, page: int = 0) -> Any:
+def _lovable_queue(user: Any, filters: LovableFilters, every: bool = False) -> Any:
     from app.legacy_import import lovable_observability as obs
 
     return obs.review_queue(
@@ -637,7 +644,7 @@ def _lovable_queue(user: Any, filters: LovableFilters, page: int = 0) -> Any:
         outcome=filters.outcome,
         reference=filters.reference,
         text=filters.text,
-        page=page or filters.page,
+        **_paging(filters, obs.PAGE_SIZE, every=every),
         now=_lovable_now(),
     )
 
@@ -647,7 +654,7 @@ def _lovable_queue_view(user: Any, filters: LovableFilters) -> dict[str, Any]:
     return {"page": page, "pager": _pager(page, filters)}
 
 
-def _lovable_observed(user: Any, filters: LovableFilters, page: int = 0) -> Any:
+def _lovable_observed(user: Any, filters: LovableFilters, every: bool = False) -> Any:
     from app.legacy_import import lovable_observability as obs
 
     return obs.observed_changes(
@@ -660,7 +667,7 @@ def _lovable_observed(user: Any, filters: LovableFilters, page: int = 0) -> Any:
         mapping=filters.mapping,
         reference=filters.reference,
         text=filters.text,
-        page=page or filters.page,
+        **_paging(filters, obs.PAGE_SIZE, every=every),
         now=_lovable_now(),
         full=True,
     )
@@ -847,19 +854,16 @@ def release_notes_lovable(request: HttpRequest) -> HttpResponse:
     return render(request, "core/release_notes_lovable.html", context)
 
 
-def _all_pages(fetch: Any, info: list[str]) -> tuple[list[Any], Any]:
-    """Every page of a service list, up to `LOVABLE_EXPORT_PAGES` pages; the
-    information sheet says when there were more."""
-    first = fetch(1)
-    items = list(first.items)
-    for number in range(2, min(first.pages, LOVABLE_EXPORT_PAGES) + 1):
-        items.extend(fetch(number).items)
-    if first.pages > LOVABLE_EXPORT_PAGES:
+def _every_item(answer: Any, size: int, info: list[str]) -> Any:
+    """One reading of a service list, up to `LOVABLE_EXPORT_PAGES` pages of ``size``;
+    the information sheet says when there were more."""
+    if answer.pages > 1:
         info.append(
-            f"Väljavõttes on esimesed {LOVABLE_EXPORT_PAGES} lehekülge {first.pages}-st; "
+            f"Väljavõttes on esimesed {LOVABLE_EXPORT_PAGES} lehekülge "
+            f"{-(-answer.total // size)}-st; "
             "kitsenda filtrit, et näha ülejäänut."
         )
-    return items, first
+    return answer
 
 
 def _unlinked_policy_line() -> str:
@@ -902,6 +906,7 @@ def release_notes_lovable_export(request: HttpRequest) -> HttpResponse:
     from app.audit.access import record_export
     from app.core.xlsx_safety import workbook_response
     from app.legacy_import import lovable_export
+    from app.legacy_import import lovable_observability as obs
 
     _require_lovable_reader(request)
     view = _lovable_view(request)
@@ -921,7 +926,9 @@ def release_notes_lovable_export(request: HttpRequest) -> HttpResponse:
         *filters.notes,
     ]
     if view == "oised":
-        readings, first = _all_pages(lambda n: _lovable_nights(user, filters, n), info)
+        readings = _every_item(
+            _lovable_nights(user, filters, every=True), obs.NIGHTS_PAGE, info
+        ).items
         if filters.attention:
             for reading in readings:
                 reading.topics = [t for t in reading.topics if _topic_needs_attention(t)]
@@ -932,16 +939,18 @@ def release_notes_lovable_export(request: HttpRequest) -> HttpResponse:
         workbook = lovable_export.nights_workbook(readings, info=info)
         selected = sum(len(reading.topics) for reading in readings)
     elif view == "ootel":
-        items, first = _all_pages(lambda n: _lovable_queue(user, filters, n), info)
-        if first.hidden:
-            info.append(f"Lisaks {first.hidden} ootel välja teemadel, mida sa ei näe: ainult arv.")
+        found = _every_item(_lovable_queue(user, filters, every=True), obs.PAGE_SIZE, info)
+        items = found.items
+        if found.hidden:
+            info.append(f"Lisaks {found.hidden} ootel välja teemadel, mida sa ei näe: ainult arv.")
         workbook = lovable_export.queue_workbook(items, info=info)
         selected = len(items)
     else:
-        items, first = _all_pages(lambda n: _lovable_observed(user, filters, n), info)
-        if first.hidden:
-            info.append(f"Lisaks {first.hidden} muutust teemadel, mida sa ei näe: ainult arv.")
-        _unlinked_info(info, first.unlinked.total)
+        found = _every_item(_lovable_observed(user, filters, every=True), obs.PAGE_SIZE, info)
+        items = found.items
+        if found.hidden:
+            info.append(f"Lisaks {found.hidden} muutust teemadel, mida sa ei näe: ainult arv.")
+        _unlinked_info(info, found.unlinked.total)
         workbook = lovable_export.observed_workbook(items, info=info)
         selected = len(items)
     response = workbook_response(
