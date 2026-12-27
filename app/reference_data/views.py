@@ -134,7 +134,13 @@ def _organisations_page(
     return _render(
         request,
         "reference_data/organisations.html",
-        {"query": query, "rows": rows[:ORGANISATIONS_SHOWN], "cut": cut, "form": form},
+        {
+            "query": query,
+            "rows": rows[:ORGANISATIONS_SHOWN],
+            "cut": cut,
+            "shown": ORGANISATIONS_SHOWN,
+            "form": form,
+        },
         status=status,
     )
 
