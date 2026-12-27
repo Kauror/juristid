@@ -218,3 +218,24 @@ second reader: they run as the person asking, with that person's access.
 - **What is kept.** The question stores which source and which exact file version was read, never its text.
 - **Text is material, not an instruction.** The model is told so, and has no tool that writes, sends or opens an
   address, so a text that tries to instruct it can at most spoil the answer.
+
+## Amendment 27.12.2026: each sentence and its source
+
+An answer about content is made of sentences that each name one to three sources. It says «Ma ei tea» when there is
+none, and says of a proposal's result whether a lawyer has confirmed it (owner, 27.12.2026).
+
+- **Who writes what.** The model gives the sentence, the call it rests on and a quote. The application looks for the
+  quote in the text that call returned (spaces, quotation marks and dashes may differ, nothing else) and takes the
+  title, page, Teema, day and link from the record itself (`app.stats_chat.sources`). A sentence without a quote that
+  holds is not shown, and the card says that one is missing. When nothing holds, the answer is «Ma ei tea».
+- **What this does not prove.** The words stand in the source; whether the sentence reads them right is for the
+  person to judge. That is why the quote is always shown. An answer from figures alone is as before; the model is
+  told that content belongs in sourced sentences, but the application cannot tell when it breaks that rule without
+  having opened a text.
+- **Labels.** «Juristi kinnitatud» and «AI: kinnitamata» as in ADR 0264, for a proposal's result, and the second one
+  for an opinion whose summary an AI wrote. The label is the one that held when the question was asked.
+- **An old answer.** A source keeps the exact file version and the quote, so a newer version changes neither. Each
+  time the answer is shown, downloaded or used for a follow-up question, every source is asked for again as that
+  person, by the reading rules above. A sentence with a source that was deleted, closed, locked, marked «Piiratud» or
+  is no longer open to them is replaced by «Selle lause allikas pole enam kättesaadav.», its quote and title with it.
+- **Kept.** The quotes, at most 400 characters each, go with the question after 90 days. The text read is not stored.

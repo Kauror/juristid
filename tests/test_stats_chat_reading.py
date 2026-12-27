@@ -222,7 +222,14 @@ def test_a_number_read_in_a_text_is_known_and_the_text_is_not_stored(asker):
     document = _file()
     client = _script(
         _tool_use("t1", "fetch", {"id": f"doc:{document.pk}"}),
-        _final(answer="Koda toetas 17 kuud ja mitte 18 kuud."),
+        _final(
+            points=[
+                {
+                    "text": "Koda toetas 17 kuud ja mitte 18 kuud.",
+                    "sources": [{"call": 1, "quote": "toetab üleminekuaega kuni 17 kuud"}],
+                }
+            ]
+        ),
     )
     question = services.ask(asker, "Mida koda arvas?", client_factory=lambda left, rec: client)
     assert question.status == QuestionStatus.ANSWERED

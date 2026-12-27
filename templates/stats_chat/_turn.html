@@ -22,10 +22,40 @@
   {% elif q.status == "REFUSED" or q.status == "FAILED" %}
     <p class="notice notice--warning" role="status">{% if q.status == "FAILED" %}Vastust ei õnnestunud koostada. Proovi uuesti või sõnasta küsimus teisiti.{% else %}{{ q.reason }}{% endif %}</p>
   {% else %}
+    {% if card.points %}
+    <div class="kusi__answer">
+      {% for point in card.points %}
+        <p{% if point.gone %} class="kusi__gone"{% endif %}>{{ point.text }}{% for number in point.sources %}<a class="kusi__mark" href="#k-{{ q.pk }}-a{{ number }}" aria-label="Allikas {{ number }}">[{{ number }}]</a>{% endfor %}</p>
+      {% endfor %}
+    </div>
+    {% else %}
     <div class="kusi__answer">{% for paragraph in turn.answer %}<p>{{ paragraph }}</p>{% endfor %}</div>
+    {% endif %}
+    {% if card.read_to_the_limit %}<p class="kusi__hint">Lugesin {{ card.read_to_the_limit }} {% if card.read_to_the_limit == 1 %}dokumendi{% else %}dokumenti{% endif %}, rohkem ühe küsimuse jaoks ei mahtunud. Küsi kitsamalt, näiteks ühe aasta või Teema kohta.</p>{% endif %}
+    {% if card.left_out == 1 %}<p class="kusi__hint">Üks lause jäi näitamata, sest selle allikat ei leitud.</p>{% elif card.left_out %}<p class="kusi__hint">{{ card.left_out }} lauset jäi näitamata, sest nende allikat ei leitud.</p>{% endif %}
+    {% if card.sources %}
+    <div class="kusi__sources">
+      <h3>Allikad</h3>
+      <ol>
+        {% for source in card.sources %}
+          <li id="k-{{ q.pk }}-a{{ source.number }}">
+            <span class="kusi__n">{{ source.number }}</span>
+            <div>
+              <div class="kusi__src">
+                {% if source.url %}<a href="{{ source.url }}">{{ source.name }}</a>{% else %}<span>{{ source.name }}</span>{% endif %}
+                {% if source.where %}<span class="kusi__hint">{{ source.where }}</span>{% endif %}
+                {% if source.label %}<span class="badge badge--{% if source.confirmed %}success{% else %}warning{% endif %}">{{ source.label }}</span>{% endif %}
+              </div>
+              <blockquote>«{{ source.quote }}»</blockquote>
+            </div>
+          </li>
+        {% endfor %}
+      </ol>
+    </div>
+    {% endif %}
     {% if card.disclaimer %}<p class="kusi__hint">{{ card.disclaimer }}</p>{% endif %}
-    {% if q.unverified %}
-      <p class="notice notice--warning" role="status">Neid arve ei leidu tööriistade tulemustes, kontrolli tabelist: {{ q.unverified|join:", " }}</p>
+    {% if turn.unverified %}
+      <p class="notice notice--warning" role="status">Neid arve ei leidu tööriistade tulemustes, kontrolli tabelist: {{ turn.unverified|join:", " }}</p>
     {% endif %}
     {% if card.suggestion %}<p class="kusi__hint">Võid küsida näiteks: {{ card.suggestion }}</p>{% endif %}
     <div class="kusi__tables">
