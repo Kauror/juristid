@@ -25,7 +25,6 @@ until the release that carries the migration is in production, and is marked
 from __future__ import annotations
 
 import ast
-import re
 import tomllib
 from pathlib import Path
 
@@ -271,7 +270,12 @@ def test_only_the_postgresql_shards_read_the_switch():
                 readers.append((job_id, step.get("name"), value))
         assert ci_skip_policy.HISTORICAL_MIGRATIONS_SWITCH not in (job.get("env") or {})
     assert readers == [("tests", "Test suite", expression)]
-    assert "inputs." not in re.sub(re.escape(expression), "", CI.read_text(encoding="utf-8"))
+    # Beside them only the run's name and its concurrency group ask, and neither runs a test.
+    ci = _ci()
+    text = CI.read_text(encoding="utf-8")
+    assert text.count("inputs.") == 3
+    assert "inputs." in ci["run-name"]
+    assert "inputs." in ci["concurrency"]["group"]
 
 
 def test_the_weekly_run_is_what_sets_it():

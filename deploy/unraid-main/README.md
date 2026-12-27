@@ -244,7 +244,12 @@ After the copy, treat that directory as read-only source material. It is mounted
 install -d -m 700 /mnt/user/appdata/juristid-main/config
 cp deploy/unraid-main/.env.example /mnt/user/appdata/juristid-main/config/juristid.env
 chmod 600 /mnt/user/appdata/juristid-main/config/juristid.env
+install -m 640 -g 10001 /dev/null /mnt/user/appdata/juristid-main/config/register-watch.env
 ```
+
+The last line makes the nightly jobs' key file, empty for now, and is for a new
+host only: it empties a file that is already there. `web` mounts it, and when it
+is missing Docker makes a folder of that name instead.
 
 The template is the one in `deploy/unraid-main/`. The `.env.example` in the
 repository's root is for a developer's computer; `web` refuses to start on it
@@ -267,6 +272,12 @@ looked; the stage now comes from the code and the revision from the image. See
 the template's own comments.
 
 ### 3. Cloudflare
+
+**Not on a test server** (`JURISTID_INSTANCE_ROLE=test`, docs/adr/0271). `up -d`
+starts the tunnel, and a copy of the live server's `cloudflared/` folder would
+answer for the live site's address from the test copy. Leave the folder empty
+there; the deployment preflight and the updater refuse a test instance that has
+anything in it.
 
 Create the tunnel locally on the host, so the credential is generated here and
 never leaves:
@@ -1559,7 +1570,7 @@ What a release has to do about it is in step 9 above.
   tree is the one thing in this system that cannot be regenerated.
 - **No `docker system prune`, no `docker volume prune`, no host reboot as a
   troubleshooting step.** This host runs other people's services.
-- **Nothing that stops or removes `juristid-test`** or any unrelated container.
+- **Nothing that stops or removes an unrelated container.**
 - **No `git clean`** in the checkout.
 - **No image build.** Not `docker build`, not `docker compose build`, not
   `up --build`. The release image comes from `release-image.yml`, verified and
@@ -1625,10 +1636,6 @@ this stack's tunnel, not creating a second name.
 cloudflared tunnel route dns juristid-main juristid.orgusaar.ee
 docker compose -p juristid-main -f deploy/unraid-main/compose.yml up -d tunnel
 ```
-
-`juristid-test` is not stopped, not removed, and not migrated. If it needs a
-public name of its own afterwards, give it an internal one — never a second
-live one.
 
 ## Before calling it live
 

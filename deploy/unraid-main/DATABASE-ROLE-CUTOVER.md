@@ -182,6 +182,10 @@ If a check fails: **R1** below.
    backup still runs as the superuser over the local socket (`juristid-backup.sh` defaults to `--db-user juristid`; never
    pass `juristid_app`).
 
+Do not grant the runtime role `pg_read_all_stats`, although docs/adr/0257 names it for this step: the role check counts
+any membership as drift, and once stage 4 enforces it the application would not start. Until that check is changed,
+Haldus → «Andmebaasi ühendused» lists only the application's own open sessions.
+
 If anything fails: **R2**.
 
 ## Stage 3: close the door (no interruption)

@@ -110,6 +110,9 @@ done
 # A live server takes live releases and a test server test ones; a mistaken role takes none.
 [ "$(instance_kind "$DATA_ROOT/config/juristid.env")" = "$KEY_CLASS" ] ||
   refuse "JURISTID_INSTANCE_ROLE and UPDATE_KEY_CLASS do not say the same"
+tunnel_files="$(test_instance_tunnel_files "$DATA_ROOT/config/juristid.env" "$DATA_ROOT")"
+[ -z "$tunnel_files" ] ||
+  refuse "this is a test instance and $tunnel_files holds the public site's tunnel: move that folder off this server"
 HOST_VERSION="$(cat "$SCRIPT_DIR/HOST_VERSION")"
 
 JURISTID_PROJECT="$JURISTID_PRODUCTION_PROJECT"

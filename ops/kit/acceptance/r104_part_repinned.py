@@ -3,7 +3,7 @@
 # The r108 kit kept r104's frozen pins: «exactly 12 withheld», «12 exist», «readable = total − 12», «168|180», «sent 2026 = 233».
 # Since r106 (#785) they FAIL by design (13 withheld incl. accounts_user; the accounts_user_mcp view; live growth), so the part could
 # never go green and its five FAILs were waived by hand every night. Here every pin comes from the DECLARED state of the release
-# (DECLARED below = expected-state/<rel>.state), never from what production happens to hold, and SENT_2026 is compared as a
+# (DECLARED below = expected-state/<rel>.state; tests/test_kit_declared_numbers.py keeps the two the same), never from what production happens to hold, and SENT_2026 is compared as a
 # POPULATION: the Teemad that entered or left since the acceptance baseline must each be named by the night's own records.
 #
 # Pure functions first (unit-tested by tests/test_r104_repinned.py with plain python, no Django); the glue at the bottom runs inside
@@ -21,19 +21,25 @@ DECLARED = {
             "accounts_trustedsigninsource",
             "accounts_user",
             "core_cache",
+            "core_recordedfailure",
             "django_session",
             "mcp_access_mcpauthenticator",
             "mcp_access_mcpauthorizationcode",
             "mcp_access_mcpauthorizethrottle",
             "mcp_access_mcpenrolmentlink",
+            "mcp_writes_mcptoolcall",
+            "reporting_boardsettings",
+            "reporting_boardtile",
+            "stats_chat_question",
+            "version_update_publication",
         }
     ),
-    "public_tables": 180,
-    "readable_tables": 167,
+    "public_tables": 225,
+    "readable_tables": 206,
     "readable_views": frozenset({"accounts_user_mcp"}),
     "relations": (
-        168,
-        181,
+        207,
+        226,
     ),  # (readable, total) over relkind r, p, v, m — what the r104 query prints
 }
 
