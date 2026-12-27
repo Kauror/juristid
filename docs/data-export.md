@@ -44,6 +44,9 @@ Left out on purpose, each with its row count in `kontroll.json`: passwords, code
 log; people's private notes and settings; the search index and everything else that is computed from what is here;
 the application's own bookkeeping. `app/data_export/catalogue.py` is the list.
 
+A permanently deleted Teema is not in it either: no folder, no line in the lists. The tables keep the rows other rows
+point at, without their text, so that they can be loaded.
+
 ## Before
 
 * **The folder is as confidential as Juristid.** Restricted Teemad are in it. Choose where it goes, who may read
@@ -62,6 +65,9 @@ Haldus → Andmed → Eksport, for a signed-in administrator who administers acc
 eksport». The server starts it within five minutes between 8:00 and 19:59; asked for later, it starts at 8:00. The page
 then lists the ZIP files. Starting and downloading ask for the password and the phone code when the last proof is older
 than ten minutes. The files are deleted after seven days, or at once with «Kustuta».
+
+Once a Teema in an export is deleted for good, or a file in it is locked by the virus check, that export is not handed
+out any more and reads «Vananenud». Make a new one.
 
 What it needs on the server:
 

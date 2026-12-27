@@ -11,7 +11,7 @@ from uuid import UUID
 
 from django.apps import apps
 
-from app.data_export.catalogue import LARGE_ROWS, exported_fields
+from app.data_export.catalogue import DELETED_TEEMA_ROWS, LARGE_ROWS, exported_fields
 
 CHUNK = 500
 
@@ -43,11 +43,25 @@ def to_json(value: Any, *, indent: int | None = None) -> str:
 
 
 def table_rows(model: Any) -> Iterator[dict[str, Any]]:
-    """Every row of one table, removed and deleted ones included, read in pieces."""
+    """Every row of one table, removed ones included, read in pieces.
+
+    A permanently deleted Teema's rows come without their text (`DELETED_TEEMA_ROWS`).
+    """
     names = [field.attname for field in exported_fields(model)]
     size = 1 if model._meta.label in LARGE_ROWS else CHUNK
     # The base manager: no reader's rules, because this is not a reader's read.
-    yield from model._base_manager.order_by("pk").values(*names).iterator(chunk_size=size)
+    found = model._base_manager.order_by("pk").values(*names).iterator(chunk_size=size)
+    if model._meta.label not in DELETED_TEEMA_ROWS:
+        yield from found
+        return
+    to_teema, instead = DELETED_TEEMA_ROWS[model._meta.label]
+    deleted = set(
+        model._base_manager.filter(**{f"{to_teema}deleted_at__isnull": False}).values_list(
+            "pk", flat=True
+        )
+    )
+    for row in found:
+        yield {**row, **instead} if row["id"] in deleted else row
 
 
 class Names:
