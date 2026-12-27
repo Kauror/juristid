@@ -25,7 +25,6 @@ until the release that carries the migration is in production, and is marked
 from __future__ import annotations
 
 import ast
-import re
 import tomllib
 from pathlib import Path
 

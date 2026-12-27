@@ -80,7 +80,9 @@ def test_it_starts_the_whole_of_ci_on_main_and_nothing_else(tmp_path: Path):
     assert done.returncode == 0, done.stdout + done.stderr
     calls = (tmp_path / "calls").read_text(encoding="utf-8").splitlines()
     asked = [call for call in calls if not call.startswith("api repos/owner/name/actions/")]
-    assert asked == ["workflow run ci.yml --repo owner/name --ref main -f historical_migrations=true"]
+    assert asked == [
+        "workflow run ci.yml --repo owner/name --ref main -f historical_migrations=true"
+    ]
     assert not any(option in " ".join(calls) for option in ("--method", "-X "))
 
 
