@@ -112,7 +112,12 @@ Text about it kept by an app that `matters` does not know is cleared by that app
 in the same transaction, on the signal `matter_deleted_for_good`: a page comment
 («Tagasiside», ADR 0263) left on the Teema keeps its number, author and status,
 and loses its words, its quotations and its picture. Its text reads «Kustutatud
-teema». This holds for deletions from now on; what was deleted earlier is a
+teema». What an AI client proposed about it (ADR 0189) is emptied too: the arguments, the
+state, the preview and the receipt of the proposal and of its approval. Who, when,
+which operation and the outcome stay, and one still waiting ends as «Vananenud». Those
+rows are otherwise never changed, so the database checks this one change itself
+(`mcp_writes` migration 0004): only the text columns, only to empty, only for a Teema
+that is permanently deleted. This holds for deletions from now on; what was deleted earlier is a
 question of its own.
 
 Two audit rows are written in the deleting transaction, both minimal:
