@@ -322,6 +322,58 @@ class SurveyMatch(BaseModel):
         return f"{self.host}/{self.survey_id} {self.status}"
 
 
+class NewsMatch(BaseModel):
+    """A koda.ee news article and the Teemad it seems to be about (docs/adr/0283 §9).
+
+    One row per article, suggested once. «Jah» files it on the chosen Teemad as an
+    `Ülevaade / uudis` of the kind Uudis. An article somebody filed by hand meanwhile is no
+    longer waiting; nothing has to close the row (`news_match.waiting`).
+    """
+
+    url = models.URLField(max_length=1000, verbose_name="aadress")
+    #: `news_match.address_key` of ``url``: how the same page is recognised however written.
+    address = models.CharField(max_length=1000, unique=True, verbose_name="võrreldav aadress")
+    title = models.CharField(max_length=300, verbose_name="pealkiri")
+    published_on = models.DateField(verbose_name="avaldamise kuupäev")
+    matters = models.ManyToManyField("matters.Matter", related_name="+", verbose_name="teemad")
+    reason = models.CharField(max_length=500, blank=True, verbose_name="põhjendus")
+    #: The file on the page that is also a document of the Teemad, when that is why it was
+    #: suggested (`news_watch`); no model said anything then.
+    same_file = models.CharField(
+        max_length=400, blank=True, default="", db_default="", verbose_name="sama fail"
+    )
+    status = models.CharField(
+        max_length=16,
+        choices=ProposalStatus.choices,
+        default=ProposalStatus.PENDING,
+        db_index=True,
+        verbose_name="olek",
+    )
+    decided_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="+",
+        verbose_name="otsustaja",
+    )
+    decided_at = models.DateTimeField(null=True, blank=True, verbose_name="otsustatud")
+
+    class Meta:
+        verbose_name = "uudise sidumise ettepanek"
+        verbose_name_plural = "uudiste sidumise ettepanekud"
+        ordering = ["-published_on", "pk"]
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(status__in=ProposalStatus.values),
+                name="ai_helpers_news_match_status",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.address} {self.status}"
+
+
 class OpinionListing(BaseModel):
     """That one sent opinion's proposals were listed (docs/adr/0264 §1): asked once per text.
 

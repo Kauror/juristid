@@ -1109,6 +1109,10 @@ PUBLICATION_TITLE_FETCH = env_bool(
     "JURISTID_PUBLICATION_TITLE_FETCH",
     default=APPLICATION_ENVIRONMENT not in ("test", "ci", "recovery-rehearsal"),
 )
+# The nightly look at new koda.ee news (app/ai_helpers/news_watch.py, docs/adr/0283 §10): an
+# article carrying a file that is also a Teema's document is suggested on «Ootab otsust».
+# Reads koda.ee only, no model. Off until the owner turns it on.
+KODA_NEWS_CHECK = env_bool("JURISTID_KODA_NEWS_CHECK", default=False)
 # The register watch (app/register_watch, docs/adr/0217): the nightly
 # `watch_registers` reads the Riigikogu API and two ministry registers, fenced to
 # their hosts. Off where no network is wanted, like the title preview above.
@@ -1575,6 +1579,7 @@ LOGGING = {
 # default, so finding them on means the environment file is the live instance's.
 if JURISTID_INSTANCE_ROLE not in ("", "live"):
     PUBLICATION_TITLE_FETCH = False
+    KODA_NEWS_CHECK = False
     REGISTER_WATCH_FETCH = False
     REGISTER_WATCH_AI = False
     REGISTER_AUTO_LINKS = False
