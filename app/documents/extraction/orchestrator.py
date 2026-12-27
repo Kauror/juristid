@@ -110,8 +110,9 @@ PARSER_UNAVAILABLE = "PARSER_UNAVAILABLE"
 PUT_BACK = "PUT_BACK"
 
 #: How ``extraction_note`` of such a waiting row begins; the time it was put back follows,
-#: in UTC and fixed width, so the notes sort by it. No page shows a waiting row's note. A
-#: claim and a hand-back leave the note alone; whatever ends the reading writes over it.
+#: in UTC and fixed width, so the notes sort by it. The product's pages show no waiting row's
+#: note; the read-only admin and the data export carry the column as it is. A claim and a
+#: hand-back leave the note alone; whatever ends the reading writes over it.
 PUT_BACK_MARK = "put_back "
 
 
