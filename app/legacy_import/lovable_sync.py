@@ -7865,17 +7865,32 @@ class SyncHealth:
     detail: str
     last_run: LovableSyncRun | None
     last_success: LovableSyncRun | None
+    #: Which fault, and of how many, for a page that says it in its own words.
+    fault: str = ""
+    count: int = 0
+
+
+#: Faults no other line of the Haldus panel would show (`lovable_observability.status`).
+FAULT_ORPHANED = "ORPHANED"
+FAULT_SEARCH_STALE = "SEARCH_STALE"
+FAULT_OLD_HOLDS = "OLD_HOLDS"
 
 
 def sync_health(*, now: dt.datetime | None = None) -> SyncHealth:
     """The operator's verdict: never an earlier success shown as if it were tonight's."""
-    moment = now or timezone.now()
     ctl = control()
+    return health_of(mode=ctl.mode, cut_over=ctl.cut_over, now=now or timezone.now())
+
+
+def health_of(*, mode: str, cut_over: bool, now: dt.datetime) -> SyncHealth:
+    """`sync_health` for a control row the caller has read. Reads only: the Haldus
+    panel asks the same rule without creating that row."""
+    moment = now
     runs = LovableSyncRun.objects.exclude(trigger=SyncTrigger.CHECK).order_by("-started_at")
     last, good = runs.first(), runs.filter(status=SyncRunStatus.SUCCEEDED).first()
-    if ctl.cut_over:
+    if cut_over:
         return SyncHealth(True, "cut over: disabled for good", last, good)
-    if ctl.mode == SyncMode.OFF:
+    if mode == SyncMode.OFF:
         return SyncHealth(True, "paused", last, good)
     lost = orphaned_runs(now=moment)
     if lost:
@@ -7887,6 +7902,8 @@ def sync_health(*, now: dt.datetime | None = None) -> SyncHealth:
             f"(oldest {lost[0].run_key}); the next run marks them {RUN_LOST}",
             last,
             good,
+            FAULT_ORPHANED,
+            len(lost),
         )
     if last is None:
         return SyncHealth(False, "enabled but has never run", last, good)
@@ -7902,11 +7919,19 @@ def sync_health(*, now: dt.datetime | None = None) -> SyncHealth:
     if stale:
         # Written and verified, but not findable yet (LS-09): the next run, or
         # `manage.py refresh_matter_search`, refreshes them.
-        return SyncHealth(False, f"search stale: {stale} Teema(d) not refreshed", last, good)
-    from app.legacy_import.lovable_closure_hold import standing_holds
+        return SyncHealth(
+            False,
+            f"search stale: {stale} Teema(d) not refreshed",
+            last,
+            good,
+            FAULT_SEARCH_STALE,
+            stale,
+        )
+    from app.legacy_import.lovable_closure_hold import any_standing, standing_holds
 
     today = moment.astimezone(TALLINN).date()
-    old = [h for h in standing_holds() if h.age_days(today) > MAX_CLOSURE_HOLD_AGE_DAYS]
+    held_now = standing_holds() if any_standing() else []
+    old = [h for h in held_now if h.age_days(today) > MAX_CLOSURE_HOLD_AGE_DAYS]
     if old:
         # A hold the 14-day escalation did not resolve (review P2-3): a warning.
         return SyncHealth(
@@ -7914,8 +7939,10 @@ def sync_health(*, now: dt.datetime | None = None) -> SyncHealth:
             f"{len(old)} closure hold(s) older than {MAX_CLOSURE_HOLD_AGE_DAYS} days",
             last,
             good,
+            FAULT_OLD_HOLDS,
+            len(old),
         )
-    detail = f"{ctl.mode.lower()}, last success {good.run_key}"
+    detail = f"{mode.lower()}, last success {good.run_key}"
     near = near_limit_text(last.counts)
     if near:
         # INTA-11/OPS-15: headroom said before a breaker trips; never «not ok» by itself.
