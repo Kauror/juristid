@@ -71,6 +71,10 @@ PER_CHANGE: dict[str, str] = {
         "submissions 0014, matters 0059 and documents 0019 are not in production yet; mark it "
         "`historical_migration` once they are."
     ),
+    "tests/test_emptying_proposals_migration.py::"
+    "test_forward_back_and_forward_keep_the_rows_and_the_guards": (
+        "mcp_writes 0004 is not in production yet; mark it `historical_migration` once it is."
+    ),
 }
 
 
