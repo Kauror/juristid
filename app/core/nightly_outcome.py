@@ -584,9 +584,12 @@ def _maintenance(rc: int, reported: dict[str, Any] | None) -> StepOutcome:
         return StepOutcome(step, FAILED, "failed: " + (", ".join(failed) or "unknown"), counts)
     if rc != 0:
         return StepOutcome(step, FAILED, f"exit {rc}", counts)
+    skipped = [str(name)[:20] for name in reported.get("skipped") or []]
+    said = "skipped, nothing to work on: " + ", ".join(skipped) if skipped else ""
     if not deleted:
-        return StepOutcome(step, SUCCEEDED_NO_NEW, "nothing past its time", counts)
-    return StepOutcome(step, SUCCEEDED, "", counts)
+        reason = "; ".join(filter(None, ("nothing past its time", said)))
+        return StepOutcome(step, SUCCEEDED_NO_NEW, reason, counts)
+    return StepOutcome(step, SUCCEEDED, said, counts)
 
 
 def _documents(rc: int, reported: dict[str, Any] | None) -> StepOutcome:

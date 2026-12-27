@@ -273,6 +273,8 @@ class CapturePage:
     blocks: tuple[dict[str, Any], ...]
     matters: tuple[PageMatter, ...]
     occurrences: tuple[Occurrence, ...]
+    #: When the desktop began to read this page; None when the capture does not say.
+    read_from: datetime | None = None
 
     @property
     def page_key(self) -> str:
@@ -297,6 +299,11 @@ class Capture:
     @property
     def occurrences(self) -> list[Occurrence]:
         return [occurrence for page in self.pages for occurrence in page.occurrences]
+
+    @property
+    def read_from(self) -> datetime | None:
+        """The start of the reading: the first page's, None when no page says."""
+        return min((p.read_from for p in self.pages if p.read_from is not None), default=None)
 
     def blob_path(self, sha256: str) -> Path:
         if not _SHA.match(sha256):
@@ -343,6 +350,14 @@ def _time(value: Any) -> datetime | None:
     if moment.tzinfo is None:
         raise CaptureError(f"a naive source time has no basis: {value!r}")
     return moment
+
+
+def _read_time(value: Any) -> datetime | None:
+    """When a page was read. Only the worklist uses it, so an odd value never refuses a capture."""
+    try:
+        return _time(value)
+    except (ValueError, CaptureError):
+        return None
 
 
 def _safe_relative(name: str) -> PurePosixPath:
@@ -455,6 +470,7 @@ def _page(raw: dict[str, Any], listed: dict[str, str]) -> CapturePage:
         blocks=tuple(raw.get("blocks") or ()),
         matters=matters,
         occurrences=(),
+        read_from=_read_time(raw.get("navigate_start")),
     )
 
 
@@ -1597,6 +1613,8 @@ def apply(
     for item in plan.items:
         by_page.setdefault(item.page_key, []).append(item)
 
+    read_from = plan.capture.read_from
+
     def open_batch() -> ImportBatch:
         return ImportBatch.objects.create(
             source_system=BATCH_SOURCE_SYSTEM,
@@ -1613,6 +1631,8 @@ def apply(
                     "backup_set": backup_set.strip(),
                     "capture_id": plan.capture.capture_id,
                     "sha256sums_sha256": plan.capture.sums_sha256,
+                    # What changed in Lovable after this may not be in the capture.
+                    "read_from": read_from.isoformat() if read_from else "",
                 },
                 sort_keys=True,
             ),

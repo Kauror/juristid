@@ -508,53 +508,6 @@ def pending_materialisations(
     return pending
 
 
-@dataclass(frozen=True)
-class MaterialisationState:
-    """Where every catalogued original stands, in the terms an operator acts on.
-
-    Only IMPORTED is in. The other three are not, for three different reasons,
-    and they are kept apart because what to do about each is different.
-    """
-
-    imported: int
-    #: Not tried yet. `materialise` picks these up.
-    pending: int
-    #: Tried and failed, with a source that has bytes: somebody's to look at,
-    #: then `materialise --retry-failed`. ``page_key/resource_key: error``.
-    failed: tuple[str, ...]
-    #: Zero bytes in OneNote itself. Nothing to copy, nothing to retry.
-    empty_at_source: tuple[str, ...]
-    #: Deliberately not materialised.
-    skipped: int
-
-
-def materialisation_state() -> MaterialisationState:
-    imported = skipped = 0
-    failed: list[str] = []
-    empty: list[str] = []
-    for row in LegacySourceResourceImport.objects.select_related(
-        "resource", "matter_source_page__source_page"
-    ).order_by("created_at"):
-        if row.state == ResourceImportState.IMPORTED:
-            imported += 1
-        elif row.state == ResourceImportState.SKIPPED:
-            skipped += 1
-        elif is_empty_at_source(row.resource):
-            empty.append(_resource_label(row.matter_source_page, row.resource))
-        else:
-            failed.append(
-                f"{_resource_label(row.matter_source_page, row.resource)}: "
-                f"{row.error_code or 'FAILED'}"
-            )
-    return MaterialisationState(
-        imported=imported,
-        pending=len(pending_materialisations()),
-        failed=tuple(failed),
-        empty_at_source=tuple(empty),
-        skipped=skipped,
-    )
-
-
 def _resource_label(link: MatterSourcePage, resource: LegacySourceResource) -> str:
     """Enough to find the file: the page it sits on and its own key."""
     page = link.source_page

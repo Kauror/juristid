@@ -2207,6 +2207,7 @@ def nights(
     reference: str = "",
     text: str = "",
     page: int = 1,
+    size: int = NIGHTS_PAGE,
     now: dt.datetime | None = None,
     full: bool = False,
 ) -> Page:
@@ -2216,12 +2217,12 @@ def nights(
     population. Filters narrow the topics inside each reading; a reading with
     no matching topic is still listed (its counts say why).
 
-    `NIGHTS_PAGE` readings per page. In a list a value longer than
+    ``size`` readings per page. In a list a value longer than
     `SHORT_VALUE` is cut (``FieldDiff.truncated``); `matter_changes` has it
     uncut. Under `AGGREGATE` a wider reading's unlinked topics are counted in
     ``Reading.unlinked`` (and in its totals), never listed."""
     if not _reads(user):
-        return _empty(NIGHTS_PAGE)
+        return _empty(size)
     moment = _now(now)
     start, end = _window(since, until, moment)
     reference = _norm_ref(reference)
@@ -2240,17 +2241,15 @@ def nights(
                 )
             ]
             readings.append(reading)
-        return _page(readings, page, size=NIGHTS_PAGE)
+        return _page(readings, page, size=size)
 
     runs_qs = LovableObservationRun.objects.filter(
         started_at__gte=start, started_at__lt=end
     ).order_by("-started_at")
     total = runs_qs.count()
-    pages = _pages(total, NIGHTS_PAGE)
+    pages = _pages(total, size)
     number = min(max(1, page), pages)
-    runs = list(
-        runs_qs.select_related("baseline")[(number - 1) * NIGHTS_PAGE : number * NIGHTS_PAGE]
-    )
+    runs = list(runs_qs.select_related("baseline")[(number - 1) * size : number * size])
     base = Q(run__in=runs) & _population_q(population)
     every = list(
         LovableObservedChange.objects.filter(base)
@@ -2298,7 +2297,7 @@ def nights(
         ]
         reading.topics.sort(key=lambda t: _ref_order(t.reference))
         readings.append(reading)
-    return Page(items=readings, page=number, pages=pages, total=total, page_size=NIGHTS_PAGE)
+    return Page(items=readings, page=number, pages=pages, total=total, page_size=size)
 
 
 def observed_changes(
@@ -2313,6 +2312,7 @@ def observed_changes(
     reference: str = "",
     text: str = "",
     page: int = 1,
+    size: int = PAGE_SIZE,
     now: dt.datetime | None = None,
     full: bool = False,
 ) -> Page:
@@ -2363,11 +2363,11 @@ def observed_changes(
             list(rest.values_list("kind", "mapping", "field_names", "fields"))
         )
     total = qs.count()
-    pages = _pages(total, PAGE_SIZE)
+    pages = _pages(total, size)
     number = min(max(1, page), pages)
     rows = list(
         qs.select_related("matter").order_by("-run__started_at", "reference", "source_id")[
-            (number - 1) * PAGE_SIZE : number * PAGE_SIZE
+            (number - 1) * size : number * size
         ]
     )
     visible = _visible_set(user, {c.matter_id for c in rows if c.matter_id is not None})
@@ -2382,7 +2382,7 @@ def observed_changes(
         page=number,
         pages=pages,
         total=total,
-        page_size=PAGE_SIZE,
+        page_size=size,
         hidden=hidden.count(),
         totals={k: dict(sorted(v.items())) for k, v in totals.items()},
         unlinked=unlinked,
@@ -2580,6 +2580,7 @@ def review_queue(
     reference: str = "",
     text: str = "",
     page: int = 1,
+    size: int = PAGE_SIZE,
     now: dt.datetime | None = None,
 ) -> Page:
     """Pilot fields whose last observed source value differs from the last
@@ -2612,7 +2613,7 @@ def review_queue(
         "field": dict(sorted(Counter(i.field for i in items).items())),
         "outcome": dict(sorted(Counter(i.outcome for i in items).items())),
     }
-    return _page(selected, page, hidden=hidden, totals=totals)
+    return _page(selected, page, size=size, hidden=hidden, totals=totals)
 
 
 def _resolve_state(user: Any, reference_or_id: str) -> LovableSyncState | None:

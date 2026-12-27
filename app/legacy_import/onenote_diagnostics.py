@@ -6,7 +6,7 @@ records the OneNote page shows — and only regrouped:
 * **Imported** — pages whose latest mark is IMPORTED, and attachments imported.
 * **Captured, not applied** — a capture was prepared or verified but not imported.
 * **Awaiting capture** — operational pages with no capture yet.
-* **Held for review** — awaiting an association decision, plus held attachments and readings.
+* **Held for review** — the open items of the OneNote list this number links to.
 * **Changed since capture** — new material found after a capture.
 * **Failed** — pages or attachments that failed.
 
@@ -33,7 +33,8 @@ def diagnostics() -> dict[str, Any]:
         "captured_not_applied": states.get(PageState.CAPTURE_PREPARED, 0)
         + states.get(PageState.VERIFIED, 0),
         "awaiting_capture": operational["pages_not_captured"],
-        "held": states.get(PageState.AWAITING_ASSOCIATION, 0) + sum(held.values()),
+        # The items the linked list holds. A page waiting for them is not one more item.
+        "held": sum(held.values()),
         "changed_since_capture": states.get(PageState.NEW_MATERIAL, 0),
         "failed": states.get(PageState.FAILED, 0) + operational["attachments_failed"],
     }

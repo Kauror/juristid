@@ -493,10 +493,12 @@ REBUILDABLE_MODELS = frozenset(
         # read as `DocumentTextFragment: 2 -> 1` (ENG-118). A guard test holds
         # the rule for any future child (tests/test_deployment_state.py).
         "documents.DocumentTextFragment",
-        # One interpretation of the final approved register snapshot, rebuilt
-        # from the immutable `MatterSourceReference` rows by
-        # `final_cutover.rebuild_current_state`; its own module calls it derived data "in
-        # exactly the sense SearchDocument is" (app/legacy_import/current_state.py).
+        # One interpretation of the final Excel register snapshot, derived from the
+        # `MatterSourceReference` rows a restore does bring back (docs/adr/0021).
+        # No command rebuilds it since the Excel load was removed on 2026-12-23, and
+        # none is needed: production holds no row since the Lovable register replaced
+        # the Excel one (docs/adr/0199, amendment 2026-11-29). It stays listed because
+        # `tools/release_fingerprint.py` refuses a release that moves this list.
         "legacy_import.CurrentRegisterState",
     }
 )
