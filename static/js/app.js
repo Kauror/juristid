@@ -192,6 +192,9 @@
   var autosaved = new WeakMap();
   /** What each autosaving form has in flight. */
   var autosaving = new WeakMap();
+  /** What each autosaving form sent on leaving, which no answer comes back for:
+   *  the text, and whether a later save has named it (`carried`). */
+  var autosaveFlushed = new WeakMap();
 
   var FAILURE_REASONS = {
     network: "Ühendus serveriga katkes.",
@@ -435,6 +438,22 @@
   function autosaveRevision(form) {
     var field = form.querySelector('input[name$="-revision"]');
     return field ? field.value : "";
+  }
+
+  /* The texts this page has sent and had no answer to. Their save moves the
+   * stored revision on without this page hearing of it, so the next save names
+   * them (`…-sent`) and the server can tell this page's own words from another
+   * tab's (app/matters/matter_edit_services.py `save_personal_note`). */
+  function autosaveUnanswered(form) {
+    var field = form.querySelector('input[name$="-revision"]');
+    var texts = [];
+    if (field && autosaving.has(form)) {
+      texts.push(autosaving.get(form));
+    }
+    if (field && autosaveFlushed.has(form)) {
+      texts.push(autosaveFlushed.get(form).text);
+    }
+    return { name: field ? field.name.replace(/-revision$/, "-sent") : "", texts: texts };
   }
 
   /* Whether the note has to be carried across a swap, judged against the
@@ -963,6 +982,21 @@
     }
   });
 
+  document.body.addEventListener("htmx:configRequest", function (event) {
+    var detail = event.detail || {};
+    var elt = detail.elt;
+    if (!elt || !elt.matches || !elt.matches("form[data-autosave]")) {
+      return;
+    }
+    var unanswered = autosaveUnanswered(elt);
+    if (unanswered.texts.length) {
+      detail.parameters[unanswered.name] = unanswered.texts;
+    }
+    if (autosaveFlushed.has(elt)) {
+      autosaveFlushed.get(elt).carried = true;
+    }
+  });
+
   /* Only a 2xx moves what the note last saved. htmx fires `afterRequest` on
    * errors, aborts and timeouts as well, and moving it there disarmed the
    * unload flush below for exactly the text that had failed to save. A 409 is
@@ -977,6 +1011,9 @@
     var status = detail.xhr ? detail.xhr.status : 0;
     if (box && autosaving.has(elt) && status >= 200 && status < 300) {
       autosaved.set(box, autosaving.get(elt));
+      if (autosaveFlushed.has(elt) && autosaveFlushed.get(elt).carried) {
+        autosaveFlushed.delete(elt);
+      }
     }
     autosaving.delete(elt);
   });
@@ -1006,12 +1043,24 @@
   window.addEventListener("beforeunload", function (event) {
     document.querySelectorAll("form[data-autosave]").forEach(function (form) {
       var box = autosaveBox(form);
-      if (!box || !autosaved.has(box) || box.value === autosaved.get(box)) {
+      if (!box || !autosaved.has(box)) {
+        return;
+      }
+      /* An autosave still travelling will store its own text, so the box is
+       * sent even when it is back to what was last confirmed. */
+      if (box.value === autosaved.get(box) && !autosaving.has(form)) {
         return;
       }
       var url = form.getAttribute("hx-post");
       if (url && navigator.sendBeacon) {
-        navigator.sendBeacon(url, new FormData(form));
+        var data = new FormData(form);
+        var unanswered = autosaveUnanswered(form);
+        unanswered.texts.forEach(function (text) {
+          data.append(unanswered.name, text);
+        });
+        if (navigator.sendBeacon(url, data)) {
+          autosaveFlushed.set(form, { text: box.value, carried: false });
+        }
       }
     });
     /* And the drafts nothing saves by itself (below). */

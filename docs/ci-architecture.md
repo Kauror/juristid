@@ -625,7 +625,9 @@ inside a test): 23 tests, about 700–750 s of the PostgreSQL suite's
   report says what it left for the weekly run.
 * **On in the weekly run only.** `weekly-full.yml` starts `ci.yml` with the
   dispatch input `historical_migrations=true`; the PostgreSQL shards' `Test
-  suite` step turns it into the switch. Pull requests carry no inputs, and
+  suite` step turns it into the switch. It waits for that run and fails with
+  it, so GitHub mails a failure, and the run has a concurrency group of its
+  own, so a merge does not cancel it. Pull requests carry no inputs, and
   `main-proof.yml` dispatches without it, so both skip them. To run them by
   hand: `gh workflow run ci.yml --ref main -f historical_migrations=true`, or
   locally `JURISTID_HISTORICAL_MIGRATIONS=1 uv run pytest -m historical_migration`.

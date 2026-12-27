@@ -28,7 +28,12 @@ from datetime import date
 
 from django.utils import timezone
 
-from app.legacy_import.register_next_actions import DateMention, _scan_dates
+from app.legacy_import.register_next_actions import (
+    _MONTH_ALTERNATION,
+    ALL_MONTH_FORMS,
+    DateMention,
+    _scan_dates,
+)
 from app.matters.date_order import deadline_too_far
 from app.matters.intake_suggestions import vocabulary as vocab
 from app.matters.intake_suggestions.input import SourceDocument, TextBlock
@@ -175,8 +180,13 @@ class DateFinding:
 _TRANSLATIVE_MONTH = re.compile(r"[a-zõäöü]+ks\b", re.IGNORECASE)
 
 
-def find_deadline_dates(text: str, *, opens_document: bool = False) -> list[DateFinding]:
+def find_deadline_dates(
+    text: str, *, opens_document: bool = False, written_on: date | None = None
+) -> list[DateFinding]:
     """Every exact date in ``text``, classified by the clause it sits in.
+
+    ``written_on`` is the day the document itself was written, where it says
+    so. Only then is a day without a year read (:func:`_yearless_requests`).
 
     ``opens_document`` says this text is the document's first block, where a
     date inside the first :data:`vocab.DATELINE_WINDOW` characters with no cue
@@ -202,6 +212,8 @@ def find_deadline_dates(text: str, *, opens_document: bool = False) -> list[Date
                 continue
             moved = replace(mention, start=mention.start + offset, end=mention.end + offset)
             findings.append(_classify_date(text, moved, opens_document=opens_document))
+    if written_on is not None:
+        findings.extend(_yearless_requests(text, written_on, findings))
     findings.sort(key=lambda finding: finding.start)
     return findings
 
@@ -231,6 +243,136 @@ def _loosely_written(text: str) -> list[DateMention]:
             continue
         found.append(DateMention(match.start(), match.end(), value, DatePrecision.EXACT.value))
     return found
+
+
+def find_written_on(text: str) -> date | None:
+    """The day a letter says it was written: the latest date in its opening.
+
+    Only a dateline and the two letters' own dates («Teie 04.09.2026 nr …»)
+    count, and never a day still to come.
+    """
+    own = {"dokumendi kuupäev", "kuupäev", "Teie kiri", "Meie kiri"}
+    days = [
+        found.value
+        for found in find_deadline_dates(text[: vocab.DATELINE_WINDOW + 20], opens_document=True)
+        if found.start < vocab.DATELINE_WINDOW
+        and found.decoys
+        and own.issuperset(found.decoys)
+        and found.value <= _today()
+    ]
+    return max(days, default=None)
+
+
+#: A day and a month with no year after them: the month spelled out, or both as
+#: two digits. The month's bare genitive («18. septembri koosolek») names
+#: another day's event and is not read.
+_YEARLESS_DAY = re.compile(
+    rf"(?<![\d./–-])(?P<day>\d{{1,2}})\.(?:\s*(?P<name>{_MONTH_ALTERNATION})\b"
+    r"|(?P<number>\d{2})\b)(?!\.?\s*\d|[-/:])",
+    re.IGNORECASE,
+)
+
+
+def _yearless_requests(text: str, written_on: date, dated: list[DateFinding]) -> list[DateFinding]:
+    """«Palume arvamust hiljemalt 18. septembriks» — the year is the letter's.
+
+    Read only where one unbroken clause asks for an answer by that very day,
+    and only as the first such day after the letter was written. MEDIUM at
+    best: it is offered and never filled in, because the year is not written.
+    """
+    found: list[DateFinding] = []
+    for match in _YEARLESS_DAY.finditer(text):
+        start, end = match.span()
+        name = (match["name"] or "").casefold()
+        month = ALL_MONTH_FORMS[name] if name else int(match["number"])
+        value = _next_day(written_on, month, int(match["day"]))
+        if value is None or (value - written_on).days > vocab.YEARLESS_REACH_DAYS:
+            continue
+        clause, at = _window(
+            text, start, end, vocab.DEADLINE_CONTEXT_BEFORE, vocab.DEADLINE_CONTEXT_AFTER
+        )
+        cues = _asks_by_this_day(clause, at, at + end - start)
+        if not cues or _decoys_near(clause, at, at + end - start, asked=True):
+            continue
+        if any(other.start < end and start < other.end for other in dated):
+            continue
+        found.append(
+            DateFinding(
+                value,
+                start,
+                end,
+                match.group(0),
+                Confidence.MEDIUM,
+                cues,
+                (),
+                "requested_response_date",
+            )
+        )
+    return found
+
+
+def _next_day(after: date, month: int, day: int) -> date | None:
+    """The first ``day``.``month`` on or after ``after``, if there is such a day."""
+    for year in (after.year, after.year + 1):
+        try:
+            value = date(year, month, day)
+        except ValueError:
+            return None
+        if value >= after:
+            return value
+    return None
+
+
+_CLAUSE_MARK = re.compile(r"[,;:()]")
+
+
+def _asks_by_this_day(clause: str, start: int, end: int) -> tuple[str, ...]:
+    """The cues of a clause that asks for an answer by the date at ``start``.
+
+    Empty unless the unbroken piece around the date holds the asking, the
+    answer asked for, and the date itself as a last day («hiljemalt …» right
+    before it, or «…ks»). A comma ends the piece: «palume arvamust eelnõu
+    kohta, mis avaldatakse hiljemalt …» asks for no answer by that day.
+    """
+    left = max((mark.end() for mark in _CLAUSE_MARK.finditer(clause, 0, start)), default=0)
+    mark = _CLAUSE_MARK.search(clause, end)
+    piece = clause[left : mark.start() if mark else len(clause)]
+    before = clause[left:start]
+    latest = vocab.LATEST_BY.search(before) is not None
+    # A numeric day may be a time of day or a paragraph; only «hiljemalt» right
+    # before it says otherwise, so «…ks» is read from a month's name alone.
+    by_ending = _TRANSLATIVE_MONTH.search(clause[start:end]) is not None
+    asking = _fired(vocab.DEADLINE_REQUEST_CUES, piece)
+    answer = _fired(vocab.DEADLINE_ANSWER_CUES, piece)
+    if not (latest or by_ending) or not asking or not answer:
+        return ()
+    if vocab.DEADLINE_OTHER_DUTY.search(piece):
+        return ()
+    by_day = "hiljemalt" if latest else "…ks (tähtajaks)"
+    return (by_day, *(signal.label for signal in (*asking, *answer)))
+
+
+def _decoys_near(clause: str, start: int, end: int, *, asked: bool) -> tuple[str, ...]:
+    """The words close to a date that say it is something else.
+
+    Judged close to the date — the sixty characters before it and the forty
+    after, inside its own sentence. A «Teie 04.09.2026» in the address block
+    must not poison the sentence that states the real deadline, and «Seadus
+    jõustub 1. jaanuaril 2027» in the next sentence must not poison this one.
+
+    ``asked`` says the clause asks for an answer by this very day. Then a word
+    before the date that only describes the draft or the letter does not count.
+    """
+    left = max(0, start - 60)
+    near = clause[left : end + 40]
+    decoys = []
+    for signal in vocab.DEADLINE_DECOY_CUES:
+        for hit in signal.regex.finditer(near):
+            describes = vocab.DEADLINE_DESCRIBING_WORDS.match(near, hit.start())
+            if not (asked and describes and left + describes.end() <= start):
+                decoys.append(signal.label)
+                break
+    return tuple(decoys)
 
 
 def _plausible_short_year(value: date) -> bool:
@@ -303,15 +445,9 @@ def _classify_date(text: str, mention: DateMention, *, opens_document: bool) -> 
         vocab.DEADLINE_CONTEXT_BEFORE,
         vocab.DEADLINE_CONTEXT_AFTER,
     )
-    # Decoys are judged close to the date — the sixty characters before it and
-    # the forty after, inside its own sentence. A «Teie 04.09.2026» in the
-    # address block must not poison the sentence that states the real
-    # deadline, and «Seadus jõustub 1. jaanuaril 2027» in the next sentence
-    # must not poison this one.
-    near = clause[max(0, offset - 60) : offset + (mention.end - mention.start) + 40]
-    decoys = tuple(
-        signal.label for signal in vocab.DEADLINE_DECOY_CUES if signal.regex.search(near)
-    )
+    closing = offset + mention.end - mention.start
+    asked = bool(_asks_by_this_day(clause, offset, closing))
+    decoys = _decoys_near(clause, offset, closing, asked=asked)
 
     strong = _fired(vocab.DEADLINE_STRONG_CUES, clause)
     requests = _fired(vocab.DEADLINE_REQUEST_CUES, clause)

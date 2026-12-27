@@ -9,7 +9,7 @@ from django.db import migrations, models
 class Migration(migrations.Migration):
 
     dependencies = [
-        ('ai_helpers', '0013_waiting_decisions'),
+        ('ai_helpers', '0014_waiting_decisions'),
         ('matters', '0058_procedural_link_address_released_on_removal'),
         migrations.swappable_dependency(settings.AUTH_USER_MODEL),
     ]

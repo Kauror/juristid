@@ -555,6 +555,7 @@ def _every_answer(world: w.EvalWorld, mcp: w.Mcp) -> list[tuple[str, dict[str, A
         ("get_recent_activity", {}),
         ("get_recent_activity", {"days": 7, "kinds": ["ENTRY", "NEXT_ACTION"]}),
         ("get_opinion_statistics", {}),
+        ("get_koda_proposals", {}),
         ("list_matters", {}),
         ("list_matters", {"responsible": "Marko", "next_action_kind": "WAIT"}),
         (

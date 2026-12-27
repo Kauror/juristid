@@ -232,11 +232,12 @@ def test_a_night_from_the_opinion_to_statistika(client, specialist, riigikogu, m
     assert "2 ettepanekut ootab otsust" in tab
     assert ai_teema.tab_badge(specialist, matter) == 2
 
-    # Statistika counts nothing the model found until a writer marks the proposal.
+    # Until a writer marks a proposal, Statistika lists what the model found as unconfirmed.
     page = _statistika(client)
     assert TITLE in page
     assert _listed(client, naita="tulemusega") == []
-    assert sorted(_listed(client, naita="tulemuseta")) == sorted([FIRST, SECOND])
+    assert sorted(_listed(client, naita="ai")) == sorted([FIRST, SECOND])
+    assert _listed(client, naita="tulemuseta") == []
 
     # A writer chooses the ministry's answer as the source and marks the first «Jah».
     decide = reverse(
@@ -252,7 +253,7 @@ def test_a_night_from_the_opinion_to_statistika(client, specialist, riigikogu, m
     assert first.verdict == "YES" and first.chosen_outcome == ministry
     assert ai_teema.tab_badge(specialist, matter) == 1
     assert _listed(client, naita="tulemusega") == [FIRST]
-    assert _listed(client, naita="tulemuseta") == [SECOND]
+    assert _listed(client, naita="ai") == [SECOND]
 
     # A second night: nothing new, nothing sent.
     again = _night()

@@ -48,6 +48,7 @@ from django.core.files.uploadedfile import SimpleUploadedFile
 
 from app.core import failures
 from app.core.models import FailureReason
+from app.documents.file_door import UnpackingBudget
 from app.documents.uploads import EXTENSION_MIME_TYPES
 from app.register_watch.models import WatchSource
 from app.register_watch.sources import adr, pdr, riigikogu
@@ -103,10 +104,11 @@ class Fetched:
         """
         from app.documents.uploads import UploadRejected, check_upload_batch, read_upload
 
+        budget = UnpackingBudget()
         kept: list[tuple[Any, dict[str, str]]] = []
         for upload, link in zip(self.uploads, self._links(), strict=True):
             try:
-                read_upload(upload)
+                read_upload(upload, budget)
             except UploadRejected:
                 self.missed.append(link["name"])
                 self.missed_links.append(link)

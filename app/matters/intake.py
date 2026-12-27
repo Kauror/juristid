@@ -35,6 +35,7 @@ from app.audit.operations import composer_operation, current_operation_id
 from app.core.enums import Visibility
 from app.core.errors import DomainError
 from app.documents.enums import DocumentRole, ExtractionState
+from app.documents.file_door import UnpackingBudget
 from app.documents.models import Document
 from app.documents.services import EvidenceContent, add_evidence_version, create_document
 from app.documents.uploads import AcceptedUpload, check_upload_batch, read_upload
@@ -59,6 +60,7 @@ from app.workflow.stage_flow import is_terminal as is_terminal_stage
 EMAIL_EXTENSIONS = (".msg", ".eml")
 
 MAX_INTAKE_FILES = 20
+TOO_MANY_INTAKE_FILES = f"Korraga saab lisada kuni {MAX_INTAKE_FILES} faili."
 
 
 def role_for(filename: str) -> str:
@@ -173,11 +175,12 @@ def validate_uploads(files: list[Any]) -> list[AcceptedUpload]:
     if not files:
         raise DomainError("Vali vähemalt üks fail.")
     if len(files) > MAX_INTAKE_FILES:
-        raise DomainError(f"Korraga saab lisada kuni {MAX_INTAKE_FILES} faili.")
+        raise DomainError(TOO_MANY_INTAKE_FILES)
     # The aggregate policy, from the sizes the upload handler counted, before
     # any file is opened (docs/adr/0182).
     check_upload_batch([int(getattr(handle, "size", 0) or 0) for handle in files])
-    return [read_upload(handle) for handle in files]
+    budget = UnpackingBudget()
+    return [read_upload(handle, budget) for handle in files]
 
 
 def read_incoming_files(files: list[Any]) -> tuple[list[AcceptedUpload], list[str]]:
@@ -192,16 +195,17 @@ def read_incoming_files(files: list[Any]) -> tuple[list[AcceptedUpload], list[st
     """
     chosen = [handle for handle in files if handle]
     if len(chosen) > MAX_INTAKE_FILES:
-        return [], [f"Korraga saab lisada kuni {MAX_INTAKE_FILES} faili."]
+        return [], [TOO_MANY_INTAKE_FILES]
     try:
         check_upload_batch([int(getattr(handle, "size", 0) or 0) for handle in chosen])
     except DomainError as error:
         return [], [str(error)]
+    budget = UnpackingBudget()
     accepted: list[AcceptedUpload] = []
     refusals: list[str] = []
     for handle in chosen:
         try:
-            accepted.append(read_upload(handle))
+            accepted.append(read_upload(handle, budget))
         except DomainError as error:
             refusals.append(f"{handle.name} — {error}")
     return accepted, refusals
@@ -212,7 +216,7 @@ def check_incoming_batch(uploads: list[AcceptedUpload]) -> None:
     if not uploads:
         raise DomainError("Vali vähemalt üks fail.")
     if len(uploads) > MAX_INTAKE_FILES:
-        raise DomainError(f"Korraga saab lisada kuni {MAX_INTAKE_FILES} faili.")
+        raise DomainError(TOO_MANY_INTAKE_FILES)
     check_upload_batch([upload.size for upload in uploads])
 
 

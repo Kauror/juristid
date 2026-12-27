@@ -9,14 +9,13 @@ had to be typed again in `Muuda kulgu`. And a `VTK` dated 1.9 on a file still on
 
 Asserted here, each where it is decided:
 
-* **the offer** — `Märgi ka menetluse kulgu: <faas> <päev>` exists only for a
-  forward move onto a phase that stage alone places the file on, while that
-  phase is undated, on a day that has come and keeps the roadmap in order; it is
-  ticked when it appears;
-* **the write** — ticked, one save moves the stage *and* writes that day as the
+* **which moves** — only a forward move onto a phase that stage alone places the
+  file on dates one, while that phase is undated, on a day that has come and
+  keeps the roadmap in order;
+* **the write** — asked for, one save moves the stage *and* writes that day as the
   phase's roadmap date, once, under the same operation, and adds no `Teema käik`
-  row; unticked, the stage moves and nothing is dated; a crafted tick where no
-  offer applies writes nothing;
+  row; not asked for, the stage moves and nothing is dated; asked for where the
+  move does not qualify, nothing is written;
 * **never overwritten** — a phase that already carries a date keeps it;
 * **the rail** — a phase a person dated on a day that has come reads `Kirjas`
   wherever it sits, the current node stays the `Hetkeseis`, a period is reached
@@ -44,8 +43,6 @@ from app.matters.legal_process import (
     legal_process_rail,
     matter_rail,
     phase_context,
-    phase_date_offers,
-    timeline_step_rows,
 )
 from app.matters.models import MatterTimelineStep
 from app.matters.procedural_development_services import set_timeline_steps
@@ -60,7 +57,6 @@ from app.matters.process_phases import (
     confirmable_phase,
 )
 from app.matters.process_timeline import FEEDBACK_DEADLINE_LABEL, SENT_LABEL, process_steps
-from app.matters.rail_and_note_forms import MatterProgressForm
 from app.matters.timeline import matter_timeline
 from app.matters.workspace import add_procedural_development
 from app.submissions.enums import SubmissionStatus
@@ -102,7 +98,7 @@ def _teema(matter) -> str:
 
 
 def _post(author, matter, *, stage: str, day: dt.date | None, tick: bool, title: str = ""):
-    """The save the panel sent, through its form and use case (`add_note` is gone, INV-04)."""
+    """The save the panel sent, through its use case (`add_note` is gone, INV-04)."""
     data = {
         "title": title or "Saabus eelnõu kooskõlastusringile",
         "occurred_on": day.strftime("%d.%m.%Y") if day else "",
@@ -115,11 +111,6 @@ def _post(author, matter, *, stage: str, day: dt.date | None, tick: bool, title:
 
 def _phase_row(matter, key: str):
     return MatterTimelineStep.objects.filter(matter=matter, phase_key=key).first()
-
-
-def _offers(matter, user):
-    rows, _added = timeline_step_rows(matter=matter, user=user)
-    return phase_date_offers(phases=phase_context(matter=matter), rows=rows)
 
 
 def _rail(matter, user):
@@ -190,54 +181,6 @@ def test_the_confirmable_stages_are_exactly_the_five_reviewed():
 
 
 # ---------------------------------------------------------------------------
-# The offer on the panel
-# ---------------------------------------------------------------------------
-
-
-def test_a_fresh_form_offers_nothing_until_a_stage_qualifies(specialist):
-    """The form's rule. The panel that drew it (`+ Lisa · Tavaline`) left on
-    2026-10-07 (docs/adr/0143); `tests.marge.file_marge` still applies it."""
-    matter = _matter(specialist)
-
-    # A fresh form says «Jätan muutmata», so nothing is offered yet — hidden
-    # and disabled until a stage that qualifies is chosen.
-    offers = _offers(matter, specialist)
-    form = MatterProgressForm(phases=phase_context(matter=matter), phase_offers=offers)
-    assert form.phase_offer is None
-    assert form.fields["date_phase"].widget.attrs.get("disabled") is True
-
-
-def test_the_offer_is_ticked_and_names_the_phase_and_the_day(specialist):
-    matter = _matter(specialist)
-    form = MatterProgressForm(
-        {
-            "title": "x",
-            "occurred_on": TODAY.strftime("%d.%m.%Y"),
-            "stage": str(_stage("consultation").pk),
-        },
-        phases=phase_context(matter=matter),
-        phase_offers=_offers(matter, specialist),
-    )
-    form.is_valid()
-
-    assert form.fields["date_phase"].initial is True
-    assert form.phase_offer is not None
-    assert form.phase_offer_text == "Kooskõlastusring 15.9.2026"
-    assert "disabled" not in form.fields["date_phase"].widget.attrs
-
-
-def test_a_phase_already_dated_is_not_offered(specialist):
-    matter = _matter(specialist)
-    set_timeline_steps(
-        matter=matter,
-        steps=[(PHASE_KOOSKOLASTUS, False, dt.date(2026, 9, 10), DatePrecision.EXACT.value)],
-        actor=specialist,
-    )
-
-    assert "consultation" not in _offers(matter, specialist)
-
-
-# ---------------------------------------------------------------------------
 # The write
 # ---------------------------------------------------------------------------
 
@@ -247,7 +190,7 @@ def test_ticked_moves_the_stage_and_dates_the_phase_once(signed_in, specialist):
 
     filed = _post(specialist, matter, stage="consultation", day=TODAY, tick=True)
 
-    assert filed.stored, filed.errors or filed.error
+    assert filed.stored, filed.error
     matter.refresh_from_db()
     assert matter.stage.key == "consultation"
     row = _phase_row(matter, PHASE_KOOSKOLASTUS)
@@ -286,7 +229,7 @@ def test_unticked_moves_the_stage_and_dates_nothing(signed_in, specialist):
 
     filed = _post(specialist, matter, stage="consultation", day=TODAY, tick=False)
 
-    assert filed.stored, filed.errors or filed.error
+    assert filed.stored, filed.error
     matter.refresh_from_db()
     assert matter.stage.key == "consultation"
     assert not MatterTimelineStep.objects.filter(matter=matter).exists()
@@ -306,7 +249,6 @@ def test_an_existing_date_is_never_overwritten(signed_in, specialist):
         matter=matter, event_type=ChangeEventType.TIMELINE_STEPS_CHANGED
     ).count()
 
-    # A crafted tick — the panel would not offer it.
     _post(specialist, matter, stage="consultation", day=TODAY, tick=True)
 
     assert _phase_row(matter, PHASE_KOOSKOLASTUS).occurs_on == dt.date(2026, 9, 10)
@@ -336,28 +278,21 @@ def test_a_crafted_tick_on_a_move_nobody_offered_writes_nothing(
 
     filed = _post(specialist, matter, stage=to_stage, day=TODAY, tick=True)
 
-    assert filed.stored, filed.errors or filed.error
+    assert filed.stored, filed.error
     matter.refresh_from_db()
     assert matter.stage.key == to_stage
     assert not MatterTimelineStep.objects.filter(matter=matter).exists()
 
 
 def test_a_day_ahead_dates_no_phase(signed_in, specialist):
-    """A plan is not a phase reached — the box is not offered, and a tick is inert."""
+    """A plan is not a phase reached — a tick is inert."""
     matter = _matter(specialist)
     ahead = TODAY + dt.timedelta(days=5)
 
     filed = _post(specialist, matter, stage="consultation", day=ahead, tick=True)
 
-    assert filed.stored, filed.errors or filed.error
+    assert filed.stored, filed.error
     assert not MatterTimelineStep.objects.filter(matter=matter).exists()
-    form = MatterProgressForm(
-        {"title": "x", "occurred_on": ahead.strftime("%d.%m.%Y"), "stage": "1"},
-        phases=phase_context(matter=matter),
-        phase_offers=_offers(matter, specialist),
-    )
-    form.is_valid()
-    assert form.phase_offer is None
 
 
 def test_a_day_out_of_the_roadmaps_order_dates_no_phase(signed_in, specialist):
@@ -368,9 +303,6 @@ def test_a_day_out_of_the_roadmaps_order_dates_no_phase(signed_in, specialist):
         steps=[(PHASE_VALITSUS, False, dt.date(2026, 9, 10), DatePrecision.EXACT.value)],
         actor=specialist,
     )
-    offer = _offers(matter, specialist)["consultation"]
-    assert offer.latest == dt.date(2026, 9, 10)
-    assert not offer.allows(TODAY, TODAY)
 
     _post(specialist, matter, stage="consultation", day=TODAY, tick=True)
 

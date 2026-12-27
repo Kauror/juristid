@@ -45,7 +45,9 @@ from app.search.services import (
     ORDER_OPEN_FIRST,
     Facet,
     SearchGroup,
+    bitmap_first,
     clean_query,
+    index_first,
     is_bill_mark_only,
     one_search,
     search_documents,
@@ -551,10 +553,14 @@ def _other_kinds_match(query: str, user: Any) -> bool:
 
     ``exists()`` rather than a count: PostgreSQL stops at the first row, and
     Django drops the ordering for the subquery, so this is a bounded probe and
-    not a second search.
+    not a second search. Only when five Teemad or fewer matched, so for a rare
+    word: expecting a row early, the planner read every row's vectors to find
+    none, two seconds for each pause in the typing over 107,000 rows. Read
+    through the indexes it is a hundredth of that (from three letters up).
     """
-    return (
-        search_documents(query=query, user=user)
-        .exclude(source_kind=SearchSourceKind.MATTER)
-        .exists()
-    )
+    with index_first(), bitmap_first():
+        return (
+            search_documents(query=query, user=user)
+            .exclude(source_kind=SearchSourceKind.MATTER)
+            .exists()
+        )

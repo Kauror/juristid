@@ -430,7 +430,7 @@ class SharedGateThrottle(BaseModel):
         read-modify-write over four columns and there is no version check under
         it, so two callers holding the same row unlocked will each read the same
         counter and each write the same value — which is not a slow lockout but
-        no lockout at all (SEC-01). `app.accounts.shared_gate.record_failure` is
+        no lockout at all (SEC-01). `app.accounts.shared_gate.attempt` is
         the caller that takes the lock; a second caller must do the same rather
         than reach for this on an instance it happens to be holding.
         """

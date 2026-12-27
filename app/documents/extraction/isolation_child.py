@@ -19,6 +19,7 @@ anything from the application outside `app.documents.extraction` and
 
 from __future__ import annotations
 
+import contextlib
 import json
 import os
 import signal
@@ -33,6 +34,12 @@ def main(argv: list[str]) -> int:
     global _ANSWER_FD
     if sys.platform == "win32":  # started only by run_child, which is POSIX only
         return 2
+    # The first process the kernel's OOM killer should pick inside the parser's
+    # cgroup is this one, never the service that reports on it. Written here and
+    # not between fork and exec: until exec the child shares its parent's closed
+    # `/proc` entries and may not write its own.
+    with contextlib.suppress(OSError):
+        Path("/proc/self/oom_score_adj").write_text("1000")
     # The answer channel, taken before anything can print to stdout.
     _ANSWER_FD = os.dup(1)
     answer = os.fdopen(_ANSWER_FD, "wb")
@@ -174,6 +181,11 @@ def _test_hook(filename: str) -> dict[str, Any] | None:
         subprocess.Popen(["sleep", "600"])  # noqa: S607 - test hook
         while True:
             signal.pause()
+    if hook == "leave-running":
+        import subprocess
+
+        subprocess.Popen(["sleep", "600"], start_new_session=True)  # noqa: S607 - test hook
+        return {"status": "failed", "code": "test_hook", "detail": ""}
     if hook == "memory":
         hoard = []
         while True:
@@ -186,6 +198,7 @@ def _test_hook(filename: str) -> dict[str, Any] | None:
             "environment": sorted(os.environ),
             "parent_environ_readable": _readable(f"/proc/{os.getppid()}/environ"),
             "network": _can_connect(socket),
+            "oom_score_adj": Path("/proc/self/oom_score_adj").read_text().strip(),
         }
         return {"status": "failed", "code": "test_hook", "detail": json.dumps(found)}
     return None

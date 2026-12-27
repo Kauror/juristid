@@ -664,8 +664,11 @@ def _deadlines(
     for document in documents:
         is_memorandum = _is_explanatory_memorandum(document)
         blocks = document.prose_blocks
+        written_on = _written_on(document)
         for index, block in enumerate(blocks):
-            for found in textscan.find_deadline_dates(block.text, opens_document=index == 0):
+            for found in textscan.find_deadline_dates(
+                block.text, opens_document=index == 0, written_on=written_on
+            ):
                 if found.strength == Confidence.LOW:
                     continue
                 confidence = found.strength
@@ -716,6 +719,17 @@ def _deadlines(
     for value in sorted(by_date, key=lambda d: (_rank(by_date[d].confidence), d)):
         candidate = by_date[value]
         builder.add(_with_current(candidate, current.response_deadline == value))
+
+
+def _written_on(document: SourceDocument) -> date | None:
+    """The day the document was written: when it was sent, or its own dateline."""
+    if document.is_email:
+        try:
+            return datetime.fromisoformat(document.email_value("sent_at")).date()
+        except ValueError:
+            return None
+    blocks = document.prose_blocks
+    return textscan.find_written_on(blocks[0].text) if blocks else None
 
 
 def _is_explanatory_memorandum(document: SourceDocument) -> bool:

@@ -255,6 +255,7 @@ def answer_xlsx(request: HttpRequest, pk: Any) -> HttpResponse:
         [
             f"Küsimus: {question.text}",
             f"Vastus: {card.get('answer') or ''}",
+            *([str(card["disclaimer"])] if card.get("disclaimer") else []),
             *([f"Kuidas arvutati: {card['definition']}"] if card.get("definition") else []),
             f"Küsitud {asked}. Allikas: eelnõude töölaud, Eesti Kaubandus-Tööstuskoda.",
         ],

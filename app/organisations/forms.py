@@ -1,4 +1,4 @@
-"""Forms for the institution quick-create."""
+"""The three fields that record an institution (Haldus → Klassifikaatorid)."""
 
 from __future__ import annotations
 

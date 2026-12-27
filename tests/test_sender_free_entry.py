@@ -32,10 +32,10 @@ from app.matters.matter_create_forms import MatterCreateForm
 from app.matters.matter_edit_forms import MatterEditForm
 from app.matters.matter_edit_services import resolve_source_organisations
 from app.matters.models import Matter
-from app.matters.organisation_fields import organisations_by_usage
 from app.organisations.models import AliasType, Organisation
 from tests import factories
 from tests.refusals import refused
+from tests.sender_shortlist import sender_shortlist
 
 pytestmark = pytest.mark.django_db
 
@@ -330,7 +330,7 @@ def test_the_shortlist_does_not_collapse_to_one_chip(specialist):
     for index in range(9):
         factories.OrganisationFactory(name=f"Asutus {index:02d}")
 
-    shortlist = organisations_by_usage(specialist)
+    shortlist = sender_shortlist(specialist)
 
     assert len(shortlist) == 8
     assert shortlist[0] == used
@@ -344,7 +344,7 @@ def test_direct_sender_usage_outranks_the_fallbacks(specialist):
     factories.MatterFactory(owner=specialist, source_organisations=[sender])
     factories.MatterFactory(owner=specialist, addressee_organisation=addressee)
 
-    shortlist = [item.name for item in organisations_by_usage(specialist)]
+    shortlist = [item.name for item in sender_shortlist(specialist)]
 
     assert shortlist[0] == "Zulu saatja"
     assert shortlist.index("Yankee adressaat") < shortlist.index("Aabits")
@@ -354,7 +354,7 @@ def test_a_short_catalogue_offers_everything_it_has(specialist):
     for index in range(3):
         factories.OrganisationFactory(name=f"Asutus {index}")
 
-    assert len(organisations_by_usage(specialist)) == 3
+    assert len(sender_shortlist(specialist)) == 3
 
 
 def test_a_restricted_matter_moves_no_chip(specialist, reader, administrator):
@@ -377,9 +377,9 @@ def test_a_restricted_matter_moves_no_chip(specialist, reader, administrator):
         )
     factories.MatterFactory(owner=specialist, source_organisations=[open_sender])
 
-    for_reader = [item.name for item in organisations_by_usage(reader)]
-    for_specialist = [item.name for item in organisations_by_usage(specialist)]
-    for_outsider = [item.name for item in organisations_by_usage(administrator)]
+    for_reader = [item.name for item in sender_shortlist(reader)]
+    for_specialist = [item.name for item in sender_shortlist(specialist)]
+    for_outsider = [item.name for item in sender_shortlist(administrator)]
 
     # Every authorized reader's order is led by the body four restricted
     # Matters name; the outsider's is the plain alphabet, which puts it last.
@@ -408,7 +408,7 @@ def test_a_selected_sender_outside_the_shortlist_stays_visible(specialist):
     unusual = factories.OrganisationFactory(name="Zulu harv asutus")
     matter = factories.MatterFactory(owner=specialist, source_organisations=[unusual])
 
-    assert unusual not in organisations_by_usage(specialist), (
+    assert unusual not in sender_shortlist(specialist), (
         "the shortlist was expected to exclude this body, so the test proves nothing"
     )
     assert unusual in MatterEditForm(matter=matter, viewer=specialist).frequent_senders

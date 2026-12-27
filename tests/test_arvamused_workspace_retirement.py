@@ -43,7 +43,6 @@ from app.legacy_import.opinion_binary import OpinionArchiveBinary
 from app.legacy_import.opinion_enums import ArchiveLinkBasis
 from app.legacy_import.opinion_links import link_matter
 from app.legacy_import.opinion_search import rebuild_archive_index
-from app.matters.matter_edit_services import set_position
 from app.matters.models import Matter
 from app.submissions.services import (
     attach_final_evidence,
@@ -51,6 +50,7 @@ from app.submissions.services import (
     mark_submission_sent,
 )
 from tests import factories
+from tests.stored_position import store_position
 
 pytestmark = pytest.mark.django_db
 
@@ -140,7 +140,7 @@ def test_a_matter_that_has_a_position_still_renders_none_of_it(signed_in, specia
     merely rendering its empty state.
     """
     matter = factories.MatterFactory(owner=specialist)
-    set_position(
+    store_position(
         matter=matter,
         position_summary="Koda ei toeta pakendiaktsiisi kavandatud tõusu.",
         rationale_summary="Liikmete hinnangul kasvab halduskoormus.",
@@ -178,7 +178,7 @@ def test_no_view_carries_a_position_form(signed_in, specialist):
 def test_reading_the_page_leaves_the_stored_position_exactly_as_it_was(signed_in, specialist):
     """UI retirement, not a data change. No migration, no backfill, no clear."""
     matter = factories.MatterFactory(owner=specialist)
-    set_position(
+    store_position(
         matter=matter,
         position_summary="Koda toetab eelnõu põhimõtet.",
         rationale_summary="Halduskoormus ei kasva.",
@@ -204,7 +204,7 @@ def test_both_columns_still_reach_the_search_index(specialist):
     from app.search.indexing import indexed_text_for, refresh_matter
 
     matter = factories.MatterFactory(owner=specialist, title="Pakendiseaduse eelnõu")
-    set_position(
+    store_position(
         matter=matter,
         position_summary="Ainulaadnesõna seisukohas.",
         rationale_summary="Teineainulaadnesõna põhjenduses.",

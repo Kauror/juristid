@@ -595,10 +595,14 @@ def _maintenance(since: dt.datetime, rc: int, reported: dict[str, Any] | None) -
     if long_unread:
         reason = f"not read for {NIGHTS_IN_A_ROW} nights: " + ", ".join(long_unread)
         return StepOutcome(step, FAILED, reason, counts)
-    note = "not read: " + ", ".join(unread) if unread else ""
-    if not done:
-        return StepOutcome(step, SUCCEEDED_NO_NEW, note or "nothing past its time", counts)
-    return StepOutcome(step, SUCCEEDED, note, counts)
+    skipped = [str(name)[:20] for name in reported.get("skipped") or []]
+    said = [
+        "" if done else "nothing past its time",
+        "skipped, nothing to work on: " + ", ".join(skipped) if skipped else "",
+        "not read: " + ", ".join(unread) if unread else "",
+    ]
+    outcome = SUCCEEDED if done else SUCCEEDED_NO_NEW
+    return StepOutcome(step, outcome, "; ".join(filter(None, said)), counts)
 
 
 def _documents(rc: int, reported: dict[str, Any] | None) -> StepOutcome:
@@ -621,16 +625,6 @@ def _documents(rc: int, reported: dict[str, Any] | None) -> StepOutcome:
         return StepOutcome(step, SUCCEEDED_NO_NEW, "no new files", counts)
     note = f"{counts['pending_left']} left for the next night" if counts["pending_left"] else ""
     return StepOutcome(step, SUCCEEDED, note, counts)
-
-
-# -- what Haldus shows ------------------------------------------------------------------
-
-#: One cache entry per step (the database cache, `core_cache`): the host's cycle
-#: records each verdict as it is given, so Haldus shows a timed-out, busy or stuck
-#: step that left no run record of its own (ADR 0231). The host's state files stay
-#: the cycle's own ledger; this is the application's view of the last night.
-CACHE_KEY = "nightly-step:{step}"
-REMEMBER_SECONDS = 14 * 24 * 3600
 
 
 def _survey_stats(rc: int, reported: dict[str, Any] | None) -> StepOutcome:
@@ -750,15 +744,6 @@ def _ai_helpers(since: dt.datetime, rc: int, reported: dict[str, Any] | None) ->
         step, SUCCEEDED, f"{counts['sent']} asked, {counts['kept']} proposals{stopped}", counts
     )
 
-
-# -- what Haldus shows ------------------------------------------------------------------
-
-#: One cache entry per step (the database cache, `core_cache`): the host's cycle
-#: records each verdict as it is given, so Haldus shows a timed-out, busy or stuck
-#: step that left no run record of its own (ADR 0231). The host's state files stay
-#: the cycle's own ledger; this is the application's view of the last night.
-CACHE_KEY = "nightly-step:{step}"
-REMEMBER_SECONDS = 14 * 24 * 3600
 
 # -- what Haldus shows ------------------------------------------------------------------
 

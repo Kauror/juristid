@@ -32,6 +32,10 @@ Reverses ADR 0072's removal of the scanner in another shape; ADR 0269 stays the 
    depends on them, and each has a memory cap. `clamav` mounts none of our data, holds no secret, and is reached only by
    the worker, over a network with no way out; a second network, its own, is for signature updates.
 7. **The scanner can be replaced**: one class in `scanner_backends.BACKENDS` and `MALWARE_SCANNER_BACKEND`.
+8. **A clean answer is asked for again after 30 days** (added 27.12.2026), once the signatures have changed: at most 100
+   files a night, between 1 and 5, one at a time and only while no new file waits. Until the new answer the file is as
+   it was. A finding locks it (4) and reaches the administrator (5); a try that ends without an answer leaves the old one.
+   Files stored before the switch are still never examined (2).
 
 ## Measured (ClamAV 1.5.5, full signatures)
 

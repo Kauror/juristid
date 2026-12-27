@@ -24,6 +24,7 @@ and points at the spot (static/js/feedback.js reads `#tagasiside-<id>`).
   {% if total %}<a class="button button--secondary button--tiny" href="{% url 'haldus:feedback_export' %}?olek={{ chosen.olek }}{% if chosen.leht %}&amp;leht={{ chosen.leht|urlencode }}{% endif %}">Laadi alla</a>{% endif %}
 </form>
 
+{% if total > shown %}<p class="regwatch__meta">Näidatud {{ shown }} uusimat, kokku {{ total }}.</p>{% endif %}
 {% if groups %}
   {% for group in groups %}
     <section class="panel fbk-group" aria-labelledby="fbk-{{ forloop.counter }}">

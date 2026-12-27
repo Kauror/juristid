@@ -141,15 +141,6 @@ def test_the_header_door_refuses_and_the_closed_header_offers_no_editor(speciali
     matter.refresh_from_db()
     assert matter.response_deadline is None
 
-    inline = client.post(
-        reverse("matters:update_field", kwargs={"pk": matter.pk, "field": "response_deadline"}),
-        {"response_deadline": DUE.strftime("%d.%m.%Y")},
-        HTTP_HX_REQUEST="true",
-    )
-    assert inline.status_code == 400
-    matter.refresh_from_db()
-    assert matter.response_deadline is None
-
 
 @pytest.mark.django_db
 def test_an_open_teema_still_offers_and_takes_its_deadline(specialist, client):

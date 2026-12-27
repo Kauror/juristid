@@ -121,7 +121,7 @@ def test_a_body_alone_writes_an_entry_and_leaves_the_current_step_alone(
     )
 
     filed = _marge(specialist, normal_matter, "Ministeerium lubas uue versiooni.")
-    assert filed.stored, filed.errors or filed.error
+    assert filed.stored, filed.error
 
     existing.refresh_from_db()
     assert existing.status == ActionStatus.OPEN
@@ -209,7 +209,7 @@ def test_closing_the_matter_still_works_with_neither_box(signed_in, normal_matte
             "confirm_follow_up_closure": live_work_at_closure(normal_matter).digest,
         },
     )
-    assert filed.stored, filed.errors or filed.error
+    assert filed.stored, filed.error
 
     normal_matter.refresh_from_db()
     assert not normal_matter.is_open
@@ -635,20 +635,6 @@ def test_muu_valdkond_left_the_teema_rail_without_leaving_the_record(signed_in, 
 
     normal_matter.refresh_from_db()
     assert normal_matter.policy_area_other == "Riigihanked ja ehitus"
-
-
-def test_muu_valdkond_is_still_editable_in_place(signed_in, normal_matter):
-    response = signed_in.post(
-        reverse(
-            "matters:update_field",
-            kwargs={"pk": normal_matter.pk, "field": "policy_area_other"},
-        ),
-        {"policy_area_other": "Riigihanked"},
-        headers={"HX-Request": "true"},
-    )
-    assert response.status_code == 200, response.content.decode()[:1000]
-    normal_matter.refresh_from_db()
-    assert normal_matter.policy_area_other == "Riigihanked"
 
 
 # ---------------------------------------------------------------------------

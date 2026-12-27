@@ -442,8 +442,8 @@ def test_saatja_against_another_field_of_the_same_matter(specialist, other_speci
         ),
         lambda: _post(
             other_specialist,
-            _field_url(matter, "response_deadline"),
-            {"response_deadline": "1.12.2026"},
+            reverse("matters:response_deadline", kwargs={"pk": matter.pk}),
+            {"tegevus": "muuda", "response_deadline": "1.12.2026", "revision": ""},
         ),
     )
 

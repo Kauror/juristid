@@ -50,6 +50,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from app.core.authorization import may_read_business_content
+from app.core.templatetags.counts import counted
 from app.legacy_import import lovable_review, lovable_sync
 from app.legacy_import.lovable_display import JuristidNames, juristid_names, juristid_text
 from app.legacy_import.lovable_observation_models import (
@@ -1679,7 +1680,8 @@ def status(user: Any, *, now: dt.datetime | None = None) -> SyncStatus:
     """The mode, freshness, source counts and outstanding review, with warnings.
 
     Reads only — it never calls `lovable_sync.control()` (which creates the
-    switch row) or `sync_health()`/`due()` (which call it). Everything here is a
+    switch row) or `sync_health()`/`due()` (which call it); the operator's rule is
+    asked through `lovable_sync.health_of()`, which reads only. Everything here is a
     count or a time, never a title or a value, so it answers a technical
     administrator too; the period's pilot changes are counted through
     `lovable_review` and so only as far as the reader may see them (the rest are
@@ -1748,6 +1750,19 @@ def status(user: Any, *, now: dt.datetime | None = None) -> SyncStatus:
         and (last_success is None or moment - last_success.started_at > lovable_sync.STALE_AFTER)
     ):
         warnings.append("Viimase 26 tunni jooksul pole ühtegi õnnestunud käivitust.")
+    # Whatever else makes the operator's check fail is said here too.
+    verdict = lovable_sync.health_of(mode=mode, cut_over=cut_over, now=moment)
+    if verdict.fault == lovable_sync.FAULT_ORPHANED:
+        # The newest run alone, left running, already has its line above.
+        if verdict.count > 1 or (last_run and last_run.status != SyncRunStatus.RUNNING):
+            warnings.append("Varasem käivitus jäi pooleli.")
+    elif verdict.fault == lovable_sync.FAULT_SEARCH_STALE:
+        warnings.append(f"Otsing on uuendamata: {counted(verdict.count, 'teema,teemat')}.")
+    elif verdict.fault == lovable_sync.FAULT_OLD_HOLDS:
+        warnings.append(
+            f"Sulgemine ootel üle {lovable_sync.MAX_CLOSURE_HOLD_AGE_DAYS} päeva: "
+            f"{counted(verdict.count, 'teema,teemat')}."
+        )
     if _freshness(snapshot_at, moment) == STALE:
         warnings.append(
             f"Viimane võrreldav Lovable'i lugemine on vanem kui 26 tundi ({_local(snapshot_at)})."
@@ -2207,6 +2222,7 @@ def nights(
     reference: str = "",
     text: str = "",
     page: int = 1,
+    size: int = NIGHTS_PAGE,
     now: dt.datetime | None = None,
     full: bool = False,
 ) -> Page:
@@ -2216,12 +2232,12 @@ def nights(
     population. Filters narrow the topics inside each reading; a reading with
     no matching topic is still listed (its counts say why).
 
-    `NIGHTS_PAGE` readings per page. In a list a value longer than
+    ``size`` readings per page. In a list a value longer than
     `SHORT_VALUE` is cut (``FieldDiff.truncated``); `matter_changes` has it
     uncut. Under `AGGREGATE` a wider reading's unlinked topics are counted in
     ``Reading.unlinked`` (and in its totals), never listed."""
     if not _reads(user):
-        return _empty(NIGHTS_PAGE)
+        return _empty(size)
     moment = _now(now)
     start, end = _window(since, until, moment)
     reference = _norm_ref(reference)
@@ -2240,17 +2256,15 @@ def nights(
                 )
             ]
             readings.append(reading)
-        return _page(readings, page, size=NIGHTS_PAGE)
+        return _page(readings, page, size=size)
 
     runs_qs = LovableObservationRun.objects.filter(
         started_at__gte=start, started_at__lt=end
     ).order_by("-started_at")
     total = runs_qs.count()
-    pages = _pages(total, NIGHTS_PAGE)
+    pages = _pages(total, size)
     number = min(max(1, page), pages)
-    runs = list(
-        runs_qs.select_related("baseline")[(number - 1) * NIGHTS_PAGE : number * NIGHTS_PAGE]
-    )
+    runs = list(runs_qs.select_related("baseline")[(number - 1) * size : number * size])
     base = Q(run__in=runs) & _population_q(population)
     every = list(
         LovableObservedChange.objects.filter(base)
@@ -2298,7 +2312,7 @@ def nights(
         ]
         reading.topics.sort(key=lambda t: _ref_order(t.reference))
         readings.append(reading)
-    return Page(items=readings, page=number, pages=pages, total=total, page_size=NIGHTS_PAGE)
+    return Page(items=readings, page=number, pages=pages, total=total, page_size=size)
 
 
 def observed_changes(
@@ -2313,6 +2327,7 @@ def observed_changes(
     reference: str = "",
     text: str = "",
     page: int = 1,
+    size: int = PAGE_SIZE,
     now: dt.datetime | None = None,
     full: bool = False,
 ) -> Page:
@@ -2363,11 +2378,11 @@ def observed_changes(
             list(rest.values_list("kind", "mapping", "field_names", "fields"))
         )
     total = qs.count()
-    pages = _pages(total, PAGE_SIZE)
+    pages = _pages(total, size)
     number = min(max(1, page), pages)
     rows = list(
         qs.select_related("matter").order_by("-run__started_at", "reference", "source_id")[
-            (number - 1) * PAGE_SIZE : number * PAGE_SIZE
+            (number - 1) * size : number * size
         ]
     )
     visible = _visible_set(user, {c.matter_id for c in rows if c.matter_id is not None})
@@ -2382,7 +2397,7 @@ def observed_changes(
         page=number,
         pages=pages,
         total=total,
-        page_size=PAGE_SIZE,
+        page_size=size,
         hidden=hidden.count(),
         totals={k: dict(sorted(v.items())) for k, v in totals.items()},
         unlinked=unlinked,
@@ -2580,6 +2595,7 @@ def review_queue(
     reference: str = "",
     text: str = "",
     page: int = 1,
+    size: int = PAGE_SIZE,
     now: dt.datetime | None = None,
 ) -> Page:
     """Pilot fields whose last observed source value differs from the last
@@ -2612,7 +2628,7 @@ def review_queue(
         "field": dict(sorted(Counter(i.field for i in items).items())),
         "outcome": dict(sorted(Counter(i.outcome for i in items).items())),
     }
-    return _page(selected, page, hidden=hidden, totals=totals)
+    return _page(selected, page, size=size, hidden=hidden, totals=totals)
 
 
 def _resolve_state(user: Any, reference_or_id: str) -> LovableSyncState | None:

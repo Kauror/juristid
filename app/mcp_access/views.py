@@ -48,6 +48,7 @@ from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
 
 from app.accounts import shared_gate
+from app.accounts.throttle import counting_unit
 from app.core.browser_policy import CONTENT_SECURITY_POLICY_DIRECTIVES
 from app.core.client_ip import client_ip
 from app.mcp_access import config, credentials, oauth, services
@@ -348,7 +349,8 @@ def throttle_keys(request: HttpRequest, ip: str | None) -> list[services.Throttl
     pass, which survives a persona change — `login` gives the session a new
     identifier, the pass is carried — so neither switching persona nor naming
     another address starts a fresh count. Outside the shared gate the session
-    key stands in. Both are HMAC'd before they are stored.
+    key stands in. The address is counted as the front door counts it
+    (`counting_unit`). Both are HMAC'd before they are stored.
     """
     gate_pass = shared_gate.gate_passed_at(request) or request.session.session_key or "none"
     return [
@@ -357,7 +359,9 @@ def throttle_keys(request: HttpRequest, ip: str | None) -> list[services.Throttl
             limit=int(settings.MCP_AUTHORIZE_MAX_FAILURES_PER_SESSION),
         ),
         services.ThrottleKey(
-            key=shared_gate.key_for_address(f"mcp-authorize|address|{ip or 'unknown'}"),
+            key=shared_gate.key_for_address(
+                f"mcp-authorize|address|{counting_unit(ip or '') or 'unknown'}"
+            ),
             limit=int(settings.MCP_AUTHORIZE_MAX_FAILURES_PER_ADDRESS),
         ),
     ]
@@ -386,7 +390,7 @@ def _oauth_error(error: OAuthError) -> HttpResponse:
 
 def _rate_limited(request: HttpRequest, endpoint: str) -> bool:
     """A coarse per-address limit. A rate limit, never identity (app/core/client_ip.py)."""
-    address = client_ip(request) or "unknown"
+    address = counting_unit(client_ip(request) or "") or "unknown"
     # The window is in the key: counting refreshes a cache row's own expiry, so one key
     # for all time would never start again while requests keep coming.
     window = int(time.time() // RATE_WINDOW)

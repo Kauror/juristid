@@ -17,6 +17,7 @@ from django.utils import timezone
 
 from app.core.authorization import without_restricted
 from app.core.enums import Visibility
+from app.documents.derivatives import EmailAttachmentLink
 from app.documents.models import DocumentLink
 from app.matters.enums import EngagementKind, ExternalPositionProvenance
 from app.matters.models import (
@@ -160,6 +161,17 @@ def rows() -> _Rows:
         DocumentLink.objects.create(document=shared, external_position=reply)
     for kind in (SearchSourceKind.DOCUMENT.value, SearchSourceKind.DOCUMENT_FRAGMENT.value):
         written.add(f"{kind} rounds={NORMAL}+{RESTRICTED}", kind, matter, document=shared)
+    # An attachment takes the restriction of the message it came in (ADR 0282).
+    for override in ("", NORMAL, RESTRICTED, UNKNOWN):
+        message, attachment = record("document", matter, override), record("document", matter, "")
+        EmailAttachmentLink.objects.create(
+            parent_version=factories.DocumentVersionFactory(document=message),
+            attachment_version=factories.DocumentVersionFactory(document=attachment),
+            ordinal=1,
+            declared_filename="lisa.pdf",
+        )
+        for kind in (SearchSourceKind.DOCUMENT.value, SearchSourceKind.DOCUMENT_FRAGMENT.value):
+            written.add(f"{kind} message={override}", kind, matter, document=attachment)
     written.add("a kind nobody has ruled on", UNKNOWN, matter)
 
     _allow_any_value(Matter, *{type(child) for child, _ in made})

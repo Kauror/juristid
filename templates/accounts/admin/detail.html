@@ -41,7 +41,7 @@
       <dt>Entra objekti ID</dt><dd class="mono acctid">{{ person.entra_object_id|default:"—" }}</dd>
       {% if person.email_exception_approved_at %}
         <dt>Välise aadressi erand</dt>
-        <dd>{{ person.email_exception_reason }} · {{ person.email_exception_approved_by.display_name }}, {{ person.email_exception_approved_at|date:"j.n.Y" }}</dd>
+        <dd>{{ person.email_exception_reason }} · {{ person.email_exception_approved_by.display_name|default:"süsteem" }}, {{ person.email_exception_approved_at|date:"j.n.Y" }}</dd>
       {% endif %}
     </dl>
   </section>

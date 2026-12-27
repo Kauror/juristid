@@ -25,6 +25,7 @@ from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_GET
 
+from app.ai_helpers import results
 from app.audit.access import record_export
 from app.core.http import content_disposition
 from app.core.xlsx_safety import workbook_response
@@ -384,12 +385,14 @@ def panel_data(found: Figures) -> dict[str, Any]:
     }
 
 
-def success_block(found: Figures) -> Any:
+def success_block(user: Any, found: Figures, readings: Any = None) -> Any:
     """«Koja arvamuste arvestamine» (ADR 0264): the department's, never one lawyer's."""
-    return None if found.jurist else proposal_outcomes.success(found.facts, found.period)
+    if found.jurist:
+        return None
+    return proposal_outcomes.success(user, found.facts, found.period, readings)
 
 
-def proposal_block(user: Any, found: Figures) -> Any:
+def proposal_block(user: Any, found: Figures, readings: Any = None) -> Any:
     """«Koja ettepanekute arvestamine» (ADR 0264): the department's, never one lawyer's."""
     if found.jurist:
         return None
@@ -397,6 +400,7 @@ def proposal_block(user: Any, found: Figures) -> Any:
         user,
         found.period,
         lambda **params: _url("reporting:proposal_rows", **_period_query(found.period), **params),
+        readings,
     )
 
 
@@ -447,6 +451,7 @@ def record_links(found: Figures) -> list[dict[str, Any]]:
 @login_required
 @require_GET
 def dashboard(request: HttpRequest) -> HttpResponse:
+    readings = results.Readings(request.user)
     from app.reporting.views import TABS
 
     found = figures(request)
@@ -494,8 +499,8 @@ def dashboard(request: HttpRequest) -> HttpResponse:
             "record_items": record_links(found),
             # «Koja ettepanekute arvestamine» (ADR 0264): the department's only, never
             # one lawyer's, and only while its helper is on for the whole department.
-            "success_block": success_block(found),
-            "proposal_block": proposal_block(request.user, found),
+            "success_block": success_block(request.user, found, readings),
+            "proposal_block": proposal_block(request.user, found, readings),
             # The bar every Statistika tab shares (KO 18.12.2026).
             "period_bar": period_bar.for_opinions(
                 found,
@@ -716,6 +721,11 @@ def opinion_rows(request: HttpRequest) -> HttpResponse:
             # How many the list holds: what every count that links here counted.
             "total": len(rows),
             "headers": headers,
-            "back_url": _url("reporting:dashboard", **_period_query(period), jurist=jurist),
+            # An owner from Seis's filter goes back as the page's own «jurist».
+            "back_url": _url(
+                "reporting:dashboard",
+                **_period_query(period),
+                jurist=jurist or (f"u:{vastutaja}" if vastutaja else ""),
+            ),
         },
     )

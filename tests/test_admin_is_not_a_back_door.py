@@ -32,7 +32,10 @@ from django.utils import timezone
 from app.accounts.enums import AuthMode, UserRole
 from app.accounts.models import BreakGlassGrant, User
 from app.accounts.services import grant_break_glass
+from app.audit.enums import SecurityEventType
 from app.audit.models import ChangeEvent, SecurityAuditEvent
+from app.audit.services import record_security_event
+from app.audit.visibility import BUSINESS_SECURITY_EVENT_TYPES, TECHNICAL_SECURITY_EVENT_TYPES
 from app.core.enums import Visibility
 from app.documents.models import Document
 from app.matters.models import Matter
@@ -374,6 +377,55 @@ def test_a_signed_in_superuser_under_cloudflare_access_reads_nothing_restricted(
 def test_security_audit_rows_are_still_listed(admin_client, superuser):
     SecurityAuditEvent.objects.create(event_type="PERSONA_SELECTED", actor=superuser)
     assert admin_client.get("/admin/audit/securityauditevent/").status_code == 200
+
+
+def test_security_rows_about_business_records_need_business_access(
+    admin_client, superuser, department_head, reader
+):
+    matter = factories.MatterFactory()
+
+    def row(event_type, subject=None):
+        return record_security_event(event_type=event_type, actor=superuser, subject=subject)
+
+    technical = [
+        row(SecurityEventType.PERSONA_SELECTED),
+        row(SecurityEventType.ROLE_CHANGED, reader),
+        row(SecurityEventType.ACCESS_REFUSED, reader),
+    ]
+    business = [
+        row(SecurityEventType.MATTER_DELETED, matter),
+        row(SecurityEventType.EXPORT_GENERATED),
+        row(SecurityEventType.ACCESS_REFUSED, matter),
+        SecurityAuditEvent.objects.create(event_type="TULEVIK", actor=superuser),
+    ]
+    listing = "/admin/audit/securityauditevent/"
+
+    def shown():
+        page = admin_client.get(listing).content.decode()
+        opened = {
+            event.pk
+            for event in technical + business
+            if admin_client.get(f"{listing}{event.pk}/change/").status_code == 200
+        }
+        assert opened == {e.pk for e in technical + business if str(e.pk) in page}
+        return opened
+
+    assert shown() == {event.pk for event in technical}
+
+    grant_break_glass(
+        user=superuser,
+        granted_by=department_head,
+        reason="tõrke uurimine",
+        duration=dt.timedelta(hours=2),
+    )
+    assert shown() == {event.pk for event in technical + business}
+
+
+def test_every_security_event_type_is_classified():
+    assert not TECHNICAL_SECURITY_EVENT_TYPES & BUSINESS_SECURITY_EVENT_TYPES
+    assert set(SecurityEventType.values) == (
+        TECHNICAL_SECURITY_EVENT_TYPES | BUSINESS_SECURITY_EVENT_TYPES
+    )
 
 
 # -- reference data stays maintainable -----------------------------------------

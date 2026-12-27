@@ -271,6 +271,7 @@ def ownership_by_matter(matters: Any) -> dict[Any, Ownership]:
 
         for state_id, run_id, field in LovableSyncDecision.objects.filter(
             state_id__in=list(observed),
+            run_id__in=set(observed.values()),
             outcome=SyncOutcome.REVIEW_REQUIRED,
             reason__in=list(TECHNICAL_HOLDS),
         ).values_list("state_id", "run_id", "field"):

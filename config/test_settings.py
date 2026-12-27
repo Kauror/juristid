@@ -10,6 +10,7 @@ Never point a running process at it.
 from __future__ import annotations
 
 import os
+import re
 import tempfile
 from pathlib import Path
 
@@ -29,7 +30,27 @@ assert_environment_is_safe_for_tests()
 # without a secret key, which is the runtime behaviour we want to keep.
 os.environ.setdefault("DJANGO_SECRET_KEY", "test-only-secret-key-not-used-anywhere-else")
 
-from config.settings import *
+# What this shell happens to export must not decide what the suite tests: every
+# variable the real settings read is hidden while they load, so they take their
+# defaults. Kept are the ones that say which database, which process and which
+# key this is, and how loud the log is. The environment is put back afterwards,
+# because tests start children on the real settings that read it.
+_KEPT = re.compile(
+    r"POSTGRES_\w+|DATABASE_URL|DJANGO_SECRET_KEY|DJANGO_LOG_LEVEL"
+    r"|JURISTID_PROCESS_ROLE|JURISTID_DB_ROLE_ENFORCE"
+)
+_hidden = {
+    name: os.environ.pop(name)
+    for name in re.findall(
+        r"\benv(?:_\w+)?\(\s*\"([A-Z0-9_]+)\"",
+        (Path(__file__).parent / "settings.py").read_text(encoding="utf-8"),
+    )
+    if name in os.environ and not _KEPT.fullmatch(name)
+}
+try:
+    from config.settings import *
+finally:
+    os.environ.update(_hidden)
 
 #: Something the running process can be asked, rather than a module name that
 #: has to be spelled right. The repository-root `conftest.py` reads it to prove

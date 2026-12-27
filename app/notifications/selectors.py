@@ -45,7 +45,6 @@ from django.utils import timezone
 from app.core.authorization import may_view_department_management
 from app.core.dates import format_estonian_date
 from app.intelligence.models import MatterEffectiveDate
-from app.notifications.enums import ReminderStatus
 from app.notifications.models import CommencementReminder, CommencementReminderPersonalState
 from app.notifications.services import eligibility_q
 
@@ -260,30 +259,6 @@ def deferred_reminders_for(user: Any, *, today: date | None = None) -> list[Remi
     return _rows(queryset, day, reader=user)
 
 
-def answerable_reminder(user: Any, pk: Any) -> CommencementReminder | None:
-    """The reminder a POST names, if this reader may see it and it is still live.
-
-    Not narrowed to the reader's own desk: a business writer may answer any
-    reminder on a Matter they can read — the department maintains these records
-    collaboratively (`may_write_business_content`), and the department head must
-    be able to answer the unowned ones. Who answered is recorded.
-    """
-    readable = MatterEffectiveDate.objects.visible_to(user).values("pk")
-    # A superseded seven-day row still resolves: the page that drew it may
-    # predate the on-the-day prompt, and its answer is about the same date
-    # (`services._lock_open_reminder` answers the open sibling, or refuses).
-    return (
-        CommencementReminder.objects.filter(
-            status__in=[ReminderStatus.OPEN, ReminderStatus.SUPERSEDED]
-        )
-        .filter(eligibility_q("effective_date__"))
-        .filter(source_date=F("effective_date__date_value"))
-        .filter(effective_date__in=readable, pk=pk)
-        .select_related("effective_date", "effective_date__matter")
-        .first()
-    )
-
-
 def inbox_scope(user: Any) -> QuerySet[CommencementReminder]:
     """Every open, live prompt that belongs in this reader's inbox, whatever their own state.
 
@@ -332,10 +307,10 @@ def reminder_rows(
 def readable_inbox_reminder(user: Any, pk: Any) -> CommencementReminder | None:
     """The prompt a «Märgi loetuks» or «Lükka edasi» POST names, if it is in this reader's inbox.
 
-    Narrower than :func:`answerable_reminder`: the reader's own desk, plus the
-    unowned prompts for `department.view_management` — the populations the
-    bell counts. A colleague's prompt is ``None`` (a 404), so viewing somebody's
-    Minu asjad never lets anybody clear what that person is shown. Deferred
-    prompts count: a receipt for one is harmless and the POST may race the date.
+    The reader's own desk, plus the unowned prompts for
+    `department.view_management` — the populations the bell counts. A
+    colleague's prompt is ``None`` (a 404), so viewing somebody's Minu asjad
+    never lets anybody clear what that person is shown. Deferred prompts count:
+    a receipt for one is harmless and the POST may race the date.
     """
     return inbox_scope(user).filter(pk=pk).first()

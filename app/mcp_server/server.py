@@ -703,6 +703,40 @@ def tool_specs() -> list[ToolSpec]:
             count=_one,
         ),
         ToolSpec(
+            name="get_koda_proposals",
+            title="Koda's proposals and their results",
+            description=(
+                "What koda asked for in its sent opinions and what came of each proposal, with "
+                "the source: «what did we ask for in the packaging law, and what did we get?», "
+                "«which proposals of 2024 were refused?». Each proposal has its result (Jah, "
+                "Osaliselt, Ei), the opinion, the matter and the place that shows it (stage, "
+                "passage, link). Basis says who the result rests on: confirmed (a lawyer), ai (an "
+                "AI reading no lawyer has confirmed yet) or unknown; the totals count the three "
+                "apart: keep them so. End the answer with the disclaimer it returns. "
+                "Filter by words, matter, period or year, result and basis; 20 per page, newest "
+                "opinion first. Covers only opinions sent since 2016 that have been read for "
+                "proposals: a matter missing here was not read, never «koda asked for nothing». "
+                "Department figures, never per lawyer. Read-only."
+            ),
+            arguments=schemas.GetKodaProposalsArguments,
+            output=schemas.KodaProposalsOutput,
+            invoking="Reading koda's proposals…",
+            invoked="Read koda's proposals",
+            read=lambda readers, user, a: readers.koda_proposals(
+                user,
+                words=a.get("words"),
+                matter=a.get("matter"),
+                period=a.get("period"),
+                year=a.get("year"),
+                start=a.get("from"),
+                end=a.get("to"),
+                result=a.get("result"),
+                basis=a.get("basis"),
+                page=_page(a),
+            ),
+            count=_length_of("proposals"),
+        ),
+        ToolSpec(
             name="get_metric",
             title="Statistika metric",
             description=(

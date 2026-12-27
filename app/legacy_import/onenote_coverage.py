@@ -665,8 +665,24 @@ class WorkItem:
         }
 
 
+def _read_from(batch: Any) -> datetime:
+    """When the desktop began to read what a batch imported.
+
+    An import can run days after the reading, and what changed in between is in
+    neither. A batch written before captures said when they were read answers with
+    its own start.
+    """
+    import json
+
+    try:
+        read = datetime.fromisoformat(json.loads(batch.notes or "{}").get("read_from") or "")
+    except ValueError:
+        return batch.started_at
+    return min(read, batch.started_at)
+
+
 def _default_since() -> datetime | None:
-    """The start of the latest capture batch that did not fail: changes after it."""
+    """When the latest capture that did not fail was read: changes after it."""
     from app.legacy_import.models import ImportBatch, ReconciliationStatus
     from app.legacy_import.onenote_capture import BATCH_SOURCE_SYSTEM
 
@@ -676,7 +692,20 @@ def _default_since() -> datetime | None:
         .order_by("-started_at")
         .first()
     )
-    return batch.started_at if batch is not None else None
+    return _read_from(batch) if batch is not None else None
+
+
+def _capture_read_times() -> dict[str, datetime]:
+    """Manifest digest -> when that capture was read, for every capture imported."""
+    from app.legacy_import.models import ImportBatch
+    from app.legacy_import.onenote_capture import BATCH_SOURCE_SYSTEM
+
+    return {
+        batch.source_snapshot_sha256: _read_from(batch)
+        for batch in ImportBatch.objects.filter(source_system=BATCH_SOURCE_SYSTEM).only(
+            "source_snapshot_sha256", "notes", "started_at"
+        )
+    }
 
 
 def _changed_since(since: datetime | None) -> tuple[dict[str, datetime], dict[str, set[str]]]:
@@ -773,6 +802,7 @@ def worklist(*, since: datetime | None = None) -> list[WorkItem]:
         if marked.state in REINSPECT_STATES:
             add(marked_page, REASON_MARKED, marked.recorded_at)
 
+    read_times = _capture_read_times()
     out = []
     for guid, why in sorted(reasons.items()):
         mark = marks.get(guid)
@@ -783,7 +813,7 @@ def worklist(*, since: datetime | None = None) -> list[WorkItem]:
             mark is not None
             and mark.state in SETTLED_STATES
             and why <= {REASON_LOVABLE_CHANGED, REASON_LINK_CHANGED, REASON_OBSERVED_LINK}
-            and (at is None or mark.recorded_at >= at)
+            and (at is None or read_times.get(mark.manifest_sha256, mark.recorded_at) >= at)
         ):
             continue
         out.append(

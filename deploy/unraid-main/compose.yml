@@ -1,9 +1,8 @@
 # Juristid — the real-data stack for the Unraid host.
 #
-# Additive and isolated by construction, and additive *with respect to the
-# rehearsal too*: its own Compose project name, its own bridge network, its own
-# PostgreSQL, its own appdata tree, its own containers. Nothing here touches
-# `juristid-test`, which stays running with its invented data.
+# Additive and isolated by construction: its own Compose project name, its own
+# bridge network, its own PostgreSQL, its own appdata tree, its own containers.
+# (The rehearsal that ran beside it, `juristid-test`, was removed on 2026-12-23.)
 #
 # REAL DATA. This stack carries the Chamber's twenty-year register and the
 # member material attached to it. Three properties are what make that
@@ -35,7 +34,7 @@
 # its own checks (juristid.E010-E013).
 #
 # Always name both the file and the project explicitly, so a stray command can
-# never reach another stack on this host — `juristid-test` most of all:
+# never reach another stack on this host:
 #
 #   docker compose -p juristid-main -f compose.yml <command>
 #
@@ -498,9 +497,10 @@ services:
     #
     # Every probe here is a full Django start: a second of one core at full
     # clock. Every 30 s across six workers that kept the host out of deep idle
-    # (Tctl sawtooth, idle power 10 W -> 15 W on the host). Nothing acts on the
-    # status while running (no autoheal; the host watchdog does not read it),
-    # so the probes run every 6 h. Only startup needs them quickly, for the
+    # (Tctl sawtooth, idle power 10 W -> 15 W on the host), so the probes run
+    # every 6 h and nothing restarts a container on their word. The host monitor
+    # reads the time of the same mark every 15 minutes, without starting Django
+    # (juristid-monitor.sh, check_intake_reader). Only startup needs them quickly, for the
     # tunnels gated on `service_healthy`: `start_interval` probes every 5 s
     # until the first pass, inside a start_period long enough for a cold
     # start; past it, a container still unhealthy waits for the 6 h probe.
@@ -557,8 +557,7 @@ services:
     # The hardening the MCP services already run with (security review
     # 2026-10-29, D-01): no capability, no privilege gain through a setuid
     # binary, a bounded process table. The same image already runs this way as
-    # `mcp`. The memory limit is above; a read-only root is left to the
-    # owner's sizing decision and is deliberately not set here.
+    # `mcp`. The memory limit and the read-only root are above.
     security_opt:
       - no-new-privileges:true
     cap_drop:
@@ -670,8 +669,7 @@ services:
     # The hardening the MCP services already run with (security review
     # 2026-10-29, D-01): no capability, no privilege gain through a setuid
     # binary, a bounded process table. The same image already runs this way as
-    # `mcp`. The memory limit is above; a read-only root is left to the
-    # owner's sizing decision and is deliberately not set here.
+    # `mcp`. The memory limit and the read-only root are above.
     security_opt:
       - no-new-privileges:true
     cap_drop:
@@ -746,8 +744,7 @@ services:
     # The hardening the MCP services already run with (security review
     # 2026-10-29, D-01): no capability, no privilege gain through a setuid
     # binary, a bounded process table. The same image already runs this way as
-    # `mcp`. The memory limit is above; a read-only root is left to the
-    # owner's sizing decision and is deliberately not set here.
+    # `mcp`. The memory limit and the read-only root are above.
     security_opt:
       - no-new-privileges:true
     cap_drop:
@@ -914,8 +911,7 @@ services:
     # The hardening the MCP services already run with (security review
     # 2026-10-29, D-01): no capability, no privilege gain through a setuid
     # binary, a bounded process table. The same image already runs this way as
-    # `mcp`. The memory limit is above; a read-only root is left to the
-    # owner's sizing decision and is deliberately not set here.
+    # `mcp`. The memory limit and the read-only root are above.
     security_opt:
       - no-new-privileges:true
     cap_drop:
@@ -1414,7 +1410,7 @@ volumes:
   #
   # Deliberately left for Compose to name. A volume declared like this becomes
   # `juristid-main_pending_uploads`, scoped by the project name at the top of
-  # this file — so `juristid-test`, a CI project and a recovery rehearsal each
+  # this file — so a CI project and a recovery rehearsal each
   # get their own and none of them can reach this one. Writing an explicit
   # `name:` here would give up exactly that isolation, which is the property
   # worth having.

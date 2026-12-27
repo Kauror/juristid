@@ -292,6 +292,12 @@ GATE_PARALLEL_FAILURES = 3
 
 THROTTLE_TABLE = "accounts_sharedgatethrottle"
 
+GATE_PASSWORD = "sünteetiline-osakonna-parool"  # noqa: S105 - invented for these tests
+
+
+def wrong_password(request) -> shared_gate.AttemptOutcome:
+    return shared_gate.attempt(request, "vale parool")
+
 
 def gate_request(address: str):
     """A request the throttle can derive a client key from, and nothing more."""
@@ -300,6 +306,7 @@ def gate_request(address: str):
 
 @pytest.fixture
 def gate_limits(settings):
+    settings.SHARED_GATE_PASSWORD = GATE_PASSWORD
     settings.SHARED_GATE_MAX_ATTEMPTS = GATE_ATTEMPTS
     settings.SHARED_GATE_LOCKOUT_SECONDS = 300
     settings.SHARED_GATE_MAX_LOCKOUT_SECONDS = 3600
@@ -396,7 +403,7 @@ def test_a_failed_attempt_counts_on_top_of_a_concurrent_write_not_over_it(gate_l
     def one_failure() -> None:
         try:
             held.wait(timeout=LOCK_WAIT_TIMEOUT)
-            shared_gate.record_failure(request)
+            wrong_password(request)
         except BaseException as exc:  # pragma: no cover - reported by the assert
             failures.append(exc)
         finally:
@@ -421,22 +428,22 @@ def test_parallel_wrong_passwords_are_every_one_of_them_counted(gate_limits):
     """The behaviour that follows, stated as arithmetic.
 
     Released from a barrier so the attempts overlap. The result is deterministic
-    *because* they serialise: three increments with a reset at the second leave
-    one, one completed lockout cycle, and exactly one attempt that earned a wait.
+    *because* they serialise: the second completes one lockout cycle and resets
+    the counter, and the third finds the lockout and is refused uncounted.
     """
     request = gate_request("203.0.113.12")
     key = shared_gate.client_key(request)
     start = threading.Barrier(GATE_PARALLEL_FAILURES, timeout=LOCK_WAIT_TIMEOUT)
-    waits: list[int] = []
+    outcomes: list[shared_gate.AttemptOutcome] = []
     failures: list[BaseException] = []
     lock = threading.Lock()
 
     def one_failure() -> None:
         try:
             start.wait()
-            seconds = shared_gate.record_failure(request)
+            outcome = wrong_password(request)
             with lock:
-                waits.append(seconds)
+                outcomes.append(outcome)
         except BaseException as exc:  # pragma: no cover - reported by the assert
             failures.append(exc)
 
@@ -447,15 +454,18 @@ def test_parallel_wrong_passwords_are_every_one_of_them_counted(gate_limits):
     assert failures == [], failures
 
     record = SharedGateThrottle.objects.get(client_key=key)
-    assert len(waits) == GATE_PARALLEL_FAILURES
-    # The attempts up to the threshold armed the lockout and reset the counter;
-    # the rest were counted after it.
-    assert record.failures == GATE_PARALLEL_FAILURES - GATE_ATTEMPTS
+    refused_by_the_lockout = GATE_PARALLEL_FAILURES - GATE_ATTEMPTS
+    assert sorted(outcome.reason for outcome in outcomes) == (
+        ["bad_password"] * GATE_ATTEMPTS + ["locked_out"] * refused_by_the_lockout
+    )
+    # The attempts up to the threshold armed the lockout and reset the counter.
+    assert record.failures == 0
     assert record.lockout_cycles == 1
     assert record.locked_until is not None
-    # One attempt, and only one, is told to wait: the one that crossed the
-    # threshold. Before the fix every attempt returned 0.
-    assert sorted(waits) == [0] * (GATE_PARALLEL_FAILURES - 1) + [300]
+    # Of the attempts that were checked one, and only one, is told to wait: the
+    # one that crossed the threshold.
+    checked = [outcome.wait for outcome in outcomes if outcome.reason == "bad_password"]
+    assert sorted(checked) == [0] * (GATE_ATTEMPTS - 1) + [300]
 
 
 def test_a_lockout_cannot_be_outrun_by_firing_attempts_in_parallel(gate_limits):
@@ -472,7 +482,7 @@ def test_a_lockout_cannot_be_outrun_by_firing_attempts_in_parallel(gate_limits):
     def one_failure() -> None:
         try:
             start.wait()
-            shared_gate.record_failure(request)
+            wrong_password(request)
         except BaseException as exc:  # pragma: no cover - reported by the assert
             failures.append(exc)
 
@@ -518,7 +528,7 @@ def test_one_clients_lockout_does_not_stand_in_another_clients_way(gate_limits):
     def the_other_client_tries() -> None:
         try:
             held.wait(timeout=LOCK_WAIT_TIMEOUT)
-            shared_gate.record_failure(second)
+            wrong_password(second)
         except BaseException as exc:  # pragma: no cover - reported by the assert
             failures.append(exc)
         finally:
@@ -553,7 +563,7 @@ def test_a_first_failure_from_two_connections_at_once_raises_nothing(gate_limits
     def one_failure() -> None:
         try:
             start.wait()
-            shared_gate.record_failure(request)
+            wrong_password(request)
         except BaseException as exc:  # pragma: no cover - reported by the assert
             failures.append(exc)
 
@@ -608,7 +618,7 @@ def test_parallel_reset_requests_send_no_more_links_than_the_limit(settings):
 def test_a_row_deleted_by_a_successful_sign_in_does_not_break_the_attempt(gate_limits):
     """The window the locking read opened, closed by fault injection.
 
-    `record_failure` now reads the row twice: once to create it if absent, once
+    `attempt` reads the row twice: once to create it if absent, once
     to hold it. Between those two statements a *correct* password from the same
     client can delete it — that is `record_success` doing exactly what it exists
     for — and the locking read would then find nothing.
@@ -632,7 +642,7 @@ def test_a_row_deleted_by_a_successful_sign_in_does_not_break_the_attempt(gate_l
 
     SharedGateThrottle.objects.get_or_create = delete_it_behind_us
     try:
-        wait = shared_gate.record_failure(request)
+        wait = wrong_password(request).wait
     finally:
         SharedGateThrottle.objects.get_or_create = original
 

@@ -85,6 +85,13 @@ def require_safe_url(url: str, *, expect_resource: bool = False) -> str:
     return url
 
 
+class _NoRedirects(urllib.request.HTTPRedirectHandler):
+    """The token goes to the address that was checked and to no other."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):  # type: ignore[no-untyped-def]
+        return None
+
+
 class GraphClient:
     """GET only. There is no method here that can change anything.
 
@@ -96,7 +103,7 @@ class GraphClient:
 
     def __init__(self, access_token: str, *, opener: object | None = None) -> None:
         self._token = access_token
-        self._opener = opener or urllib.request.build_opener()
+        self._opener = opener or urllib.request.build_opener(_NoRedirects)
 
     def get(
         self, url: str, *, accept: str = "application/json", expect_resource: bool = False

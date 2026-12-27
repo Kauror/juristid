@@ -14,7 +14,7 @@
 #
 # With --requested it is the server's side of Haldus -> Eksport, run by cron every five
 # minutes (deploy/unraid-main/cron/juristid-export.cron): it deletes exports past their
-# days, and makes one only when an administrator asked for it. What keeps an export from
+# days (once an hour outside the export's hours), and makes one only when an administrator asked for it. What keeps an export from
 # starting (the hour, a held lock) is then no failure: the request waits for the next firing.
 #
 # For a test only: JURISTID_HOST_LOCK, JURISTID_CYCLE_LOCK, JURISTID_EXPORT_NOW
@@ -127,7 +127,17 @@ case "$out_below" in
   /juristid-main/*) die "$OUT is in the juristid-main share, which is copied to the USB backup every night. The export is restricted content and must not be copied with it; choose another folder." ;;
 esac
 
+now="${JURISTID_EXPORT_NOW:-$(date -u +%s)}"
+clock="$(tallinn_clock "$now")"
+hour="${clock:11:2}"
+hour=$((10#$hour))
+outside_hours=0
+if [ "$hour" -lt "$FIRST_HOUR" ] || [ "$hour" -gt "$LAST_HOUR" ]; then outside_hours=1; fi
+
 if [ "$REQUESTED" = 1 ]; then
+  # Asking starts Django, and no export starts at night: then one question an hour, for
+  # the exports that are past their days.
+  if [ "$outside_hours" = 1 ] && [ "$((10#${clock:14:2}))" -ge 5 ]; then exit 0; fi
   # Docker makes a missing folder as root's, and the application has to write here.
   install -d -m 0700 -o "$APP_USER" -g "$APP_USER" "$OUT"
   answer="$(docker exec "$WEB" python manage.py data_export_requests poll </dev/null)" \
@@ -148,11 +158,7 @@ not_now() {
   die "$1"
 }
 
-now="${JURISTID_EXPORT_NOW:-$(date -u +%s)}"
-clock="$(tallinn_clock "$now")"
-hour="${clock:11:2}"
-hour=$((10#$hour))
-if [ "$hour" -lt "$FIRST_HOUR" ] || [ "$hour" -gt "$LAST_HOUR" ]; then
+if [ "$outside_hours" = 1 ]; then
   not_now "it is ${clock:11:5} in Tallinn. An export starts between $FIRST_HOUR:00 and $LAST_HOUR:59, so that it cannot meet the night's backup, sync and cycle."
 fi
 

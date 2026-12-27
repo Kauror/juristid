@@ -540,7 +540,8 @@ def test_a_hanging_parser_is_stopped_at_its_deadline(tmp_path):
 def test_a_parser_burning_cpu_is_stopped_by_its_cpu_limit(tmp_path):
     run = _run(f"{HOOK}spin.txt", b"x", TEXT, scratch=tmp_path, wall_seconds=30, cpu_seconds=2)
     assert run.failure_code == isolation.CPU_LIMIT
-    assert run.usage.cpu_seconds >= 2
+    # The kernel counts the limit in sampled clock ticks, wait4 the time really run: near 2, not 2.
+    assert run.usage.cpu_seconds >= 1.5
 
 
 @linux_only

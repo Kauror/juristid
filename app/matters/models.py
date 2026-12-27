@@ -647,6 +647,19 @@ class Matter(BaseModel):
                 ),
                 name="matters_test_data_is_native",
             ),
+            # What the registers and Statistika count by: the same reasoning again.
+            models.CheckConstraint(
+                condition=models.Q(record_mode__in=RecordMode.values),
+                name="matters_record_mode_vocabulary",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(origin__in=MatterOrigin.values),
+                name="matters_origin_vocabulary",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(track__in=["", *Track.values]),
+                name="matters_track_vocabulary",
+            ),
         ]
         indexes = [
             models.Index(fields=["owner", "is_open"], name="matters_owner_open"),
@@ -1240,11 +1253,11 @@ class MatterEngagement(VisibilityInheritingModel, RemovableRecord):
     think is not Koda's formal outbound opinion, and folding it into that
     vocabulary would corrupt every submission statistic (brief 44, 45, 46).
 
-    No deletion
-    -----------
-    v1 has create and edit and nothing else. A mistaken row is corrected, not
-    removed, and a soft-delete state machine for a five-field record would be
-    more machinery than the fact deserves (brief 16).
+    Removal
+    -------
+    A wrong value is corrected; a round that should never have been on this file
+    comes off it with `Kustuta`, which keeps the row and stamps it
+    (`RemovableRecord`, app/matters/removal.py, docs/adr/0102).
     """
 
     matter = models.ForeignKey(
@@ -1724,11 +1737,12 @@ class MatterWebsiteOverview(VisibilityInheritingModel, RemovableRecord):
     one uniqueness there *is* guards against the same address being filed twice
     on one Matter, which is a duplicate record rather than a second overview.
 
-    No deletion
-    -----------
-    Create, publish, cancel and correct. A mistaken plan is cancelled, not
-    removed; a wrong address is corrected, not replaced by a new row. That is
-    the same rule `MatterEngagement` keeps, for the same reason.
+    Removal
+    -------
+    Create, publish, cancel and correct. A plan that was called off is
+    cancelled and says so; a wrong address is corrected, not replaced by a new
+    row; a record that should never have been on this file comes off it with
+    `Kustuta`, as a `MatterEngagement` does (docs/adr/0102).
     """
 
     matter = models.ForeignKey(
@@ -2209,10 +2223,11 @@ class MatterExternalPosition(VisibilityInheritingModel, RemovableRecord):
     genuinely be published at one address (a page that carries both), and a
     constraint refusing that would make the second one unrecordable.
 
-    No deletion
-    -----------
-    Create and correct, like `MatterEngagement`. A mistaken row is corrected,
-    not removed: what the file recorded and who recorded it is part of the file.
+    Removal
+    -------
+    Create, correct, and take off the file with `Kustuta`, like
+    `MatterEngagement`. The removed row stays stored: what the file recorded and
+    who recorded it is part of the audit trail (docs/adr/0102).
     """
 
     matter = models.ForeignKey(
@@ -2740,11 +2755,11 @@ class MatterProceduralDevelopment(VisibilityInheritingModel, RemovableRecord):
     The association between the two is a pointer somebody sets, never a derivation
     (docs/adr/0091 §5.6).
 
-    No deletion
-    -----------
-    Create and correct, like `MatterEngagement` and `MatterExternalPosition`. A
-    mistaken row is corrected, because what the file recorded and who recorded it
-    is part of the file.
+    Removal
+    -------
+    Create, correct, and take off the file with `Kustuta`, like
+    `MatterEngagement` and `MatterExternalPosition`. The removed row stays
+    stored, with who recorded it and who removed it (docs/adr/0102).
     """
 
     matter = models.ForeignKey(
@@ -3001,7 +3016,8 @@ class MatterTimelineStep(VisibilityInheritingModel):
     *expectation*, and neither is a record of something that happened. When a
     phase actually occurs the lawyer files a `Menetluse areng` in it, exactly as
     before, and that record — not this one — is what the chronology reads and
-    what dates the phase from then on (`app/matters/phase_history.py`).
+    what marks the phase as recorded on the rail
+    (`app.matters.legal_process.recorded_phase_keys`).
 
     **Not a workflow engine.** No transitions, no ordering rules, no per-step
     status, no assignment, no notifications. A step is shown or it is not, and it
@@ -3281,12 +3297,12 @@ class MatterProceduralLink(VisibilityInheritingModel, RemovableRecord):
     being filed twice against one Matter, which is not a second reference but
     the same one recorded twice.
 
-    No deletion
-    -----------
-    Create and correct, like `MatterEngagement` and `MatterExternalPosition`. A
-    wrong kind, a wrong label and a wrong address are all corrected in place;
-    what the file recorded and who recorded it is part of the file
-    (docs/adr/0084 §8, docs/adr/0089 §6).
+    Removal
+    -------
+    A wrong kind, a wrong label and a wrong address are all corrected in place
+    (docs/adr/0084 §8, docs/adr/0089 §6). Since 2026-11-22 a link also comes off
+    the file with `Kustuta`: the row stays stored and is left out of every read,
+    and its address is free again (docs/adr/0102).
     """
 
     matter = models.ForeignKey(

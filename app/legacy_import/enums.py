@@ -43,28 +43,6 @@ class RowOutcome(models.TextChoices):
     ERROR = "ERROR", "Viga"
 
 
-#: Outcomes only the offline inspector emits, because it has no database.
-OFFLINE_ONLY_OUTCOMES: frozenset[str] = frozenset({RowOutcome.IMPORTABLE.value})
-
-#: Outcomes only a database-aware run emits.
-DATABASE_ONLY_OUTCOMES: frozenset[str] = frozenset(
-    {
-        RowOutcome.WOULD_CREATE.value,
-        RowOutcome.WOULD_MATCH.value,
-        RowOutcome.ALREADY_IMPORTED.value,
-    }
-)
-
-#: Outcomes that mean the row carries a policy matter the importer understands.
-MATTER_OUTCOMES: frozenset[str] = frozenset(
-    {
-        RowOutcome.WOULD_CREATE.value,
-        RowOutcome.WOULD_MATCH.value,
-        RowOutcome.ALREADY_IMPORTED.value,
-    }
-)
-
-
 class Anomaly(models.TextChoices):
     """Something worth a human's attention about one row.
 

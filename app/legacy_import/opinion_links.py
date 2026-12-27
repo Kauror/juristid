@@ -37,6 +37,7 @@ from app.legacy_import.opinion_archive import OpinionArchiveItem, OpinionSubmiss
 from app.legacy_import.opinion_binary import OpinionArchiveBinary, OpinionArchiveMatterLink
 from app.legacy_import.opinion_enums import (
     AUTOMATIC_MATCH_CLASSES,
+    HUMAN_DECIDED_STATES,
     ArchiveLinkBasis,
     OpinionCandidateState,
 )
@@ -171,7 +172,8 @@ def derive_links() -> LinkReport:
 
     * a candidate in an **automatic** match class — the classes an apply may
       act on without a person, every one of them resting on an exact identity
-      rather than a resemblance;
+      rather than a resemblance. Not one a person rejected, set aside or called
+      a duplicate or no opinion: that decision stands;
     * an **applied** Submission — the file is demonstrably filed against that
       Matter, so the archive page saying otherwise would simply be out of date.
 
@@ -189,6 +191,7 @@ def derive_links() -> LinkReport:
             item__binary__isnull=False,
         )
         .exclude(state=OpinionCandidateState.SUPERSEDED)
+        .exclude(state__in=HUMAN_DECIDED_STATES - {OpinionCandidateState.LINKED})
         .select_related("item", "item__binary", "matter")
     )
     for candidate in automatic.iterator():

@@ -22,6 +22,14 @@ process tree is already dead before the next connection is accepted, and the
 scratch tmpfs and the socket directory are swept of anything a child left
 there. The service holds no state between files.
 
+A child runs as the same user as the service, so `Service.contain` closes the
+service's own memory to it and makes the service the parent of whatever a child
+leaves running, and `Service.stop_leftovers` ends that before the next file.
+If the kernel refuses either at the start, the service says so in its log and
+reads on: the container above is still the boundary. If something a child left
+cannot be ended, the answer in hand is sent and the service exits; the
+container's restart ends every process in it and reading continues.
+
 This module never loads the deployment's settings module. It configures
 Django with nothing in it, so a mistake elsewhere cannot make a setting — or a
 secret — appear here.
@@ -37,6 +45,7 @@ import shutil
 import signal
 import socket
 import sys
+import time
 import uuid
 from pathlib import Path
 from typing import Any
@@ -56,6 +65,9 @@ _DEFAULTS = {
 #: How long a client may take to hand over one request. A reader on the same
 #: host sends 100 MB in well under a second; anything slower is not a reader.
 REQUEST_SECONDS = 30.0
+
+#: How long the processes a file left behind may take to end.
+LEFTOVER_SECONDS = 10.0
 
 
 def _env_number(name: str) -> int:
@@ -108,6 +120,27 @@ def clear_path(path: Path) -> None:
             aside.unlink()
 
 
+def _descendants() -> set[int]:
+    """Every process below this one, from ``/proc`` (Linux), ended ones included."""
+    children: dict[int, list[int]] = {}
+    for entry in Path("/proc").iterdir():
+        if not entry.name.isdigit():
+            continue
+        try:
+            # The command name, in brackets, may itself hold spaces and brackets.
+            parent = (entry / "stat").read_text(errors="replace").rpartition(")")[2].split()[1]
+        except (OSError, IndexError):
+            continue  # it ended meanwhile
+        children.setdefault(int(parent), []).append(int(entry.name))
+    found: set[int] = set()
+    waiting = [os.getpid()]
+    while waiting:
+        below = children.get(waiting.pop(), [])
+        found.update(below)
+        waiting.extend(below)
+    return found
+
+
 class Service:
     def __init__(
         self,
@@ -125,6 +158,52 @@ class Service:
         self.allow_test_hooks = allow_test_hooks
         self.listener: socket.socket | None = None
         self._inode: int | None = None
+        #: Set by `contain`: every process below this one is then a file's.
+        self._contained = False
+
+    # -- what a child can reach -------------------------------------------
+
+    def contain(self) -> None:
+        """Close this process to its children and adopt what they leave running.
+
+        For a process that is the service and nothing else: `stop_leftovers`
+        ends every process below it.
+        """
+        from app.documents.extraction import isolation
+
+        try:
+            isolation.protect_process()
+        except OSError:
+            logger.exception("the parser service could not close its memory; reading on")
+        try:
+            isolation.adopt_orphans()
+        except OSError:
+            logger.exception("the parser service could not adopt leftovers; reading on")
+        self._contained = True
+
+    def stop_leftovers(self) -> bool:
+        """End whatever the last file's processes left running. False if something would not.
+
+        `run_child` has already ended the child's own session; this is for a
+        process that started a session of its own.
+        """
+        if sys.platform == "win32" or not self._contained:
+            return True
+        deadline = time.monotonic() + LEFTOVER_SECONDS
+        while True:
+            with contextlib.suppress(ChildProcessError):
+                while os.waitpid(-1, os.WNOHANG)[0]:
+                    pass
+            left = _descendants()
+            if not left:
+                return True
+            if time.monotonic() >= deadline:
+                logger.error("%d process(es) of the last file would not end", len(left))
+                return False
+            for pid in left:
+                with contextlib.suppress(ProcessLookupError, PermissionError):
+                    os.kill(pid, signal.SIGKILL)
+            time.sleep(0.01)
 
     # -- the socket -------------------------------------------------------
 
@@ -209,6 +288,7 @@ class Service:
             self._reply(connection, {"kind": "unavailable"})
             return
         del payload
+        clean = self.stop_leftovers()
         logger.info(
             "parser child mime=%s seconds=%.2f cpu=%.2f peak_rss_mb=%.1f exit=%s code=%s",
             str(header.get("mime_type") or "")[:100],
@@ -219,6 +299,8 @@ class Service:
             run.failure_code or "-",
         )
         self._reply(connection, isolation.run_response(run))
+        if not clean:
+            raise SystemExit(1)
 
     def _reply(self, connection: socket.socket, response: dict[str, Any]) -> None:
         from app.documents.extraction import isolation
@@ -287,13 +369,15 @@ def main(argv: list[str] | None = None) -> int:
         raise SystemExit("the parser service needs a POSIX host")
     signal.signal(signal.SIGTERM, stop)
     signal.signal(signal.SIGINT, stop)
-    Service(
+    service = Service(
         socket_path=Path(options.socket),
         scratch=Path(options.scratch),
         ceiling=ceiling_from_environment(),
         max_input=_env_number("JURISTID_PARSER_MAX_INPUT_BYTES"),
         allow_test_hooks=os.environ.get("JURISTID_PARSER_TEST_HOOKS") == "1",
-    ).serve(once=options.once)
+    )
+    service.contain()
+    service.serve(once=options.once)
     return 0
 
 

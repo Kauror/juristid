@@ -6,7 +6,7 @@ from django.db import migrations, models
 class Migration(migrations.Migration):
 
     dependencies = [
-        ('ai_helpers', '0014_news_matches'),
+        ('ai_helpers', '0015_news_matches'),
     ]
 
     operations = [

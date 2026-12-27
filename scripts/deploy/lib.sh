@@ -2,8 +2,9 @@
 # Shared guards for the deployment and recovery scripts.
 #
 # Sourced, never run. Everything here is about one class of accident: a correct
-# command aimed at the wrong stack. This host runs `juristid-test` with invented
-# data and several unrelated services, and a Compose command that relies on the
+# command aimed at the wrong stack. This host runs several
+# unrelated services (and ran `juristid-test`, with invented data, until
+# 2026-12-23), and a Compose command that relies on the
 # current directory to find its project will happily operate on whichever one it
 # discovers.
 #
@@ -351,6 +352,18 @@ instance_kind() {
   esac
 }
 
+# test_instance_tunnel_files ENV_FILE DATA_ROOT → the tunnel's folder, when this is a test
+# instance and the folder holds anything; otherwise nothing.
+#
+# The folder is the public site's own: a data root copied from the live server brings it along,
+# and a plain `up -d` starts `tunnel`, which would then answer for the live site's address from
+# the copy. Only the word `test` asks, so the live instance is never held up by this.
+test_instance_tunnel_files() {
+  local folder="$2/cloudflared"
+  [ "$(instance_kind "$1")" = test ] && [ -d "$folder" ] || return 0
+  [ -z "$(find "$folder" -mindepth 1 -print -quit)" ] || printf '%s' "$folder"
+}
+
 require_known_project() {
   local project="$1"
   case "$project" in
@@ -358,7 +371,7 @@ require_known_project() {
       return 0
       ;;
     juristid-test)
-      die "refusing to touch juristid-test. It is the synthetic rehearsal, it must keep running, and nothing in this directory has any business operating on it."
+      die "refusing to touch juristid-test. It was the synthetic rehearsal, removed on 2026-12-23, and nothing in this directory has any business operating on a project of that name."
       ;;
     *)
       die "unknown Compose project '$project'. These scripts operate on $JURISTID_PRODUCTION_PROJECT or $JURISTID_REHEARSAL_PROJECT and refuse everything else."

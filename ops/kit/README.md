@@ -69,7 +69,7 @@ The verifier is a role in the MCP reader's shape, created the way an operator cr
 python manage.py mcp_db_role --apply --role juristid_verify --password-stdin
 ```
 
-That gives SELECT on the public tables except the 13 withheld ones, no privilege on any sequence, ownership of nothing, NOINHERIT and the reader's role settings. `run_in_web.sh` uses it when `KIT_VERIFY_ENV_FILE` points to a mode-600 file with `POSTGRES_USER` and `POSTGRES_PASSWORD`. The credentials travel on stdin only, never in argv or the container's environment. The streamed program switches every Django connection to the role, proves `current_user`, and then runs the write probe.
+That gives SELECT on the public tables except the withheld ones (`KIT_READER_WITHHELD`), no privilege on any sequence, ownership of nothing, NOINHERIT and the reader's role settings. `run_in_web.sh` uses it when `KIT_VERIFY_ENV_FILE` points to a mode-600 file with `POSTGRES_USER` and `POSTGRES_PASSWORD`. The credentials travel on stdin only, never in argv or the container's environment. The streamed program switches every Django connection to the role, proves `current_user`, and then runs the write probe.
 
 `tests/test_ops_kit_verifier_role.py` proves the four cases. In each, the refusal is a privilege error (42501), whatever the session does:
 

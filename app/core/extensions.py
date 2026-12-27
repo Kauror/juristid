@@ -25,9 +25,9 @@ class Tab:
     visible: Callable[[Any], bool]
 
 
-#: Parts of `nightly_maintenance` by the name of the count each reports; called with
-#: ``dry_run`` and ``now``, and returning that count.
-NIGHTLY_PARTS: dict[str, Callable[..., int]] = {}
+#: One part of `nightly_maintenance`: called with ``dry_run`` and ``now``, returns its count.
+NightlyPart = Callable[..., int]
+_NIGHTLY_PARTS: dict[str, NightlyPart] = {}
 
 
 class OutsideUnavailable(Exception):
@@ -35,8 +35,13 @@ class OutsideUnavailable(Exception):
     fails only when it has gone on for several nights (`app.core.nightly_outcome`)."""
 
 
-def register_nightly_part(key: str, part: Callable[..., int]) -> None:
-    NIGHTLY_PARTS[key] = part
+def register_nightly_part(key: str, part: NightlyPart) -> None:
+    """``key`` is the count's name in the step's outcome."""
+    _NIGHTLY_PARTS[key] = part
+
+
+def nightly_parts() -> tuple[tuple[str, NightlyPart], ...]:
+    return tuple(_NIGHTLY_PARTS.items())
 
 
 _STATISTIKA_TABS: dict[str, Tab] = {}

@@ -80,15 +80,7 @@
             <input type="hidden" name="kirje" value="{{ item.key }}">
             <input type="hidden" name="token" value="{{ token }}">
             <input type="hidden" name="decision" value="{{ f.decision }}">
-            {% if f.needs_teema %}
-              <div class="field">
-                <label class="field__label" for="hold-teema-{{ forloop.counter }}">Teema</label>
-                <select class="field__input" id="hold-teema-{{ forloop.counter }}" name="teema" required>
-                  <option value="">Vali üks teema…</option>
-                  {% for t in item.teemad %}<option value="{{ t.link_id }}">{{ t.reference }} — {{ t.title|truncatechars:80 }}</option>{% endfor %}
-                </select>
-              </div>
-            {% endif %}
+            {% if f.all_teemad %}<input type="hidden" name="koik" value="1">{% endif %}
             <div class="field">
               <label class="field__label" for="hold-reason-{{ forloop.counter }}">Põhjendus (kohustuslik)</label>
               <input class="field__input" type="text" id="hold-reason-{{ forloop.counter }}" name="reason" minlength="10" maxlength="1000" required>

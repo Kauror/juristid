@@ -1,7 +1,7 @@
 # 0283 — Waiting suggestions are answered in one place
 
 Date: 2026-12-27 · Status: **Accepted** (owner, 27.12.2026: «Yes it needs to be accessible to all but just in haldus»).
-**Additive migrations** `ai_helpers/0013` and, for §9, `0014`.
+**Additive migrations** `ai_helpers/0014` and, for §9 and §10, `0015` and `0016`.
 
 ## Context
 

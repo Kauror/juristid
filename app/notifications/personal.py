@@ -96,10 +96,15 @@ def arrived_at(row: PersonalReminder) -> datetime:
 def create(*, user: Any, matter: Any, remind_on: date, note: str, today: date) -> PersonalReminder:
     """Set a reminder for ``user`` on ``matter``.
 
-    Refused for a past day, or a Teema the person may not see.
+    Refused for a past day, a Teema the person may not see, or a closed one:
+    no list shows a waiting reminder there (`upcoming`, `due_unread`).
     """
+    from app.matters.locks import CLOSED_MATTER_REFUSAL
+
     if not _reader(user) or not _visible_matters(user).filter(pk=matter.pk).exists():
         raise DomainError("Teemat ei leitud.")
+    if not matter.is_open:
+        raise DomainError(CLOSED_MATTER_REFUSAL)
     if remind_on < today:
         raise DomainError("Meeldetuletuse kuupäev ei saa olla minevikus.")
     return PersonalReminder.objects.create(
@@ -117,10 +122,15 @@ def change(row: PersonalReminder, *, remind_on: date, note: str, today: date) ->
 
     A new day is a new occasion, so a read one is awaiting them again from it;
     a corrected note alone leaves the read state. A past day is refused unless
-    it is the day the reminder already had.
+    it is the day the reminder already had, and so is any new day on a closed
+    Teema, where it would wait unseen.
     """
+    from app.matters.locks import CLOSED_MATTER_REFUSAL
+
     if not is_own(row):
         raise DomainError("Seda teavitust ei saa muuta.")
+    if remind_on != row.remind_on and not row.matter.is_open:
+        raise DomainError(CLOSED_MATTER_REFUSAL)
     if remind_on < today and remind_on != row.remind_on:
         raise DomainError("Meeldetuletuse kuupäev ei saa olla minevikus.")
     values: dict[str, Any] = {"note": note.strip()[:NOTE_MAX], "updated_at": timezone.now()}
