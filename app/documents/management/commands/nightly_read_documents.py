@@ -12,6 +12,12 @@ nothing has read the new ones since. This step reads them every night, **bounded
   deadline (``JURISTID_STEP_DEADLINE``, set by `app.core.nightly_bounded`), so a night with a
   large import finishes the rest on the following nights instead of running into the hard
   budget;
+* a file gets `FIRST_SECONDS` at its first try. One that needs longer (a long scan) is put
+  back, marked in its note, and never gets the short try again. It waits behind every other
+  file and is read with the full limit (``DOCUMENT_PARSER_BATCH_WALL_SECONDS``) on a night
+  when that much time is left before the soft deadline. Once one has waited `WAITED_LONG`,
+  the longest waiting goes first, one a night. Only the full limit running out makes it
+  FAILED;
 * one file at a time, the smallest first, through the worker's own claim and publish
   (`extraction.orchestrator`): one bad file ends FAILED and the step goes on; a killed step
   loses nothing (its claim goes stale and is taken again).
@@ -30,6 +36,7 @@ content is ever in it.
 
 from __future__ import annotations
 
+import datetime as dt
 import json
 import logging
 import os
@@ -38,6 +45,8 @@ from typing import Any
 
 from django.conf import settings
 from django.core.management.base import BaseCommand
+from django.db.models import Case, Q, When
+from django.utils import timezone
 
 logger = logging.getLogger(__name__)
 
@@ -47,6 +56,11 @@ FAILED = "failed"
 #: No new file is started with less than this left before the soft deadline: one large file
 #: (a 200-page PDF, a container with annexes) takes a minute or two.
 MARGIN_SECONDS = 180.0
+#: What a file gets at its first try: a scan of about fifty pages (docs/adr/0230 §Limits). A
+#: few longer ones no longer take the night from every other new file.
+FIRST_SECONDS = 300.0
+#: A file put back this long ago goes before the new ones, at most one a night.
+WAITED_LONG = dt.timedelta(days=7)
 STEP_DEADLINE_ENV = "JURISTID_STEP_DEADLINE"  # = app.core.nightly_bounded.STEP_DEADLINE_ENV
 
 #: Why the loop stopped.
@@ -75,9 +89,13 @@ def run(*, limit: int, dry_run: bool = False) -> dict[str, Any]:
     from app.documents.extraction.orchestrator import (
         CLAIM_LOST,
         PARSER_UNAVAILABLE,
+        PUT_BACK,
+        PUT_BACK_MARK,
         claim_version,
         extract_document_version,
         pending_versions,
+        put_back_note,
+        was_put_back,
     )
 
     counts: dict[str, Any] = {
@@ -86,6 +104,7 @@ def run(*, limit: int, dry_run: bool = False) -> dict[str, Any]:
         "done": 0,
         "not_applicable": 0,
         "failed_files": 0,
+        "put_back": 0,
         "pending_before": pending_versions().count(),
     }
     stopped = EMPTY
@@ -98,6 +117,16 @@ def run(*, limit: int, dry_run: bool = False) -> dict[str, Any]:
     # this, `pending_versions()` can hand the same row back on every pass and a
     # run with no deadline (by hand) would never end.
     skipped: set[Any] = set()
+    full = float(settings.DOCUMENT_PARSER_BATCH_WALL_SECONDS)
+    put_back = Q(extraction_note__startswith=PUT_BACK_MARK)
+    # The one that goes first tonight, if any has waited that long.
+    overdue = (
+        pending_versions()
+        .filter(put_back, extraction_note__lt=put_back_note(timezone.now() - WAITED_LONG))
+        .order_by("extraction_note")
+        .first()
+    )
+    no_time = False
     counts["skipped"] = 0
     try:
         while True:
@@ -109,27 +138,41 @@ def run(*, limit: int, dry_run: bool = False) -> dict[str, Any]:
                 break
             # The smallest first: a few long scans take a whole night between them,
             # and every other new file would wait behind them to become searchable.
-            candidate = (
-                pending_versions()
-                .exclude(pk__in=skipped)
-                .order_by("size_bytes", "created_at")
-                .first()
-            )
+            # Those put back come after all of them, but for the one overdue.
+            candidate, overdue = overdue, None
             if candidate is None:
-                stopped = EMPTY
+                candidate = (
+                    pending_versions()
+                    .exclude(pk__in=skipped)
+                    .order_by(Case(When(put_back, then=1), default=0), "size_bytes", "created_at")
+                    .first()
+                )
+            if candidate is None:
+                stopped = DEADLINE if no_time else EMPTY
                 break
+            whole = was_put_back(candidate)
+            if whole and deadline is not None and time.time() + full > deadline:
+                # Needs a night with more time left; the short try has already failed.
+                skipped.add(candidate.pk)
+                no_time = True
+                continue
             claimed = claim_version(candidate.pk)
             if claimed is None:  # another reader took it between the read and the claim
                 skipped.add(candidate.pk)
                 counts["skipped"] += 1
                 continue
-            report = extract_document_version(claimed)
+            report = extract_document_version(
+                claimed, first_seconds=None if whole else FIRST_SECONDS
+            )
             if report.state == PARSER_UNAVAILABLE:
                 stopped = PARSER
                 break
             if report.state == CLAIM_LOST:
                 skipped.add(candidate.pk)
                 counts["skipped"] += 1
+                continue
+            if report.state == PUT_BACK:
+                counts["put_back"] += 1
                 continue
             counts["read"] += 1
             if report.state == ExtractionState.DONE:

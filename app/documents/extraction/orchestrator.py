@@ -38,7 +38,8 @@ import logging
 import time
 from collections.abc import Callable
 from dataclasses import dataclass
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
+from functools import partial
 from typing import Any
 
 from django.conf import settings
@@ -57,7 +58,13 @@ from app.documents.enums import (
 from app.documents.extraction import parsers  # noqa: F401  (registers every parser)
 from app.documents.extraction.base import DerivativePayload, ParseResult, SourceFile, registry
 from app.documents.extraction.errors import ExtractionFailed, ExtractionNotApplicable
-from app.documents.extraction.isolation import BATCH, ParserUnavailable, parse_isolated
+from app.documents.extraction.isolation import (
+    BATCH,
+    CPU_LIMIT,
+    TIMEOUT,
+    ParserUnavailable,
+    parse_isolated,
+)
 from app.documents.extraction.limits import current_limits, guard_parse_result
 from app.documents.models import (
     Document,
@@ -96,6 +103,26 @@ CLAIM_LOST = "CLAIM_LOST"
 #: back and the row is PENDING again, so a loop that sees this must stop
 #: rather than take the same row straight back (docs/adr/0230).
 PARSER_UNAVAILABLE = "PARSER_UNAVAILABLE"
+
+#: Reported when the caller's own shorter limit (``first_seconds``) ran out: no
+#: verdict on the file either. The row is PENDING again, to be read with the
+#: full limit another time.
+PUT_BACK = "PUT_BACK"
+
+#: How ``extraction_note`` of such a waiting row begins; the time it was put back follows,
+#: in UTC and fixed width, so the notes sort by it. The product's pages show no waiting row's
+#: note; the read-only admin and the data export carry the column as it is. A claim and a
+#: hand-back leave the note alone; whatever ends the reading writes over it.
+PUT_BACK_MARK = "put_back "
+
+
+def put_back_note(at: datetime) -> str:
+    return PUT_BACK_MARK + at.astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def was_put_back(version: DocumentVersion) -> bool:
+    """Whether the shorter limit has already run out for this file."""
+    return version.extraction_note.startswith(PUT_BACK_MARK)
 
 
 class ClaimLost(RuntimeError):
@@ -252,9 +279,12 @@ def pending_versions() -> Any:
 
 
 def extract_document_version(
-    version: DocumentVersion, *, new_files: bool = True
+    version: DocumentVersion, *, new_files: bool = True, first_seconds: float | None = None
 ) -> ExtractionReport:
     """Parse one binary and publish what came out of it.
+
+    ``first_seconds`` is a shorter limit than the batch one for this try. A file that
+    needs longer goes back to the queue (:data:`PUT_BACK`) instead of being FAILED.
 
     ``new_files=False`` publishes the text and the record only: no file found inside is
     added to the Teema (`app.documents.rereading`).
@@ -273,7 +303,13 @@ def extract_document_version(
     # the claim to be reclaimed underneath it.
     fence = version.extraction_claimed_at
     try:
-        return _run(version, fence=fence, started=started, new_files=new_files)
+        return _run(
+            version,
+            fence=fence,
+            started=started,
+            new_files=new_files,
+            first_seconds=first_seconds,
+        )
     except ClaimLost:
         logger.warning(
             "extraction claim lost version=%s; another worker owns the row now",
@@ -325,6 +361,7 @@ def parse_source(
     load: Callable[[], bytes],
     reference: str = "",
     budget: str = BATCH,
+    wall_seconds: float | None = None,
 ) -> ParseOutcome:
     """Read one file and say what came out of it. Writes nothing, anywhere.
 
@@ -348,8 +385,8 @@ def parse_source(
     **The parser does not run in this process** unless
     ``DOCUMENT_PARSER_ISOLATION`` is ``inprocess`` (the test suite's mode).
     ``budget`` chooses its limits — `intake` for a file somebody is waiting for
-    on a form, `batch` otherwise — and a file the boundary had to stop is a
-    FAILED outcome with the boundary's own code (`parser_timeout`,
+    on a form, `batch` otherwise, narrowed by ``wall_seconds`` — and a file the
+    boundary had to stop is a FAILED outcome with the boundary's own code (`parser_timeout`,
     `parser_memory_limit`, ...). A boundary that could not be reached at all
     is not a verdict on the file: :class:`ParserUnavailable` is raised to the
     caller, which hands its claim back (docs/adr/0230).
@@ -371,7 +408,10 @@ def parse_source(
 
     source = SourceFile(content=content, filename=filename, mime_type=mime_type)
     try:
-        result = parse_isolated(parser, source, budget=budget)
+        reader: Callable[..., ParseResult] = parse_isolated
+        if wall_seconds is not None:
+            reader = partial(parse_isolated, wall_seconds=wall_seconds)
+        result = reader(parser, source, budget=budget)
         # The postcondition every parser's output must meet, checked here
         # because this is the one path all of them share: a parser that forgot
         # a budget fails like one that enforced it, through the same FAILED
@@ -411,7 +451,12 @@ def parse_source(
 
 
 def _run(
-    version: DocumentVersion, *, fence: Any, started: float, new_files: bool = True
+    version: DocumentVersion,
+    *,
+    fence: Any,
+    started: float,
+    new_files: bool = True,
+    first_seconds: float | None = None,
 ) -> ExtractionReport:
     try:
         outcome = parse_source(
@@ -421,6 +466,7 @@ def _run(
             mime_type=_from_store(lambda: parsing_mime_type(version)),
             load=lambda: _from_store(lambda: _read_evidence(version)),
             reference=f"version {version.pk}",
+            wall_seconds=first_seconds,
         )
     except ParserUnavailable:
         return _hand_back(version, fence=fence, started=started)
@@ -440,6 +486,18 @@ def _run(
     if outcome.error_code == EVIDENCE_MISSING and _store_is_down(version):
         # A store that is not mounted has no files at all.
         return _hand_back(version, fence=fence, started=started)
+
+    if first_seconds is not None and outcome.error_code in (TIMEOUT, CPU_LIMIT):
+        _release(version, fence=fence, note=put_back_note(timezone.now()))
+        return ExtractionReport(
+            version_id=version.pk,
+            state=PUT_BACK,
+            derivatives=0,
+            fragments=0,
+            attachments=0,
+            seconds=time.monotonic() - started,
+            error_code=outcome.error_code,
+        )
 
     if outcome.failed:
         return _record_failure(
@@ -647,8 +705,10 @@ def _settle(version: DocumentVersion, *, state: str, note: str, fence: Any) -> N
     version.extraction_note = detail
 
 
-def _release(version: DocumentVersion, *, fence: Any) -> None:
+def _release(version: DocumentVersion, *, fence: Any, note: str | None = None) -> None:
     """Hand an unfinished claim back: PENDING again, attempts untouched.
+
+    The note is left as it is unless there is a new one (:data:`PUT_BACK_MARK`).
 
     Fenced like every other write, so a pass that already lost its claim
     raises ClaimLost instead of reopening a row somebody else owns.
@@ -656,12 +716,15 @@ def _release(version: DocumentVersion, *, fence: Any) -> None:
     updated = DocumentVersion.objects.filter(pk=version.pk, extraction_claimed_at=fence).update(
         extraction_state=ExtractionState.PENDING,
         extraction_claimed_at=None,
+        extraction_note=version.extraction_note if note is None else note,
         updated_at=timezone.now(),
     )
     if not updated:
         raise ClaimLost(f"Version {version.pk} is no longer claimed by this pass.")
     version.extraction_state = ExtractionState.PENDING
     version.extraction_claimed_at = None
+    if note is not None:
+        version.extraction_note = note
 
 
 @transaction.atomic

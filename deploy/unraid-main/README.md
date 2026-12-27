@@ -615,7 +615,10 @@ night with `touch $APPDATA/nightly/PAUSED-maintenance`; count without deleting w
 imports, `extraction_state` PENDING) into search, the smallest first, through the same claim and publish
 as `run_extraction_worker`. At most 400 a night (`JURISTID_NIGHTLY_DOCUMENTS_LIMIT` in
 `config/juristid.env`); no new file is started within 3 minutes of the soft deadline, so a large
-import finishes over several nights. An unreadable file is counted (`failed_files`) and never
+import finishes over several nights. A file gets 5 minutes at its first try; one that needs longer
+is put back (`put_back`), not tried briefly again, and read with the full 20 minutes on a night
+when that much is left before the soft deadline. If one has waited a week, the longest waiting goes
+before the new files, one a night. An unreadable file is counted (`failed_files`) and never
 fails the step; the file reader being unavailable, or an error, is FAILED. Nothing is fetched.
 **Kit prerequisite:** as for `maintenance`, the release installs this release's
 `juristid-nightly-cycle.sh`, and `--plan` must list `documents` last. From 16 January 2027
@@ -1413,10 +1416,10 @@ docker compose -p juristid-main -f deploy/unraid-main/compose.yml exec -T web py
 ```
 
 `exec`, like the readiness check: by now the running image *is* the target
-image. The rebuild empties and refills inside one transaction, so readers keep
+image. The rebuild fills a new generation beside the one in use, so readers keep
 the previous complete index for its whole run and a failure leaves that index in
 place — which is why it is safe here and safe to run again. It is safe beside
-the worker too: both take the same rebuild gate, so if they overlap one waits.
+the worker too: only one rebuild runs at a time, and a second one refuses.
 
 It also clears the `SearchRebuildDebt` rows that existed when it started
 (ENG-085), so `check_search_freshness` goes green with the index rather than

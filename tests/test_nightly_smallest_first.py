@@ -27,9 +27,9 @@ def test_an_older_large_file_waits_for_the_smaller_ones(
     order = []
     read = orchestrator.extract_document_version
 
-    def recorded(version):
+    def recorded(version, **limits):
         order.append(version.pk)
-        return read(version)
+        return read(version, **limits)
 
     monkeypatch.setattr(orchestrator, "extract_document_version", recorded)
     counts = step.run(limit=0)

@@ -16,12 +16,11 @@ master specification names for exactly this job (§24.3, "search projection
 maintenance/rebuild support"), and it is the shape the extraction worker already
 proved on this host.
 
-**Why the whole corpus rather than a fanout queue.** A full rebuild is measured
-in seconds at production scale — 1.7s for 2,946 rows on the deployed host, 4.4s
-for 3,155 rows on a developer laptop — and it is atomic, so readers keep the
-previous complete index for its whole duration. A queue of per-Matter refresh
+**Why the whole corpus rather than a fanout queue.** Readers keep the previous
+complete index for the whole of a full rebuild, and a save waits for one batch of
+it at most (`app.search.indexing.rebuild_all`, docs/adr/0118). A queue of per-Matter refresh
 jobs would be a second projection path to keep in step with the first, in
-exchange for saving a few seconds of a machine's time a few times a month. The
+exchange for saving some of a machine's time a few times a month. The
 coarse answer is the correct one here, and it converges automatically on
 searchable text this module has never heard of, which a hand-maintained fanout
 map cannot.
@@ -30,8 +29,8 @@ Four properties, matching the extraction worker's:
 
 * **A killed worker loses nothing.** The obligation is a committed row, and it
   is deleted only after the rebuild it paid for has committed.
-* **A failed rebuild loses nothing.** `rebuild_all` is one transaction, so the
-  previous complete index survives, and the debt stays outstanding with the
+* **A failed rebuild loses nothing.** `rebuild_all` fills a new generation beside
+  the one in use, so the previous complete index survives, and the debt stays outstanding with the
   failure recorded on it.
 * **It is safe to run twice.** Two workers claiming the same rows perform two
   rebuilds and the second is a no-op against an index that is already current;

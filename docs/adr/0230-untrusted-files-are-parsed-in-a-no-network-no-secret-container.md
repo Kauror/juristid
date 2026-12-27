@@ -68,9 +68,9 @@ Security finding SEC-008 (MEDIUM).
 | CPU limit | `RLIMIT_CPU` (soft → `SIGXCPU`, hard +5 s → `SIGKILL`); container `cpus: 1.0`; `OMP_THREAD_LIMIT=1` | kernel |
 | Bounded child processes | container `pids_limit: 32` (cgroup, counts the whole tree); every descendant in the child's session, killed with it | kernel (cgroup) + `killpg` |
 | Bounded temp storage and output | `RLIMIT_FSIZE` per file; 256 MiB scratch tmpfs (charged to the cgroup's memory); 1 MiB socket tmpfs; output cap per budget; read-only root | kernel + reader |
-| Safe termination of parser + children | own session; `killpg(SIGKILL)` after every run, success or not; `init: true` reaps orphans; service `SIGTERM` unwinds through the same kill | service + kernel |
+| Safe termination of parser + children | own session; `killpg(SIGKILL)` after every run, success or not; since 27.12.2026 the service adopts and ends a process that left the session, before it answers, and exits (the container restarts) if one will not end; service `SIGTERM` unwinds through the same kill | service + kernel |
 | No unnecessary network | `network_mode: none` (loopback only) | Docker |
-| No DB credentials / app secrets | no `env_file`, no DB variables; child environment allow-listed; Django configured from `EXTRACTION_*` only; in `subprocess` mode the parent is `PR_SET_DUMPABLE 0`, so `/proc/<ppid>/environ` is unreadable | Docker + code |
+| No DB credentials / app secrets | no `env_file`, no DB variables; child environment allow-listed; Django configured from `EXTRACTION_*` only; the parent is `PR_SET_DUMPABLE 0` (in `subprocess` mode, and since 27.12.2026 the service too), so `/proc/<ppid>/environ` is unreadable | Docker + code |
 | Minimal filesystem | read-only root; mounts are the socket tmpfs and the scratch tmpfs only — not the staging volume, not evidence; the caller sends the one claimed file's bytes | Docker |
 
 ## Limits

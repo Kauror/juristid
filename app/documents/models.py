@@ -225,7 +225,8 @@ class DocumentVersion(BaseModel):
     # Why a version is FAILED or NOT_APPLICABLE, in words an operator can act
     # on. A failed parse writes a derivative row carrying the detail; a version
     # that no parser handles has no derivative at all, and this is where its
-    # reason lives.
+    # reason lives. On a PENDING row it can hold one mark of the night's reader,
+    # on no product page: `extraction.orchestrator.PUT_BACK_MARK`.
     extraction_note = models.CharField(max_length=300, blank=True, verbose_name="eraldamise märkus")
     # How many times a worker has claimed this row since it was last asked for.
     # A file that kills the worker outright (out of memory, a segfault in a
