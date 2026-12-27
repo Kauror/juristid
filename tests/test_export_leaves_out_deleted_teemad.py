@@ -104,8 +104,11 @@ def test_the_export_says_so(exported):
     _world, _gone, export = exported
 
     for name in ("LOEMIND.txt", "VORMING.txt"):
-        said = (export.final / name).read_text(encoding="utf-8")
-        assert "Jäädavalt kustutatud teemasid ekspordis ei ole." in said
+        said = " ".join((export.final / name).read_text(encoding="utf-8").split())
+        assert (
+            "Jäädavalt kustutatud teemadest on tabelites alles ainult tühjad read, millele "
+            "teised read viitavad. Nende «deleted_at» on täidetud."
+        ) in said
 
 
 @pytest.mark.django_db(transaction=True, serialized_rollback=True)
