@@ -119,7 +119,8 @@ rows are otherwise never changed, so the database checks this one change itself
 (`mcp_writes` migration 0004): only the text columns, only to empty, only for a Teema
 that is permanently deleted. «Varasemad seisukohad» of another Teema (ADR 0265) may hold a passage
 of the deleted one's opinion and a line about it: that finding leaves the other Teema's answer,
-and an answer that arrives after the deletion does not bring it back. This holds for deletions from
+and an answer that arrives after the deletion does not bring it back. The signal is sent before the
+Teema's rows go, so the answers are locked in one order with its own. This holds for deletions from
 now on; what was deleted earlier is a question of its own.
 
 Two audit rows are written in the deleting transaction, both minimal:
