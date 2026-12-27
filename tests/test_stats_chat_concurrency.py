@@ -66,9 +66,10 @@ def _ask_together(monkeypatch: Any, settings: Any, people: list[Any]) -> list[st
     return sorted(Question.objects.values_list("reason", flat=True))
 
 
-def test_five_people_at_once_and_three_are_let_through(monkeypatch, settings):
-    people = [factories.UserFactory() for _ in range(5)]
-    assert _ask_together(monkeypatch, settings, people) == ["", "", "", limits.BUSY, limits.BUSY]
+def test_seven_people_at_once_and_five_are_let_through(monkeypatch, settings):
+    people = [factories.UserFactory() for _ in range(7)]
+    said = _ask_together(monkeypatch, settings, people)
+    assert said == [""] * 5 + [limits.BUSY] * 2
 
 
 def test_one_person_twice_at_once_and_one_is_let_through(monkeypatch, settings):

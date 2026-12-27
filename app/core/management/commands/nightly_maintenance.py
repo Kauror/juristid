@@ -24,9 +24,15 @@ Deletions that each had no schedule of their own, and one record:
   that Haldus row, not here; this step fails only if the comparison could not be made, and
   says «skipped» when no reading is stored to compare.
 
+* **New koda.ee news** (docs/adr/0283 §10): articles that carry a Teema's own file become
+  suggestions on «Ootab otsust» (``koda_news_suggested``). Off unless `KODA_NEWS_CHECK`; its app
+  registers it (`app.core.extensions`). Stops by itself after three minutes. Deletes nothing; a dry run reads nothing.
+
 Each part runs on its own: one that fails does not stop the other, and the step is FAILED if
-either failed (exit 1), never reported as success. ``--outcome-json`` ends with one machine line
-of counts for `app.core.nightly_outcome`; no row content is ever printed. Running it twice
+either failed (exit 1), never reported as success. A part that could not read somebody else's
+server is named under ``unread`` instead; `app.core.nightly_outcome` counts the nights.
+``--outcome-json`` ends with one machine line of counts for `app.core.nightly_outcome`; no row
+content is ever printed. Running it twice
 deletes nothing the second time. ``--dry-run`` counts only.
 """
 
@@ -117,9 +123,9 @@ PARTS = (
 
 
 def run(*, dry_run: bool = False, now: dt.datetime | None = None) -> dict[str, Any]:
-    """Every part, each on its own; the counts and which part failed or had nothing to work on
-    (by name, never a message)."""
-    counts: dict[str, Any] = {"dry_run": dry_run, "failed": [], "skipped": []}
+    """Every part, each on its own; the counts and which part failed, had nothing to work on or
+    could not read its source (by name, never a message)."""
+    counts: dict[str, Any] = {"dry_run": dry_run, "failed": [], "skipped": [], "unread": []}
     for key, part in (*PARTS, *extensions.nightly_parts()):
         name = key.rsplit("_", 1)[0]
         try:
@@ -127,6 +133,10 @@ def run(*, dry_run: bool = False, now: dt.datetime | None = None) -> dict[str, A
             counts[key] = done or 0
             if done is None:
                 counts["skipped"].append(name)
+        except extensions.OutsideUnavailable:
+            logger.warning("nightly maintenance: %s could not read its source", name)
+            counts[key] = 0
+            counts["unread"].append(name)
         except Exception as exc:  # recorded by name and type; the step is FAILED, never silent
             logger.error("nightly maintenance: %s failed: %s", name, type(exc).__name__)
             counts[key] = 0
@@ -160,10 +170,13 @@ class Command(BaseCommand):
             f"{counts.get('sign_ins_deleted', 0)} old sign-in row(s), "
             f"{counts.get('pictures_deleted', 0)} picture(s) of closed comments and "
             f"{counts.get('save_marks_deleted', 0)} used save mark(s); recorded "
-            f"{counts.get('lovable_parity_recorded', 0)} Lovable comparison(s)."
+            f"{counts.get('lovable_parity_recorded', 0)} Lovable comparison(s); suggested "
+            f"{counts.get('koda_news_suggested', 0)} koda.ee article(s)."
         )
         if counts["skipped"]:
             self.stdout.write("Skipped, nothing to work on: " + ", ".join(counts["skipped"]))
+        if counts["unread"]:
+            self.stderr.write("UNREAD: " + ", ".join(counts["unread"]))
         if counts["failed"]:
             self.stderr.write("FAILED: " + ", ".join(counts["failed"]))
         if options["outcome_json"]:

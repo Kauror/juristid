@@ -236,6 +236,7 @@ TABLE_ONLY = frozenset(
         "ai_helpers.ValdkondProposal",
         "ai_helpers.FindingDecision",
         "ai_helpers.PastPositions",
+        "ai_helpers.NewsMatch_matters",
         "ai_helpers.SuggestionChange",
         "ai_helpers.UnsureMark",
     }
@@ -249,6 +250,7 @@ OTHER_TABLES = frozenset(
         "accounts.User",
         "ai_helpers.AddresseeFill",
         "ai_helpers.AddresseeFill_organisations",
+        "ai_helpers.NewsMatch",
         "ai_helpers.OpinionListing",
         "ai_helpers.ProposalChange",
         "ai_helpers.StageCheck",

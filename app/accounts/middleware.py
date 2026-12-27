@@ -103,6 +103,8 @@ _PRESENCE_PATH = re.compile(r"^/teemad/[0-9a-f-]{36}/kohal/$")
 #: Every open page asking once a minute whether the site closes soon
 #: (`version_update:closing`, docs/adr/0275).
 _CLOSING_PATH = "/uuendamine/sulgemine/"
+#: «Küsi andmetelt» asking every two seconds whether its answer is ready (docs/adr/0260).
+_ANSWER_PATH = re.compile(r"^/statistika/kusi/[0-9a-f-]{36}/olek/$")
 
 
 def _speaks_by_itself(request: HttpRequest) -> bool:
@@ -112,7 +114,9 @@ def _speaks_by_itself(request: HttpRequest) -> bool:
     otherwise keep its session alive for as long as the absolute limit allows.
     It is refused like any other once the session has ended.
     """
-    return request.path == _CLOSING_PATH or bool(_PRESENCE_PATH.match(request.path))
+    return request.path == _CLOSING_PATH or any(
+        path.match(request.path) for path in (_PRESENCE_PATH, _ANSWER_PATH)
+    )
 
 
 class AuthenticationModeMiddleware:

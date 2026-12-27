@@ -52,7 +52,7 @@ from app.audit.enums import ChangeEventType
 from app.audit.services import record_change_event
 from app.core.errors import DomainError
 from app.core.richtext import excerpt
-from app.matters.locks import lock_open_matter_for_business_write
+from app.matters.locks import lock_matter_for_write, lock_open_matter_for_business_write
 from app.matters.models import (
     Entry,
     MatterEngagement,
@@ -262,6 +262,7 @@ def remove_matter_record(
     record_id: Any,
     actor: Any,
     expected_revision: str | None = None,
+    closed_too: bool = False,
 ) -> Any:
     """Take one user-created record off the active file.
 
@@ -269,7 +270,8 @@ def remove_matter_record(
     interactive business write takes. Removing a row is editing the file's
     account of what happened, which is exactly what closure stops; reopening is
     the way out and it leaves somebody's name on both decisions (docs/adr/0076
-    §2).
+    §2). ``closed_too`` is for one caller: taking back a suggestion that filed the
+    record on a closed Matter in the first place (docs/adr/0283 §9).
 
     **The row is located through the locked Matter**, so a crafted identifier
     belonging to another Teema is a refusal rather than a cross-file write, and
@@ -286,7 +288,8 @@ def remove_matter_record(
     sentence about a state that is exactly what the person asked for.
     """
     kind = kind_for(kind_key)
-    locked_matter = lock_open_matter_for_business_write(matter_id)
+    lock = lock_matter_for_write if closed_too else lock_open_matter_for_business_write
+    locked_matter = lock(matter_id)
     try:
         current = kind.rows.select_for_update(no_key=True).get(pk=record_id, matter=locked_matter)
     except (ObjectDoesNotExist, ValueError, TypeError):

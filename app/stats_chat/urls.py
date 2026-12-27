@@ -7,6 +7,7 @@ from app.stats_chat import views
 urlpatterns = [
     path("", views.ask_page, name="ask"),
     path("kusi/", views.ask_post, name="ask_post"),
+    path("<uuid:pk>/olek/", views.state, name="state"),
     path("<uuid:pk>/hinnang/", views.feedback, name="feedback"),
     path("<uuid:pk>/tabel-<int:index>.csv", views.table_csv, name="table_csv"),
     path("<uuid:pk>/tabel-<int:index>.xlsx", views.table_xlsx, name="table_xlsx"),

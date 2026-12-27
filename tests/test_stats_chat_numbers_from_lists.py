@@ -79,3 +79,9 @@ def test_a_date_after_a_label_is_not_read_as_its_count():
     assert answer.mislabelled_numbers("Kliimaministeerium 18", [rows]) == [
         "18 (Kliimaministeerium)"
     ]
+
+
+def test_a_readers_own_code_is_no_rows_name():
+    """Trial, 27.12.2026: a right 251 was marked, because one trend's code is «koda»."""
+    result = {"figures": {"opinions_sent": 251}, "trends": [{"trend": "koda", "rows": []}]}
+    assert answer.mislabelled_numbers("Tänavu saatis koda 251 arvamust.", [result]) == []
