@@ -102,6 +102,8 @@ A round finished this way gets no invented summary. The history keeps one
 
 A drawn form carries a one-time token (`MatterSaveOnce`): a second press of the
 same form is refused rather than recorded as a second opinion.
+The nightly `maintenance` step deletes a used token after 90 days (owner's decision,
+27.12.2026); no form drawn that long ago is still open.
 
 ### 6. The plan learns from recorded work, by name
 

@@ -11,7 +11,7 @@ import binascii
 import logging
 from collections import OrderedDict
 from dataclasses import dataclass, field
-from datetime import timedelta
+from datetime import datetime, timedelta
 from typing import Any
 
 from django.db import connection, transaction
@@ -255,14 +255,13 @@ def edit_body(comment: PageComment, body: str) -> PageComment:
     return comment
 
 
-def clear_old_screenshots(now: Any = None) -> int:
-    """Drop the pictures of comments closed more than `SCREENSHOT_KEEP_DAYS` ago."""
+def clear_old_screenshots(*, now: datetime | None = None, dry_run: bool = False) -> int:
+    """Drop the pictures of comments closed more than `SCREENSHOT_KEEP_DAYS` ago; how many."""
     cutoff = (now or timezone.now()) - timedelta(days=SCREENSHOT_KEEP_DAYS)
-    return (
-        PageComment.objects.exclude(status=FeedbackStatus.OPEN)
-        .filter(resolved_at__lt=cutoff, screenshot__isnull=False)
-        .update(screenshot=None)
+    old = PageComment.objects.exclude(status=FeedbackStatus.OPEN).filter(
+        resolved_at__lt=cutoff, screenshot__isnull=False
     )
+    return old.count() if dry_run else old.update(screenshot=None)
 
 
 # -- presenting -------------------------------------------------------------------

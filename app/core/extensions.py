@@ -2,7 +2,8 @@
 
 An add-on (`app.stats_chat`, docs/adr/0260) registers here from its `AppConfig.ready()`;
 the core only reads the registry. With the add-on removed the registry is empty and the
-page is what it was. One kind of entry so far: a tab on the Statistika strip.
+page is what it was. Two kinds of entry: a tab on the Statistika strip, and a part of the
+nightly ``maintenance`` step.
 """
 
 from __future__ import annotations
@@ -42,3 +43,17 @@ def statistika_tabs(request: Any) -> list[Tab]:
             logger.exception("add-on tab %s: visibility check failed", tab.key)
             continue
     return shown
+
+
+#: ``part(dry_run=…, now=…)`` answers how many rows it cleared.
+NightlyPart = Callable[..., int]
+_NIGHTLY_PARTS: dict[str, NightlyPart] = {}
+
+
+def register_nightly_part(key: str, part: NightlyPart) -> None:
+    """``key`` is the count's name in the step's outcome (`nightly_outcome.RETENTION_COUNTS`)."""
+    _NIGHTLY_PARTS[key] = part
+
+
+def nightly_parts() -> tuple[tuple[str, NightlyPart], ...]:
+    return tuple(_NIGHTLY_PARTS.items())
