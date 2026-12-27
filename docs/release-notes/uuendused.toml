@@ -70,9 +70,9 @@ changes = [
   # KO 27.12.2026 («Yes, number 4»): ülevaatuse hilisemad valikud. Read ootavad KO kinnitust. Kuupäev = paigalduse päev; tõsta õigesse kirjesse, kui see on hiljem.
   "Teemade nimekirjas leiab «Arvamus saadetud» ajavahemik ka need teemad, mille saatmise päev on kirjas ilma dokumendita.",
   "Kui saadad tagasi võetud arvamuse asemel parandatud arvamuse, kaob meeldetuletus ise.",
-  "Kolleegi töölaual on «Vajab sekkumist» arv nüüd sama mis tema aktiivsete teemade juures. Teemad, millel pole järgmist sammu, on eraldi real, seega on arv väiksem.",
+  "Kolleegi töölaual näitab «Vajab sekkumist» nüüd sama arvu mis tema aktiivsete teemade loend. Järgmise sammuta teemad on eraldi real.",
   "Riigikogu kutsetest tuleb teade nimega «Riigikogu kutsed» ja see avab kohe õige koha Monitooringus.",
-  "«Uued eelnõud» näitab ka eelnõu, mis ühe teema otsingus osutus selle teema jaoks valeks.",
+  "«Uued eelnõud» võib nüüd pakkuda ka eelnõu, mis AI hinnangul mõnda jälgitavasse teemasse ei puutunud.",
   "Kui kolleeg sisestab parooli mitu korda valesti, ei pea sina enam sisselogimisega ootama, kui oled samas brauseris varem sisse loginud.",
 ]
 
