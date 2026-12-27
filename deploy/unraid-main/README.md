@@ -604,7 +604,9 @@ night with `touch $APPDATA/nightly/PAUSED-maintenance`; count without deleting w
 imports, `extraction_state` PENDING) into search, the smallest first, through the same claim and publish
 as `run_extraction_worker`. At most 400 a night (`JURISTID_NIGHTLY_DOCUMENTS_LIMIT` in
 `config/juristid.env`); no new file is started within 3 minutes of the soft deadline, so a large
-import finishes over several nights. An unreadable file is counted (`failed_files`) and never
+import finishes over several nights. A file gets 5 minutes at its first try; one that needs longer
+is put back (`put_back`) and read with the full 20 minutes when that much is left before the soft
+deadline, that night or the first one with few new files. An unreadable file is counted (`failed_files`) and never
 fails the step; the file reader being unavailable, or an error, is FAILED. Nothing is fetched.
 **Kit prerequisite:** as for `maintenance`, the release installs this release's
 `juristid-nightly-cycle.sh`, and `--plan` must list `documents` last. From 16 January 2027

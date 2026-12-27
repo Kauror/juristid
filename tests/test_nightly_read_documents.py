@@ -131,7 +131,7 @@ def test_an_unreadable_file_is_counted_not_the_steps_failure(
 def test_the_reader_unavailable_stops_the_step_as_failed(waiting, monkeypatch) -> None:
     waiting(1)
 
-    def unavailable(claimed):
+    def unavailable(claimed, **limits):
         return orchestrator.ExtractionReport(
             claimed.pk, orchestrator.PARSER_UNAVAILABLE, 0, 0, 0, 0.0
         )
@@ -158,7 +158,7 @@ def test_a_claim_lost_mid_read_is_skipped_not_retried_forever(waiting, monkeypat
     waiting(2)
     monkeypatch.delenv("JURISTID_STEP_DEADLINE", raising=False)
 
-    def lost(claimed):
+    def lost(claimed, **limits):
         return orchestrator.ExtractionReport(claimed.pk, orchestrator.CLAIM_LOST, 0, 0, 0, 0.0)
 
     monkeypatch.setattr(orchestrator, "extract_document_version", lost)
