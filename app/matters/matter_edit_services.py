@@ -492,18 +492,8 @@ GUARDED_MATTER_FIELDS = frozenset(
 #: each with its reason. `tests/test_header_field_guards.py` asserts that every
 #: field `update_field` accepts is in exactly one of the two sets, so a new
 #: header field cannot silently arrive without a token (docs/adr/0166 §1).
-UNGUARDED_MATTER_FIELDS = frozenset(
-    {
-        # Through `update_field` this only ever *gives a first* `Arvamuse
-        # tähtaeg` (no control on the page posts it there); changing or ending
-        # one goes through `response_deadline_view`, which carries
-        # `deadline_revision` (app/matters/response_deadlines.py).
-        "response_deadline",
-        # Free text qualifying the canonical areas in the `Valdkond` slot. Not
-        # part of QA-WORKFLOW-03; guarding it is a separate decision.
-        "policy_area_other",
-    }
-)
+#: None is today: the two that were have no inline control any more.
+UNGUARDED_MATTER_FIELDS: frozenset[str] = frozenset()
 
 
 class MatterFieldConflict(MatterEditConflict):

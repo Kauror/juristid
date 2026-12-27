@@ -260,12 +260,21 @@ def test_an_ordinary_save_clears_no_unrelated_field(signed_in, specialist):
     assert list(matter.tags.all()) == [tag]
 
 
-@pytest.mark.parametrize("field", ["visibility", "track", "addressee_organisation"])
+@pytest.mark.parametrize(
+    "field",
+    [
+        "visibility",
+        "track",
+        "addressee_organisation",
+        "response_deadline",
+        "policy_area_other",
+    ],
+)
 def test_the_inline_field_route_no_longer_exists(signed_in, specialist, field):
     """A branch left behind a withdrawn control is still a reachable write path.
 
     `update_field` 404s on a field `FIELD_SERVICES` does not name, so these
-    three are not addresses at all rather than addresses nothing links to
+    are not addresses at all rather than addresses nothing links to
     (docs/adr/0096 §3, docs/adr/0097 §3, §4).
     """
     matter = factories.MatterFactory(owner=specialist)

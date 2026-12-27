@@ -430,8 +430,8 @@ def test_saving_the_editor_blank_leaves_the_matter_without_a_deadline(signed_in,
     matter = factories.MatterFactory(owner=specialist, response_deadline=None)
 
     signed_in.post(
-        reverse("matters:update_field", kwargs={"pk": matter.pk, "field": "response_deadline"}),
-        {"response_deadline": ""},
+        reverse("matters:response_deadline", kwargs={"pk": matter.pk}),
+        {"tegevus": "muuda", "response_deadline": "", "revision": ""},
     )
 
     matter.refresh_from_db()

@@ -637,20 +637,6 @@ def test_muu_valdkond_left_the_teema_rail_without_leaving_the_record(signed_in, 
     assert normal_matter.policy_area_other == "Riigihanked ja ehitus"
 
 
-def test_muu_valdkond_is_still_editable_in_place(signed_in, normal_matter):
-    response = signed_in.post(
-        reverse(
-            "matters:update_field",
-            kwargs={"pk": normal_matter.pk, "field": "policy_area_other"},
-        ),
-        {"policy_area_other": "Riigihanked"},
-        headers={"HX-Request": "true"},
-    )
-    assert response.status_code == 200, response.content.decode()[:1000]
-    normal_matter.refresh_from_db()
-    assert normal_matter.policy_area_other == "Riigihanked"
-
-
 # ---------------------------------------------------------------------------
 # Authorization is unchanged
 # ---------------------------------------------------------------------------
