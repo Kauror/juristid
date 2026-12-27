@@ -311,6 +311,7 @@ class Export:
             "reference_number",
             "native_reference_year",
             "native_reference_number",
+            "deleted_at",
         ).order_by("reference_year", "reference_number", "native_reference_number", "pk"):
             reference = matter.display_reference or f"viiteta-{matter.pk}"
             year = matter.reference_year or matter.native_reference_year or "aastata"
@@ -318,6 +319,8 @@ class Export:
                 f"{reference} {matter.title}", limit=len(reference) + 1 + FOLDER_TITLE_LIMIT
             )
             self.references[matter.pk] = reference
+            if matter.deleted_at is not None:
+                continue  # Deleted for good: a number other rows may name, and no more.
             self.folders[matter.pk] = f"teemad/{year}/{name}"
         self.names = rows.Names(self.references)
 
@@ -429,7 +432,7 @@ class Export:
     # -- Teemad ------------------------------------------------------------
 
     def _each_teema(self) -> None:
-        ids = list(self.references)
+        ids = list(self.folders)
         columns = [field.attname for field in catalogue.exported_fields(Matter)]
         for number, batch in enumerate(_batches(ids, BATCH)):
             if number % 10 == 0:
@@ -808,6 +811,8 @@ Kust alustada
   kontroll.json   ekspordi võrdlus andmebaasiga
   VORMING.txt     kuidas andmed on üles ehitatud, kui need tahetakse mujale laadida
   {parts.CHECKSUMS}  iga faili kontrollsumma (SHA-256)
+
+{texts.DELETED_TEEMAD}
 
 Teema juurest eemaldatud failid on kaustas failid/eemaldatud. Eemaldatud kirjed on
 failis teema.json, väljaga removed_at.

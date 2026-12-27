@@ -16,6 +16,12 @@ from typing import Any
 
 from django.apps import apps
 
+from app.matters.deletion import (
+    TOMBSTONE_BLANKED_FIELDS,
+    TOMBSTONE_EMPTIED_LISTS,
+    TOMBSTONE_TITLE,
+)
+
 ACCESS = "ligipääsu- ja sisselogimisandmed"
 PRIVATE = "inimese isiklikud märkmed ja seaded"
 REBUILT = "otsinguindeks ja muud failidest või kirjetest uuesti arvutatavad andmed"
@@ -312,6 +318,28 @@ OTHER_TABLES = frozenset(
         "workflow.StageVocabulary",
     }
 )
+
+
+#: Rows a permanently deleted Teema leaves behind (docs/adr/0165 §5): other rows point at
+#: them, so they are in the tables, without the text named here. By model: the way to
+#: the Teema's own columns, and what each text column says instead.
+DELETED_TEEMA_ROWS: dict[str, tuple[str, dict[str, Any]]] = {
+    "matters.Matter": (
+        "",
+        {
+            "title": TOMBSTONE_TITLE,
+            **dict.fromkeys(TOMBSTONE_BLANKED_FIELDS, ""),
+            **{name: [] for name in TOMBSTONE_EMPTIED_LISTS},
+        },
+    ),
+    "matters.EntryRevision": ("entry__matter__", {"body": "", "url": ""}),
+    "audit.ChangeEvent": ("matter__", {"summary": "", "payload": {}}),
+    "legacy_import.ImportRowLedger": (
+        "matter__",
+        {"proposed_record_mode_reason": "", "note": ""},
+    ),
+    "legacy_import.EvidencePilotRecord": ("matter__", {"evidence": {}}),
+}
 
 
 def all_models() -> tuple[Any, ...]:

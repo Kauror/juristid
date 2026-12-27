@@ -567,6 +567,8 @@ RETENTION_COUNTS = (
     "failures_deleted",
     "connections_deleted",
     "sign_ins_deleted",
+    "pictures_deleted",
+    "save_marks_deleted",
 )
 
 

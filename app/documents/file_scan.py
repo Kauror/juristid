@@ -23,7 +23,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from django.db import DatabaseError, transaction
-from django.db.models import Exists, F, OuterRef, QuerySet, Subquery
+from django.db.models import Exists, F, OuterRef, Q, QuerySet, Subquery
 from django.utils import timezone
 
 from app.audit.enums import SecurityEventType
@@ -353,6 +353,12 @@ def is_locked_content(sha256: str) -> bool:
 def locked_contents() -> frozenset[str]:
     """The SHA-256 of every content held back, for whoever copies files in bulk."""
     return frozenset(_locked().values_list("sha256", flat=True))
+
+
+def locked_since(moment: dt.datetime) -> frozenset[str]:
+    """Of those, the ones found or decided on after ``moment``."""
+    later = Q(scanned_at__gte=moment) | Q(decided_at__gte=moment)
+    return frozenset(_locked().filter(later).values_list("sha256", flat=True))
 
 
 # -- the administrator -----------------------------------------------------------------

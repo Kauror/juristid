@@ -67,3 +67,16 @@ What has been downloaded, and a folder made with the command, is outside every c
 when it is deleted is decided by the person who makes it ([docs/data-export.md](../data-export.md)).
 
 Comments left about Juristid's own pages are not in it; `feedback_export` has them.
+
+## Amendment 27.12.2026 — a permanently deleted Teema is not in an export (owner's decision)
+
+* **Left out.** A Teema deleted for good has no folder and no line in the lists, and it is not
+  counted. In `andmed/` the rows other rows point at stay, so the tables still load back: the
+  Teema's own row, its history, the earlier wordings of its entries and its import records. They
+  leave without their text (`catalogue.DELETED_TEEMA_ROWS`), whatever the database still holds.
+  `LOEMIND.txt` and `VORMING.txt` say so. What the synchronisation read from its source at the
+  time (`LovableSyncSnapshot` and the like) is not a Teema's record and leaves as it was.
+* **An export made before.** An export on Haldus → Eksport is not handed out once a Teema in it
+  has been deleted for good, or a file in it has been locked by the virus check, after the export
+  began (`requests.outdated`). It is asked at every download, so nothing has to run first. The page
+  says «Vananenud»; its files go after their days or with «Kustuta», as before.
