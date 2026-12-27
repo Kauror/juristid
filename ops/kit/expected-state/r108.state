@@ -23,6 +23,7 @@
 # ADR 0280: + version_update_publishingoffer: reader-readable; version_update_publication (a sealed passphrase for a minute): reader-withheld.
 #   206 reader tables, 223 public.
 # ADR 0281: + reporting_boardtile, reporting_boardsettings (one person's own statistics board): reader-withheld. 206 reader tables, 225 public.
+# ADR 0283: + ai_helpers_suggestionchange, ai_helpers_unsuremark (what people answered to prepared suggestions): readable. 208 reader tables, 227 public.
 # DECLARED expected production state after r108 (c4beea3a); r109 adds no migration, so its kit declares the same state. Every value here is derived from the code at c4beea3a and the r106/r108
 # release decisions — NOT read from production. A check that compares production with this file fails when production differs;
 # the fix is a reviewed change to THIS file (with the release that changes the code), never «take what production has».
