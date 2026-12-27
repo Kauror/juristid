@@ -1110,14 +1110,6 @@ WRITE_ROUTES: tuple[WriteRoute, ...] = (
         # A working document is a `Document` with a role, not its own table.
         probe=lambda w: w["matter"].documents.filter(role=DocumentRole.WORKING_DOCUMENT).count(),
     ),
-    WriteRoute(
-        name="organisations:quick_create",
-        label="Asutuse kiirlisamine",
-        request=lambda w: ({}, {"name": "Loata Ministeerium"}),
-        probe=lambda w: (
-            w["organisation"].__class__.objects.filter(name="Loata Ministeerium").count()
-        ),
-    ),
     # Seotud materjalid (docs/adr/0062). Six decisions, one gate.
     WriteRoute(
         name="related_materials:link",

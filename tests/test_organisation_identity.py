@@ -10,9 +10,8 @@ that now closes each:
   The organisation key now ignores Unicode's format characters (category Cf) —
   and nothing else: Estonian letters fold exactly as they did, and visible
   punctuation still tells two names apart.
-* **Quick-create around the resolver.** «Lisa uus organisatsioon» called the
-  creating half of the resolver directly, so two rows under one spelling made a
-  third on every click. Every path now resolves the same way: one match is
+* **Creating around the resolver.** Two rows under one spelling once made a
+  third on every attempt. Every path now resolves the same way: one match is
   reused, two are refused, none is created.
 * **Two people at once.** Look-then-insert without a lock made two rows when
   two saves named one new body at the same moment. That half is proved against
@@ -30,7 +29,6 @@ import pytest
 from django.core.management import call_command
 from django.db import connection
 from django.db.migrations.executor import MigrationExecutor
-from django.urls import reverse
 
 from app.audit.models import ChangeEvent
 from app.core.enums import Visibility
@@ -46,8 +44,6 @@ from app.organisations.services import (
 from tests import factories
 
 pytestmark = pytest.mark.django_db
-
-QUICK_CREATE = reverse("organisations:quick_create")
 
 #: The invisible characters the audit measured, each of which used to make one
 #: more row for one institution (ENG-045, `abuse/org_dupes.py`).
@@ -68,10 +64,6 @@ BIDI_CONTROLS = "\u061c\u200e\u200f\u202a\u202b\u202c\u202d\u202e\u2066\u2067\u2
 
 def ministry(name: str = "Rahandusministeerium") -> Organisation:
     return Organisation.objects.create(name=name, organisation_type=OrganisationType.MINISTRY)
-
-
-def quick_create(client, name: str, **extra: str):
-    return client.post(QUICK_CREATE, {"name": name, "target": "source_organisations", **extra})
 
 
 # ---------------------------------------------------------------------------
@@ -192,44 +184,21 @@ def test_two_institutions_sharing_an_alias_are_refused_too():
     assert Organisation.objects.count() == 2
 
 
-def test_quick_create_refuses_a_name_two_rows_already_carry(signed_in):
-    """The measured case: each POST added a row, 2 → 3 → 4, answering 200."""
+def test_an_invisible_variant_of_an_ambiguous_name_is_refused_too():
     ministry("Näidisamet")
     ministry("näidisamet")
     events = ChangeEvent.objects.count()
 
-    for _ in range(2):
-        response = quick_create(signed_in, "Näidisamet")
-        assert response.status_code == 400
-        assert "sobib mitme organisatsiooniga" in response.content.decode()
+    with pytest.raises(DomainError, match="sobib mitme organisatsiooniga"):
+        get_or_create_organisation(name="Näidis\u200bamet")
 
     assert Organisation.objects.count() == 2
     assert ChangeEvent.objects.count() == events
 
 
-def test_quick_create_refuses_an_invisible_variant_of_an_ambiguous_name(signed_in):
-    ministry("Näidisamet")
-    ministry("näidisamet")
-
-    response = quick_create(signed_in, "Näidis\u200bamet")
-
-    assert response.status_code == 400
-    assert Organisation.objects.count() == 2
-
-
-def test_quick_create_reuses_the_one_row_an_invisible_variant_names(signed_in):
-    existing = ministry("Näidisamet")
-
-    response = quick_create(signed_in, "Näidis\u00adamet")
-
-    assert response.status_code == 200
-    assert "oli juba olemas" in response.content.decode()
-    assert list(Organisation.objects.all()) == [existing]
-
-
-def test_quick_create_refusal_says_nothing_about_any_matter(signed_in, specialist):
-    """The refusal names what was typed and nothing else — not a Teema the
-    institution is filed on, which may be one the person cannot see."""
+def test_the_refusal_says_nothing_about_any_matter():
+    """It names what was typed and nothing else — not a Teema the institution is
+    filed on, which may be one the person cannot see."""
     first = ministry("Näidisamet")
     ministry("näidisamet")
     hidden = factories.MatterFactory(
@@ -239,19 +208,11 @@ def test_quick_create_refusal_says_nothing_about_any_matter(signed_in, specialis
     )
     hidden.source_organisations.add(first)
 
-    response = quick_create(signed_in, "Näidisamet")
-    body = response.content.decode()
+    with pytest.raises(DomainError) as refusal:
+        get_or_create_organisation(name="Näidisamet")
 
-    assert response.status_code == 400
-    assert hidden.title not in body
-    assert str(hidden.pk) not in body
-
-
-def test_a_reader_still_cannot_reach_quick_create(client, reader):
-    client.force_login(reader)
-
-    assert quick_create(client, "Uus amet").status_code == 404
-    assert not Organisation.objects.exists()
+    assert hidden.title not in str(refusal.value)
+    assert str(hidden.pk) not in str(refusal.value)
 
 
 def test_the_registry_code_still_reuses_its_institution():
@@ -277,13 +238,6 @@ def test_several_typed_recipients_resolve_through_the_same_rule():
 # ---------------------------------------------------------------------------
 # Direction controls are not stored in a name
 # ---------------------------------------------------------------------------
-
-
-def test_quick_create_stores_no_direction_control(signed_in):
-    response = quick_create(signed_in, "\u202eNäidis\u2066amet\u2069\u200f")
-
-    assert response.status_code == 200
-    assert Organisation.objects.get().name == "Näidisamet"
 
 
 def test_a_typed_name_is_stored_without_them():

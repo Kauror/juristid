@@ -19,7 +19,7 @@ institution *is* that institution; one that matches two is refused, because
 which of them was meant is a question for a person and a third row would make
 the ambiguity permanent; one that matches nothing is created. Every path that
 turns a typed name into an Organisation — `Uus teema`, `Muuda teemat`, inline
-Saatja, the closing recipients and the quick-create panel — answers through
+Saatja and the closing recipients — answers through
 :func:`get_or_create_organisation`, so none of them can disagree.
 
 **And one decision at a time.** "Nothing matches, so create it" is a check and
@@ -182,16 +182,15 @@ def get_or_create_organisation(
 ) -> OrganisationResult:
     """The institution a typed name means: reuse one, refuse two, create none.
 
-    The one resolver every counterparty field and the quick-create panel answer
-    through (module docstring). Three outcomes and nothing else:
+    The one resolver every counterparty field answers through (module
+    docstring). Three outcomes and nothing else:
 
     * **one match — reuse.** A name that already names an institution, either
       canonically or through a recorded alias, *is* that institution.
     * **two or more matches — refuse.** The catalogue holds one spelling for two
       bodies. Creating a third would make that permanent and picking one would
-      file the record against a body nobody named (§7D). This used to be the
-      caller's job, and the quick-create panel did not do it: every click on a
-      doubled name added another row (ENG-045).
+      file the record against a body nobody named (§7D). Decided
+      here and never left to the caller (ENG-045).
     * **no match — create**, unless the registry code names an institution
       already, in which case that one is reused: the code is a real identifier,
       so a clash is a genuine duplicate rather than a coincidence of spelling.

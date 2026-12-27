@@ -1,4 +1,4 @@
-"""Institutions: the reference seed and the inline quick-create.
+"""Institutions: the reference seed and the resolver of a typed name.
 
 Both exist to answer "is this body already here?" safely. The tests that matter
 are the ones proving the answer is never guessed: an exact match is reused, a
@@ -8,7 +8,6 @@ merely *similar* name is not, and nothing that already exists is rewritten.
 from __future__ import annotations
 
 import pytest
-from django.urls import reverse
 
 from app.matters.matter_create_services import create_matter
 from app.organisations.models import Organisation, OrganisationAlias, OrganisationType
@@ -95,7 +94,7 @@ def test_the_ministries_that_are_not_the_same_institution_stay_apart() -> None:
     assert Organisation.objects.filter(name="Keskkonnaministeerium").exists()
 
 
-# -- quick create ----------------------------------------------------------
+# -- a typed name ---------------------------------------------------------
 
 
 def test_a_new_institution_is_created() -> None:
@@ -152,138 +151,6 @@ def test_two_identical_names_make_the_lookup_refuse_to_guess() -> None:
     Organisation.objects.create(name="Kaksik", organisation_type=OrganisationType.OTHER)
     Organisation.objects.create(name="kaksik", organisation_type=OrganisationType.OTHER)
     assert find_exact("Kaksik") is None
-
-
-# -- the endpoint ----------------------------------------------------------
-
-
-def test_quick_create_needs_signing_in(client) -> None:
-    assert client.get(reverse("organisations:quick_create")).status_code == 302
-
-
-def test_quick_create_returns_a_picker_with_the_new_row_selected(client, specialist) -> None:
-    client.force_login(specialist)
-    response = client.post(
-        reverse("organisations:quick_create"),
-        {"name": "Riigikogu rahanduskomisjon", "target": "source_organisations"},
-    )
-    assert response.status_code == 200
-    body = response.content.decode()
-    assert "Riigikogu rahanduskomisjon" in body
-    assert "selected" in body
-
-
-def test_quick_create_says_so_when_it_reused_an_existing_row(client, specialist) -> None:
-    """Silently selecting a different institution than the one somebody typed is
-    how a Matter ends up filed against the wrong ministry."""
-    Organisation.objects.create(name="Näidisamet", organisation_type=OrganisationType.AUTHORITY)
-    client.force_login(specialist)
-    response = client.post(
-        reverse("organisations:quick_create"),
-        {"name": "näidisamet", "target": "source_organisations"},
-    )
-    assert "oli juba olemas" in response.content.decode()
-
-
-def test_quick_create_rejects_a_blank_name(client, specialist) -> None:
-    client.force_login(specialist)
-    response = client.post(
-        reverse("organisations:quick_create"), {"name": "", "target": "source_organisations"}
-    )
-    assert response.status_code == 400
-
-
-# -- SEC-09 (WEB-05): what the caller sends never adds a key to hx-vals ---
-
-HOSTILE = [
-    '"},"x":"',
-    'x", "injected": "1',
-    "{}",
-    "'single' {braces}",
-    "</script><script>alert(1)</script>",
-    'Tšiaabel & «jutumärgid» \\ "',
-]
-
-
-def _hx_vals(body: str) -> dict:
-    """The Salvesta button's hx-vals as the browser hands it to htmx: decoded, then JSON."""
-    import json
-    from html.parser import HTMLParser
-
-    found: list[str] = []
-
-    class Parser(HTMLParser):
-        def handle_starttag(self, tag, attrs):
-            for name, value in attrs:
-                if name == "hx-vals":
-                    found.append(value or "")
-
-    Parser().feed(body)
-    assert len(found) == 1, found
-    return json.loads(found[0])
-
-
-@pytest.mark.parametrize("label", HOSTILE)
-def test_a_hostile_label_stays_one_value_in_hx_vals(client, specialist, label) -> None:
-    client.force_login(specialist)
-
-    response = client.get(
-        reverse("organisations:quick_create"),
-        {"target": "source_organisations", "label": label},
-    )
-
-    assert response.status_code == 200
-    assert _hx_vals(response.content.decode()) == {
-        "target": "source_organisations",
-        "label": label,
-        "multiple": "0",
-    }
-    assert "<script>alert(1)" not in response.content.decode()
-
-
-@pytest.mark.parametrize("label", HOSTILE)
-def test_a_refused_create_renders_the_hostile_label_safely_too(client, specialist, label) -> None:
-    client.force_login(specialist)
-
-    response = client.post(
-        reverse("organisations:quick_create"),
-        {"name": "", "target": "source_organisations", "label": label, "multiple": "1"},
-    )
-
-    assert response.status_code == 400
-    assert _hx_vals(response.content.decode()) == {
-        "target": "source_organisations",
-        "label": label,
-        "multiple": "1",
-    }
-
-
-@pytest.mark.parametrize(
-    "target", ['x","injected":"1', "x&label=y", 'x"><b>', "Kiri", "a" * 41, "x y"]
-)
-def test_a_target_that_is_not_a_field_name_is_refused(client, specialist, target) -> None:
-    """Refused: `target` becomes an element id, a CSS selector, a query value and
-    a JSON value, so only a plain field name is accepted (SEC-09)."""
-    client.force_login(specialist)
-
-    shown = client.get(reverse("organisations:quick_create"), {"target": target})
-    posted = client.post(
-        reverse("organisations:quick_create"), {"name": "Uus amet", "target": target}
-    )
-
-    assert shown.status_code == posted.status_code == 400
-    assert "Tundmatu väli." in shown.content.decode()
-    assert not Organisation.objects.filter(name="Uus amet").exists()
-
-
-def test_an_overlong_label_is_cut_not_echoed_whole(client, specialist) -> None:
-    client.force_login(specialist)
-
-    response = client.get(
-        reverse("organisations:quick_create"), {"target": "recipients", "label": "L" * 500}
-    )
-
-    assert _hx_vals(response.content.decode())["label"] == "L" * 80
 
 
 # -- direction stays a property of the relationship ------------------------

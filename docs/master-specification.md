@@ -1445,12 +1445,8 @@ per-field rather than global:
   twice is one sender; everything else — normalised-exact resolution, reuse,
   refusal on ambiguity, creation inside the record's own transaction — is the
   same code as the addressee half.
-- **The quick-create panel** (`Uus organisatsioon`, behind every organisation
-  picker) resolves on the same terms and through the same code: an exact match
-  is reused and said so, a name two rows already carry is refused rather than
-  given a third, and only a genuinely new name is created. Existing duplicates
-  are never merged automatically; `manage.py check_organisation_duplicates`
-  lists them for a person to decide.
+- **Existing duplicates** are never merged automatically;
+  `manage.py check_organisation_duplicates` lists them for a person to decide.
 
 The two fields are one catalogue and two questions. `Matter.source_organisations`
 records who a matter came from and `Matter.addressee_organisation` records who
