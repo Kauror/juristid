@@ -46,7 +46,15 @@ def conversation_of(user: Any, conversation: Any) -> list[Question]:
 
 
 def ask(user: Any, text: str, conversation: Any = None, **loop_options: Any) -> Question:
-    """Store the question, check the limits, run it, store the answer. Returns the row."""
+    """Store the question and answer it before returning. The page uses `background.start`."""
+    question = begin(user, text, conversation)
+    if question.status == QuestionStatus.RUNNING:
+        answer(question, **loop_options)
+    return question
+
+
+def begin(user: Any, text: str, conversation: Any = None) -> Question:
+    """Check the limits and store the question: RUNNING, or REFUSED with the reason."""
     access.require_ask(user)
     text = " ".join((text or "").split())
     if not text:
@@ -54,9 +62,10 @@ def ask(user: Any, text: str, conversation: Any = None, **loop_options: Any) -> 
     if len(text) > QUESTION_MAX:
         raise DomainError(TOO_LONG)
     forget_old()
+    settle_broken()
     earlier = conversation_of(user, conversation)
     if not earlier or len(earlier) >= MAX_TURNS:
-        key, turn, earlier = uuid.uuid4(), 1, []
+        key, turn = uuid.uuid4(), 1
     else:
         key, turn = earlier[0].conversation, earlier[-1].turn + 1
     with transaction.atomic():
@@ -74,11 +83,31 @@ def ask(user: Any, text: str, conversation: Any = None, **loop_options: Any) -> 
                 reason=why,
                 finished_at=timezone.now(),
             )
-        question = Question.objects.create(user=user, conversation=key, turn=turn, text=text)
+        return Question.objects.create(user=user, conversation=key, turn=turn, text=text)
+
+
+def settle_broken(now: dt.datetime | None = None) -> int:
+    """Close questions whose process ended before the answer (a restart, a release)."""
+    moment = now or timezone.now()
+    return Question.objects.filter(
+        status=QuestionStatus.RUNNING, created_at__lt=moment - limits.RUNNING_STALE
+    ).update(
+        status=QuestionStatus.FAILED,
+        reason=loop.BROKEN_OFF,
+        finished_at=moment,
+        updated_at=moment,
+    )
+
+
+def answer(question: Question, **loop_options: Any) -> None:
+    """Run a stored question and store what became of it."""
+    earlier = Question.objects.filter(
+        user=question.user, conversation=question.conversation, turn__lt=question.turn
+    ).order_by("turn")
     try:
         found = loop.ask(
-            user,
-            text,
+            question.user,
+            question.text,
             run_ref=str(question.pk),
             earlier=[(q.text, str((q.card or {}).get("answer") or "")) for q in earlier],
             **loop_options,
@@ -113,7 +142,6 @@ def ask(user: Any, text: str, conversation: Any = None, **loop_options: Any) -> 
             "updated_at",
         ]
     )
-    return question
 
 
 def give_feedback(user: Any, question_id: Any, verdict: str, note: str = "") -> Question:

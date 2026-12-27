@@ -19,12 +19,13 @@ from app.stats_chat import access
 from app.stats_chat.enums import QuestionStatus
 
 SERVICE = "stats_chat"
-#: Questions running at once, all people together: each holds one of the web container's
-#: twelve gunicorn threads (3 workers × 4) for up to 90 s, so three leave nine for everybody
-#: else. Checked under the settings row's lock (`services.ask`), so it holds at any instant.
-RUNNING_AT_ONCE = 3
-#: A question still RUNNING after this long is treated as finished (its process died).
-RUNNING_STALE = dt.timedelta(minutes=5)
+#: Questions running at once, all people together. Each has a thread and a database connection
+#: of its own in the web container and holds no gunicorn thread (`background`). Checked under
+#: the settings row's lock (`services.begin`), so it holds at any instant.
+RUNNING_AT_ONCE = 5
+#: A question still RUNNING after this long has lost its process: twice the time an answer may
+#: take (`loop.DEADLINE_SECONDS`). `services.settle_broken` then closes it.
+RUNNING_STALE = dt.timedelta(minutes=3)
 
 NO_KEY = "Mudeli võti on seadistamata, küsimusi ei saa praegu esitada."
 CAP_REACHED = (

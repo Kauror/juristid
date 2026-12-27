@@ -453,21 +453,21 @@ def test_the_daily_limit_counts_asked_questions_not_refused_ones(on):
 
 
 @pytest.mark.django_db
-def test_one_running_question_a_person_and_three_in_all(on):
-    people = [factories.UserFactory() for _ in range(4)]
+def test_one_running_question_a_person_and_five_in_all(on):
+    people = [factories.UserFactory() for _ in range(6)]
     _allow(*people)
     conv = "00000000-0000-0000-0000-000000000001"
-    for person in people[:2]:
+    for person in people[:4]:
         Question.objects.create(user=person, conversation=conv, text="x")
     assert _ask(people[0], "Küsimus", _script()).reason == limits.ALREADY_RUNNING
-    assert _ask(people[2], "Küsimus", _script(_final(answer="Vastus."))).reason == ""
-    Question.objects.create(user=people[2], conversation=conv, text="x")
-    assert _ask(people[3], "Küsimus", _script()).reason == limits.BUSY
+    assert _ask(people[4], "Küsimus", _script(_final(answer="Vastus."))).reason == ""
+    Question.objects.create(user=people[4], conversation=conv, text="x")
+    assert _ask(people[5], "Küsimus", _script()).reason == limits.BUSY
 
 
 @pytest.mark.django_db
 def test_a_refused_question_stays_in_the_box(client, on):
-    a, *others = [factories.UserFactory() for _ in range(4)]
+    a, *others = [factories.UserFactory() for _ in range(6)]
     _allow(a, *others)
     conv = "00000000-0000-0000-0000-000000000001"
     for person in others:

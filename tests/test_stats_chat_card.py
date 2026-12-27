@@ -417,5 +417,5 @@ def test_a_link_column_shows_named_links_and_the_page_has_the_waiting_card(clien
     assert "<td>Määramata</td>" in html
     assert ORIGIN not in html
     assert 'Vaata (<a href="/teemad/01a1a2d6-2370-778a-aee8-149bc728a2da/">ava teema</a>).' in html
-    assert "data-kusi-waiting hidden" in html and "Koostan vastust" in html
+    assert "Koostan vastust" not in html
     assert "data-kusi-form" in html and "js/stats-chat" in html

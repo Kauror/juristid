@@ -4,7 +4,7 @@ The model sees the MCP server's rules (`app.mcp_server.instructions`), this modu
 rules for the answer card, today's date, and the conversation's earlier questions with
 their answers' sentences. It may call the `tools.ALLOWED` tools for at most `MAX_ROUNDS`
 requests and `MAX_CALLS` calls; the last request is made without tools, so it must
-answer. The whole question has `DEADLINE_SECONDS`: the web worker that runs it is held
+answer. The whole question has `DEADLINE_SECONDS`: the thread that runs it is held
 until it ends.
 
 Each request is one operation in the AI usage ledger (service ``stats_chat``), all of a
@@ -43,6 +43,7 @@ HISTORY_TURNS = 4
 UNREADABLE = "vastus ei olnud loetav"
 OUT_OF_TIME = "aeg sai otsa"
 REQUEST_FAILED = "mudelipäring ebaõnnestus"
+BROKEN_OFF = "vastamine katkes"
 STOPPED = "mudel peatus enne vastust"
 
 RULES = """

@@ -51,6 +51,8 @@
 date = 2026-12-27
 basis = "deployment"
 changes = [
+  # KO 27.12.2026 («Do 1»): ADR 0260 muudatus 27.12, vastamine taustal. Selle rea tekst ootab KO kinnitust. Kuupäev = paigalduse päev; tõsta õigesse kirjesse, kui see on hiljem.
+  "«Küsi andmetelt» koostab vastuse taustal. Võid lehelt lahkuda, vastus jääb sinu vestlusesse.",
   # KO 27.12.2026 («Yes it needs to be accessible to all but just in haldus»; «the design is fine, but could be slightly more compact»): ADR 0283. Kuupäev = paigalduse päev; tõsta õigesse kirjesse, kui see on hiljem.
   "Haldus → «Ootab otsust»: AI ettepanekud, mis ootavad inimese otsust, on nüüd ühes kohas. Neile saab vastata ükshaaval või mitmele korraga, neid muuta, vastuse tagasi võtta või märkida, et sa pole kindel.",
   # KO 27.12.2026 («Yes 1-3, i like the idea of disclamer»; joonis ja tekstid kinnitatud): ADR 0264 muudatus 27.12. Kuupäev = paigalduse päev; tõsta õigesse kirjesse, kui see on hiljem.

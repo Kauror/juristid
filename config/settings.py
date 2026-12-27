@@ -1187,6 +1187,8 @@ AI_HELPERS_NIGHT_REQUESTS = env_int("JURISTID_AI_HELPERS_NIGHT_REQUESTS", 60)
 STATS_CHAT_ENABLED = env_bool("JURISTID_STATS_CHAT", default=False)
 STATS_CHAT_MODEL = env("JURISTID_STATS_CHAT_MODEL", "claude-opus-5-5")
 STATS_CHAT_EFFORT = env("JURISTID_STATS_CHAT_EFFORT", "medium")
+#: An answer is made in a thread (`app.stats_chat.background`); the tests make it inline.
+STATS_CHAT_IN_BACKGROUND = True
 #: A file the web container can read that holds the existing Claude key (ADR 0260 §4, owner
 #: 15.12: no key of the module's own): either the key alone or a KEY=VALUE file whose
 #: ANTHROPIC_API_KEY line is read and nothing else. The AI helpers' «Käivita kohe» reads the

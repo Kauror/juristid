@@ -166,3 +166,18 @@ released. A question a limit refused stays in the box, to be sent again.
 Under an answer that rests on it or on `get_opinion_outcomes` the application writes how many results a lawyer has
 confirmed, how many are the AI's and how many are unknown. The line comes from the tools' results, not from the model,
 and goes into the answer's Excel file too.
+
+## Amendment 27.12.2026: the answer is made off the request
+
+This is the revisit that «A queue and a worker» above foresaw. Asking stores the question and returns at once; a
+thread in the web process makes the answer (`app.stats_chat.background`, as ADR 0255 does for «Käivita kohe»). The
+waiting card asks every two seconds (`stats_chat:state`, 204 until there is something to show) and is then replaced by
+the answer. The person may leave the page: the answer stays in the conversation. There is still no queue and no new
+service.
+
+- **State.** The `Question` row is the only state, so any web process can draw it.
+- **Limits.** A running question holds a thread and a database connection of its own and no gunicorn thread, so five
+  may run at once instead of three, still one a person. The time, call and money limits are unchanged.
+- **A process that ends** (a release, a restart) takes its threads with it. A question still running after three
+  minutes, twice the longest answer, is closed as failed the next time anybody opens the page, asks, or waits
+  (`services.settle_broken`), so no card waits for ever.
