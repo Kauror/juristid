@@ -42,6 +42,9 @@ list somebody forgets one line of.
    failure the monitor reports. What protects the data goes on: the backup is made and the monitor checks everything,
    and both say the role is wrong. A mistake in that line must never stop the live instance's backups in silence.
 
+9. **The health answer says which it is** (owner, 27.12.2026). `/healthz` carries `"instance"`: `live`, `test`, or
+   `unknown` when the setting is empty or neither word.
+
 Sign-in stays: reading the identity provider's public keys is not a way out, and without it nobody could sign in.
 
 ## Alternatives

@@ -8,7 +8,7 @@ records the OneNote page shows — and only regrouped:
 * **Awaiting capture** — operational pages with no capture yet.
 * **Held for review** — the open items of the OneNote list this number links to.
 * **Changed since capture** — new material found after a capture.
-* **Failed** — pages or attachments that failed.
+* **Failed pages** and **failed files** — each its own number; a page and a file are not one sum.
 
 «Unknown coverage» is stated, never hidden: Juristid keeps no complete list of the notebook's
 pages, so «the archive is captured» is never claimed (`archive_complete` is False).
@@ -36,7 +36,8 @@ def diagnostics() -> dict[str, Any]:
         # The items the linked list holds. A page waiting for them is not one more item.
         "held": sum(held.values()),
         "changed_since_capture": states.get(PageState.NEW_MATERIAL, 0),
-        "failed": states.get(PageState.FAILED, 0) + operational["attachments_failed"],
+        "failed_pages": states.get(PageState.FAILED, 0),
+        "failed_files": operational["attachments_failed"],
     }
     return {
         "pages": operational["pages"],

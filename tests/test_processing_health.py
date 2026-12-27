@@ -102,7 +102,8 @@ def test_onenote_counts_use_the_owners_distinctions_and_never_claim_the_archive(
         "awaiting_capture",
         "held",
         "changed_since_capture",
-        "failed",
+        "failed_pages",
+        "failed_files",
     }
     assert result["archive_complete"] is False and result["never_inventoried"] == "unknown"
 
