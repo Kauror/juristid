@@ -51,6 +51,8 @@
 date = 2026-12-27
 basis = "deployment"
 changes = [
+  # KO 27.12.2026 («Lets fix that, also add to mcp»): ADR 0243 ja 0260 muudatused 27.12, neli loetelu ja küsija nimi. Selle rea tekst ootab KO kinnitust. Kuupäev = paigalduse päev; tõsta õigesse kirjesse, kui see on hiljem.
+  "«Küsi» oskab nüüd vastata ka teiste seisukohtade, eelnõu muudatuste, uute eelnõude ja jõustumise tähtaegade kohta ning teab, kes küsib.",
   # KO 27.12.2026 («Do 1»): ADR 0260 muudatused 27.12, dokumentide lugemine ja allikad. Selle rea tekst ootab KO kinnitust. Kuupäev = paigalduse päev; tõsta õigesse kirjesse, kui see on hiljem.
   "«Küsi andmetelt» vastab nüüd ka arvamuste, kirjade ja failide sisu põhjal. Iga lause juures on allikas koos tsitaadiga.",
   # KO 27.12.2026 («Do 1»): ADR 0260 muudatus 27.12, vastamine taustal. Selle rea tekst ootab KO kinnitust. Kuupäev = paigalduse päev; tõsta õigesse kirjesse, kui see on hiljem.
