@@ -11,16 +11,22 @@ import json
 from typing import Any
 
 import pytest
+from django.apps import apps
 from django.core.management import CommandError, call_command
+from django.db import connection
 from django.urls import reverse
+from django.utils import timezone
 
 from app.ai_helpers import news_match
 from app.ai_helpers.enums import ProposalStatus, SuggestionAction
 from app.ai_helpers.models import NewsMatch, SuggestionChange
+from app.core.errors import DomainError
 from app.haldus import waiting
+from app.matters.activity import work_sources
 from app.matters.closure_services import close_matter
+from app.matters.deletion import permanently_delete_matter, plan_matter_deletion
 from app.matters.enums import WebsiteOverviewKind, WebsiteOverviewStatus
-from app.matters.models import MatterQuerySet, MatterWebsiteOverview
+from app.matters.models import Matter, MatterQuerySet, MatterWebsiteOverview
 from app.matters.removal import remove_matter_record
 from app.matters.website_overview_services import plan_website_overview, publish_website_overview
 from app.workflow.enums import Disposition
@@ -142,6 +148,60 @@ def test_an_article_a_lawyer_adds_stops_waiting_by_itself(
         matter_id=second.pk, kind_key="ulevaade", record_id=added.pk, actor=specialist
     )
     assert waiting.count(specialist, _kind("uudised")) == 1
+
+
+def test_an_article_filed_elsewhere_meanwhile_is_not_filed_again(specialist, teema, second):
+    """The service refuses too, whatever the page in front of the person still shows."""
+    row = _news(teema)
+    _by_hand(second, URL, specialist)
+    with pytest.raises(DomainError, match=news_match.ALREADY):
+        news_match.accept(row, actor=specialist, matters=[teema])
+    row.refresh_from_db()
+    assert _filed(teema) == [] and row.status == ProposalStatus.PENDING
+
+
+def _links(row: NewsMatch) -> int:
+    return NewsMatch.matters.through.objects.filter(newsmatch=row).count()
+
+
+def test_a_deleted_teema_is_neither_shown_nor_filed_on(signed_in, specialist, teema, second):
+    row = _news(teema, second)
+    # As the version before this table leaves it: the Teema a tombstone, the link still there.
+    Matter.all_objects.filter(pk=second.pk).update(deleted_at=timezone.now(), title="Kustutatud")
+    connection.check_constraints()
+    assert _links(row) == 2
+    page = _list(signed_in, liik="uudised")
+    assert "Kustutatud" not in page and 'type="checkbox" name="teema"' not in page
+    _press(signed_in, specialist, "uudised", row, "jah")
+    assert len(_filed(teema)) == 1 and _filed(second) == []
+    news_match.take_back(row, actor=specialist)
+    with pytest.raises(DomainError, match=news_match.NO_TEEMA):
+        news_match.accept(row, actor=specialist, matters=[second])
+
+
+def test_deleting_a_teema_for_good_takes_its_link(signed_in, specialist, teema, second):
+    row = _news(teema, second)
+    head = factories.DepartmentHeadFactory()
+    for matter, left in ((second, 1), (teema, 0)):
+        digest = plan_matter_deletion(matter).digest
+        permanently_delete_matter(matter=matter, actor=head, confirmation=digest)
+        assert _links(row) == left
+        assert waiting.count(specialist, _kind("uudised")) == left
+    assert _list(signed_in, liik="uudised")
+
+
+def test_yes_tells_nobody_and_keeps_the_articles_own_day(signed_in, specialist, teema):
+    """Hundreds are confirmed at once: no notice, no new activity on the day of the press."""
+    close_matter(matter=teema, disposition=Disposition.COMPLETED, actor=specialist)
+    row = _news(teema)
+    tables = list(apps.get_app_config("notifications").get_models())
+    before = [m._default_manager.count() for m in tables]
+    updated = Matter.objects.get(pk=teema.pk).updated_at
+    _press(signed_in, specialist, "uudised", row, "jah")
+    assert [m._default_manager.count() for m in tables] == before
+    assert Matter.objects.get(pk=teema.pk).updated_at == updated
+    sources = work_sources(specialist).overviews.filter(matter=teema)
+    assert [one.published_on for one in sources] == [dt.date(2024, 3, 21)]
 
 
 def test_take_back_never_removes_an_article_somebody_changed(signed_in, specialist, teema):

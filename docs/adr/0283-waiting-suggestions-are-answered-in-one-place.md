@@ -45,9 +45,14 @@ or wording is wrong.
 
 - Loading the «Vaata üle» marks is a command with `--dry-run`, run separately by the owner's word.
 - Answers given many at once are as final in Statistika as single ones; the history says who gave each.
+- A news article is filed under its own publication date and notifies nobody, so confirming hundreds of old ones does
+  not make their Teemad look active.
+- Going back to the version before `NewsMatch`: its two tables stay unread. Deleting a Teema for good still works there,
+  because the Teema's row stays as a tombstone, and leaves the suggestion's link to it behind. The page ignores a link
+  to a deleted Teema; a suggestion left with no other Teema is not listed.
 - Without JavaScript a row can be answered singly; «Muuda» and ticking need it.
 
 ## Tests
 
-`tests/test_haldus_waiting.py`; the route is also in `tests/test_business_write_boundary.py` and
+`tests/test_haldus_waiting.py`, `tests/test_haldus_waiting_news.py`; the route is also in `tests/test_business_write_boundary.py` and
 `tests/test_idor_sweep_restricted_world.py`.

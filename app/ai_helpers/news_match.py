@@ -99,6 +99,10 @@ def accept(match: NewsMatch, *, actor: Any, matters: Iterable[Matter]) -> NewsMa
     """File the article on ``matters``, some or all of those suggested. A closed Teema too:
     most articles are about finished ones (docs/adr/0283 §9)."""
     locked = _undecided(match)
+    if locked.address in filed():
+        # Added by hand on some Teema since the page was drawn.
+        raise DomainError(ALREADY)
+    # The default manager leaves deleted Teemad out.
     offered = {matter.pk for matter in locked.matters.all()}
     chosen = [matter for matter in matters if matter.pk in offered]
     if not chosen:
