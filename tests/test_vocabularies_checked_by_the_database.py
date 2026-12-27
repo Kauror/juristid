@@ -40,7 +40,7 @@ MIGRATIONS = {
         "0058_procedural_link_address_released_on_removal",
         "0059_record_mode_origin_and_track_are_checked",
     ),
-    "documents": ("0018_file_scan", "0019_extraction_and_scan_state_are_checked"),
+    "documents": ("0018_file_scan", "0019_reading_and_scan_state_are_checked"),
 }
 
 HOW_TO_ADD = (
