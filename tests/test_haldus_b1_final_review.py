@@ -345,6 +345,9 @@ OWN_NEW_PAGES = {
     # Tagasiside (docs/adr/0263): comments about the app, which every signed-in
     # persona sees on the pages themselves (KO 18.12); the list adds nothing.
     "haldus:feedback",
+    # Ootab otsust (docs/adr/0283): the suggestions these readers already read on the
+    # Teemad and in Statistika, through the same `visible_to`.
+    "haldus:waiting",
 }
 
 

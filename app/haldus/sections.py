@@ -166,6 +166,14 @@ def may_open_reference_data(request: HttpRequest) -> bool:
     return principal is not None and bool(may_manage_reference_data(principal))
 
 
+def may_open_waiting(request: HttpRequest) -> bool:
+    """Ootab otsust: everybody who reads business content (docs/adr/0283; KO, 27.12.2026).
+
+    Answering is a business write and its routes ask that of their own.
+    """
+    return may_read_business_content(_persona(request))
+
+
 def may_open_letters(request: HttpRequest) -> bool:
     """Ajaloolised kirjad: whoever reads business content — the lawyers (docs/adr/0216).
 
@@ -378,6 +386,13 @@ GROUPS: tuple[Group, ...] = (
         "andmed",
         "Andmed",
         (
+            Item(
+                "ootab_otsust",
+                "Ootab otsust",
+                "haldus:waiting",
+                may_open_waiting,
+                also=("haldus:waiting_row", "haldus:waiting_confirm"),
+            ),
             Item(
                 "klassifikaatorid",
                 "Klassifikaatorid",

@@ -35,6 +35,10 @@ NOT_IN_LEDGER = "See ettepanek ei ole enam loetelus."
 NOT_REMOVED = "See ettepanek ei ole eemaldatud."
 UNKNOWN_VERDICT = "Tundmatu hinnang."
 TWO_NEEDED = "Ühendamiseks vali vähemalt kaks ettepanekut."
+EXPLANATION_MAX = 1000
+EXPLANATION_TOO_LONG = f"Selgitus võib olla kuni {EXPLANATION_MAX} märki."
+NOT_MARKED = "Sellel ettepanekul ei ole hinnangut."
+HAS_VICTORY = "Ettepanekust on tehtud töövõidu kandidaat, seega ei saa otsust tagasi võtta."
 NOT_THIS_PROPOSAL = "See allikas ei ole selle ettepaneku oma."
 
 
@@ -59,6 +63,17 @@ def _held(proposal: KodaProposal) -> KodaProposal:
     if held.status != ProposalStatus.ACCEPTED:
         raise DomainError(NOT_IN_LEDGER)
     return held
+
+
+def _own_pointer(row: ProposalOutcome, held: KodaProposal) -> ProposalOutcome:
+    """A place of ``held`` or of a proposal merged into it, locked."""
+    owners = {held.pk, *held.merged.values_list("pk", flat=True)}
+    pointer = ProposalOutcome.objects.select_for_update().get(pk=row.pk)
+    if pointer.proposal_id not in owners or not (
+        pointer.current or pointer.pk == held.chosen_outcome_id
+    ):
+        raise DomainError(NOT_THIS_PROPOSAL)
+    return pointer
 
 
 def touched() -> set[Any]:
@@ -117,6 +132,145 @@ def edit(proposal: KodaProposal, *, actor: Any, text: str) -> KodaProposal:
     held.save(update_fields=["text", "proposed_text", "updated_at"])
     _log(held, ProposalAction.EDIT, actor, before, {"text": cleaned})
     return held
+
+
+@transaction.atomic
+def edit_note(proposal: KodaProposal, *, actor: Any, note: str) -> KodaProposal:
+    """The lawyer's note alone, with no answer given (Haldus → «Ootab otsust», ADR 0283)."""
+    cleaned = str(note or "").strip()
+    if len(cleaned) > NOTE_MAX:
+        raise DomainError(NOTE_TOO_LONG)
+    held = _held(proposal)
+    if cleaned == held.note:
+        return held
+    before = {"note": held.note}
+    held.note = cleaned
+    held.save(update_fields=["note", "updated_at"])
+    _log(held, ProposalAction.EDIT, actor, before, {"note": cleaned})
+    return held
+
+
+@transaction.atomic
+def edit_explanation(
+    row: ProposalOutcome, *, actor: Any, proposal: KodaProposal, text: str
+) -> ProposalOutcome:
+    """The explanation at a place, in the lawyer's words; the model's stays in
+    ``proposed_explanation`` and every wording in the history (ADR 0283 §3)."""
+    cleaned = " ".join(str(text or "").split())
+    if len(cleaned) > EXPLANATION_MAX:
+        raise DomainError(EXPLANATION_TOO_LONG)
+    held = _held(proposal)
+    pointer = _own_pointer(row, held)
+    if cleaned == pointer.explanation:
+        return pointer
+    before = {"explanation": pointer.explanation, "outcome": str(pointer.pk)}
+    if not pointer.explanation_edited:
+        pointer.proposed_explanation = pointer.explanation
+        pointer.explanation_edited = True
+    pointer.explanation = cleaned
+    pointer.save(
+        update_fields=["explanation", "proposed_explanation", "explanation_edited", "updated_at"]
+    )
+    _log(
+        held,
+        ProposalAction.EDIT,
+        actor,
+        before,
+        {"explanation": cleaned, "outcome": str(pointer.pk)},
+    )
+    return pointer
+
+
+@transaction.atomic
+def unmark(proposal: KodaProposal, *, actor: Any) -> KodaProposal:
+    """«Võta tagasi»: the proposal waits for an answer again, as before it was marked.
+
+    The source chosen with the mark goes too, and the place that choice confirmed waits
+    again. The note stays: it is somebody's own writing, not part of the answer. Refused while
+    a `Töövõidu kandidaat` made from the answer stands: it would rest on nothing."""
+    held = _held(proposal)
+    if not held.verdict:
+        raise DomainError(NOT_MARKED)
+    if _has_victory(held):
+        raise DomainError(HAS_VICTORY)
+    before = {"verdict": held.verdict, "chosen_outcome": str(held.chosen_outcome_id or "")}
+    first = _first_mark(held)
+    if first is not None:
+        since = held.changes.filter(
+            action=ProposalAction.SOURCE, created_at__gte=first.created_at
+        ).order_by("created_at", "pk")
+        chosen = [change.after.get("chosen_outcome") for change in since]
+        if chosen:
+            earlier = str(since[0].before.get("chosen_outcome") or "")
+            held.chosen_outcome = (
+                ProposalOutcome.objects.filter(pk=earlier).first() if earlier else None
+            )
+            ProposalOutcome.objects.filter(
+                pk__in=[pk for pk in chosen if pk and pk != earlier],
+                status=ProposalStatus.ACCEPTED,
+                decided_at__gte=first.created_at,
+            ).update(
+                status=ProposalStatus.PENDING,
+                decided_by=None,
+                decided_at=None,
+                updated_at=timezone.now(),
+            )
+    held.verdict = ""
+    held.marked_by = None
+    held.marked_at = None
+    held.save(update_fields=["verdict", "marked_by", "marked_at", "chosen_outcome", "updated_at"])
+    _log(
+        held,
+        ProposalAction.UNMARK,
+        actor,
+        before,
+        {"verdict": "", "chosen_outcome": str(held.chosen_outcome_id or "")},
+    )
+    return held
+
+
+def note_victory(proposal: KodaProposal, *, actor: Any, victory: Any) -> None:
+    """Remember that ``victory`` was made from this proposal's answer."""
+    _log(proposal, ProposalAction.VICTORY, actor, {}, {"victory": str(victory.pk)})
+
+
+def _has_victory(proposal: KodaProposal) -> bool:
+    from app.intelligence.enums import WorkVictoryStatus
+    from app.intelligence.models import MatterWorkVictory
+
+    made = [
+        change.after.get("victory")
+        for change in proposal.changes.filter(action=ProposalAction.VICTORY)
+    ]
+    return (
+        MatterWorkVictory.objects.filter(pk__in=made, removed_at__isnull=True)
+        .exclude(status=WorkVictoryStatus.NOT_REALIZED)
+        .exists()
+    )
+
+
+def _first_mark(proposal: KodaProposal) -> ProposalChange | None:
+    """The mark that ended the waiting: the earliest since the proposal last had none."""
+    marks = proposal.changes.filter(action=ProposalAction.MARK)
+    for change in marks.order_by("-created_at", "-pk"):
+        if not change.before.get("verdict"):
+            return change
+    return None
+
+
+def flag(second: dict[str, str]) -> int:
+    """Proposals a person must answer one by one: ``{proposal id: second reading's verdict}``
+    ("" when it could not tell). One already marked is left alone. Returns how many."""
+    done = 0
+    for key, verdict in second.items():
+        if verdict and verdict not in Verdict.values:
+            raise DomainError(UNKNOWN_VERDICT)
+        done += (
+            KodaProposal.objects.filter(pk=key, status=ProposalStatus.ACCEPTED, verdict="")
+            .exclude(look_again=True, second_reading=verdict)
+            .update(look_again=True, second_reading=verdict, updated_at=timezone.now())
+        )
+    return done
 
 
 @transaction.atomic
@@ -293,12 +447,7 @@ def choose_source(row: ProposalOutcome, *, actor: Any, proposal: KodaProposal) -
     confirmed (ACCEPTED) as well, so a «Töövõidu kandidaat» may be made from it.
     """
     held = _held(proposal)
-    owners = {held.pk, *held.merged.values_list("pk", flat=True)}
-    pointer = ProposalOutcome.objects.select_for_update().get(pk=row.pk)
-    if pointer.proposal_id not in owners or not (
-        pointer.current or pointer.pk == held.chosen_outcome_id
-    ):
-        raise DomainError(NOT_THIS_PROPOSAL)
+    pointer = _own_pointer(row, held)
     before = {"chosen_outcome": str(held.chosen_outcome_id or "")}
     held.chosen_outcome = pointer
     held.save(update_fields=["chosen_outcome", "updated_at"])

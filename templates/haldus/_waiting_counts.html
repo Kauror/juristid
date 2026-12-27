@@ -1,0 +1,3 @@
+<span class="pagehead__context" id="dec-total" hx-swap-oob="true">{{ total }}</span>
+{% for tab in tabs %}<span class="tabs__count" id="dec-count-{{ tab.key }}" hx-swap-oob="true">{{ tab.count }}</span>{% endfor %}
+<div id="dec-said" role="status" hx-swap-oob="true">{% if said %}<p class="message dec__note">{{ said }}</p>{% endif %}</div>
