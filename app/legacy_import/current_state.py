@@ -33,6 +33,16 @@ consulted to find out what the application then did.
 produced the interpretation, so a state row can never be silently older than the
 evidence it claims to summarise, and rebuilding from a newer snapshot replaces
 the interpretation without touching a single source reference.
+
+What still writes it
+--------------------
+Nothing that runs. The Excel register load was removed on 2026-12-23, and with it
+every command that rebuilt these rows (Git tag ``excel-register-import-last``).
+Production has held none since the Lovable register replaced the Excel one
+(docs/adr/0199, amendment 2026-11-29); the readers of this table then answer from
+``LovableOpinionOutcome`` and the Teema itself. Rows are made by the browser tests'
+world (``seed_e2e_data``) and by tests, partly through
+``final_cutover.rebuild_current_state``.
 """
 
 from __future__ import annotations

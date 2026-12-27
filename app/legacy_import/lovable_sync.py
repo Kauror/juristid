@@ -340,7 +340,8 @@ NEW_PLAN = "PLAN_PROBLEM"
 NEW_NO_COHORT = "NO_TARGET_COHORT"
 NEW_FAILED = "CREATE_FAILED"
 NEW_BREAKER = "NEW_TOPIC_BREAKER"
-#: The import held the field for a person (docs/adr/0202 §6); only `resolve_field` clears it.
+#: The import held the field for a person (docs/adr/0202 §6). `resolve_field` clears it, and on
+#: a live Teema so does the night that brings the field to Lovable's value (docs/adr/0213 §10).
 IMPORT_HELD = "IMPORT_HELD"
 BREAKER = "CIRCUIT_BREAKER"
 #: More closure holds began tonight than `MAX_NEW_CLOSURE_HOLDS` (TL-02).
@@ -2327,9 +2328,9 @@ def _commencements_moved(entry: dict[str, Any], a_src: list[Any], have: list[Any
 
 
 def _continuation_decision(a_src: Any, c_src: list[str], b: dict[str, Any]) -> FieldDecision:
-    """Lovable's stage link (REVIEW, docs/adr/0213): the only service that writes
-    a continuation closes the predecessor, which is a lifecycle decision, so a
-    new, changed or removed link is reported every night and never written."""
+    """Lovable's stage link on a deleted Teema (`_plan_archive`; REVIEW,
+    docs/adr/0213): a new, changed or removed link is reported every night and
+    never written. A live Teema's link is `_plan_authoritative`'s."""
     b_now = b.get(CONTINUATION) or []
     common: dict[str, Any] = {"baseline": a_src, "current": b_now, "source": c_src}
     if c_src == a_src:
@@ -7252,9 +7253,10 @@ def resolve_field(
     *, reference: str, field_name: str, note: str, actor: Any = None
 ) -> LovableSyncDecision:
     """An operator's resolution of a held change: the baseline takes the last
-    observed source value, and the Teema keeps whatever Juristid holds. It is
-    also the only thing that lifts the import's review hold (``import_held``,
-    docs/adr/0202 §6) — for the step, from both its wording and its day.
+    observed source value, and the Teema keeps whatever Juristid holds. It also
+    lifts the import's review hold (``import_held``, docs/adr/0202 §6) — for the
+    step, from both its wording and its day. On a live Teema the night lifts it
+    too, once the field holds Lovable's value (docs/adr/0213 §10).
 
     ``actor`` is the administrator who decided it from «Vaata erinevusi»
     (brief 2026-11-09 §7); the server command passes none. The decision row
