@@ -29,7 +29,7 @@ consequences and reversibility.
 | [0018](0018-structured-matter-facts.md) | Structured Matter facts, and the generated department views | Accepted |
 | [0019](0019-opinion-archive-reconciliation.md) | Reconstructing historical submissions from the opinions archive | Accepted |
 | [0020](0020-historical-cutover-current-state.md) | The historical cutover, and what a closed archive row may claim | Accepted |
-| [0021](0021-final-register-cutover.md) | The final register cutover, and the two columns that mean different things | Accepted, amended 2026-09-26 |
+| [0021](0021-final-register-cutover.md) | The final register cutover, and the two columns that mean different things | Accepted, amended 2026-09-26; its code was deleted 2026-12-27, its amendment |
 | [0022](0022-deployment-backup-and-recovery.md) | Deployment, backup and recovery on the Unraid host | Accepted |
 | [0023](0023-searchable-opinion-archive.md) | Making the whole opinions archive searchable evidence | Accepted |
 | [0024](0024-test-data-classification.md) | Test data is a stored class on the Matter, and purging it is a later decision | Accepted |

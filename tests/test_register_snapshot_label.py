@@ -48,7 +48,6 @@ from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 
 from app.legacy_import.current_state import CurrentRegisterState, RegisterCurrency
-from app.legacy_import.final_cutover import ReviewedSnapshot
 from app.legacy_import.models import ReconciliationStatus, latest_finished_snapshot
 from app.legacy_import.parser import SOURCE_SYSTEM
 from app.legacy_import.register_display import snapshot_label
@@ -67,21 +66,8 @@ NEW_LABEL = "sünteetiline 28.08"
 def approve_both(monkeypatch) -> None:
     """Both workbooks approved, so the label is never withheld for that reason."""
     monkeypatch.setattr(
-        "app.legacy_import.final_cutover.REVIEWED_SNAPSHOTS",
-        (
-            ReviewedSnapshot(
-                sha256=OLD,
-                label=OLD_LABEL,
-                current_years=frozenset({2026}),
-                snapshot_date=dt.date(2026, 8, 21),
-            ),
-            ReviewedSnapshot(
-                sha256=NEW,
-                label=NEW_LABEL,
-                current_years=frozenset({2026}),
-                snapshot_date=dt.date(2026, 8, 28),
-            ),
-        ),
+        "app.legacy_import.reviewed_snapshots.REVIEWED_SNAPSHOTS",
+        {OLD: OLD_LABEL, NEW: NEW_LABEL},
     )
 
 

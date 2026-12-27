@@ -398,3 +398,16 @@ information.
   touched.
 - Every Osakond column other than ARVAMUS KOOSTAMISEL, the lifecycle half (open,
   FULL, visible) and the search index. No migration, no backfill, no rebuild.
+
+## Amendment, 2026-12-27: the cutover's code is deleted
+
+On the owner's word. The cutover was applied in September 2026 and its command went on 2026-12-23. The planner and the
+apply (`app/legacy_import/final_cutover.py`), the two services only they called (`retire_from_current_register`,
+`refresh_matter_from_register`) and the rules only they asked (the terminal labels, a continuation, «is this a real row»)
+are deleted. The code is at the Git tag `excel-register-import-last`.
+
+Nothing it wrote changes. These stay: `CurrentRegisterState` with its model and readers; the approved workbooks' digests and
+names (`app/legacy_import/reviewed_snapshots.py`), which the label «Excelist» reads; the audit events the cutover wrote and
+the places that read them; and `register_semantics`, for what `VÄLJA`, `KELLELE` and the two counts say. No migration.
+
+This closes the repeatable refresh of ADR 0045 and the snapshot list of ADR 0053 too.

@@ -560,9 +560,8 @@ as given. Closing it would be a guess about where the sentence was meant to end.
 `Uus teema`, or the historical register says it and
 `canonical_legal_instrument_keys` reads what it says. Both readings exist today.
 Neither is applied to the other's records, because nobody has decided what
-happens when they disagree — and the disagreement is not hypothetical: the
-recurring current-register refresh (`refresh_matter_from_register`, ADR 0045)
-runs against Matters people are working on.
+happens when they disagree. (The register refresh of ADR 0045, which made the
+question pressing, was deleted on 2026-12-27; ADR 0021, amendment.)
 
 Three answers are available and they are genuinely different:
 
@@ -573,15 +572,13 @@ Three answers are available and they are genuinely different:
 - **the source proposes** — a disagreement becomes a review finding rather than
   a write, like the `JÄRGMISEKS` candidates.
 
-Until it is answered: `legal_instruments` is deliberately **not** a keyword of
-`refresh_matter_from_register`, so nothing picks it up by accident; no
+Until it is answered: nothing writes `legal_instruments` from the register; no
 historical backfill has been run, in any environment; and the era contracts say
 `mapped` rather than `authoritative`, which is the contract vocabulary stating
 exactly this gap.
 
-**Owner:** department head + reporting owner. **Where it lands:** one keyword on
-`refresh_matter_from_register`, one reviewed apply command, and a change of the
-era-contract authority from `mapped` to whatever the answer makes true.
+**Owner:** department head + reporting owner. **Where it lands:** one
+reviewed apply command and a change of the era-contract authority from `mapped` to whatever the answer makes true.
 
 ### The two spellings the mapping will not read
 
