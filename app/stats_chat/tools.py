@@ -206,7 +206,7 @@ def run(user: Any, name: str, raw: Any) -> ToolRun:
         with facts_cache.reading_only(), bounded_statement_timeout(STATEMENT_TIMEOUT_MS):
             with reading.scope():
                 answer = read_labelled(spec, readers, user, validated)
-            answer = reading.narrowed(name, answer)
+            answer = reading.narrowed(name, answer, user)
     except reading.ClosedFile:
         return done("closed", error=reading.CLOSED)
     except reading.ChangedFile:

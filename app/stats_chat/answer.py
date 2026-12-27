@@ -73,6 +73,8 @@ _NUMBER = re.compile(r"(?<![\w.,])\d{1,3}(?:[  ]\d{3})+(?:[.,]\d+)?|(?<![\w])\d
 _DIGITS = re.compile(r"\d+(?:[.,]\d+)?")
 #: A number standing on its own in a text: not a piece of an id, an address or a reference.
 _OWN_NUMBER = re.compile(r"(?<![\w./-])\d+(?:[.,]\d+)?(?![\w/]|[-.,]\d)")
+#: A sum as a letter writes it: «75 000», also after a dash («200–75 000 eurot»).
+_GROUPED = re.compile(r"(?<![\w.,/])\d{1,3}(?:[ \u00a0\u202f]\d{3})+(?![\w/])")
 _ISO_DATE = re.compile(r"(?<!\d)(\d{4})-(\d{2})-(\d{2})(?!\d)(?:[T ]\d{2}:\d{2}\S*)?")
 #: A whole day as an Estonian letter writes it: 04.11.2026.
 _FULL_DATE = re.compile(r"(?<![\w.,])(\d{1,2})\.\s?(\d{1,2})\.\s?(\d{4})(?!\d)")
@@ -131,6 +133,8 @@ def _collect_text(text: str, out: Known) -> None:
     for chunk in text.split():
         if any(c.isdigit() for c in chunk):
             out.marks.add(chunk.strip(_MARK_EDGES))
+    for match in _GROUPED.findall(text):
+        out.add(Decimal(re.sub(r"\D", "", match)))
     for match in _OWN_NUMBER.findall(_ISO_DATE.sub(" ", text)):
         found = _decimal(match)
         if found is not None:

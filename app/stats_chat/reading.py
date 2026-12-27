@@ -200,7 +200,7 @@ def _versions(source_ids: Iterable[Any]) -> dict[str, Any]:
     return found
 
 
-def narrowed(tool: str, answer: Any) -> Any:
+def narrowed(tool: str, answer: Any, user: Any) -> Any:
     """The reader's answer without what is not sent to the model.
 
     After the reader, so somebody who may not open a file learns nothing from the refusal.
@@ -212,7 +212,7 @@ def narrowed(tool: str, answer: Any) -> Any:
     if tool == DOCUMENTS:
         return _narrowed_documents(dict(answer))
     if tool == SEARCH:
-        return _narrowed_search(dict(answer))
+        return _narrowed_search(dict(answer), user)
     return answer
 
 
@@ -249,7 +249,7 @@ def _narrowed_documents(answer: dict[str, Any]) -> dict[str, Any]:
     return {**answer, "documents": rows}
 
 
-def _narrowed_search(answer: dict[str, Any]) -> dict[str, Any]:
+def _narrowed_search(answer: dict[str, Any], user: Any) -> dict[str, Any]:
     rows = [dict(row) for row in answer.get("results") or []]
     versions = _versions(row.get("id") for row in rows)
     closed = closed_versions(versions.values())
@@ -261,10 +261,142 @@ def _narrowed_search(answer: dict[str, Any]) -> dict[str, Any]:
         elif version in answers:
             row["snippet"] = _without_contacts(row.get("snippet"))
     found = {**answer, "results": rows}
-    others = _other_words(str(answer.get("relaxed_from") or answer.get("query") or ""))
+    asked = _asked(answer)
+    others = _other_words(asked)
     if others:
         found["search_also"] = others
+    named = opinions_named(user, [asked, *others])
+    if named:
+        found["sent_opinions"] = {
+            "about": "Koda's sent opinions with these words in the title, the Teema or the summary",
+            "total": len(named),
+            "newest": [
+                {
+                    "id": ids.format_source_id(ids.SUBMISSION, row.pk),
+                    "title": row.title,
+                    "sent": _day(row).isoformat(),
+                }
+                for row in named[:NEWEST]
+            ],
+        }
     return found
+
+
+def _asked(answer: Mapping[str, Any]) -> str:
+    return str(answer.get("relaxed_from") or answer.get("query") or "")
+
+
+#: The sent opinions one search names, and how many make its words too common to be a subject.
+NEWEST = 10
+TOO_COMMON = 60
+
+
+def _day(submission: Any) -> Any:
+    from django.utils import timezone
+
+    return timezone.localtime(submission.sent_at).date()
+
+
+def _stems(query: str) -> list[str]:
+    """What of each word an Estonian ending leaves: «alampalk» and «alampalga» are «alampa»."""
+    words = [word.strip(".,;:!?()«»\"'") for word in query.split()]
+    return [w if w.isdigit() else w[: max(4, len(w) - 2)] for w in words if len(w) > 2]
+
+
+def opinions_named(user: Any, queries: Iterable[str]) -> list[Any]:
+    """Koda's sent opinions that are about one of these by name, newest first.
+
+    By the words of the title, the Teema's title and the summary, every word of a query: an
+    opinion whose text only mentions them is not «about» them. The person's own access, without
+    «Piiratud».
+    """
+    from app.submissions.models import Submission
+
+    wanted = Q()
+    for query in queries:
+        stems = _stems(query)
+        if not any(len(stem) > 3 or stem.isdigit() for stem in stems):
+            continue
+        every = Q()
+        for stem in stems:
+            every &= (
+                Q(title__icontains=stem)
+                | Q(matter__title__icontains=stem)
+                | Q(summary__icontains=stem)
+            )
+        wanted |= every
+    if not wanted:
+        return []
+    with scope():
+        rows = list(
+            Submission.objects.visible_to(user)
+            .historically_sent()
+            .filter(wanted, matter__deleted_at__isnull=True)
+            .order_by("-sent_at", "pk")[: TOO_COMMON + 1]
+        )
+    return rows if len(rows) <= TOO_COMMON else []
+
+
+def unread_opinions(
+    user: Any, searches: Iterable[Mapping[str, Any]], opened: Iterable[str]
+) -> list[str]:
+    """The opinions the searches named and the answer did not open, by their own ids.
+
+    ``opened`` are the source ids read or quoted; an opinion opened as its file counts as read.
+    """
+    from app.submissions.models import Submission
+
+    named: set[Any] = set()
+    for asked in {_asked(result) for result in searches if result.get("sent_opinions")}:
+        named.update(row.pk for row in opinions_named(user, [asked, *_other_words(asked)]))
+    if not named:
+        return []
+    documents, submissions = set(), set()
+    for value in opened:
+        try:
+            source = ids.parse_source_id(value)
+        except ids.MalformedSourceId:
+            continue
+        if source.prefix == ids.DOCUMENT:
+            documents.add(source.pk)
+        elif source.prefix == ids.SUBMISSION:
+            submissions.add(source.pk)
+    rows = Submission.objects.filter(pk__in=named).exclude(pk__in=submissions)
+    left = rows.exclude(
+        pk__in=Submission.objects.filter(
+            Q(final_version__document__in=documents)
+            | Q(sent_file_rows__version__document__in=documents),
+            pk__in=named,
+        ).values("pk")
+    )
+    return [str(pk) for pk in left.order_by("-sent_at", "pk").values_list("pk", flat=True)]
+
+
+def opinions_shown(user: Any, stored: Any) -> dict[str, Any] | None:
+    """The unread opinions as this person may see them now: the newest, and how many more."""
+    from app.submissions.models import Submission
+    from app.submissions.opinions import opinions_url
+
+    if not isinstance(stored, list) or not stored:
+        return None
+    with scope():
+        rows = list(
+            Submission.objects.visible_to(user)
+            .historically_sent()
+            .filter(pk__in=stored, matter__deleted_at__isnull=True)
+            .select_related("matter")
+            .order_by("-sent_at", "pk")
+        )
+    if not rows:
+        return None
+    return {
+        "total": len(rows),
+        "more": max(len(rows) - NEWEST, 0),
+        "rows": [
+            {"title": row.title, "url": opinions_url(row.matter), "day": _day(row)}
+            for row in rows[:NEWEST]
+        ],
+    }
 
 
 def _other_words(query: str) -> list[str]:

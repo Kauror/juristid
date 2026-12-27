@@ -18,6 +18,8 @@ from app.reporting.table_present import URL_RE, link_html
 
 #: Beside a source whose file has more text than was read for the answer.
 PART = "loetud ainult osa failist"
+#: Above koda's opinions on the subject that were found and not read.
+UNREAD = "Otsing leidis ka need koja arvamused, mida ma ei lugenud:"
 
 
 def answer_html(text: str) -> list[SafeString]:
@@ -53,8 +55,8 @@ def source(row: Mapping[str, Any]) -> dict[str, Any]:
     title = str(row.get("title") or "")
     place = str(row.get("place") or "")
     try:
-        day = dt.date.fromisoformat(str(row.get("date") or ""))
-        when = f"{day.day}.{day.month}.{day.year}"
+        sent = dt.date.fromisoformat(str(row.get("date") or ""))
+        when = f"{sent.day}.{sent.month}.{sent.year}"
     except ValueError:
         when = ""
     url = str(row.get("url") or "")
@@ -83,4 +85,14 @@ def source_lines(card: Mapping[str, Any]) -> list[str]:
             found[key] for key in ("name", "where", "part", "label", "url") if found[key]
         )
         lines.append(f"[{found['number']}] {named}: «{found['quote']}»")
+    unread = card.get("unread")
+    if unread:
+        lines.append(UNREAD)
+        lines += [f"{day(row['day'])} {row['title']}" for row in unread["rows"]]
+        if unread["more"]:
+            lines.append(f"ja veel {unread['more']}")
     return lines
+
+
+def day(value: dt.date) -> str:
+    return f"{value.day}.{value.month}.{value.year}"

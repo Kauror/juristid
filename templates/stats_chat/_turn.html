@@ -54,6 +54,15 @@
       </ol>
     </div>
     {% endif %}
+    {% if card.unread %}
+    <div class="kusi__unread">
+      <p>{{ card.unread_title }}</p>
+      <ul>
+        {% for row in card.unread.rows %}<li><a href="{{ row.url }}">{{ row.title }}</a> <span class="kusi__hint">{{ row.day|date:"j.n.Y" }}</span></li>{% endfor %}
+        {% if card.unread.more %}<li class="kusi__hint">ja veel {{ card.unread.more }}</li>{% endif %}
+      </ul>
+    </div>
+    {% endif %}
     {% if card.disclaimer %}<p class="kusi__hint">{{ card.disclaimer }}</p>{% endif %}
     {% if turn.unverified %}
       <p class="notice notice--warning" role="status">Neid arve ei leidu tööriistade tulemustes, kontrolli tabelist: {{ turn.unverified|join:", " }}</p>

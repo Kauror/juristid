@@ -324,6 +324,8 @@ class Reader:
 def shown(card: Mapping[str, Any], reader: Reader) -> dict[str, Any]:
     """The card as this person may see it now. One without sources is as it was stored."""
     out = dict(card or {})
+    if "unread" in out:
+        out["unread"] = reading.opinions_shown(reader.user, out["unread"])
     if not out.get("points"):
         return out
     sources = dict(enumerate(out.get("sources") or [], start=1))

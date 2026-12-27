@@ -218,6 +218,13 @@ second reader: they run as the person asking, with that person's access.
   missed koda's opinions called «töötasu alammäär». `search_everything` now hands «Küsi» the other names of a subject
   from a short list (`reading._SAME_SUBJECT`), and the model is told to search with them. The shared search is
   unchanged. Whether the model does it is not checked by code.
+- **Opinions found and not read.** In the second trial «Küsi» searched with the official name, read three opinions and
+  did not say that it had left out seven, although it was told to. So the application works it out: for every search it
+  looks up koda's sent opinions with the searched words, or the subject's other names, in the title, the Teema's title
+  or the summary (`reading.opinions_named`; an opinion whose text only mentions them is not counted, and words that name
+  more than 60 opinions are no subject). The model is shown the ten newest, and under the answer the person sees the
+  ones that were not opened, ten at most and how many more, in the Excel file too. Only their ids are kept: each time
+  the answer is shown they are looked up again as that person, without «Piiratud».
 - **How much.** One reading is at most 20 000 characters and one question about 120 000. The calls and requests stay
   at 12 and 6; the time for a question is 150 seconds instead of 90, and a question still running after five minutes
   (was three) is closed as failed. The daily limit and the monthly cap are unchanged.

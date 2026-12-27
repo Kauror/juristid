@@ -71,6 +71,7 @@ def _turn(
     card = sources.shown(question.card, reader)
     card["paragraphs"] = sources.paragraphs(card)
     card["sources"] = [present.source(row) for row in card.get("sources") or []]
+    card["unread_title"] = present.UNREAD
     tables = [
         table_present.table_view(table, index)
         for index, table in enumerate(card.get("tables") or [], start=1)

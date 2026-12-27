@@ -374,3 +374,117 @@ def test_no_tool_returns_or_counts_a_restricted_record(asker):
     assert counted != shown["query_data"]
     assert "Salajane" in shown["list_matters"] and "Salajane" in shown["get_matter"]
     assert "never\n  say or guess how many are left out" in system_prompt("27.12.2026")
+
+
+# -- koda's opinions that were found and not read ---------------------------------------------
+
+
+def _opinion(title: str, day: str, *, summary: str = "", matter: Any = None, text: str = "") -> Any:
+    import datetime as dt
+
+    from app.submissions.enums import SubmissionStatus
+
+    matter = matter or factories.MatterFactory(title="Määruse eelnõu")
+    document = _file(f"%PDF-1.4 {title}{day}".encode(), text=text or "Sisu.", matter=matter)
+    return factories.SubmissionFactory(
+        matter=matter,
+        title=title,
+        summary=summary,
+        status=SubmissionStatus.SENT,
+        sent_at=dt.datetime.fromisoformat(day + "T10:00:00+00:00"),
+        final_version=document.current_version,
+    )
+
+
+def _wages(count: int = 2) -> list[Any]:
+    return [
+        _opinion(f"Töötasu alammäära kehtestamine {n}", f"20{n:02}-11-01")
+        for n in range(10, 10 + count)
+    ]
+
+
+def _asked(asker: Any, *turns: Any) -> Question:
+    client = _script(*turns)
+    return services.ask(
+        asker, "Mida koda alampalgast arvas?", client_factory=lambda left, rec: client
+    )
+
+
+def _shown(user: Any, question: Question) -> Any:
+    from app.stats_chat import sources
+
+    return sources.shown(question.card, sources.Reader(user))["unread"]
+
+
+def test_the_opinions_a_search_names_and_nobody_opens_stand_under_the_answer(asker, client):
+    from django.urls import reverse
+
+    from app.stats_chat import present
+
+    older, newer = _wages()
+    read = _opinion("Miinimumpalga direktiiv", "2020-11-13", text="Koda toetab üleminekuaega väga.")
+    _opinion("Tööturumeetmed", "2022-05-01", text="Räägib ka töötasu alammäärast.")
+    question = _asked(
+        asker,
+        _tool_use("t1", "search_everything", {"query": "alampalk"}),
+        _tool_use("t2", "fetch", {"id": f"doc:{read.final_version.document_id}"}),
+        _final(
+            points=[
+                {"text": "Toetas.", "sources": [{"call": 2, "quote": "toetab üleminekuaega väga"}]}
+            ]
+        ),
+    )
+    assert question.card["unread"] == [str(newer.pk), str(older.pk)]
+    found = question.steps[0]["result"]["sent_opinions"]
+    assert found["total"] == 3 and found["newest"][0]["id"] == f"sub:{read.pk}"
+    client.force_login(asker)
+    page = client.get(
+        reverse("stats_chat:ask"), {"vestlus": str(question.conversation)}
+    ).content.decode()
+    assert present.UNREAD in page and newer.title in page and "1.11.2011" in page
+    lines = present.source_lines({"unread": _shown(asker, question)})
+    assert lines == [present.UNREAD, f"1.11.2011 {newer.title}", f"1.11.2010 {older.title}"]
+
+
+def test_not_knowing_names_them_too_and_a_figure_does_not(asker):
+    _wages()
+    search = _tool_use("t1", "search_everything", {"query": "töötasu alammäär"})
+    assert (
+        len(_asked(asker, search, _final(status="cannot", answer="Ma ei tea.")).card["unread"]) == 2
+    )
+    assert _asked(asker, search, _final(answer="Neid on 2.")).card["unread"] == []
+
+
+def test_ten_at_most_and_how_many_more_as_the_person_may_see_them_now(asker):
+    rows = _wages(13)
+    question = _asked(
+        asker,
+        _tool_use("t1", "search_everything", {"query": "alampalga"}),
+        _final(status="cannot", answer="Ma ei tea."),
+    )
+    shown = _shown(asker, question)
+    assert (shown["total"], shown["more"], len(shown["rows"])) == (13, 3, 10)
+    rows[-1].matter.visibility = Visibility.RESTRICTED
+    rows[-1].matter.save()
+    head = factories.DepartmentHeadFactory()
+    for person in (asker, head):
+        shown = _shown(person, question)
+        assert shown["total"] == 12
+        assert rows[-1].title not in [row["title"] for row in shown["rows"]]
+    assert _shown(factories.AdministratorFactory(), question) is None
+
+
+def test_words_too_common_or_too_short_name_no_opinions(asker, monkeypatch):
+    _wages(3)
+    assert len(reading.opinions_named(asker, ["töötasu alammäära"])) == 3
+    assert reading.opinions_named(asker, ["on ja"]) == []
+    monkeypatch.setattr(reading, "TOO_COMMON", 2)
+    assert reading.opinions_named(asker, ["töötasu alammäära"]) == []
+
+
+def test_a_sum_with_a_space_in_a_text_is_known():
+    from app.stats_chat import answer
+
+    known = answer.known_numbers("laenud 200–75 000 eurot")
+    assert answer.unverified_numbers("Laenud 200 kuni 75 000 eurot.", known) == []
+    assert answer.unverified_numbers("Laenud kuni 76 000 eurot.", known) == ["76 000"]

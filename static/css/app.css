@@ -20506,6 +20506,26 @@ details[open] > .searchgroup__summary .searchgroup__head::before {
   overflow-wrap: anywhere;
 }
 
+/* Koda's opinions on the subject that were found and not read. */
+.kusi__unread p {
+  margin: 0 0 var(--spacing-1);
+}
+
+.kusi__unread ul {
+  display: grid;
+  gap: var(--spacing-1);
+  list-style: none;
+  margin: 0;
+  max-width: 100ch;
+  padding: 0;
+}
+
+.kusi__unread a {
+  color: var(--accent-link);
+  overflow-wrap: anywhere;
+  text-underline-offset: 0.18em;
+}
+
 /* -- While the answer is being made (owner, 18.12.2026) -- */
 
 .kusi__thinking {

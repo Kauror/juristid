@@ -104,7 +104,9 @@ How to work:
 - A law's subject has an everyday name and an official one («alampalk» is «töötasu alammäär»
   in koda's opinions), and the search finds only the words it is given. Before you say what
   koda has said on a subject, or that you do not know, search with the other name too, and
-  with every one in a result's «search_also».
+  with every one in a result's «search_also». A result's «sent_opinions» lists koda's own
+  opinions about the words by name, under every such name: read the newest of them first. The
+  application itself tells the person which of them you did not read.
 - Read as little as answers the question: at most four or five texts, the newest and the
   most relevant first. Say only what the texts you read say, name the Teema and the date,
   and say when you have not read all there is: for a subject, how many opinions you read of
@@ -383,7 +385,7 @@ def ask(
                 break
             rec.finish(response=response, outcome=LedgerOutcome.SUCCEEDED)
             found.steps = [run.as_step() for run in runs]
-            return _finish(found, said, question, today, runs=runs, full=full)
+            return _finish(found, said, question, today, runs=runs, full=full, user=user)
 
     found.steps = [run.as_step() for run in runs]
     return found
@@ -413,6 +415,16 @@ def _document(run: tools.ToolRun) -> str:
     return str(metadata.get("document_id") or str(result.get("id")).partition("@")[0])
 
 
+def _unread(user: Any, runs: list[tools.ToolRun], named: list[dict[str, Any]]) -> list[str]:
+    """Koda's opinions on the subject that the searches named and nobody opened for the answer."""
+    opened = [_document(run) for run in runs if run.name == reading.FETCH and run.result]
+    return reading.unread_opinions(
+        user,
+        [run.result for run in runs if run.name == reading.SEARCH and run.result],
+        [*opened, *(str(source["id"]) for source in named)],
+    )
+
+
 def _finish(
     found: Outcome,
     said: dict[str, Any],
@@ -421,6 +433,7 @@ def _finish(
     *,
     runs: list[tools.ToolRun] | None = None,
     full: bool = False,
+    user: Any = None,
 ) -> Outcome:
     tables: list[dict[str, Any]] = []
     dropped: list[str] = []
@@ -466,6 +479,7 @@ def _finish(
         "points": points,
         "sources": named,
         "left_out": left_out,
+        "unread": _unread(user, runs, named) if points or cannot else [],
         "read_to_the_limit": len({_document(run) for run in read}) if full else 0,
         # It says how figures were counted; beside sources alone there are none.
         "definition": ""
