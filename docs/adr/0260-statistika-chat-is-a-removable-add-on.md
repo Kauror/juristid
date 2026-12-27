@@ -282,3 +282,16 @@ of one word is an ordinary word and stays. An answer still being made is cleared
 (`app/stats_chat/deleted_teema.py`).
 
 A question whose answer failed stands in the box again, as one refused by a limit already did.
+
+## Amendment 27.12.2026: who asks
+
+«Küsi» is told who asks, so «minu teemad» and «mis mul vaja teha on» have an answer (owner, 27.12.2026).
+
+- **What goes to the provider with each question:** the person's displayed name and their role (`loop.asker`). Not
+  the sign-in address, not an id. An account that carries its address as its name is sent without one.
+- **What it is for.** The name says whom «minu» means, and the model gives it to a tool's own filter. It decides nothing
+  about access: the tools run as the signed-in person, whatever the model says.
+- **The cache.** The name stands after the cached rules, so the stored copy is the same for everybody.
+
+ChatGPT's connection has no personal account (ADR 0253) and cannot know who asks. Its instructions already tell it to
+ask for the name and use that.
