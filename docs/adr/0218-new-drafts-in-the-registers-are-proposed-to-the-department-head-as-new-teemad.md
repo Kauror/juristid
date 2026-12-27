@@ -173,3 +173,10 @@ again, the same letter does not bring it back, not even when its deadline
 changes; another letter does. A letter from before the night's window whose opinion date has
 passed brings nothing back (it tells nobody either). A draft that became a Teema or joined one
 is not touched. No schema change: the invitation already keeps the row it was put on.
+
+## Amendment 2026-12-27 — unrelated to one Teema is not known to all (owner's decision)
+
+§2 left out every document the per-Teema watch had found, also one the model called unrelated to
+that Teema: a new draft a broad title search came upon was then shown nowhere. Such a document may
+now become a candidate. It still counts as a Teema's own when any Teema's finding of it is not
+«Ei puutu», is not judged yet, or was put on the Teema by a person whatever the model said.
