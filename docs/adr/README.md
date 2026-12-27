@@ -342,7 +342,7 @@ Every record not `Accepted` or `Superseded` on 10.12.2026, with the evidence:
 | ADR [0249](0249-get-metric-serves-statistikas-own-figures-by-key.md) | Proposed | #819 | yes | — |
 | ADR [0250](0250-get-department-serves-the-heads-osakond-sections.md) | Proposed | #819 | yes | — |
 | ADR [0251](0251-every-mcp-connection-reads-department-level-while-we-test.md) | Proposed | #821 | yes | `MCP_OPEN_READ` |
-| ADR [0252](0252-mcp-call-log.md) | Proposed | #823 | yes | — |
+| ADR [0252](0252-mcp-call-log.md) | Accepted | #823 | yes | — |
 | ADR [0253](0253-read-only-mcp-endpoint-without-sign-in.md) | Proposed | #824 | yes | `MCP_ANON_ENABLED` |
 | ADR [0254](0254-menetlusliik-asked-on-uus-teema-and-muuda-teemat.md) | Accepted | #871 | no | — |
 | ADR [0255](0255-three-ai-helpers-are-a-test-bed-switched-in-haldus.md) | Proposed | — | no | Haldus → AI abilised (one switch per helper) |

@@ -336,9 +336,9 @@ minutes and 5,000 in any rolling 24 hours** (`MCP_READ_CALLS_PER_10M`,
   seconds to wait, and whose `_meta["juristid/rate_limited"]` carries
   `{"error": "rate_limited", "window": "10m"|"1d", "limit", "retry_after_seconds"}`
   for a client that reads it. A refused call is not counted, so waiting the
-  named seconds is always enough. The call log records outcome `rate_limited`;
-  the first refusal of an exhaustion logs one WARNING (user id, window, limit),
-  not one per refused call.
+  named seconds is always enough. The call log records outcome `rate_limited`
+  and one WARNING (user id, window, limit) for the first refusal of an exhaustion,
+  not one per refused call (the call log since 27.12.2026, ADR 0252).
 * *Windows are rolling* (a log of call times per family), not fixed: no
   boundary lets a client spend twice the limit in ten minutes, and the wait is
   exact (when the oldest counted call ages out, rounded up to a second).
