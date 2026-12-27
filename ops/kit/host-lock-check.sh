@@ -6,7 +6,8 @@
 #   bash $REL/host-lock-check.sh --clear-if-stale --reason "TEXT"  removes the lock ONLY when ALL hold:
 #       1. the lock names an owner pid (file form: the kit's «… token=r96 MODE pid=N DATE»; directory form: owner/«owner=NAME pid=N DATE»);
 #       2. that pid is gone (kill -0 fails and /proc/PID does not exist);
-#       3. no d1 / d2 / rollback / backup / verify-backup / nightly-cycle / lovable-sync process runs (any pid);
+#       3. no d1 / d2 / rollback / backup / verify-backup / nightly-cycle / lovable-sync / update / restore / retention / export /
+#          release-artifacts process runs (any pid but the script that asks: d1 runs this check itself);
 #       4. the nightly cycle lock (/tmp/juristid-nightly-cycle.lock, flock) is free;
 #       5. the lock is byte-for-byte the one just proven (device, inode, mtime, size and its owner line, before and after the proof).
 #     The lock is MOVED (never deleted) to $RELEASES/host-lock-removed/<UTC time>/ and the removal is appended to
@@ -29,16 +30,25 @@ while [ $# -gt 0 ]; do
   esac
 done
 if [ "$CLEAR" = 1 ] && [ -z "$REASON" ]; then echo "usage: --clear-if-stale needs --reason \"why (who decided)\""; exit 2; fi
-PATTERN='d2-migrate\.sh|d1-preflight-load-plan\.sh|d2-backup-swap\.sh|rollback-code-only\.sh|juristid-backup\.sh|juristid-verify-backup\.sh|juristid-nightly-cycle\.sh|juristid-lovable-sync|lovable_sync( |$)'
+PATTERN='d1-gates\.sh|d2-migrate\.sh|d1-preflight-load-plan\.sh|d2-backup-swap\.sh|rollback-code-only\.sh|juristid-backup\.sh|juristid-verify-backup\.sh|juristid-nightly-cycle\.sh|juristid-lovable-sync|lovable_sync( |$)|juristid-(update|restore|retention|export|release-artifacts)\.sh'
 
 identity() {  # the lock's identity: device:inode:mtime:size of the file that names the owner, then its line
   local f="$1"
   [ -f "$f" ] || return 1
   printf '%s|%s' "$(find "$f" -maxdepth 0 -type f -printf '%D:%i:%T@:%s' 2> /dev/null)" "$(cat -- "$f" 2> /dev/null)"
 }
-others() {  # every running process of the release / backup / cycle / sync family except this script
-  local me="$$"
-  ps -eo pid=,lstart=,args= 2> /dev/null | grep -E "$PATTERN" | grep -vE 'grep -E|host-lock-check\.sh' | awk -v me="$me" '$1 != me' || true
+others() {  # every running process of the family except this script, the scripts that called it and those scripts' own subshells
+  ps -eo pid=,ppid=,lstart=,args= 2> /dev/null | FAMILY="$PATTERN" awk -v me="$$" '
+    { up[$1] = $2; line[$1] = $0; order[++n] = $1 }
+    END {
+      for (p = me; (p in up) && !(p in mine); p = up[p]) mine[p] = 1
+      for (i = 1; i <= n; i++) {
+        p = order[i]; text = line[p]
+        if (text !~ ENVIRON["FAMILY"] || text ~ /host-lock-check\.sh/ || p in mine) continue
+        if ((up[p] in mine) && line[up[p]] ~ ENVIRON["FAMILY"]) continue
+        print text
+      }
+    }' || true
 }
 cycle_state() {  # free | held (owner line) | absent
   [ -e "$CYCLE" ] || { echo absent; return 0; }
