@@ -106,6 +106,7 @@ class SuggestionKind(models.TextChoices):
     VALDKOND = "VALDKOND", "Valdkond ja menetlusliik"
     SENDER = "SENDER", "Saatja ja valdkond"
     SURVEY = "SURVEY", "Küsimustikud"
+    NEWS = "NEWS", "Uudised"
 
 
 class SuggestionAction(models.TextChoices):

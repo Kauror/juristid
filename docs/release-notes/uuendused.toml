@@ -74,6 +74,8 @@ changes = [
   "Riigikogu kutsetest tuleb teade nimega «Riigikogu kutsed» ja see avab kohe õige koha Monitooringus.",
   "«Uued eelnõud» võib nüüd pakkuda ka eelnõu, mis AI hinnangul mõnda jälgitavasse teemasse ei puutunud.",
   "Kui kolleeg sisestab parooli mitu korda valesti, ei pea sina enam sisselogimisega ootama, kui oled samas brauseris varem sisse loginud.",
+  # KO 27.12.2026 («Review page should get news aswell»): ADR 0283 punkt 9. Kuupäev = paigalduse päev; tõsta õigesse kirjesse, kui see on hiljem.
+  "Haldus → «Ootab otsust»: samas saab kinnitada, millise teema juurde koda.ee uudis kuulub.",
 ]
 
 [[day]]

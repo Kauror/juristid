@@ -17,13 +17,14 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from django.db import transaction
-from django.db.models import Exists, OuterRef, Q, QuerySet
+from django.db.models import Exists, OuterRef, Prefetch, Q, QuerySet
 from django.http import HttpRequest
 from django.urls import reverse
 from django.utils import timezone
 
 from app.ai_helpers import (
     ledger,
+    news_match,
     outcomes_teema,
     suggestions,
     survey_match,
@@ -42,6 +43,7 @@ from app.ai_helpers.enums import (
 )
 from app.ai_helpers.models import (
     KodaProposal,
+    NewsMatch,
     ProposalChange,
     SuggestionChange,
     SurveyMatch,
@@ -50,11 +52,13 @@ from app.ai_helpers.models import (
 )
 from app.core.errors import DomainError
 from app.core.request_params import uuid_or_none
+from app.core.web_addresses import display_host
 from app.matters.locks import lock_matter_for_write
 from app.matters.models import Matter, MatterEngagement
 from app.organisations.models import Organisation
 from app.reporting import classification
 from app.reporting.models import ClassificationSuggestion, SuggestionStatus
+from app.search.services import search_matters
 from app.taxonomy.models import PolicyArea
 from app.taxonomy.vocabulary import selectable_policy_areas
 from app.workflow.enums import Track
@@ -70,6 +74,7 @@ CHANGED = "Ettepanek on vahepeal muutunud."
 ANSWERED = "Sellele ettepanekule on juba vastatud."
 ONE_BY_ONE = "Sellele ettepanekule tuleb vastata eraldi."
 UNKNOWN = "Tundmatu otsus."
+NOT_LISTED = "Vali teema nimekirjast."
 
 #: «Olek»: which rows the list shows.
 OPEN, PARKED, DONE = "ootab", "pole-kindel", "otsustatud"
@@ -86,6 +91,8 @@ class Place:
     explanation: str = ""
     edited: bool = False
     chosen: bool = False
+    #: Where the passage itself leads, when it is a Teema's name.
+    text_url: str = ""
 
 
 @dataclass
@@ -180,6 +187,8 @@ class Kind:
     helper: Helper | None = None
     ask = "Kas sobib?"
     answers: tuple[tuple[str, str], ...] = ((YES, "Jah"), (NO, "Ei"))
+    #: Whether a row with several places takes any number of them, or one.
+    many = False
     #: Whether the suggested answer itself differs from row to row («AI pakub»).
     varied = False
     year_field = "matter__reporting_year"
@@ -214,6 +223,9 @@ class Kind:
 
     def suggesting(self, rows: QuerySet[Any], wanted: str) -> QuerySet[Any]:
         return rows
+
+    def of_owner(self, rows: QuerySet[Any], owner: Any) -> QuerySet[Any]:
+        return rows.filter(**{self.owner_field: owner})
 
     def rows(self, user: Any, items: list[Any]) -> list[Row]:
         """``items`` drawn, with who was unsure about which."""
@@ -698,7 +710,102 @@ class Surveys(Kind):
         }
 
 
-KINDS: tuple[Kind, ...] = (Outcomes(), Areas(), Senders(), Surveys())
+class News(Kind):
+    key = "uudised"
+    label = "Uudised"
+    stored = SuggestionKind.NEWS
+    many = True
+    year_field = "published_on__year"
+    owner_field = "matters__owner"
+    order = ("-published_on", "title", "pk")
+
+    def visible(self, user: Any) -> QuerySet[Any]:
+        teemad = Prefetch("matters", Matter.objects.select_related("owner").order_by("pk"))
+        return news_match.visible_to(user).select_related("decided_by").prefetch_related(teemad)
+
+    def waiting(self, user: Any) -> QuerySet[Any]:
+        return news_match.waiting(self.visible(user))
+
+    def of_owner(self, rows: QuerySet[Any], owner: Any) -> QuerySet[Any]:
+        # An article on two Teemad of one lawyer is still one row.
+        return rows.filter(pk__in=NewsMatch.objects.filter(matters__owner=owner).values("pk"))
+
+    def _draw(self, user: Any, items: list[Any]) -> list[Row]:
+        changed, accepted = self._history(items)
+        drawn = []
+        for item in items:
+            teemad = list(item.matters.all())
+            year = str(item.published_on.year)
+            drawn.append(
+                Row(
+                    kind=self.key,
+                    pk=item.pk,
+                    token=_token([m.pk for m in teemad], item.status, item.decided_at),
+                    group=(year,),
+                    group_title=year,
+                    group_url="",
+                    group_meta="",
+                    title=item.title,
+                    title_url=item.url,
+                    meta=_joined(
+                        display_host(item.url).removeprefix("www."), _day(item.published_on)
+                    ),
+                    explanation=item.reason,
+                    places=[
+                        Place(str(m.pk), "Teema", "", [(_named(m), False)], text_url=_teema(m))
+                        for m in teemad
+                    ],
+                    suggest=YES,
+                    changed=item.pk in changed,
+                    **self._said(item, accepted),
+                )
+            )
+        return drawn
+
+    def lock(self, pk: Any) -> None:
+        news_match.lock(pk)
+
+    def answer(self, user: Any, item: Any, row: Row, value: str, post: Any) -> None:
+        if value != YES:
+            news_match.dismiss(item, actor=user)
+            return
+        teemad = list(item.matters.all())
+        if row.several:
+            wanted = set(post.getlist("teema")) if hasattr(post, "getlist") else set()
+            teemad = [matter for matter in teemad if str(matter.pk) in wanted]
+        news_match.accept(item, actor=user, matters=teemad)
+
+    def undo(self, user: Any, item: Any) -> None:
+        news_match.take_back(item, actor=user)
+
+    def save(self, user: Any, item: Any, row: Row, post: Any) -> None:
+        said = " ".join(str(post.get("teema", "") or "").split())
+        news_match.edit(item, actor=user, matter=_teema_named(user, said))
+
+    def form(self, user: Any, item: Any, row: Row) -> dict[str, Any]:
+        return {"teema": _named(item.matters.all()[0])}
+
+
+def teemad_like(user: Any, said: str) -> list[str]:
+    """The names «Muuda» offers while a Teema is typed: the header search's own ranking."""
+    if len(said.strip()) < 2:
+        return []
+    return [_named(found.matter) for found in search_matters(query=said, user=user, limit=10)]
+
+
+def _teema_named(user: Any, said: str) -> Matter:
+    """The Teema whose number, or number and title, was picked or typed."""
+    for query in dict.fromkeys((said.split(" ")[0], said)):
+        if not query:
+            continue
+        for found in search_matters(query=query, user=user, limit=20):
+            matter = found.matter
+            if said in (" ".join(_named(matter).split()), matter.display_reference):
+                return matter
+    raise DomainError(NOT_LISTED)
+
+
+KINDS: tuple[Kind, ...] = (Outcomes(), Areas(), Senders(), Surveys(), News())
 
 
 def kinds_on() -> list[Kind]:
@@ -761,6 +868,8 @@ def _current(user: Any, kind: Kind, pk: Any, token: str, *, open_only: bool) -> 
 
 
 def _matter_id(item: Any) -> Any:
+    if isinstance(item, NewsMatch):
+        return item.matters.all()[0].pk
     holder: Any = item.engagement if isinstance(item, SurveyMatch) else item
     return holder.matter_id
 
