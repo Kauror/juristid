@@ -262,8 +262,8 @@ def ask(
     model = str(getattr(settings, "STATS_CHAT_MODEL", "") or DEFAULT_MODEL)
     effort = str(getattr(settings, "STATS_CHAT_EFFORT", "") or "medium")
     today = timezone.localdate().isoformat()
-    # No cache_control: the price catalogue leaves cache-creation tokens unpriced, and the
-    # monthly cap must be read from fully priced requests (ADR 0260 §4).
+    # The cache is asked for only while the price register has both cache prices, because the
+    # monthly cap must be read from fully priced requests (`limits.may_cache`, ADR 0260).
     system = system_prompt(today)
     definitions = tools.definitions()
     messages: list[dict[str, Any]] = [
