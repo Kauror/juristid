@@ -25,7 +25,8 @@ from typing import Any
 
 from django.conf import settings
 from django.db import transaction
-from django.db.models import Exists, OuterRef, Q, QuerySet
+from django.db.models import BooleanField, ExpressionWrapper, Q, QuerySet
+from django.db.models.functions import Coalesce
 from django.http import Http404
 
 from app.ai_helpers import ledger, outcomes, runner, suggestions
@@ -323,18 +324,21 @@ def section(user: Any, matter: Any) -> dict[str, Any]:
     }
 
 
+def _whose(rows: QuerySet[ProposalOutcome]) -> QuerySet[Any]:
+    """The proposals ``rows`` are places of; a merged proposal's place is the other one's. One
+    list for the whole query: asked again for every proposal it took seconds (ADR 0283)."""
+    return (
+        rows.order_by()
+        .annotate(whose=Coalesce("proposal__merged_into_id", "proposal_id"))
+        .values("whose")
+    )
+
+
 def _awaiting(user: Any, matter: Any) -> QuerySet[KodaProposal]:
     """Proposals nobody has marked that have a place to look at, their own or one of a
     proposal merged into them."""
     pointed = _outcomes(_owners(user, matter)).exclude(outcome=Outcome.INSUFFICIENT)
-    return _proposals(user, matter).filter(
-        Exists(
-            pointed.filter(
-                Q(proposal=OuterRef("pk")) | Q(proposal__merged_into=OuterRef("pk"))
-            ).order_by()
-        ),
-        verdict="",
-    )
+    return _proposals(user, matter).filter(pk__in=_whose(pointed), verdict="")
 
 
 @ai_teema.badge(Helper.OUTCOMES)
@@ -346,17 +350,11 @@ def badge(user: Any, matter: Any) -> tuple[int, bool]:
 # -- every Teema at once: Haldus → «Ootab otsust» (docs/adr/0283) -----------------------
 
 
-def _pointing(user: Any, readings: tuple[str, ...]) -> Exists:
+def _pointing(user: Any, readings: tuple[str, ...]) -> ExpressionWrapper:
     """Whether one of the places `places_of` finds says so: the same rows, so that a filter
     and the row it lists never disagree."""
-    return Exists(
-        _outcomes(_owners(user, None))
-        .filter(
-            Q(proposal=OuterRef("pk")) | Q(proposal__merged_into=OuterRef("pk")),
-            outcome__in=readings,
-        )
-        .order_by()
-    )
+    said = _outcomes(_owners(user, None)).filter(outcome__in=readings)
+    return ExpressionWrapper(Q(pk__in=_whose(said)), output_field=BooleanField())
 
 
 def waiting_everywhere(user: Any) -> QuerySet[KodaProposal]:
