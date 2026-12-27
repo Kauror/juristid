@@ -228,6 +228,8 @@ none, and says of a proposal's result whether a lawyer has confirmed it (owner, 
   quote in the text that call returned (spaces, quotation marks and dashes may differ, nothing else) and takes the
   title, page, Teema, day and link from the record itself (`app.stats_chat.sources`). A sentence without a quote that
   holds is not shown, and the card says that one is missing. When nothing holds, the answer is «Ma ei tea».
+- **Links** go to Juristid's own pages. A proposal's result is named «Koja ettepanekute tulemused» and leads to the
+  opinion it was made in, where the official source stands beside it.
 - **What this does not prove.** The words stand in the source; whether the sentence reads them right is for the
   person to judge. That is why the quote is always shown. An answer from figures alone is as before; the model is
   told that content belongs in sourced sentences, but the application cannot tell when it breaks that rule without

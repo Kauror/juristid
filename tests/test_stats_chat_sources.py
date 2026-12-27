@@ -217,6 +217,16 @@ def test_a_proposals_result_says_who_says_so(basis, label):
     shown = [present.source(row) for row in found]
     assert [row["label"] for row in shown] == [label, ""]
     assert shown[1]["where"] == "Tööaeg · 6.5.2025"
+    # As drawn: Juristid's own page, and the result in a paragraph of its own.
+    assert (shown[0]["name"], shown[0]["url"]) == (sources.PROPOSALS_TITLE, "/a")
+    card = {
+        "points": [{**p, "gone": False} for p in (points[1], points[1], points[0])],
+        "sources": [{**row, "number": n} for n, row in enumerate(found, start=1)],
+    }
+    assert [(p["kind"], len(p["points"])) for p in sources.paragraphs(card)] == [
+        ("said", 2),
+        ("result", 1),
+    ]
 
 
 def test_a_search_result_is_no_source():

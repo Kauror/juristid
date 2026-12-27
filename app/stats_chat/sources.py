@@ -205,9 +205,9 @@ def _proposal(quote: Any, result: Mapping[str, Any]) -> dict[str, Any] | None:
         if words:
             return {
                 **common,
-                "title": str(came.get("source_title") or "") or PROPOSALS_TITLE,
+                "title": PROPOSALS_TITLE,
                 "date": "",
-                "url": str(came.get("url") or opinion.get("url") or ""),
+                "url": str(opinion.get("url") or ""),  # Juristid's own page, never an outside one
                 "quote": words,
                 "basis": str(item.get("basis") or ""),
                 "outcome": True,
@@ -312,6 +312,20 @@ def shown(card: Mapping[str, Any], reader: Reader) -> dict[str, Any]:
     out["answer"] = joined(points)
     # Numbers no source holds, without those of a sentence that is gone.
     out["gone"] = any(point["gone"] for point in points)
+    return out
+
+
+def paragraphs(card: Mapping[str, Any]) -> list[dict[str, Any]]:
+    """The points of a card from `shown` as the page sets them: sentences on from one another,
+    what came of a proposal in a paragraph of its own, and one whose source is gone alone."""
+    by_number = {row["number"]: row for row in card.get("sources") or []}
+    out: list[dict[str, Any]] = []
+    for point in card.get("points") or []:
+        result = any(by_number[n].get("outcome") for n in point["sources"])
+        kind = "gone" if point["gone"] else "result" if result else "said"
+        if kind == "gone" or not out or out[-1]["kind"] != kind:
+            out.append({"kind": kind, "points": []})
+        out[-1]["points"].append(point)
     return out
 
 
