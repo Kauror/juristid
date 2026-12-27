@@ -9,6 +9,8 @@ is never filled in.
 The sentence is the one place the model writes numbers. `unverified_numbers` lists those
 that appear in no tool result, no question and not today's date; the card shows them as
 «kontrolli tabelist» instead of letting them pass as checked.
+
+What an answer says about content is in `points`, each with its source (`sources`).
 """
 
 from __future__ import annotations
@@ -18,6 +20,7 @@ from decimal import Decimal, InvalidOperation
 from typing import Any
 
 from app.reporting.read_table import CHART_TYPES
+from app.stats_chat import sources
 
 MAX_TABLES = 3
 
@@ -26,6 +29,7 @@ SCHEMA: dict[str, Any] = {
     "properties": {
         "status": {"type": "string", "enum": ["answered", "cannot"]},
         "answer": {"type": "string"},
+        "points": sources.SCHEMA,
         "definition": {"type": "string"},
         "suggestion": {"type": "string"},
         "tables": {
@@ -57,7 +61,7 @@ SCHEMA: dict[str, Any] = {
             },
         },
     },
-    "required": ["status", "answer", "definition", "suggestion", "tables"],
+    "required": ["status", "answer", "points", "definition", "suggestion", "tables"],
     "additionalProperties": False,
 }
 

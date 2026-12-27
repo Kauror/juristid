@@ -10,7 +10,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from app.core.errors import DomainError
-from app.stats_chat import access, limits, loop
+from app.stats_chat import access, limits, loop, sources
 from app.stats_chat.enums import Feedback, QuestionStatus
 from app.stats_chat.models import (
     NOTE_MAX,
@@ -104,12 +104,16 @@ def answer(question: Question, **loop_options: Any) -> None:
     earlier = Question.objects.filter(
         user=question.user, conversation=question.conversation, turn__lt=question.turn
     ).order_by("turn")
+    reader = sources.Reader(question.user)
     try:
         found = loop.ask(
             question.user,
             question.text,
             run_ref=str(question.pk),
-            earlier=[(q.text, str((q.card or {}).get("answer") or "")) for q in earlier],
+            # As the person may see them now: a closed source's sentence is not sent again.
+            earlier=[
+                (q.text, str(sources.shown(q.card, reader).get("answer") or "")) for q in earlier
+            ],
             **loop_options,
         )
     except Exception:

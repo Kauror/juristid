@@ -20444,6 +20444,68 @@ details[open] > .searchgroup__summary .searchgroup__head::before {
   text-decoration-thickness: 2px;
 }
 
+/* A sentence's sources: a number after it, and the list under the answer. */
+.kusi__answer .kusi__mark {
+  font-size: var(--typography-size-meta);
+  font-weight: var(--typography-weight-semibold);
+  margin-left: 0.15em;
+}
+
+.kusi__answer .kusi__gone {
+  font-size: var(--typography-size-meta);
+  color: var(--text-muted);
+}
+
+.kusi__sources {
+  border-top: 1px solid var(--border-subtle);
+  padding-top: var(--spacing-3);
+}
+
+.kusi__sources h3 {
+  font-size: var(--typography-size-base);
+  margin: 0 0 var(--spacing-2);
+}
+
+.kusi__sources ol {
+  display: grid;
+  gap: var(--spacing-3);
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.kusi__sources li {
+  display: grid;
+  grid-template-columns: 1.6rem minmax(0, 1fr);
+  max-width: 100ch;
+}
+
+.kusi__n {
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.kusi__src {
+  align-items: baseline;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--spacing-1) var(--spacing-3);
+}
+
+.kusi__src a {
+  color: var(--accent-link);
+  font-weight: var(--typography-weight-medium);
+  overflow-wrap: anywhere;
+  text-underline-offset: 0.18em;
+}
+
+.kusi__sources blockquote {
+  color: var(--text-secondary);
+  line-height: 1.55;
+  margin: var(--spacing-1) 0 0;
+  overflow-wrap: anywhere;
+}
+
 /* -- While the answer is being made (owner, 18.12.2026) -- */
 
 .kusi__thinking {

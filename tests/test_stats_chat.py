@@ -60,7 +60,14 @@ def _tool_use(call_id: str, name: str, arguments: dict) -> Any:
 
 
 def _final(**said: Any) -> Any:
-    body = {"status": "answered", "answer": "", "definition": "", "suggestion": "", "tables": []}
+    body = {
+        "status": "answered",
+        "answer": "",
+        "definition": "",
+        "suggestion": "",
+        "tables": [],
+        "points": [],
+    }
     body.update(said)
     return response(json.dumps(body, ensure_ascii=False))
 
