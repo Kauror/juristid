@@ -34,7 +34,7 @@ from dataclasses import dataclass
 from app.taxonomy.legal_instruments import OTHER_LEGAL_INSTRUMENT_KEYS
 from app.workflow.enums import Track
 
-RULES_VERSION = "1.1"
+RULES_VERSION = "1.2"
 
 
 @dataclass(frozen=True)
@@ -757,6 +757,42 @@ DEADLINE_DECOY_CUES: tuple[Signal, ...] = (
     Signal(r"\bmuudet", 0, "muutmine"),
     Signal(r"\bredaktsioon", 0, "redaktsioon"),
 )
+
+#: What is asked for when a letter asks for an *answer*. The verbs of handing
+#: something in are left out: a report is handed in too.
+DEADLINE_ANSWER_CUES: tuple[Signal, ...] = tuple(
+    signal
+    for signal in DEADLINE_RESPONSE_CUES
+    if signal.label not in {"esitada", "edastada", "teatada"}
+)
+
+#: Words from the list above that say what the draft or the letter is, rather
+#: than what happens on the date: «palume arvamust *avaldatud* eelnõu kohta
+#: hiljemalt …». Before the date, in a request that states its own last day,
+#: they do not take the date away (`textscan._asks_by_this_day`).
+DEADLINE_DESCRIBING_WORDS = re.compile(
+    r"(?:allkirjastat|avaldat|kehtestat|kinnitat|koostat|muudet|registreerit|saadet)ud\w*"
+    r"|redaktsioon\w*|vastuseks"
+    r"|(?:teie|meie)\s+(?:\d{1,2}\.\d{1,2}\.\d{2,4}|kirja\w*|nr)|kirja(?:ga|le)?\s+nr",
+    re.IGNORECASE,
+)
+
+#: A clause with one of these states a fact about the draft or a duty that
+#: returns, and its day is not the day an answer is wanted by.
+DEADLINE_OTHER_DUTY = re.compile(
+    r"\b(?:on(?!\s+ooda)|oli|olema|olid|peab|peavad|tuleb|kehti\w*|iga|aasta\w*|täna|homme)\b",
+    re.IGNORECASE,
+)
+
+#: «hiljemalt», with or without the weekday, right before a date.
+LATEST_BY = re.compile(
+    r"\bhiljemalt\s+(?:(?:esmas|teisi|kolma|nelja|ree|laupä|pühapä)\w*\s+)?$", re.IGNORECASE
+)
+
+#: How long after a letter's own date a day written without a year may be.
+#: A letter asks for an answer within weeks; further off the day was another
+#: year's, or another letter's.
+YEARLESS_REACH_DAYS = 92
 
 #: A date within this many characters of a document's start with no cue at
 #: all is its dateline, not a deadline.
