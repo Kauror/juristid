@@ -45,7 +45,8 @@ user:
    an imported statement within seven days of a registered send on the same
    Teema is that send (ADR 0216 §5) — and an imported statement on the day of a
    source-4 `VÄLJA` date on the same Teema is that row, so neither is a second
-   event.
+   event. Within seven days of a `VÄLJA` date both stay, and the `VÄLJA` event
+   carries the flag of source 4.
 
 Never: an audit event, a creation or modification time, a draft, the absence
 of an opinion, another organisation's position (`MatterExternalPosition`, a
@@ -76,7 +77,7 @@ import hashlib
 import uuid
 from collections import defaultdict
 from collections.abc import Iterable
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import date, datetime
 
 from django.db.models import QuerySet
@@ -303,6 +304,8 @@ def collect(
     for event in _fact_events(user, start, end, matter_ids):
         if (event.matter_id, event.day) not in register_days:
             by_matter[event.matter_id].append(event)
+    for matter_events in by_matter.values():
+        _flag_near_register_days(matter_events)
 
     titles = dict(matters.filter(pk__in=list(by_matter)).values_list("pk", "title"))
     return {
@@ -489,11 +492,7 @@ def _register_events(
             nearest_day, nearest_title = min(
                 known, key=lambda send: (abs((send[0] - day).days), send[0], send[1])
             )
-            uncertainty = (
-                f"Võib korrata arvamust «{nearest_title}» ({format_estonian_date(nearest_day)}): "
-                "registri kuupäev ja saadetud arvamuse kuupäev erinevad."
-            )
-            note = f"Võimalik kordus: arvamus {format_estonian_date(nearest_day)}"
+            uncertainty, note = _repeat_warning(nearest_title, nearest_day)
         events.append(
             ReportEvent(
                 ref=EventRef(EventType.REGISTER, state.pk),
@@ -508,6 +507,31 @@ def _register_events(
             )
         )
     return events
+
+
+def _repeat_warning(title: str, day: date) -> tuple[str, str]:
+    """The warning, and its short note, on a `VÄLJA` date that may be the send of ``day``."""
+    label = format_estonian_date(day)
+    return (
+        f"Võib korrata arvamust «{title}» ({label}): "
+        "registri kuupäev ja saadetud arvamuse kuupäev erinevad.",
+        f"Võimalik kordus: arvamus {label}",
+    )
+
+
+def _flag_near_register_days(events: list[ReportEvent]) -> None:
+    """Warn on a `VÄLJA` date within `SAME_ACT_DAYS` of a source-5 opinion proposed beside it."""
+    from app.reporting.opinions import SAME_ACT_DAYS
+
+    facts = [e for e in events if e.ref.type in (EventType.IMPORTED, EventType.ANSWERED)]
+    for index, event in enumerate(events):
+        if event.ref.type != EventType.REGISTER or event.uncertainty:
+            continue
+        near = [fact for fact in facts if abs((fact.day - event.day).days) <= SAME_ACT_DAYS]
+        if near:
+            fact = min(near, key=lambda fact: (abs((fact.day - event.day).days), fact.sort_key))
+            uncertainty, note = _repeat_warning(fact.kind_label, fact.day)
+            events[index] = replace(event, uncertainty=uncertainty, uncertainty_note=note)
 
 
 def _fact_events(

@@ -716,6 +716,11 @@ def opinion_rows(request: HttpRequest) -> HttpResponse:
             # How many the list holds: what every count that links here counted.
             "total": len(rows),
             "headers": headers,
-            "back_url": _url("reporting:dashboard", **_period_query(period), jurist=jurist),
+            # An owner from Seis's filter goes back as the page's own «jurist».
+            "back_url": _url(
+                "reporting:dashboard",
+                **_period_query(period),
+                jurist=jurist or (f"u:{vastutaja}" if vastutaja else ""),
+            ),
         },
     )

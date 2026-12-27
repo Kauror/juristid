@@ -71,10 +71,6 @@ urlpatterns = [
     # The Haldus shell: landing, Osakonna töökorraldus, Süsteemi seis and the
     # verified administrator session's pages. Exact paths only (docs/adr/0186).
     path("haldus/", include(("app.haldus.urls", "haldus"), namespace="haldus")),
-    path(
-        "organisatsioonid/",
-        include(("app.organisations.urls", "organisations"), namespace="organisations"),
-    ),
     # The read-only MCP server's authorization server: RFC 8414 metadata, the
     # OAuth endpoints and the authenticator enrolment page. Exact paths that no
     # other app claims; every one is a 404 unless MCP_ENABLED (docs/adr/0185).

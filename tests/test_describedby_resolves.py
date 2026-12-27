@@ -470,8 +470,8 @@ def test_a_refusal_resolves_every_description(signed_in, world, surface):
 
 
 # ---------------------------------------------------------------------------
-# The same rule outside the Teema workspace: the fact forms, the quick-create
-# institution form and the opinion metadata page render their own errors.
+# The same rule outside the Teema workspace: the fact forms and the
+# opinion metadata page render their own errors.
 # ---------------------------------------------------------------------------
 
 
@@ -497,7 +497,6 @@ def test_the_error_templates_outside_the_workspace_carry_their_ids():
     for relative in (
         "intelligence/partials/field.html",
         "intelligence/partials/fact_fields.html",
-        "organisations/partials/quick_create_form.html",
         "submissions/metadata.html",
     ):
         text = (Path(settings.BASE_DIR) / "templates" / relative).read_text(encoding="utf-8")
