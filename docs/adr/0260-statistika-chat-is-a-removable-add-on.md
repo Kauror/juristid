@@ -38,6 +38,7 @@ installed app, the URL include, the Haldus item and the Statistika tab hook (§7
   `ToolSpec`s: the same descriptions, argument models, readers and sensitivity labels, run in the web process as the
   signed-in person, each inside a 10-second statement timeout. No write tool, no web access.
 - «Piiratud» records are treated as over MCP (owner 15.12): the tools label them and the rules say to name them.
+  (Since 27.12.2026 they are left out of every tool: see the amendment «reading documents».)
 
 ### §3 The answer card
 
@@ -196,7 +197,9 @@ second reader: they run as the person asking, with that person's access.
 - **What goes to the provider.** The text that is read is sent to the model provider with the question. Before, it was
   figures, titles and short extracts.
 - **What is not read** (`app.stats_chat.reading`), whoever asks:
-  - a «Piiratud» record, by these three tools (`without_restricted`, ADR 0282). The other tools are as before;
+  - a «Piiratud» record, by any tool, search and figures included (`without_restricted`, ADR 0282; owner,
+    27.12.2026: «Küsi should leave out piiratud»). While such records exist, a figure of «Küsi» can be smaller than
+    the same one on Statistika, which counts them for who may see them. The model is told never to claim otherwise;
   - a file locked by the virus check. ADR 0270 locks the file and leaves its text; this is «Küsi»'s own rule;
   - a file that may hold survey answers, and with them people's personal data: every spreadsheet, and every file
     linked to a Kaasamine or to an answer to one, also as another copy of the same bytes or as an attachment of such an

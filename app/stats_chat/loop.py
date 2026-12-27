@@ -106,6 +106,10 @@ How to work:
   what to do.
 - When no text you could read answers it, say so (status «cannot»). Never fill in from what
   you know otherwise.
+- «Piiratud» records are in no result here, so a figure can be smaller than the same one on
+  Statistika. Never say that a figure covers every record or equals Statistika's, and never
+  say or guess how many are left out. When asked about them: they are not read here, and are
+  opened in Juristid.
 - Never invent a figure, a field or a metric key.
 - Every number is exact. Take a count from a tool result's own count field (total,
   matters_total, rows_total, summary counts) and write it in digits as it stands. Never

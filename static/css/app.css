@@ -20560,13 +20560,26 @@ details[open] > .searchgroup__summary .searchgroup__head::before {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .kusi__pulse span,
   .kusi__skeleton span {
     animation: none;
   }
 
+  /* Still visibly at work, by a fade alone: nothing moves or changes size. */
   .kusi__pulse span {
-    opacity: 0.8;
+    animation-duration: 1.2s !important; /* over the page's own reduced-motion rule */
+    animation-name: kusi-fade;
+  }
+}
+
+@keyframes kusi-fade {
+  0%,
+  80%,
+  100% {
+    opacity: 0.25;
+  }
+
+  40% {
+    opacity: 1;
   }
 }
 
