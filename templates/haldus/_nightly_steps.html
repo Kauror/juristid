@@ -3,11 +3,15 @@
   recorded it (`manage.py nightly_outcome --record`). A step stopped at its
   execution budget (TIMEOUT), not started because its previous run was still alive
   (BUSY) or not verified gone (STUCK) shows here even when it left no record of its
-  own. Counts and codes only. Nothing recorded yet: the section is left out.
+  own. Counts and codes only. Nothing recorded yet: the section is left out;
+  a record that cannot be read (``None``) says so.
 {% endcomment %}
-{% if nightly_steps %}
+{% if nightly_steps or nightly_steps is None %}
   <section class="panel" aria-labelledby="regwatchlog-nightly">
     <h2 class="acctsection__title" id="regwatchlog-nightly">Öine tsükkel</h2>
+    {% if nightly_steps is None %}
+    <p class="regwatch__meta">Seisu ei õnnestunud lugeda.</p>
+    {% else %}
     <div class="accttable">
       <table class="data-table">
         <thead>
@@ -26,5 +30,6 @@
         </tbody>
       </table>
     </div>
+    {% endif %}
   </section>
 {% endif %}

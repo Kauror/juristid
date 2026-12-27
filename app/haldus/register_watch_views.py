@@ -12,6 +12,7 @@ counts and show nothing of one.
 from __future__ import annotations
 
 import datetime as dt
+import logging
 from typing import Any
 
 from django.db.models import Count, Q, QuerySet, Sum
@@ -27,6 +28,8 @@ from app.matters.models import Matter
 from app.register_watch import coverage
 from app.register_watch.models import FindingStatus, WatchFinding, WatchRun, WatchTarget
 from app.register_watch.watch import watch_health
+
+logger = logging.getLogger(__name__)
 
 RUNS_SHOWN = 60
 TOTAL_DAYS = 30
@@ -163,13 +166,15 @@ NIGHTLY_OUTCOME_LABELS = {
 }
 
 
-def _nightly_steps() -> list[dict[str, Any]]:
+def _nightly_steps() -> list[dict[str, Any]] | None:
+    """Each step's last verdict, or ``None`` when the record cannot be read."""
     from app.core import nightly_outcome
 
     try:
         rows = nightly_outcome.remembered()
-    except Exception:  # the cache table is a diagnostic aid, never the page's failure
-        return []
+    except Exception as error:  # the cache table is a diagnostic aid, never the page's failure
+        logger.warning("nightly steps unreadable: %s", type(error).__name__)
+        return None
     for row in rows:
         row["label"] = NIGHTLY_STEP_LABELS.get(row["step"], row["step"])
         row["outcome_label"] = NIGHTLY_OUTCOME_LABELS.get(row["outcome"], row["outcome"])
