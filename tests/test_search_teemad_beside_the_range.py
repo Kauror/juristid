@@ -36,9 +36,9 @@ def signed(client):
 def test_a_paged_answer_names_hits_teemad_and_the_range(signed, monkeypatch):
     monkeypatch.setitem(services.search_grouped_page.__kwdefaults__, "per_page", 2)
     url = reverse("search:search")
-    assert _label(signed.get(url, {"q": WORD}).content.decode()) == "Vasted 6 · 3 Teemat · 1–2"
+    assert _label(signed.get(url, {"q": WORD}).content.decode()) == "Vasted 6 · 3 teemat · 1–2"
     second = signed.get(url, {"q": WORD, "leht": "2"}).content.decode()
-    assert _label(second) == "Vasted 6 · 3 Teemat · 3–3"
+    assert _label(second) == "Vasted 6 · 3 teemat · 3–3"
 
 
 def test_one_page_and_the_flat_list_read_as_before(signed):
