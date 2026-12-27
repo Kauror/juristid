@@ -747,7 +747,7 @@ class News(Kind):
                     group_meta="",
                     title=item.title,
                     title_url=item.url,
-                    meta=_joined(display_host(item.url), _day(item.published_on)),
+                    meta=_joined(display_host(item.url).removeprefix("www."), _day(item.published_on)),
                     explanation=item.reason,
                     places=[
                         Place(str(m.pk), "Teema", "", [(_named(m), False)], text_url=_teema(m))

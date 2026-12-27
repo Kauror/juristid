@@ -67,7 +67,7 @@ def _by_hand(matter: Any, url: str, actor: Any) -> MatterWebsiteOverview:
 def test_yes_files_the_article_and_take_back_removes_it(signed_in, specialist, teema):
     row = _news(teema)
     page = _list(signed_in, liik="uudised")
-    assert "Pakendiaruandlus muutub" in page and "koda.ee · 21.3.2024" in page and URL in page
+    assert "Pakendiaruandlus muutub" in page and ">koda.ee · 21.3.2024" in page and URL in page
     _press(signed_in, specialist, "uudised", row, "jah")
     assert _filed(teema) == [
         (
