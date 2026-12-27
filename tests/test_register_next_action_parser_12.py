@@ -364,12 +364,8 @@ def test_an_entry_into_force_clause_without_a_date_leaves_the_wait_alone():
 
 
 def test_continuation_wording_is_not_an_ordinary_next_action():
-    """Continuation is supersession, and it is decided elsewhere.
-
-    `detect_continuation` owns that reading (app/legacy_import/register_semantics.py).
-    This parser must not manufacture a task from it, and it does not: no kind
-    verb appears, so the sentence names no instruction.
-    """
+    """Continuation is supersession. This parser must not manufacture a task from it,
+    and it does not: no kind verb appears, so the sentence names no instruction."""
     assert reasons("Jätkub teema 2026_70 all") == (ReviewReason.NO_KIND,)
 
 

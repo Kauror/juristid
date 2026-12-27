@@ -55,7 +55,6 @@ from app.documents.extraction.orchestrator import (
 from app.documents.integrity import INTEGRITY_FAILURES, check_evidence
 from app.documents.models import DocumentDerivative, DocumentVersion
 from app.legacy_import.current_state import CurrentRegisterState, RegisterCurrency
-from app.legacy_import.final_cutover import apply_cutover_plan, build_cutover_plan
 from app.legacy_import.opinion_apply import apply_plan, open_batch
 from app.legacy_import.opinion_archive import (
     OpinionMatchCandidate,
@@ -71,13 +70,7 @@ from app.submissions.enums import SubmissionStatus
 from app.submissions.models import Submission
 from tests import synthetic_corpus as corpus
 from tests import synthetic_opinions as syn
-from tests.synthetic_cutover import (
-    CURRENT_DRAFTING,
-    CURRENT_SENT,
-    FINAL_SNAPSHOT,
-    approve_snapshot,
-    build_world,
-)
+from tests.register_state import DRAFTING, SENT, register_world
 from tests.test_opinion_apply_state import register_matter
 
 pytestmark = pytest.mark.django_db
@@ -471,18 +464,12 @@ def test_a_rebuild_after_a_restore_brings_the_projection_back(pdf_version, extra
 # =========================================================================
 
 
-@pytest.fixture
-def reviewed(monkeypatch: pytest.MonkeyPatch) -> None:
-    approve_snapshot(monkeypatch, sha256=FINAL_SNAPSHOT)
-
-
-def test_a_current_matter_is_still_current_after_a_search_rebuild(reviewed) -> None:
-    world = build_world()
-    apply_cutover_plan(build_cutover_plan(snapshot_sha256=FINAL_SNAPSHOT))
+def test_a_current_matter_is_still_current_after_a_search_rebuild() -> None:
+    world = register_world()
     before = list(
         CurrentRegisterState.objects.order_by("matter_id").values_list("matter_id", "currency")
     )
-    assert before, "the synthetic cutover produced no register state to protect"
+    assert before, "the synthetic register has no state to protect"
 
     rebuild_all()
 
@@ -490,14 +477,14 @@ def test_a_current_matter_is_still_current_after_a_search_rebuild(reviewed) -> N
         CurrentRegisterState.objects.order_by("matter_id").values_list("matter_id", "currency")
     )
     assert after == before, "rebuilding search moved a Matter in or out of the current register"
-    drafting = CurrentRegisterState.objects.get(matter=world[CURRENT_DRAFTING])
+    drafting = CurrentRegisterState.objects.get(matter=world[DRAFTING])
     assert drafting.currency == RegisterCurrency.CURRENT
     assert drafting.is_drafting
-    sent = CurrentRegisterState.objects.get(matter=world[CURRENT_SENT])
+    sent = CurrentRegisterState.objects.get(matter=world[SENT])
     assert sent.currency == RegisterCurrency.CURRENT
     assert not sent.is_drafting, "VÄLJA is a send date, not a closure"
     assert SearchDocument.objects.filter(
-        matter=world[CURRENT_DRAFTING], source_kind=SearchSourceKind.MATTER
+        matter=world[DRAFTING], source_kind=SearchSourceKind.MATTER
     ).exists()
 
 

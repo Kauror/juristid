@@ -18,7 +18,7 @@ of this file, which says why.
 *Colleagues appear by short name.* Only where a real account is resolved. The
 matching rule for a name the register recorded — never shortened, because the
 register names people who have no account here at all — belongs with the
-cutover fixture that has real source rows, in `test_cutover_dashboard.py`.
+cutover fixture that has real source rows, in `test_register_drafting.py`.
 """
 
 from __future__ import annotations

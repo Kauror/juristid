@@ -97,7 +97,7 @@ def _mark(
 
     Built directly rather than by running a cutover, because what is under test
     is how the *read model* treats a derived row — not how the row is derived,
-    which `test_current_register_refresh` already owns.
+    which `test_register_semantics` already owns.
 
     ``opinion_sent_recorded`` is set from the state rather than passed, because
     the two are one cell read twice and the database refuses to let them
