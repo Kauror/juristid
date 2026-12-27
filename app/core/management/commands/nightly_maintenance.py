@@ -20,8 +20,8 @@ Deletions that each had no schedule of their own, and one record:
   that Haldus row, not here; this step fails only if the comparison could not be made.
 
 * **New koda.ee news** (docs/adr/0283 §10): articles that carry a Teema's own file become
-  suggestions on «Ootab otsust» (``koda_news_suggested``). Off unless `KODA_NEWS_CHECK`; last,
-  because it waits for another server. Deletes nothing; a dry run reads nothing.
+  suggestions on «Ootab otsust» (``koda_news_suggested``). Off unless `KODA_NEWS_CHECK`; its app
+  registers it (`app.core.extensions`), so it runs last. Deletes nothing; a dry run reads nothing.
 
 Each part runs on its own: one that fails does not stop the other, and the step is FAILED if
 either failed (exit 1), never reported as success. ``--outcome-json`` ends with one machine line
@@ -38,6 +38,8 @@ from typing import Any
 
 from django.core.management.base import BaseCommand
 from django.utils import timezone
+
+from app.core.extensions import NIGHTLY_PARTS
 
 logger = logging.getLogger(__name__)
 
@@ -96,12 +98,6 @@ def purge_sign_ins(*, dry_run: bool = False, now: dt.datetime | None = None) -> 
     return cleanup.purge_expired(now=now, dry_run=dry_run)
 
 
-def suggest_koda_news(*, dry_run: bool = False, now: dt.datetime | None = None) -> int:
-    from app.ai_helpers import news_watch
-
-    return 0 if dry_run else news_watch.run(now=now)
-
-
 PARTS = (
     ("mcp_calls_deleted", purge_mcp_calls),
     ("sessions_deleted", clear_expired_sessions),
@@ -109,14 +105,13 @@ PARTS = (
     ("connections_deleted", purge_connections),
     ("sign_ins_deleted", purge_sign_ins),
     ("lovable_parity_recorded", record_lovable_parity),
-    ("koda_news_suggested", suggest_koda_news),
 )
 
 
 def run(*, dry_run: bool = False, now: dt.datetime | None = None) -> dict[str, Any]:
     """Every part, each on its own; the counts and which part failed (by name, never a message)."""
     counts: dict[str, Any] = {"dry_run": dry_run, "failed": []}
-    for key, part in PARTS:
+    for key, part in (*PARTS, *NIGHTLY_PARTS.items()):
         name = key.rsplit("_", 1)[0]
         try:
             counts[key] = part(dry_run=dry_run, now=now)
