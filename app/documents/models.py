@@ -265,6 +265,11 @@ class DocumentVersion(BaseModel):
                 fields=["storage_key"],
                 name="documents_unique_storage_key",
             ),
+            # A state outside the list is never read, and nothing would say so.
+            models.CheckConstraint(
+                condition=models.Q(extraction_state__in=ExtractionState.values),
+                name="documents_extraction_state_vocabulary",
+            ),
         ]
 
     def __str__(self) -> str:
