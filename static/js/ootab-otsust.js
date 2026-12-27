@@ -74,7 +74,10 @@
     draw();
     var row = event.target;
     if (!row.matches || !row.matches(".dec__row") || row.contains(document.activeElement)) return;
-    var next = row.querySelector(".dec__edit textarea, .dec__edit select, .dec__edit input[type=text], button");
+    // An open «Muuda» first: one selector for both would find «Jah», which stands before it.
+    var next =
+      row.querySelector(".dec__edit textarea, .dec__edit select, .dec__edit input[type=text]") ||
+      row.querySelector("button");
     if (next && document.activeElement === document.body) next.focus({ preventScroll: true });
   });
 

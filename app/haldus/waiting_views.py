@@ -16,6 +16,7 @@ from django.contrib import messages
 from django.contrib.auth import get_user_model
 from django.contrib.auth.decorators import login_required
 from django.core.paginator import Paginator
+from django.db.models import Q
 from django.http import Http404, HttpRequest, HttpResponse, HttpResponseRedirect, QueryDict
 from django.shortcuts import render
 from django.template.loader import render_to_string
@@ -111,11 +112,14 @@ def waiting_list(request: HttpRequest) -> HttpResponse:
         .order_by(f"-{kind.year_field}")
         if year
     ]
-    owners = (
-        get_user_model()
-        .objects.filter(pk__in=plain.values(kind.owner_field))
-        .order_by("display_name")
-    )
+    # A filter in the address stays on offer after its last row is answered: the select would
+    # say «Kõik» while the list is still narrowed.
+    if chosen["aasta"] and int(chosen["aasta"]) not in years:
+        years = sorted([*years, int(chosen["aasta"])], reverse=True)
+    shown = Q(pk__in=plain.values(kind.owner_field))
+    if chosen["jurist"]:
+        shown |= Q(pk=chosen["jurist"])
+    owners = get_user_model().objects.filter(shown).order_by("display_name")
     offers = kind.varied and chosen["olek"] != waiting.DONE
     rows = base
     if chosen["aasta"]:

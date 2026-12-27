@@ -660,6 +660,15 @@ def test_the_filters_narrow_the_list(signed_in, specialist, other_specialist, op
     _list(signed_in, liik="x", olek="x", aasta="x", jurist="x", pakub="x", leht="x")
 
 
+def test_a_filter_stays_on_offer_when_nothing_is_left_under_it(
+    signed_in, other_specialist, opinion
+):
+    _yes(opinion)
+    page = _list(signed_in, aasta="2001", jurist=str(other_specialist.pk))
+    assert '<option value="2001" selected>2001</option>' in page
+    assert f'<option value="{other_specialist.pk}" selected>' in page
+
+
 def test_without_htmx_the_press_returns_to_the_same_list(signed_in, specialist, opinion):
     row = _yes(opinion)
     answer = signed_in.post(
