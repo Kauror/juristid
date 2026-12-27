@@ -453,7 +453,7 @@ def test_the_catalogue_command_is_a_dry_run_then_idempotent():
     assert not AiPrice.objects.exists()  # dry run writes nothing
     call_command("seed_ai_prices", "--apply")
     call_command("seed_ai_prices", "--apply")
-    assert AiPrice.objects.count() == 1 and AiFxRate.objects.count() == 1
+    assert AiPrice.objects.count() == 2 and AiFxRate.objects.count() == 1
 
 
 def test_the_seeded_price_gives_an_independently_calculated_estimate():
@@ -467,7 +467,9 @@ def test_the_seeded_price_gives_an_independently_calculated_estimate():
     assert cost.eur is not None and cost.eur.quantize(Decimal("0.0001")) == Decimal("5.4760")
     # a day before the verified price took effect has no price: unknown, not extrapolated
     assert report.attempt_cost(report.PriceBook.load(), _attempt(dt.date(2026, 11, 20))).eur is None
-    # a billed cache-creation token has no price in the catalogue: unknown
+    # a cache write has a price from 27.12.2026 ($5 per million); before that it is unknown
+    late = _attempt(dt.date(2026, 12, 28), cache_creation_tokens=1_000_000)
+    assert report.attempt_cost(report.PriceBook.load(), late).original == Decimal("11")
     created = _attempt(dt.date(2026, 11, 30), cache_creation_tokens=10)
     assert report.attempt_cost(report.PriceBook.load(), created).eur is None
 

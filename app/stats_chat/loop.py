@@ -26,7 +26,7 @@ from django.utils import timezone
 from app.core import failures, outbound
 from app.core.models import FailureReason
 from app.reporting import read_table
-from app.stats_chat import access, answer, reading, sources, tools
+from app.stats_chat import access, answer, limits, reading, sources, tools
 
 logger = logging.getLogger(__name__)
 
@@ -34,6 +34,8 @@ SERVICE = "stats_chat"
 DEFAULT_MODEL = "claude-opus-5-5"
 MAX_ROUNDS = 6
 MAX_CALLS = 12
+#: A five-minute entry, the only kind the price register knows.
+CACHED = {"type": "ephemeral"}
 MAX_TOKENS = 6000
 #: Longer than a figure needs: an answer from documents reads several of them first.
 DEADLINE_SECONDS = 150.0
@@ -261,6 +263,7 @@ def ask(
     factory = client_factory or _make_client
 
     with ledger.run_context(run_ref):
+        caching = limits.may_cache(model)
         for round_no in range(1, MAX_ROUNDS + 1):
             left = DEADLINE_SECONDS - (clock() - started)
             if left <= 5:
@@ -284,6 +287,13 @@ def ask(
             }
             if last:
                 request["tool_choice"] = {"type": "none"}
+            if caching:
+                # The rules and tools are kept for every question of the next five minutes; the
+                # texts read so far for this question's next request. The last one has none,
+                # and its other `tool_choice` would not find the texts: it writes nothing.
+                request["system"] = [{"type": "text", "text": system, "cache_control": CACHED}]
+                if not last:
+                    request["cache_control"] = CACHED
             try:
                 client = factory(left, rec)
                 response = client.beta.messages.create(**request)

@@ -65,7 +65,8 @@ class Command(BaseCommand):
                 f"price {entry['model']} ({entry.get('tier') or 'no tier'}) from {start}: {verb}"
                 f" — {entry['currency']}/Mtok input {entry['input_per_mtok']}, output "
                 f"{entry['output_per_mtok']}, cache read "
-                f"{entry.get('cache_read_per_mtok', 'unpriced')}; source {entry['source_url']} "
+                f"{entry.get('cache_read_per_mtok', 'unpriced')}, cache write "
+                f"{entry.get('cache_creation_per_mtok', 'unpriced')}; source {entry['source_url']} "
                 f"(verified {entry['verified_on']})"
             )
             prices.add_price(

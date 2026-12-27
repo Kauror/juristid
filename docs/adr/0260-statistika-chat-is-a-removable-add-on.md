@@ -58,7 +58,7 @@ as «kontrolli tabelist».
   price refuses every question, since the cap could not be checked), the person is below their daily number (30), they
   have no question running, and no other question is running (each holds one of the web container's three
   gunicorn workers for up to 90 s, so one at a time leaves two for everybody else).
-- No prompt caching: the price catalogue leaves cache-creation tokens unpriced, and the cap must be read from fully
+- No prompt caching (until 27.12.2026: see the amendment «repeated text is cached»): the price catalogue leaves cache-creation tokens unpriced, and the cap must be read from fully
   priced requests. A tool result sent back to the model is cut at 12 000 characters.
 - The default model is `claude-opus-5-5`, the only model with a verified price in the catalogue (a model without one
   refuses every question). Estimate: a typical question of three requests is about 45 000 input and 2 500 output
@@ -241,3 +241,18 @@ none, and says of a proposal's result whether a lawyer has confirmed it (owner, 
   person, by the reading rules above. A sentence with a source that was deleted, closed, locked, marked «Piiratud» or
   is no longer open to them is replaced by «Selle lause allikas pole enam kättesaadav.», its quote and title with it.
 - **Kept.** The quotes, at most 400 characters each, go with the question after 90 days. The text read is not stored.
+
+## Amendment 27.12.2026: repeated text is cached
+
+Each request of a question sends everything before it again: the rules, the tools and the texts read. The provider
+charges a twentieth of the price for text it still holds and a quarter more for storing it (five-minute entries).
+
+- **On only with its price.** `limits.may_cache` asks for it while today's price row for the model has both cache
+  prices. Without them the month's spend, and so the cap, could not be checked. The release therefore changes nothing by
+  itself: running `seed_ai_prices --apply` switches it on, and that is the owner's go.
+- **What is kept.** The rules and tools, for any question within five minutes, and the texts read so far, for the same
+  question. The last allowed request may not call tools, which would miss the stored texts, so it stores nothing.
+- **Only five-minute entries,** and only this module sends `cache_control`: the catalogue's one cache-write price is
+  then the right one (ADR 0236).
+- **Calculated, not measured:** a figures question about 0.21 € to 0.14 €, one that reads four sources 0.43 € to
+  0.27 €. The AI usage page shows the real figures once it is on.
