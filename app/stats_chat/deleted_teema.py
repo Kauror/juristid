@@ -16,6 +16,7 @@ from django.db.models import TextField
 from django.db.models.functions import Cast
 
 from app.matters.deletion import TOMBSTONE_TITLE
+from app.matters.locks import lock_matters_in_order
 from app.matters.models import Matter
 from app.reporting import read_table
 from app.stats_chat import reading
@@ -25,7 +26,7 @@ from app.stats_chat.models import NOTE_MAX, QUESTION_MAX, Question
 NAME_MIN_WORDS = 2
 #: What of an answer the model wrote itself.
 WRITTEN = ("answer", "definition", "suggestion")
-_MATTER_ID = re.compile(r"matter:([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})")
+_ID = re.compile(r"[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}")
 _GONE = object()
 
 
@@ -54,8 +55,10 @@ def clear_deleted(question: Question) -> None:
     deletion finds the answer, or the answer finds the Teema deleted.
     """
     named = {found for step in question.steps or [] for found in _named_in(step)}
-    held = Matter.all_objects.select_for_update(of=("self",), no_key=True).filter(pk__in=named)
-    clear(question, [matter.pk for matter in held.order_by("pk") if matter.deleted_at])
+    held = lock_matters_in_order(
+        *Matter.all_objects.filter(pk__in=named).values_list("pk", flat=True)
+    )
+    clear(question, [pk for pk, matter in held.items() if matter.deleted_at])
 
 
 def clear(question: Question, matter_ids: Iterable[Any]) -> None:
@@ -107,44 +110,69 @@ def _about(source: dict[str, Any], steps: list[Any], gone: str) -> bool:
 
 
 def _table(table: dict[str, Any], steps: list[Any], gone: str, names: list[str]) -> dict[str, Any]:
-    """The table without the rows copied from the Teema's own."""
+    """The table without the rows copied from the Teema's own.
+
+    Its rows are the records at its path, in their order, without those cleared before: a
+    cleared record leaves an empty place in the stored list (`_pruned`), so the two stay in step.
+    """
     rows = list(table.get("rows") or [])
     call = table.get("call")
     if isinstance(call, int) and 1 <= call <= len(steps):
-        found = read_table.resolve(steps[call - 1].get("result"), str(table.get("path") or ""))
-        found = [found] if isinstance(found, dict) else found
-        if isinstance(found, list):
-            rows = [
-                row
-                for number, row in enumerate(rows)
-                if number >= len(found) or _pruned(found[number], gone) is not _GONE
-            ]
-    rows = [row for row in rows if not any(name in str(cell) for cell in row for name in names)]
-    return {**table, "title": _without(table.get("title"), names), "rows": rows}
+        result, path = steps[call - 1].get("result"), str(table.get("path") or "")
+        before = _records(result, path)
+        after = _records(_pruned(result, gone), path)
+        places = [place for place, record in enumerate(before) if record is not None]
+        rows = [
+            row
+            for row, place in zip(rows, places, strict=False)
+            if place < len(after) and after[place] is not None
+        ]
+    return {
+        **table,
+        "title": _without(table.get("title"), names),
+        "headers": _renamed(table.get("headers"), names),
+        "rows": _renamed(rows, names),
+    }
+
+
+def _records(result: Any, path: str) -> list[Any]:
+    found = read_table.resolve(result, path)
+    if isinstance(found, list):
+        return found
+    return [found] if isinstance(found, dict) else []
 
 
 def _step(step: dict[str, Any], gone: str, names: list[str]) -> dict[str, Any]:
     result = _pruned(step.get("result"), gone)
-    arguments = {
-        key: _without(value, names) if isinstance(value, str) else value
-        for key, value in (step.get("arguments") or {}).items()
+    return {
+        **step,
+        "arguments": _renamed(step.get("arguments") or {}, names),
+        # Another Teema's record may write the title out, and so may the search's own words.
+        "result": None if result is _GONE else _renamed(result, names),
     }
-    if isinstance(result, dict):
-        # The search's own words come back in its result, beside the records it found.
-        result = {k: _without(v, names) if isinstance(v, str) else v for k, v in result.items()}
-    return {**step, "arguments": arguments, "result": None if result is _GONE else result}
+
+
+def _renamed(node: Any, names: list[str]) -> Any:
+    if isinstance(node, str):
+        return _without(node, names)
+    if isinstance(node, list):
+        return [_renamed(one, names) for one in node]
+    if isinstance(node, dict):
+        return {key: _renamed(value, names) for key, value in node.items()}
+    return node
 
 
 def _pruned(node: Any, gone: str) -> Any:
     """``node`` without the records about the Teema; `_GONE` when it is one itself.
 
     A record is about the Teema when a value of its own names the id, or the Teema or the
-    metadata it carries does.
+    metadata it carries does. In a list its place stays, empty, so a table's path and row
+    numbers still point at the same records.
     """
     if isinstance(node, str):
         return _GONE if gone in node else node
     if isinstance(node, list):
-        return [kept for one in node if (kept := _pruned(one, gone)) is not _GONE]
+        return [None if (kept := _pruned(one, gone)) is _GONE else kept for one in node]
     if not isinstance(node, dict):
         return node
     out = {}
@@ -158,7 +186,7 @@ def _pruned(node: Any, gone: str) -> Any:
 
 def _named_in(node: Any) -> set[str]:
     if isinstance(node, str):
-        return set(_MATTER_ID.findall(node))
+        return set(_ID.findall(node))
     children: Any = node.values() if isinstance(node, dict) else node
     if not isinstance(node, dict | list):
         return set()

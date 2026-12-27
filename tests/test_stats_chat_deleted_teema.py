@@ -155,6 +155,76 @@ def test_an_answer_finished_after_the_deletion_does_not_bring_it_back(
     assert OTHER in json.dumps(question.card, ensure_ascii=False)
 
 
+def test_a_document_read_while_its_teema_is_deleted_is_cleared_too(asker, monkeypatch):  # noqa: F811
+    """The answer names the Teema only by what the fetched document says of it."""
+    document = _file(text=TEXT)
+    finished = services.loop.ask
+
+    def ask(*args: Any, **kwargs: Any) -> Any:
+        found = finished(*args, **kwargs)
+        _delete(document.matter)
+        return found
+
+    monkeypatch.setattr(services.loop, "ask", ask)
+    point = {"text": "Koda soovis 17 kuud.", "sources": [{"call": 1, "quote": QUOTE}]}
+    question = _asked(asker, ("fetch", {"id": f"doc:{document.pk}"}), points=[point])
+    question.refresh_from_db()
+    assert question.card["points"][0]["text"] == ""
+    assert "üleminekuaega" not in json.dumps([question.steps, question.card], ensure_ascii=False)
+
+
+def _stored(rows: list[dict[str, Any]], keys: list[str], path: str = "rows") -> Question:
+    table = {"call": 1, "path": path, "title": "Loend", "headers": keys, "keys": keys}
+    table["rows"] = [[row[key] for key in keys] for row in rows]
+    result: dict[str, Any] = {}
+    node = result
+    *above, last = path.split(".")
+    for part in above:
+        node = node.setdefault(part, {})
+    node[last] = rows
+    return Question(
+        text="?", steps=[{"tool": "x", "outcome": "ok", "result": result}], card={"tables": [table]}
+    )
+
+
+def test_a_second_deletion_takes_its_own_row():
+    ids = [f"0000000{n}-0000-7000-8000-000000000000" for n in range(1, 5)]
+    rows = [{"id": f"matter:{pk}", "title": f"Teema number {pk[7]}"} for pk in ids]
+    # A row that is not about the first Teema and writes its title out.
+    rows.insert(0, {"id": "doc:a", "title": "Kiri: Teema number 1"})
+    question = _stored(rows, ["title"])
+    deleted_teema.clear(question, [ids[0]])
+    deleted_teema.clear(question, [ids[2]])
+    assert question.card["tables"][0]["rows"] == [
+        [f"Kiri: {TOMBSTONE_TITLE}"],
+        ["Teema number 2"],
+        ["Teema number 4"],
+    ]
+
+
+def test_a_title_deep_in_another_record_goes_too():
+    gone = "00000001-0000-7000-8000-000000000000"
+    row = {
+        "id": "matter:other",
+        "title": OTHER,
+        "chain": [{"id": f"matter:{gone}", "title": TITLE}],
+        "notes": [{"said": f"Vt ka {TITLE}."}],
+    }
+    question = _stored([row], ["title"])
+    deleted_teema.clear(question, [gone])
+    left = question.steps[0]["result"]["rows"][0]
+    assert left["title"] == OTHER and left["chain"] == [None]
+    assert left["notes"] == [{"said": f"Vt ka {TOMBSTONE_TITLE}."}]
+
+
+def test_a_table_inside_the_deleted_teemas_own_record_loses_its_rows():
+    gone = "00000001-0000-7000-8000-000000000000"
+    question = _stored([{"day": "1.2.2026"}], ["day"], path="matter.dates")
+    question.steps[0]["result"]["matter"]["id"] = f"matter:{gone}"
+    deleted_teema.clear(question, [gone])
+    assert question.card["tables"][0]["rows"] == [] and question.steps[0]["result"] is None
+
+
 def test_a_one_word_title_stays_an_ordinary_word():
     node = {"id": "matter:x", "title": "Käibemaks"}
     assert deleted_teema._names(node, "x") == set()
