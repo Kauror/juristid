@@ -276,7 +276,7 @@ def report_suite(
 
     if not counts:
         print("  could not collect this suite; skipping its report")
-        return warnings
+        return [f"{label}: its tests could not be collected, so its timings were not checked"]
 
     files = sorted(counts)
     tests = sum(counts.values())

@@ -14,10 +14,11 @@ WHAT IT LOOKS AT
   on PyPI) is asked for the advisories it published. A project publishes there
   first; the databases pip-audit reads follow days later (22.12.2026: pypdf and
   extract-msg had published fixes pip-audit did not know).
-* Container images: every `image@sha256:` pin in the Dockerfile and the Compose
-  files (PostgreSQL, the Python and uv base images, cloudflared, the MCP tunnel
-  client). The registry's current digest for the same tag is compared with the
-  pin: a different digest is a rebuilt image (for `postgres:18` and
+* Container images: every `image@sha256:` pin in the Dockerfile, the Compose
+  files and the workflows (PostgreSQL, the Python and uv base images,
+  cloudflared, the MCP tunnel client, the Trivy scanner). The registry's
+  current digest for the same tag is compared with the pin: a different
+  digest is a rebuilt image (for `postgres:18` and
   `python:3.13-slim-trixie` that is how a PostgreSQL or Python minor/patch
   release or a Debian security rebuild arrives). For a tag that is a version
   number (`2026.11.1`, `v0.0.21`) a newer version tag is listed too.
@@ -82,7 +83,7 @@ NO_FIX = "no fixed release yet"
 TITLE_RE = re.compile(r"^Update watch: (\d+) security, (\d+) updates? \((\d{4}-\d{2}-\d{2})\)$")
 FINGERPRINT_RE = re.compile(r"<!-- update-watch-fingerprint: ([0-9a-f]*) -->")
 IMAGE_RE = re.compile(
-    r"""(?:^\s*FROM\s+|^\s*image:\s*["']?)([^\s"'@]+)@(sha256:[0-9a-f]{64})""", re.M
+    r"""^\s*(?:FROM\s+|(?:image|[A-Z_]*IMAGE):\s*["']?)([^\s"'@]+)@(sha256:[0-9a-f]{64})""", re.M
 )
 #: A version tag; an image variant («1.5.5-debian-unprivileged») only on a full x.y.z, so that
 #: a language line («3.13-slim») stays a line.
@@ -159,11 +160,13 @@ class Pin:
 
 
 def image_pins(root: Path) -> list[Pin]:
+    """Every image named with its digest: what runs, and what the workflows run it with."""
     files = sorted(
         [
             *root.glob("Dockerfile*"),
             root / "docker-compose.yml",
             *(root / "deploy").glob("**/compose*.yml"),
+            *(root / ".github" / "workflows").glob("*.yml"),
         ]
     )
     found: dict[tuple[str, str], list[str]] = {}
@@ -365,6 +368,16 @@ def advisories_from_audit(report: dict) -> list[dict]:
                 }
             )
     return found
+
+
+def unread_by_audit(report: dict) -> list[str]:
+    """The packages pip-audit could not look up: it names them, with why, beside the rest."""
+    return [
+        f"pip-audit could not check {dependency.get('name', '?')}: "
+        f"{' '.join(str(dependency['skip_reason']).split())}"
+        for dependency in report.get("dependencies", [])
+        if dependency.get("skip_reason")
+    ]
 
 
 COMPARATOR_RE = re.compile(r"(<=|>=|<|>|==?)\s*v?(\d+(?:\.\d+)*)")
@@ -887,9 +900,9 @@ def collect(
     findings = Findings()
     for path in audits:
         try:
-            findings.advisories += advisories_from_audit(
-                json.loads(path.read_text(encoding="utf-8"))
-            )
+            report = json.loads(path.read_text(encoding="utf-8"))
+            findings.advisories += advisories_from_audit(report)
+            findings.errors += unread_by_audit(report)
         except (OSError, ValueError) as error:
             findings.errors.append(f"audit report {path.name} unreadable: {type(error).__name__}")
     pyproject = tomllib.loads((root / "pyproject.toml").read_text(encoding="utf-8"))
