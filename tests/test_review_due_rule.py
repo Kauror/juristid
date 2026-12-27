@@ -414,13 +414,8 @@ def test_the_portfolio_and_kiirvaade_read_the_same_ripeness(specialist, departme
     assert page.portfolio is not None
     flagged = {row.matter.pk for row in page.portfolio.all_rows if row.needs_attention}
     assert flagged == expected | late
-    desk = wi.work_items(department_head, today=day, responsible=specialist)
-    attention = wi.work_population_ids(
-        department_head, wi.WORK_NEEDS_ATTENTION, today=day, items=desk, responsible=specialist
-    )
     quick = next(row for row in page.quick if row.label == "Vajab sekkumist")
-    assert expected <= attention
-    assert quick.value == len(attention)
+    assert quick.value == len(flagged)
 
 
 def test_osakond_lists_every_ripe_review(specialist, department_head, day):

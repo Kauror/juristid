@@ -83,7 +83,9 @@ the header and the register's Kuupäev cell. An ended deadline reads quietly in
 the header when none is current, and every ended one is listed in the rail's
 `Arvamuse tähtajad`. A linked opinion withdrawn since leaves the answer
 «vajab ülevaatamist» — told only to a reader who may see that opinion; nothing
-reopens automatically. A register refresh that moves a deadline recorded as a
+reopens automatically. Since 27.12.2026 the reminder also ends when an opinion
+sent on or after the withdrawn one stands as sent: the corrected opinion has gone
+out, so nothing is left to look at. A register refresh that moves a deadline recorded as a
 request ends it as superseded («Registri värskendus asendas tähtaja») and the
 register's date reads as a legacy deadline.
 

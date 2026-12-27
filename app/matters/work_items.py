@@ -126,6 +126,7 @@ from app.matters.enums import RecordMode, ResponseDeadlineOutcome
 from app.matters.follow_up_display import follow_up_subjects
 from app.matters.models import Matter, MatterEngagement, MatterResponseDeadline
 from app.matters.register_dates import RESPONSE_DEADLINE_LABEL
+from app.matters.response_deadlines import answered_again
 from app.submissions.enums import SubmissionStatus
 from app.submissions.models import Submission
 from app.workflow.dates import format_at_precision, period_in_window
@@ -946,9 +947,10 @@ def withdrawn_answer_reviews(
 
     The Teema header's «vajab ülevaatamist» (`response_deadlines.ended_deadlines`),
     asked for a population: the newest ended row is `ANSWERED`, names an opinion
-    that is no longer `SENT`, carries no words of the person's own, and the Matter
-    has no current deadline. Told only to a reader who may see the opinion, as the
-    header tells it. Two queries for the whole page.
+    that is no longer `SENT`, no opinion sent after it stands (`answered_again`), it
+    carries no words of the person's own, and the Matter has no current deadline.
+    Told only to a reader who may see the opinion, as the header tells it.
+    Two queries for the whole page.
     """
     matters = full_matters(user).filter(is_open=True, response_deadline__isnull=True)
     if owner is not None:
@@ -968,6 +970,7 @@ def withdrawn_answer_reviews(
         .exclude(
             submission__status__in=[SubmissionStatus.SENT, SubmissionStatus.REGISTERED_IN_ERROR]
         )
+        .exclude(answered_again())
         .annotate(newest_pk=newest.values("pk")[:1])
         .select_related("matter")
     )
