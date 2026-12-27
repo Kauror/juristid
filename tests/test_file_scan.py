@@ -29,7 +29,8 @@ pytestmark = pytest.mark.django_db
 #: What the stand-in scanner calls a virus. Not EICAR: the test storage is a real folder, and the
 #: scanner on a developer's machine would take such a file away.
 BAD = b"made-up finding"
-VERSION = "ClamAV 1.5.5/28220/Wed Dec 23 06:28:08 2026"
+#: Signatures of today: a fixed day would turn them stale four days later.
+VERSION = f"ClamAV 1.5.5/28220/{dt.datetime.now(dt.UTC).ctime()}"
 HALDUS = reverse("haldus:file_scan")
 
 
