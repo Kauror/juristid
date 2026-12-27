@@ -51,6 +51,7 @@ from django.middleware.csrf import rotate_token
 from django.utils import timezone
 from django.utils.crypto import constant_time_compare, salted_hmac
 
+from app.accounts import known_browser
 from app.accounts.enums import AUTHENTICATED_VIA, AuthMode
 from app.core.client_ip import client_ip
 
@@ -126,7 +127,7 @@ def deserves_a_row(request: HttpRequest, outcome: AttemptOutcome) -> bool:
     """
     if not outcome.lockout:
         return True
-    key = f"shared-gate-refused:{client_key(request)}:{outcome.lockout}"
+    key = f"shared-gate-refused:{_counters(request)[0].key}:{outcome.lockout}"
     if cache.add(key, 1, timeout=outcome.wait + 60):
         return True
     try:
@@ -298,6 +299,36 @@ def key_for_address(address: str) -> str:
 
 # -- throttling ------------------------------------------------------------
 
+#: How many times one client's limit all marked browsers on one network have together.
+KNOWN_BROWSERS_FACTOR = 4
+
+
+@dataclass(frozen=True)
+class _Counter:
+    """One row a wrong password is counted on, and how many it takes to lock it."""
+
+    key: str
+    max_attempts: int
+
+
+def _counters(request: HttpRequest) -> tuple[_Counter, ...]:
+    """Where this attempt is counted, in the order the rows are locked.
+
+    A browser without a mark is counted with its network, as always. A marked one
+    (`known_browser`) has a counter of its own, and beside it one that all marked browsers
+    on its network share. Neither touches the network's own counter, so one person's wrong
+    passwords never make a colleague wait.
+    """
+    limit = settings.SHARED_GATE_MAX_ATTEMPTS
+    network = client_key(request)
+    mark = known_browser.mark_of(request)
+    if not mark:
+        return (_Counter(network, limit),)
+    return (
+        _Counter(key_for_address(f"browser:{mark}"), limit),
+        _Counter(key_for_address(f"browsers-on:{network}"), limit * KNOWN_BROWSERS_FACTOR),
+    )
+
 
 def attempt(request: HttpRequest, supplied: str) -> AttemptOutcome:
     """Spend one attempt: check the lockout, verify the password, record the result.
@@ -327,9 +358,15 @@ def attempt(request: HttpRequest, supplied: str) -> AttemptOutcome:
     what stops a request that was already locked out from resetting the counter
     merely because it happened to carry the right password: it never reaches
     the check.
+
+    A browser that has opened the gate before takes two rows, its own and then the one
+    all such browsers on its network share (`_counters`). Everything above holds for each:
+    either lockout refuses the attempt unverified, a wrong password counts on both, and the
+    order is always the same, so no two attempts wait for each other in a circle.
     """
     with transaction.atomic():
-        record = _locked_throttle(client_key(request))
+        counted = [(_locked_throttle(row.key), row.max_attempts) for row in _counters(request)]
+        record = max((row for row, _limit in counted), key=lambda row: row.seconds_remaining())
         remaining = record.seconds_remaining()
         if remaining:
             until = record.locked_until
@@ -340,10 +377,13 @@ def attempt(request: HttpRequest, supplied: str) -> AttemptOutcome:
                 lockout=f"{until.timestamp():.6f}" if until else "",
             )
         if not verify_password(supplied):
-            wait = record.register_failure(
-                max_attempts=settings.SHARED_GATE_MAX_ATTEMPTS,
-                base_seconds=settings.SHARED_GATE_LOCKOUT_SECONDS,
-                ceiling_seconds=settings.SHARED_GATE_MAX_LOCKOUT_SECONDS,
+            wait = max(
+                row.register_failure(
+                    max_attempts=max_attempts,
+                    base_seconds=settings.SHARED_GATE_LOCKOUT_SECONDS,
+                    ceiling_seconds=settings.SHARED_GATE_MAX_LOCKOUT_SECONDS,
+                )
+                for row, max_attempts in counted
             )
             return AttemptOutcome(passed=False, reason="bad_password", wait=wait)
         record_success(request)
@@ -404,7 +444,8 @@ def _locked_throttle(key: str) -> Any:
 def record_success(request: HttpRequest) -> None:
     from app.accounts.models import SharedGateThrottle
 
-    SharedGateThrottle.objects.filter(client_key=client_key(request)).delete()
+    for row in _counters(request):
+        SharedGateThrottle.objects.filter(client_key=row.key).delete()
 
 
 # -- session state ---------------------------------------------------------
