@@ -59,6 +59,19 @@ PER_CHANGE: dict[str, str] = {
     "test_the_migration_goes_back_and_forward_over_rows": (
         "matters 0058 is not in production yet; mark it `historical_migration` once it is."
     ),
+    "tests/test_change_histories_written_once.py::"
+    "test_the_rules_can_be_taken_back_and_added_again": (
+        "ai_helpers 0013 and legacy_import 0041 are not in production yet; mark it "
+        "`historical_migration` once they are."
+    ),
+    "tests/test_stats_chat_settings_history.py::test_the_rule_can_be_taken_back_and_added_again": (
+        "stats_chat 0003 is not in production yet; mark it `historical_migration` once it is."
+    ),
+    "tests/test_vocabularies_checked_by_the_database.py::"
+    "test_the_rules_can_be_taken_back_and_added_again": (
+        "submissions 0014, matters 0059 and documents 0019 are not in production yet; mark it "
+        "`historical_migration` once they are."
+    ),
 }
 
 
