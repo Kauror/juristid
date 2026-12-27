@@ -1,12 +1,12 @@
-"""Four change histories are written once, and the database holds them to it.
+"""Three change histories are written once, and the database holds them to it.
 
-Two refuse UPDATE and DELETE. The other two belong to a Teema and go with it, so they
-refuse UPDATE only.
+The switches' history refuses UPDATE and DELETE. The other two belong to a Teema and go
+with it, so they refuse UPDATE only. The settings of «Küsi andmetelt» have the same rule,
+tested with their module (`tests/test_stats_chat_settings_history.py`).
 """
 
 from __future__ import annotations
 
-import datetime as dt
 import uuid
 from typing import Any
 
@@ -24,8 +24,6 @@ from app.ai_helpers.models import (
 )
 from app.legacy_import.lovable_sync_models import LovableSyncBaselineArchive, LovableSyncState
 from app.matters.deletion import permanently_delete_matter, plan_matter_deletion
-from app.stats_chat import services
-from app.stats_chat.models import RETENTION_DAYS, ChatSettingsChange, Question
 from tests import factories
 
 pytestmark = pytest.mark.django_db
@@ -35,17 +33,12 @@ REFUSED = "does not permit"
 #: The migration before each one that adds a rule here.
 BEFORE = [
     ("ai_helpers", "0012_past_positions"),
-    ("stats_chat", "0002_the_settings_row"),
     ("legacy_import", "0040_lovable_field_error"),
 ]
 
 
 def _switch_change() -> HelperSwitchChange:
     return HelperSwitchChange.objects.create(switch=HelperSwitch.objects.first(), after={"on": 1})
-
-
-def _settings_change() -> ChatSettingsChange:
-    return ChatSettingsChange.objects.create(after={"daily_limit": 10})
 
 
 def _proposal_change() -> ProposalChange:
@@ -78,7 +71,7 @@ def _archive() -> LovableSyncBaselineArchive:
     )
 
 
-ALL = [_switch_change, _settings_change, _proposal_change, _archive]
+ALL = [_switch_change, _proposal_change, _archive]
 
 
 @pytest.mark.parametrize("make", ALL)
@@ -89,9 +82,8 @@ def test_a_written_row_cannot_be_changed(make: Any) -> None:
         rows.update(created_at=timezone.now())
 
 
-@pytest.mark.parametrize("make", [_switch_change, _settings_change])
-def test_a_settings_history_row_cannot_be_removed(make: Any) -> None:
-    row = make()
+def test_a_switchs_history_row_cannot_be_removed() -> None:
+    row = _switch_change()
     with pytest.raises(DatabaseError, match=REFUSED), transaction.atomic():
         type(row).objects.filter(pk=row.pk).delete()
     assert type(row).objects.filter(pk=row.pk).exists()
@@ -107,16 +99,6 @@ def test_a_teemas_history_goes_with_the_teema(make: Any) -> None:
         confirmation=plan_matter_deletion(matter).digest,
     )
     assert not type(row).objects.filter(pk=row.pk).exists()
-
-
-def test_old_questions_are_still_deleted() -> None:
-    old = Question.objects.create(
-        user=factories.UserFactory(), conversation=uuid.uuid4(), text="Mitu teemat?"
-    )
-    _settings_change()
-    services.forget_old(now=timezone.now() + dt.timedelta(days=RETENTION_DAYS + 1))
-    assert not Question.objects.filter(pk=old.pk).exists()
-    assert ChatSettingsChange.objects.count() == 1
 
 
 def test_the_rules_can_be_taken_back_and_added_again() -> None:
