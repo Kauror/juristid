@@ -35,7 +35,7 @@ def gate_settings(settings):
 #       60 — repeatable for as long as the attacker keeps five wrong guesses
 #       per window. The correct password is not even checked while locked.
 #       This is the "denial-of-service primitive" the design says it refuses
-#       (shared_gate.record_failure), reappearing through the NAT.
+#       (shared_gate._locked_throttle), reappearing through the NAT.
 #       OWNER DECISION, not a code fix: options are (a) accept, (b) exempt a
 #       browser that already passed the gate recently (a signed "known
 #       device" cookie, the `TrustedSignInSource` idea applied to the gate),

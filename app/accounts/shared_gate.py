@@ -17,10 +17,9 @@ this" would be a lie the system told about itself (Stage-2D auth brief 5).
 
 Nothing here changes business authorization. The persona goes into
 `request.user` exactly as any other sign-in would, and `scope_for_user` decides
-what they may see. With no persona selected there is a *department scope* —
-NORMAL visibility and nothing that depends on knowing who you are — which is
-what makes the landing dashboard useful before anybody has chosen a name
-(app/core/authorization.py).
+what they may see. With no persona selected nothing is readable: `viewer` hands
+out a sentinel whose scope is empty, and the business pages send the visitor to
+the persona chooser (docs/adr/0181, app/core/authorization.py).
 
 The password's plaintext lives in this process's environment and in nothing
 else. It is not written to the database, not logged, not rendered, and not
@@ -320,8 +319,8 @@ def attempt(request: HttpRequest, supplied: str) -> AttemptOutcome:
 
     The lock is held while the password hash runs. That is deliberate and it is
     bounded: the row is one client's, so it serialises one client's attempts
-    against each other and nobody else's (see `record_failure` on why the lock is
-    a row and never the table). A request that finds the client locked out is
+    against each other and nobody else's (see `_locked_throttle` on why the lock
+    is a row and never the table). A request that finds the client locked out is
     refused before verification, so it holds the row only for a read.
 
     A correct password clears the client's state inside the same step, which is
@@ -351,52 +350,20 @@ def attempt(request: HttpRequest, supplied: str) -> AttemptOutcome:
     return AttemptOutcome(passed=True)
 
 
-def record_failure(request: HttpRequest) -> int:
-    """Count one wrong password, and return the resulting wait in seconds.
-
-    The counting half of `attempt`, which is what the sign-in view calls. A
-    caller that verifies a password *before* taking this lock reopens the race
-    `attempt` closes.
-
-    Per client, never global. A global counter would let one attacker lock the
-    department out of its own system, which is a denial-of-service primitive
-    dressed as a control (Stage-2D auth brief 9).
-
-    **The count is taken under the row's own lock.** It used to be read into
-    Python, incremented and written back with nothing making two writers take
-    turns, so attempts arriving together each read the same value and each wrote
-    the same value: parallel guesses recorded one failure between them and never
-    reached the threshold that arms the lockout. An attacker who opens twenty
-    connections instead of sending twenty requests in a row was not slowed at
-    all, which made the escalation this control exists for unreachable (SEC-01).
-
-    The lock is on **one row**, and that is the same boundary that keeps the
-    control per client: two attempts against the same client key take turns,
-    while a different client key is a different row and waits for nobody. A
-    table-level lock would fix the counter by recreating the denial-of-service
-    primitive the design refuses.
-
-    `FOR UPDATE` rather than the `FOR NO KEY UPDATE` that `app.matters.locks`
-    argues for, because that argument does not apply here: it exists so that
-    inserting a row which *references* the locked one does not queue behind it,
-    and nothing references a throttle row. This is a counter nobody points at —
-    the same shape, and the same lock, as `MatterReferenceSequence`
-    (`app.matters.matter_create_services.allocate_matter_reference`).
-
-    The table sits outside the Matter → Submission → Document order entirely and
-    nothing else in the application locks it, so this adds no edge to that graph.
-    """
-    with transaction.atomic():
-        record = _locked_throttle(client_key(request))
-        return record.register_failure(
-            max_attempts=settings.SHARED_GATE_MAX_ATTEMPTS,
-            base_seconds=settings.SHARED_GATE_LOCKOUT_SECONDS,
-            ceiling_seconds=settings.SHARED_GATE_MAX_LOCKOUT_SECONDS,
-        )
-
-
 def _locked_throttle(key: str) -> Any:
     """This client's throttle row, created if absent, held under its own lock.
+
+    Per client, never global: a global counter would let one stranger lock the
+    department out of its own system (Stage-2D auth brief 9). The lock is on
+    **one row** for the same reason. Two attempts against the same client key
+    take turns, so none of them counts from a value another is replacing
+    (SEC-01), while a different client key is a different row and waits for
+    nobody.
+
+    `FOR UPDATE` rather than the `FOR NO KEY UPDATE` that `app.matters.locks`
+    argues for: nothing references a throttle row, so there is no insert to let
+    past. The table sits outside the Matter → Submission → Document order and
+    nothing else locks it.
 
     Two statements rather than one, in this order, because each ordering closes
     a different race and only this one closes both.
@@ -623,13 +590,11 @@ def viewer(request: HttpRequest) -> Any:
     """Who to authorize this request as.
 
     The selected persona if there is one. Otherwise the department viewer: a
-    sentinel that `scope_for_user` maps to NORMAL visibility and no
-    participation, so the landing dashboard is useful before anybody has picked
-    a name and still cannot show RESTRICTED material (Stage-2D auth brief 6).
+    sentinel that `scope_for_user` maps to the empty scope (docs/adr/0181).
 
     Deliberately not `request.user`. The sentinel is not a `User`, cannot be
     written to a foreign key, and never becomes an actor on an audit row — a
-    reader with no persona can read the department and author nothing.
+    visitor with no persona reads nothing and authors nothing.
     """
     from app.core.authorization import DEPARTMENT_VIEWER
 
