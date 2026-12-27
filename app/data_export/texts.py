@@ -18,7 +18,12 @@ Kui tahad kontrollida, kas allalaadimine õnnestus: failis kontrollsummad.txt on
 ZIP-faili SHA-256. Windowsis annab sama arvu PowerShelli käsk Get-FileHash.
 """
 
-FORMAT = """Ekspordi vorming, versioon 1
+DELETED_TEEMAD = """Jäädavalt kustutatud teemasid ekspordis ei ole. Tabelites on neist alles
+ainult read, millele teised read viitavad, ilma tekstita. Kustutatud teema real on
+«deleted_at» täidetud."""
+
+FORMAT = (
+    """Ekspordi vorming, versioon 1
 
 Kõik tekstifailid on UTF-8. Kellaajad on ISO 8601 kujul koos ajavööndiga, kuupäevad kujul
 AAAA-KK-PP. CSV eraldaja on semikoolon. Tühi väärtus on JSON-is null.
@@ -51,8 +56,13 @@ Kõige tähtsamad tabelid
 
 Eemaldatud kirjetel on «removed_at» täidetud. Laadija otsustab, kas võtab need kaasa.
 
+"""
+    + DELETED_TEEMAD
+    + """
+
 teema.json iga teema kaustas on sama sisu teema kaupa kokku pandult, koos nimedega
 («<veerg>_nimi»). Laadimiseks piisab kaustast «andmed» ja failist failid.csv.
 
 Laadimine tühja Juristidi: manage.py load_export --from <kaust juristid>
 """
+)

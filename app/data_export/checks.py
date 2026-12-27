@@ -90,13 +90,15 @@ def _teemad(root: Path, report: Report) -> None:
         if not path.with_name("teema.html").is_file():
             report.problems.append(f"teema.html puudub: {path.parent.name}")
 
-    ids = {str(pk) for pk in _rows_of("matters.Matter").values_list("pk", flat=True)}
+    # Not the permanently deleted ones: of those only rows in the tables are left.
+    live = _rows_of("matters.Matter").filter(deleted_at__isnull=True)
+    ids = {str(pk) for pk in live.values_list("pk", flat=True)}
     report.compare("Teemad", len(ids), len(seen), main=True)
     if seen != ids:
         report.problems.append("Teemad ekspordis ei ole samad, mis andmebaasis")
     for group in catalogue.TEEMA_GROUPS:
         expected = sum(
-            _rows_of(group.model_label).filter(**{f"{path}__isnull": False}).count()
+            _rows_of(group.model_label).filter(**{f"{path}__in": live}).count()
             for path in group.paths
         )
         report.compare(f"teemade kirjed: {group.key}", expected, records[group.key])

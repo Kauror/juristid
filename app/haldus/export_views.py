@@ -163,7 +163,11 @@ def _page(request: HttpRequest, *, reason: str = "", status: int = 200) -> HttpR
             failed=requests.last_failed(),
             reason=reason,
             exports=[
-                (item, [(part, content_of(part["name"])) for part in item.parts])
+                (
+                    item,
+                    [(part, content_of(part["name"])) for part in item.parts],
+                    requests.outdated(item),
+                )
                 for item in requests.ready()
             ],
         ),
