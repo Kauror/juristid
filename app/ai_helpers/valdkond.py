@@ -17,7 +17,7 @@ from __future__ import annotations
 
 import functools
 import logging
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
 from operator import itemgetter
 from typing import Any
 
@@ -25,8 +25,8 @@ from django.db import transaction
 from django.db.models import Count, Exists, OuterRef, Q, QuerySet
 from django.utils import timezone
 
-from app.ai_helpers import runner, switches
-from app.ai_helpers.enums import Helper, ProposalStatus
+from app.ai_helpers import runner, suggestions, switches
+from app.ai_helpers.enums import Helper, ProposalStatus, SuggestionAction, SuggestionKind
 from app.ai_helpers.models import HelperSwitch, ValdkondProposal
 from app.core import prompt_data
 from app.core.errors import DomainError
@@ -261,6 +261,86 @@ def accept(proposal: ValdkondProposal, *, actor: Any) -> ValdkondProposal:
     locked.decided_by = actor
     locked.decided_at = timezone.now()
     locked.save(update_fields=["status", "decided_by", "decided_at", "updated_at"])
+    suggestions.log(
+        SuggestionKind.VALDKOND,
+        locked.pk,
+        matter.pk,
+        SuggestionAction.ACCEPT,
+        actor,
+        after={"areas": sorted(str(area.pk) for area in chosen), "track": track},
+    )
+    return locked
+
+
+@transaction.atomic
+def edit(
+    proposal: ValdkondProposal, *, actor: Any, keys: Iterable[str], track: str
+) -> ValdkondProposal:
+    """«Muuda»: other areas or another Menetlusliik in the proposal, which keeps waiting.
+
+    Only what the offered lists hold; the model's own values stay in the history."""
+    locked = ValdkondProposal.objects.select_for_update().get(pk=proposal.pk)
+    if locked.status != ProposalStatus.PENDING:
+        raise DomainError(ALREADY)
+    offered = {area.key for area in selectable_policy_areas()}
+    chosen = [key for key in dict.fromkeys(keys) if key in offered]
+    kept = track if track in OFFERED_TRACKS else ""
+    if not chosen and not kept:
+        raise DomainError(NOTHING)
+    before = {"areas": list(locked.policy_area_keys), "track": locked.track}
+    after = {"areas": chosen, "track": kept}
+    if before == after:
+        return locked
+    locked.policy_area_keys = chosen
+    locked.track = kept
+    locked.save(update_fields=["policy_area_keys", "track", "updated_at"])
+    suggestions.log(
+        SuggestionKind.VALDKOND,
+        locked.pk,
+        locked.matter_id,
+        SuggestionAction.EDIT,
+        actor,
+        before,
+        after,
+    )
+    return locked
+
+
+@transaction.atomic
+def take_back(proposal: ValdkondProposal, *, actor: Any) -> ValdkondProposal:
+    """«Võta tagasi»: the proposal waits again, and what its acceptance wrote leaves the Teema.
+
+    Only while the Teema still holds exactly that: a value somebody chose since stays."""
+    locked = ValdkondProposal.objects.select_for_update().get(pk=proposal.pk)
+    if locked.status not in (ProposalStatus.ACCEPTED, ProposalStatus.DISMISSED):
+        raise DomainError(suggestions.NOT_DECIDED)
+    if locked.status == ProposalStatus.ACCEPTED:
+        wrote = suggestions.last_acceptance(SuggestionKind.VALDKOND, locked.pk)
+        if wrote is None:
+            raise DomainError(suggestions.CHANGED_SINCE)
+        matter = Matter.objects.select_for_update().get(pk=locked.matter_id)
+        areas = list(wrote.after.get("areas") or [])
+        track = str(wrote.after.get("track") or "")
+        held = sorted(str(pk) for pk in matter.policy_areas.values_list("pk", flat=True))
+        if (areas and held != areas) or (track and matter.track != track):
+            raise DomainError(suggestions.CHANGED_SINCE)
+        if areas:
+            set_policy_areas(matter=matter, policy_areas=[], actor=actor)
+        if track:
+            change_track(matter=matter, track="", actor=actor)
+    was = locked.status
+    locked.status = ProposalStatus.PENDING
+    locked.decided_by = None
+    locked.decided_at = None
+    locked.save(update_fields=["status", "decided_by", "decided_at", "updated_at"])
+    suggestions.log(
+        SuggestionKind.VALDKOND,
+        locked.pk,
+        locked.matter_id,
+        SuggestionAction.UNDO,
+        actor,
+        before={"status": was},
+    )
     return locked
 
 
@@ -273,6 +353,9 @@ def dismiss(proposal: ValdkondProposal, *, actor: Any) -> ValdkondProposal:
     locked.decided_by = actor
     locked.decided_at = timezone.now()
     locked.save(update_fields=["status", "decided_by", "decided_at", "updated_at"])
+    suggestions.log(
+        SuggestionKind.VALDKOND, locked.pk, locked.matter_id, SuggestionAction.DISMISS, actor
+    )
     return locked
 
 

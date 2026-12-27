@@ -29,12 +29,9 @@ from typing import Any
 
 import pytest
 from django.db import connection, connections, transaction
-from django.test import Client
-from django.urls import reverse
 
 from app.organisations import services
 from app.organisations.models import Organisation, OrganisationType
-from tests import factories
 
 # Real transactions; `serialized_rollback=True` is the suite's isolation
 # contract for them (tests/reference_baseline.py).
@@ -157,28 +154,14 @@ def test_two_simultaneous_resolutions_of_one_new_name_leave_one_institution(
     assert first_pk == second_pk == Organisation.objects.get().pk
 
 
-def test_two_simultaneous_quick_creates_leave_one_institution(lockstep):
-    """Through the panel itself: both clicks answered, neither with a 500."""
-    person = factories.UserFactory()
-    clients = [Client(), Client()]
-    for client in clients:
-        client.force_login(person)
+def test_two_simultaneous_creates_outside_a_transaction_leave_one_institution(lockstep):
+    """Called on its own the resolver opens the transaction its lock needs."""
 
-    def click(client: Client) -> Callable[[], Any]:
-        def target() -> Any:
-            return client.post(
-                reverse("organisations:quick_create"),
-                {"name": "Näidis Sihtasutus", "target": "source_organisations"},
-            )
+    def create() -> Any:
+        return services.get_or_create_organisation(name="Näidis Sihtasutus").created
 
-        return target
-
-    responses = run_together(lockstep, click(clients[0]), click(clients[1]))
-
-    assert [response.status_code for response in responses] == [200, 200]
+    assert sorted(run_together(lockstep, create, create)) == [False, True]
     assert Organisation.objects.count() == 1
-    reused = ["oli juba olemas" in response.content.decode() for response in responses]
-    assert sorted(reused) == [False, True]
 
 
 def test_an_existing_name_is_reused_by_both_without_waiting(lockstep):

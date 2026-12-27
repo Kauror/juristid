@@ -100,7 +100,7 @@ kit_reader_shape || bad=1
 kit_writer_shape || bad=1
 kit_sequence_shape "$KIT_READER_ROLE" "$KIT_READER_SEQUENCE_PRIVS" || bad=1
 kit_sequence_shape "$KIT_WRITER_ROLE" "$KIT_WRITER_SEQUENCE_PRIVS" || bad=1
-[ "$bad" = 0 ] || stop "the MCP roles are not the declared shape — r109 changes no role; Kaur decides"
+[ "$bad" = 0 ] || stop "the MCP roles are not the declared shape (expected-state.env); Kaur decides"
 
 kit_state_mark d1-pass
 echo "=== END d1 PASS $(date -u +%FT%TZ)"

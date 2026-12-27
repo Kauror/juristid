@@ -21,8 +21,9 @@
 # TIERS
 #
 #   --tier fast     every 15 minutes: containers (restarting an unhealthy
-#                   tunnel), /healthz, the database, free space, keeping the
-#                   application logs, an optional heartbeat ping
+#                   tunnel), /healthz, the database, the «Uus teema» reader,
+#                   free space, keeping the application logs, an optional
+#                   heartbeat ping
 #   --tier daily    once a day: backup age against the RPO, unfinished
 #                   backup runs, the nightly dump's age, the Lovable sync's
 #                   last scheduled night, the nightly cycle's last night
@@ -499,6 +500,27 @@ check_database() {
     report db ok "pg_isready"
   else
     report db CRIT "pg_isready failed in $(container_name db)."
+  fi
+}
+
+#: The mark the «Uus teema» reader leaves each time round its loop
+#: (app/documents/extraction/heartbeat.py). Docker's own probe asks for it every six
+#: hours only, because that probe starts Django; this reads the file's time and starts
+#: nothing. One file may take minutes, never fifteen. No mark says nothing here: the
+#: container has just started, or `containers` tells that it is down.
+INTAKE_MARK=/tmp/juristid-intake-reader.heartbeat
+INTAKE_MARK_MAX_SECONDS=900
+check_intake_reader() {
+  local times left now
+  if update_is_running; then return 0; fi
+  # shellcheck disable=SC2016 # $1 is the container's shell's
+  times="$(docker exec "$(container_name intake-reader)" sh -c 'stat -c %Y "$1" && date +%s' sh "$INTAKE_MARK" 2>/dev/null || true)"
+  [[ "$times" =~ ^([0-9]+)[[:space:]]+([0-9]+)[[:space:]]*$ ]] || return 0
+  left="${BASH_REMATCH[1]}" now="${BASH_REMATCH[2]}"
+  if [ $((now - left)) -ge "$INTAKE_MARK_MAX_SECONDS" ]; then
+    report intake_reader WARN "the reader of files chosen on «Uus teema» has stood still for $(((now - left) / 60)) minutes. See deploy/unraid-main/README.md, Everyday operations (the stack's ps and logs)."
+  else
+    report intake_reader ok "the reader of files chosen on «Uus teema» is working"
   fi
 }
 
@@ -1156,6 +1178,7 @@ case "$TIER" in
     check_containers
     check_healthz
     check_database
+    check_intake_reader
     check_space
     collect_logs
     heartbeat

@@ -243,3 +243,14 @@ or consultation change. Post/redirect/get back to the desk it was pressed on
 (only `matters:my_work` / `matters:person_work`), keeping horizon and calendar
 period; the message «Kuupäev muudetud: 5.11 → 12.11.» appears only after the
 save committed, a refusal says why. No migration.
+
+## Amendment of 2026-12-26 — `MatterProgressForm` is deleted
+
+The dead-code round the 2026-11-30 amendment waited for. No page, script or
+command used the form; only tests did. The rules of a `Märge` are the use case's
+(`workspace.add_procedural_development`), which already decided every one of
+them again on the locked Matter: something has to be answered, a step needs a
+day ahead and its sentence, and a phase is dated only by a move that qualifies.
+`tests/marge.py` now hands the use case what a person would have typed. With the
+form went the offer it drew (`legal_process.phase_date_offers`), which the Teema
+page still worked out on every view. Nothing on any page changes.

@@ -131,9 +131,8 @@ class ProceduralLinkEditForm(ProceduralLinkFieldsMixin, forms.Form):
     """`Paranda` — the kind, the name or the address on a recorded link was wrong.
 
     The same three questions, filled from the row, plus the version they were
-    filled from. There is deliberately no delete control and no «eemalda» field:
-    a mistaken row is corrected, because what the file recorded and who recorded
-    it is part of the file (docs/adr/0084 §8, docs/adr/0089 §6).
+    filled from. No field here removes the link: `Kustuta` is its own control
+    with its own route (`app.matters.removal`, docs/adr/0102).
 
     ``revision`` is `required=False` for `EntryEditForm`'s reason: an absent
     token must reach the service as an empty string and be refused there against

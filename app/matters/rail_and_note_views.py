@@ -526,6 +526,7 @@ def _rail_step_date_panel(
     form: RailStepDateForm,
     status: int = 200,
     error: str = "",
+    held_now: str = "",
 ) -> HttpResponse:
     response = render(
         request,
@@ -536,6 +537,7 @@ def _rail_step_date_panel(
             "step_label": label,
             "rail_date_form": form,
             "rail_date_error": error,
+            "rail_date_held_now": held_now,
         },
         status=status,
     )
@@ -575,6 +577,7 @@ def rail_step_date_view(request: HttpRequest, pk: Any, key: str) -> HttpResponse
     if not form.is_valid():
         return _rail_step_date_panel(request, matter, key=key, label=label, form=form, status=400)
     chosen_on, chosen_precision = form.period
+    held_now = ""
     try:
         set_rail_step_date(
             matter=matter,
@@ -598,13 +601,28 @@ def rail_step_date_view(request: HttpRequest, pk: Any, key: str) -> HttpResponse
             precision=fresh.occurs_on_precision if fresh is not None else "",
         )
         form.is_valid()
+        # The other person's date beside the one typed here, in the words
+        # `Muuda kulgu` uses for it (`TimelineStepsForm._their_answers`).
+        held_on = fresh.occurs_on if fresh is not None else None
+        same = held_on == chosen_on and (
+            held_on is None or fresh.occurs_on_precision == chosen_precision
+        )
+        if not same:
+            held_now = f"Eeldatav: {fresh.display_date if held_on else '—'}"
         status, error = 409, str(conflict)
     except DomainError as error_raised:
         status, error = 400, str(error_raised)
     else:
         return _render_overview(request, matter)
     return _rail_step_date_panel(
-        request, matter, key=key, label=label, form=form, status=status, error=error
+        request,
+        matter,
+        key=key,
+        label=label,
+        form=form,
+        status=status,
+        error=error,
+        held_now=held_now,
     )
 
 

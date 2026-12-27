@@ -151,8 +151,7 @@ def _precision_controls(prefix: str, exact_name: str) -> dict[str, str]:
     So that a refusal lands on the box the person actually typed into: ADR 0052
     §5's rule, and the reason «vali kuupäev» pinned to a sentence box points at
     the wrong field. `_period_anchor` reports a half-stated period through this
-    map, and `MatterProgressForm` reports a future one through the same
-    one — two refusals about one control, aimed the same way.
+    map.
     """
     return {
         DatePrecision.EXACT.value: exact_name,

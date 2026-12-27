@@ -39,6 +39,7 @@ def test_the_registry_is_the_contracted_one():
         "teavitused",
         "osakond",
         "vastutajata",
+        "ootab_otsust",
         "klassifikaatorid",
         "kirjad",
         "arhiiv",

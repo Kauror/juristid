@@ -133,6 +133,9 @@ NOT_MATTER_DATA = {
     # for everybody else; tests/test_ai_helpers_switches.py).
     "haldus:ai_helpers_save": "AI helper switch",
     "haldus:ai_helpers_run": "AI helper switch",
+    # «Kinnita valitud» on Ootab otsust: <kind> names a list; the rows are in the body and each is
+    # read again through `visible_to` (docs/adr/0283, tests/test_haldus_waiting.py).
+    "haldus:waiting_confirm": "kind of suggestion",
     # A helper's proposal names its Teema; the page lists only sendable (never
     # «Piiratud») Teemad and is the technical administrator's alone (ADR 0255 §4).
     "haldus:ai_helpers_valdkond_decide": "AI helper proposal",
@@ -409,7 +412,8 @@ def _key_for(route: str, param: str) -> str | None:
         return "reminder"
     if namespace == "documents":
         return "document"
-    if route == "reporting:classification_decide":
+    # Ootab otsust (docs/adr/0283) reads each kind through `visible_to`; «saatja» stands for them.
+    if route in ("reporting:classification_decide", "haldus:waiting_row"):
         return "suggestion"
     if route == "register_watch:decide":
         return "finding"
@@ -428,6 +432,8 @@ def _candidates(route: str, params: list[str], objects: dict[str, Any]) -> list[
     expansions: list[dict[str, str]] = [{}]
     if "kind" in params:
         expansions = [{"kind": kind} for kind in REMOVABLE]
+    if route == "haldus:waiting_row":
+        expansions = [{"kind": "saatja"}]
     if "field" in params:
         expansions = [{"field": field} for field in _field_names()]
     if "key" in params and route == "matters:rail_step_date":

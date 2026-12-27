@@ -527,7 +527,7 @@ def test_a_marge_writes_an_entry_and_leaves_the_current_step_alone(
         data={"title": "Ministeerium helistas.", "occurred_on": "19.09.2026"},
     )
 
-    assert filed.stored, filed.errors or filed.error
+    assert filed.stored, filed.error
     assert MatterProceduralDevelopment.objects.filter(matter=normal_matter).count() == 1
     assert not Entry.objects.filter(matter=normal_matter).exists()
     action.refresh_from_db()
@@ -1319,7 +1319,7 @@ def test_a_reopened_matter_accepts_writes_again(signed_in, specialist, normal_ma
         author=specialist,
         data={"title": "Jätkame.", "occurred_on": "19.09.2026"},
     )
-    assert filed.stored, filed.errors or filed.error
+    assert filed.stored, filed.error
     assert MatterProceduralDevelopment.objects.filter(matter=normal_matter).count() == 1
 
 

@@ -225,14 +225,14 @@ def _real_data_secret_problems() -> list[Error | Warning]:
 def _environment_hygiene_problems() -> list[Error | Warning]:
     """A boolean nobody spelled the way `config/env.py` reads booleans.
 
-    Anything unrecognised is read as false. That is the safe direction — every
-    flag here is dangerous only when true — and it is a silent one:
-    `REAL_DATA_ALLOWED=enabled` and `REAL_DATA_ALLOWED=0` behave identically and
-    look nothing alike to the person who typed one of them.
+    Anything unrecognised is read as false, silently: `REAL_DATA_ALLOWED=enabled`
+    and `REAL_DATA_ALLOWED=0` behave identically and look nothing alike to the
+    person who typed one of them. For most flags off is the safe side; for some,
+    such as `JURISTID_DB_ROLE_ENFORCE`, it is not.
 
-    A warning rather than an error, because the fallback is safe and refusing to
-    start over a typo in a flag that is already off would be worse than saying
-    so. The values are flags, never secrets, so naming them is safe.
+    A warning rather than an error: refusing to start over a typo in a flag that
+    was read the same way yesterday would be worse than saying so. The message
+    names the variable and never what it holds, which may be anything.
     """
     from app.core.deployment import unparseable_boolean_variables
 
@@ -240,7 +240,7 @@ def _environment_hygiene_problems() -> list[Error | Warning]:
     if not unparseable:
         return []
 
-    named = ", ".join(f"{name}={value!r}" for name, value in sorted(unparseable.items()))
+    named = ", ".join(sorted(unparseable))
     return [
         Warning(
             f"Environment variables that are neither true nor false: {named}.",

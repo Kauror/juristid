@@ -406,6 +406,8 @@ def record(
         weaker = outcome == Outcome.INSUFFICIENT and current.outcome != Outcome.INSUFFICIENT
         if same or weaker:
             if same and current.status == ProposalStatus.PENDING:
+                if current.explanation_edited:
+                    fields.pop("explanation")  # a person reworded it (ADR 0283 §3)
                 for name, value in fields.items():
                     setattr(current, name, value)
                 current.save()

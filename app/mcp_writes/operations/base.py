@@ -149,7 +149,7 @@ class Operation(Protocol):
         ...
 
     def state(self, *, user: Any, canonical: dict[str, Any]) -> dict[str, Any]:
-        """The snapshot staleness is judged on: equal at prepare and at commit, or stale."""
+        """The snapshot staleness is judged on: equal at prepare and at the save, or stale."""
         ...
 
     def execute(self, *, user: Any, canonical: dict[str, Any], once_token: uuid.UUID) -> Executed:

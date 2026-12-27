@@ -6,8 +6,7 @@ drew the unified picker and searched recorded spellings, and `Saabunud` drew the
 older `sender_control.html` with plain checkboxes, so «MKM» found the ministry
 everywhere except on the page where a ministry's letter actually lands. Each
 form also carried its own copy of the shortlist/tail slicing and of the sender
-union, and the shortlist was ranked by two implementations of one order
-(`organisations_by_usage` and `OrganisationChoices.shortlist_and_tail`).
+union, and the shortlist was ranked by two implementations of one order.
 
 What is pinned here is that the three forms are now fed by one call and unioned
 by one rule, so they cannot drift apart again: the same spellings, the same
@@ -29,9 +28,10 @@ from app.core.enums import Visibility
 from app.matters.matter_create_forms import IncomingIntakeForm, MatterCreateForm
 from app.matters.matter_edit_forms import MatterEditForm
 from app.matters.models import Matter
-from app.matters.organisation_fields import organisations_by_usage, read_organisation_choices
+from app.matters.organisation_fields import read_organisation_choices
 from app.organisations.models import Organisation, OrganisationType
 from tests import factories
+from tests.sender_shortlist import sender_shortlist
 
 pytestmark = pytest.mark.django_db
 
@@ -165,12 +165,6 @@ def test_the_three_forms_offer_the_same_chips_and_tail_in_the_same_order(
     assert all(form.sender_tail_count == 4 for form in forms.values())
 
 
-def test_organisations_by_usage_is_the_shortlist_of_the_one_ranking(specialist, busy_catalogue):
-    shortlist, _tail = read_organisation_choices(specialist).shortlist_and_tail()
-
-    assert organisations_by_usage(specialist) == shortlist
-
-
 def test_muuda_teemat_keeps_current_and_suggested_senders_among_the_chips(specialist):
     """Outside the ranked eight, and still chips rather than hidden in the tail."""
     for index in range(8):
@@ -179,7 +173,7 @@ def test_muuda_teemat_keeps_current_and_suggested_senders_among_the_chips(specia
     current = factories.OrganisationFactory(name="Zulu praegune saatja")
     suggested = factories.OrganisationFactory(name="Zulu pakutud saatja")
     matter = factories.MatterFactory(owner=specialist, source_organisations=[current])
-    ranked = organisations_by_usage(specialist)
+    ranked = sender_shortlist(specialist)
     assert current not in ranked and suggested not in ranked, "the test would prove nothing"
 
     form = MatterEditForm(matter=matter, viewer=specialist, suggested_senders=[suggested])

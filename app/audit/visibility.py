@@ -42,10 +42,10 @@ from typing import Any
 
 from django.db.models import Exists, OuterRef, Q, QuerySet
 
-from app.audit.enums import ChangeEventType
-from app.audit.models import ChangeEvent
+from app.audit.enums import ChangeEventType, SecurityEventType
+from app.audit.models import ChangeEvent, SecurityAuditEvent
 from app.core.authorization import apply as apply_scope
-from app.core.authorization import child_scope_q, scope_for_user
+from app.core.authorization import child_scope_q, may_read_business_content, scope_for_user
 
 
 def _child_families() -> tuple[tuple[tuple[str, ...], Any, dict[str, str]], ...]:
@@ -462,3 +462,89 @@ def scope_change_events(events: QuerySet[ChangeEvent], user: Any) -> QuerySet[Ch
         )
 
     return events.filter(eligible)
+
+
+#: The security events a technical administrator needs without business access: who
+#: signed in, and what was done to accounts and to the application itself.
+TECHNICAL_SECURITY_EVENT_TYPES: frozenset[str] = frozenset(
+    {
+        SecurityEventType.BREAK_GLASS_GRANTED,
+        SecurityEventType.BREAK_GLASS_REVOKED,
+        SecurityEventType.ROLE_CHANGED,
+        SecurityEventType.AUTHENTICATION_SUCCEEDED,
+        SecurityEventType.AUTHENTICATION_FAILED,
+        SecurityEventType.SHARED_GATE_PASSED,
+        SecurityEventType.SHARED_GATE_CLOSED,
+        SecurityEventType.PERSONA_SELECTED,
+        SecurityEventType.SIGNED_OUT,
+        SecurityEventType.SESSION_ENDED,
+        SecurityEventType.REAUTHENTICATED,
+        SecurityEventType.ACCOUNT_CREATED,
+        SecurityEventType.ACCOUNT_UPDATED,
+        SecurityEventType.ACCOUNT_INVITED,
+        SecurityEventType.ACCOUNT_INVITATION_CANCELLED,
+        SecurityEventType.ACCOUNT_ACTIVATED,
+        SecurityEventType.ACCOUNT_DEACTIVATED,
+        SecurityEventType.ACCOUNT_REACTIVATED,
+        SecurityEventType.LOGIN_EMAIL_CHANGED,
+        SecurityEventType.EMAIL_EXCEPTION_APPROVED,
+        SecurityEventType.CAPABILITIES_CHANGED,
+        SecurityEventType.ADMINISTRATOR_BOOTSTRAPPED,
+        SecurityEventType.PASSWORD_SET,
+        SecurityEventType.PASSWORD_CHANGED,
+        SecurityEventType.PASSWORD_RESET_REQUESTED,
+        SecurityEventType.CREDENTIAL_LINK_ISSUED,
+        SecurityEventType.ACCOUNT_EMAIL_DELIVERY,
+        SecurityEventType.MFA_ENROLLED,
+        SecurityEventType.MFA_REMOVED,
+        SecurityEventType.MFA_RECOVERY_CODE_USED,
+        SecurityEventType.MFA_RECOVERY_CODES_REGENERATED,
+        SecurityEventType.ACCESS_REFUSED,
+        SecurityEventType.ADMINISTRATOR_SESSION_STARTED,
+        SecurityEventType.ADMINISTRATOR_SESSION_ENDED,
+        SecurityEventType.EMERGENCY_ACCOUNT_DISABLED,
+        SecurityEventType.FILE_SCANNER_SWITCHED,
+        SecurityEventType.VERSION_UPDATE_REQUESTED,
+        SecurityEventType.VERSION_UPDATE_CANCELLED,
+        SecurityEventType.VERSION_PUBLISHED,
+        SecurityEventType.VERSION_WITHDRAWN,
+    }
+)
+
+#: The rest: each says what was done with a Teema, a file or an export of them.
+BUSINESS_SECURITY_EVENT_TYPES: frozenset[str] = frozenset(
+    {
+        SecurityEventType.BREAK_GLASS_USED,
+        SecurityEventType.RESTRICTED_RECORD_ACCESSED,
+        SecurityEventType.DOCUMENT_DOWNLOADED,
+        SecurityEventType.EXPORT_GENERATED,
+        SecurityEventType.IMPORT_RUN,
+        SecurityEventType.MATTER_DELETED,
+        SecurityEventType.MATTER_DELETION_STORAGE_PENDING,
+        SecurityEventType.REFERENCE_RELEASED,
+        SecurityEventType.FILE_SCAN_DECIDED,
+        SecurityEventType.DATA_EXPORT_DOWNLOADED,
+        SecurityEventType.DATA_EXPORT_DELETED,
+    }
+)
+
+#: The subjects a technical row may name. A type above can be about something else as
+#: well: `ACCESS_REFUSED` is also a refused deletion of a Teema.
+_TECHNICAL_SUBJECTS = ("", "accounts.User", "accounts.BreakGlassGrant")
+
+
+def scope_security_events(
+    events: QuerySet[SecurityAuditEvent], user: Any
+) -> QuerySet[SecurityAuditEvent]:
+    """The security events this person may be shown.
+
+    All of them with business access; without it the technical ones
+    (:data:`TECHNICAL_SECURITY_EVENT_TYPES`), because technical administration is not
+    business access (docs/adr/0005). An allowlist: a new type stays out until somebody
+    classifies it, and `tests/test_admin_is_not_a_back_door.py` fails until then.
+    """
+    if may_read_business_content(user):
+        return events
+    return events.filter(
+        event_type__in=TECHNICAL_SECURITY_EVENT_TYPES, subject_type__in=_TECHNICAL_SUBJECTS
+    )

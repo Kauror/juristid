@@ -3058,33 +3058,6 @@ fieldset.field > legend {
   }
 }
 
-/* The organisation quick-create sits inside another form, so it is a block
-   rather than a nested <form>: nesting forms is invalid HTML and submits the
-   wrong one. */
-.orgpicker {
-  display: flex;
-  align-items: flex-end;
-  gap: var(--spacing-2);
-  flex-wrap: wrap;
-}
-
-.orgpicker .field {
-  flex: 1 1 240px;
-  min-width: 0;
-}
-
-.orgpicker--creating {
-  display: block;
-  padding: var(--spacing-3);
-  background: var(--surface-raised);
-  border: 1px dashed var(--border-strong);
-  border-radius: var(--radius-card);
-}
-
-.orgpicker__add {
-  white-space: nowrap;
-}
-
 .filelist {
   list-style: none;
   margin: 0;
@@ -18036,6 +18009,14 @@ a.jcal__daynum {
 .statseries--5 { background: var(--chart-series-5); }
 .statseries--6 { background: var(--chart-series-6); }
 .statseries--7 { background: var(--chart-series-7); }
+.statseries--8 { background: color-mix(in srgb, var(--chart-series-0) 55%, var(--surface-raised)); }
+.statseries--9 { background: color-mix(in srgb, var(--chart-series-1) 55%, var(--surface-raised)); }
+.statseries--10 { background: color-mix(in srgb, var(--chart-series-2) 55%, var(--surface-raised)); }
+.statseries--11 { background: color-mix(in srgb, var(--chart-series-3) 55%, var(--surface-raised)); }
+.statseries--12 { background: color-mix(in srgb, var(--chart-series-4) 55%, var(--surface-raised)); }
+.statseries--13 { background: color-mix(in srgb, var(--chart-series-5) 55%, var(--surface-raised)); }
+.statseries--14 { background: color-mix(in srgb, var(--chart-series-6) 55%, var(--surface-raised)); }
+.statseries--15 { background: color-mix(in srgb, var(--chart-series-7) 55%, var(--surface-raised)); }
 
 /* The column chart: every column the same width, the plot 160px tall. */
 .statcols {
@@ -18628,6 +18609,15 @@ a.statcol:hover .statcol__value {
 .statseries--yes { background: var(--status-success); }
 .statseries--no { background: var(--status-danger); }
 
+/* The same colour with stripes: the AI's reading, which no lawyer has confirmed (27.12.2026). */
+.statseries--byai {
+  background-image: repeating-linear-gradient(
+    45deg,
+    transparent 0 3px,
+    color-mix(in srgb, var(--surface-raised) 55%, transparent) 3px 6px
+  );
+}
+
 .statseries--faint {
   background: color-mix(in srgb, var(--text-secondary) 22%, transparent);
 }
@@ -18765,6 +18755,22 @@ a.statcol:hover .statcol__value {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
   gap: var(--spacing-4);
+}
+
+/* «Koja ettepanekute arvestamine»: the lawyers' results beside the AI's. */
+.statresult {
+  margin-top: var(--spacing-4);
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
+  gap: var(--spacing-4);
+}
+
+.statpanel .statresult__note,
+.statresult__note {
+  margin: 0 0 var(--spacing-3);
+  max-width: none;
+  color: var(--text-muted);
+  font-size: var(--typography-size-sm);
 }
 
 .statsuccess__line {

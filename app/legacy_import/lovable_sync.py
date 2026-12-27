@@ -340,7 +340,8 @@ NEW_PLAN = "PLAN_PROBLEM"
 NEW_NO_COHORT = "NO_TARGET_COHORT"
 NEW_FAILED = "CREATE_FAILED"
 NEW_BREAKER = "NEW_TOPIC_BREAKER"
-#: The import held the field for a person (docs/adr/0202 §6); only `resolve_field` clears it.
+#: The import held the field for a person (docs/adr/0202 §6). `resolve_field` clears it, and on
+#: a live Teema so does the night that brings the field to Lovable's value (docs/adr/0213 §10).
 IMPORT_HELD = "IMPORT_HELD"
 BREAKER = "CIRCUIT_BREAKER"
 #: More closure holds began tonight than `MAX_NEW_CLOSURE_HOLDS` (TL-02).
@@ -2327,9 +2328,9 @@ def _commencements_moved(entry: dict[str, Any], a_src: list[Any], have: list[Any
 
 
 def _continuation_decision(a_src: Any, c_src: list[str], b: dict[str, Any]) -> FieldDecision:
-    """Lovable's stage link (REVIEW, docs/adr/0213): the only service that writes
-    a continuation closes the predecessor, which is a lifecycle decision, so a
-    new, changed or removed link is reported every night and never written."""
+    """Lovable's stage link on a deleted Teema (`_plan_archive`; REVIEW,
+    docs/adr/0213): a new, changed or removed link is reported every night and
+    never written. A live Teema's link is `_plan_authoritative`'s."""
     b_now = b.get(CONTINUATION) or []
     common: dict[str, Any] = {"baseline": a_src, "current": b_now, "source": c_src}
     if c_src == a_src:
@@ -7252,9 +7253,10 @@ def resolve_field(
     *, reference: str, field_name: str, note: str, actor: Any = None
 ) -> LovableSyncDecision:
     """An operator's resolution of a held change: the baseline takes the last
-    observed source value, and the Teema keeps whatever Juristid holds. It is
-    also the only thing that lifts the import's review hold (``import_held``,
-    docs/adr/0202 §6) — for the step, from both its wording and its day.
+    observed source value, and the Teema keeps whatever Juristid holds. It also
+    lifts the import's review hold (``import_held``, docs/adr/0202 §6) — for the
+    step, from both its wording and its day. On a live Teema the night lifts it
+    too, once the field holds Lovable's value (docs/adr/0213 §10).
 
     ``actor`` is the administrator who decided it from «Vaata erinevusi»
     (brief 2026-11-09 §7); the server command passes none. The decision row
@@ -7865,17 +7867,32 @@ class SyncHealth:
     detail: str
     last_run: LovableSyncRun | None
     last_success: LovableSyncRun | None
+    #: Which fault, and of how many, for a page that says it in its own words.
+    fault: str = ""
+    count: int = 0
+
+
+#: Faults no other line of the Haldus panel would show (`lovable_observability.status`).
+FAULT_ORPHANED = "ORPHANED"
+FAULT_SEARCH_STALE = "SEARCH_STALE"
+FAULT_OLD_HOLDS = "OLD_HOLDS"
 
 
 def sync_health(*, now: dt.datetime | None = None) -> SyncHealth:
     """The operator's verdict: never an earlier success shown as if it were tonight's."""
-    moment = now or timezone.now()
     ctl = control()
+    return health_of(mode=ctl.mode, cut_over=ctl.cut_over, now=now or timezone.now())
+
+
+def health_of(*, mode: str, cut_over: bool, now: dt.datetime) -> SyncHealth:
+    """`sync_health` for a control row the caller has read. Reads only: the Haldus
+    panel asks the same rule without creating that row."""
+    moment = now
     runs = LovableSyncRun.objects.exclude(trigger=SyncTrigger.CHECK).order_by("-started_at")
     last, good = runs.first(), runs.filter(status=SyncRunStatus.SUCCEEDED).first()
-    if ctl.cut_over:
+    if cut_over:
         return SyncHealth(True, "cut over: disabled for good", last, good)
-    if ctl.mode == SyncMode.OFF:
+    if mode == SyncMode.OFF:
         return SyncHealth(True, "paused", last, good)
     lost = orphaned_runs(now=moment)
     if lost:
@@ -7887,6 +7904,8 @@ def sync_health(*, now: dt.datetime | None = None) -> SyncHealth:
             f"(oldest {lost[0].run_key}); the next run marks them {RUN_LOST}",
             last,
             good,
+            FAULT_ORPHANED,
+            len(lost),
         )
     if last is None:
         return SyncHealth(False, "enabled but has never run", last, good)
@@ -7902,11 +7921,19 @@ def sync_health(*, now: dt.datetime | None = None) -> SyncHealth:
     if stale:
         # Written and verified, but not findable yet (LS-09): the next run, or
         # `manage.py refresh_matter_search`, refreshes them.
-        return SyncHealth(False, f"search stale: {stale} Teema(d) not refreshed", last, good)
-    from app.legacy_import.lovable_closure_hold import standing_holds
+        return SyncHealth(
+            False,
+            f"search stale: {stale} Teema(d) not refreshed",
+            last,
+            good,
+            FAULT_SEARCH_STALE,
+            stale,
+        )
+    from app.legacy_import.lovable_closure_hold import any_standing, standing_holds
 
     today = moment.astimezone(TALLINN).date()
-    old = [h for h in standing_holds() if h.age_days(today) > MAX_CLOSURE_HOLD_AGE_DAYS]
+    held_now = standing_holds() if any_standing() else []
+    old = [h for h in held_now if h.age_days(today) > MAX_CLOSURE_HOLD_AGE_DAYS]
     if old:
         # A hold the 14-day escalation did not resolve (review P2-3): a warning.
         return SyncHealth(
@@ -7914,8 +7941,10 @@ def sync_health(*, now: dt.datetime | None = None) -> SyncHealth:
             f"{len(old)} closure hold(s) older than {MAX_CLOSURE_HOLD_AGE_DAYS} days",
             last,
             good,
+            FAULT_OLD_HOLDS,
+            len(old),
         )
-    detail = f"{ctl.mode.lower()}, last success {good.run_key}"
+    detail = f"{mode.lower()}, last success {good.run_key}"
     near = near_limit_text(last.counts)
     if near:
         # INTA-11/OPS-15: headroom said before a breaker trips; never «not ok» by itself.

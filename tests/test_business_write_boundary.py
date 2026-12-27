@@ -302,9 +302,8 @@ WRITE_ROUTES: tuple[WriteRoute, ...] = (
     ),
     # `+ Märge` (`matters:add_note`) was here until INV-04 removed the route:
     # no page had posted to it since 2026-10-07. Its rules are asserted on
-    # `MatterProgressForm` and `workspace.add_procedural_development`
-    # (tests/marge.py); a POST to its old address resolves to nothing
-    # (tests/test_hidden_write_routes.py).
+    # `workspace.add_procedural_development` (tests/marge.py); a POST to its old
+    # address resolves to nothing (tests/test_hidden_write_routes.py).
     # Correcting an entry that is already filed. In the matrix and not in
     # `CLASSIFIED_ELSEWHERE`, because it is an ordinary business write on
     # business content — the only thing unusual about it is that a *closed*
@@ -1110,14 +1109,6 @@ WRITE_ROUTES: tuple[WriteRoute, ...] = (
         # A working document is a `Document` with a role, not its own table.
         probe=lambda w: w["matter"].documents.filter(role=DocumentRole.WORKING_DOCUMENT).count(),
     ),
-    WriteRoute(
-        name="organisations:quick_create",
-        label="Asutuse kiirlisamine",
-        request=lambda w: ({}, {"name": "Loata Ministeerium"}),
-        probe=lambda w: (
-            w["organisation"].__class__.objects.filter(name="Loata Ministeerium").count()
-        ),
-    ),
     # Seotud materjalid (docs/adr/0062). Six decisions, one gate.
     WriteRoute(
         name="related_materials:link",
@@ -1192,6 +1183,27 @@ WRITE_ROUTES: tuple[WriteRoute, ...] = (
         probe=lambda w: _suggestion_state(w),
         events=(ChangeEventType.MATTER_POLICY_AREAS_CHANGED,),
     ),
+    # Ootab otsust (ADR 0283): the same decisions, one row or the ticked ones.
+    WriteRoute(
+        name="haldus:waiting_row",
+        label="Ootab otsust: vastus",
+        request=lambda w: (
+            {"kind": "saatja", "pk": w["suggestion"].pk},
+            {"otsus": "jah", "nahtud": _waiting_token(w)},
+        ),
+        probe=lambda w: _suggestion_state(w),
+        events=(ChangeEventType.MATTER_POLICY_AREAS_CHANGED,),
+    ),
+    WriteRoute(
+        name="haldus:waiting_confirm",
+        label="Ootab otsust: Kinnita valitud",
+        request=lambda w: (
+            {"kind": "saatja"},
+            {"rida": f"{w['suggestion'].pk}:{_waiting_token(w)}"},
+        ),
+        probe=lambda w: _suggestion_state(w),
+        events=(ChangeEventType.MATTER_POLICY_AREAS_CHANGED,),
+    ),
     # Ajaloolised kirjad (ADR 0216): a decision on a Postipoiss letter — here
     # «Jäta taustaks», which needs no Teema and still records its person.
     WriteRoute(
@@ -1217,6 +1229,15 @@ WRITE_ROUTES: tuple[WriteRoute, ...] = (
         probe=lambda w: _phrase_state(w),
     ),
 )
+
+
+def _waiting_token(world):
+    """What the row showed: an answer to anything else is refused as changed meanwhile."""
+    from app.haldus.waiting import KINDS
+
+    kind = next(kind for kind in KINDS if kind.key == "saatja")
+    row = kind.find(world["matter"].owner, world["suggestion"].pk)
+    return row.token if row else ""
 
 
 def _letter_pairing_state(world):

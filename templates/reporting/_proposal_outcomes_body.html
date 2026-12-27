@@ -1,6 +1,8 @@
 {% comment %}
 The body of _proposal_outcomes.html: `block`. Drawn on Ülevaade (dashboard.html) and in a tile on «Minu statistika töölaud» (docs/adr/0281).
+A result a lawyer has confirmed and one only the model has read stand side by side, never added together (owner, 27.12.2026).
 {% endcomment %}
+  {% if block.disclaimer %}<p class="statresult__note">{{ block.disclaimer }}</p>{% endif %}
   <ul class="statkey">
     {% for line in block.coverage %}
       <li class="statkey__row">
@@ -10,18 +12,25 @@ The body of _proposal_outcomes.html: `block`. Drawn on Ülevaade (dashboard.html
       </li>
     {% endfor %}
   </ul>
-  {% if block.counted %}
-    <div class="statshare" role="img" aria-label="{% for line in block.outcomes %}{{ line.label }}: {{ line.count }}{% if not forloop.last %}, {% endif %}{% endfor %}">
-      {% for line in block.outcomes %}{% if line.count %}<a class="statshare__part statseries--{{ line.slot }}" href="{{ line.url }}" style="width: {{ line.width|stringformat:'.2f' }}%" title="{{ line.label }}: {{ line.count }} ({{ line.share }}%)"></a>{% endif %}{% endfor %}
-    </div>
-    <ul class="statkey">
-      {% for line in block.outcomes %}
-        <li class="statkey__row">
-          <span class="statlegend__mark statseries--{{ line.slot }}"></span>
-          <span class="statkey__label">{{ line.label }}</span>
-          <span class="statkey__value">{% if line.count %}<a href="{{ line.url }}">{{ line.count }}</a>{% else %}0{% endif %}</span>
-          <span class="statkey__share">{{ line.share }}%</span>
-        </li>
-      {% endfor %}
-    </ul>
-  {% endif %}
+  <div class="statresult">
+    {% for group in block.groups %}
+      <div>
+        <p class="statsuccess__line">{{ group.label }} <a class="statsuccess__value" href="{{ group.url }}">{{ group.count }}</a></p>
+        {% if group.count %}
+          <div class="statshare" role="img" aria-label="{% for line in group.lines %}{{ line.label }}: {{ line.count }}{% if not forloop.last %}, {% endif %}{% endfor %}">
+            {% for line in group.lines %}{% if line.count %}<a class="statshare__part statseries--{{ line.slot }}{% if group.by_ai %} statseries--byai{% endif %}" href="{{ line.url }}" style="width: {{ line.width|stringformat:'.2f' }}%" title="{{ line.label }}: {{ line.count }} ({{ line.share }}%)"></a>{% endif %}{% endfor %}
+          </div>
+          <ul class="statkey">
+            {% for line in group.lines %}
+              <li class="statkey__row">
+                <span class="statlegend__mark statseries--{{ line.slot }}{% if group.by_ai %} statseries--byai{% endif %}"></span>
+                <span class="statkey__label">{{ line.label }}</span>
+                <span class="statkey__value">{% if line.count %}<a href="{{ line.url }}">{{ line.count }}</a>{% else %}0{% endif %}</span>
+                <span class="statkey__share">{{ line.share }}%</span>
+              </li>
+            {% endfor %}
+          </ul>
+        {% endif %}
+      </div>
+    {% endfor %}
+  </div>

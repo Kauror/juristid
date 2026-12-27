@@ -70,7 +70,7 @@ def _deadline_state(user: Any, matter: Any) -> dict[str, Any]:
         "response_requested_at": common.iso(matter.response_requested_at),
         "deadline_revision": deadline_revision(matter),
         "last_history_row": str(last) if last else None,
-        # An old-style deadline discharged between prepare and commit (a sent opinion,
+        # An old-style deadline discharged between prepare and the save (a sent opinion,
         # the register's VÄLJA) changes what a new request or a move means.
         "outstanding": bool(
             matter.response_deadline is not None

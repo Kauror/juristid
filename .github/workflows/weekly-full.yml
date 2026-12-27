@@ -24,17 +24,43 @@ on:
   workflow_dispatch:
 
 permissions:
-  # Starting `ci.yml` on main. Nothing else; no checkout.
+  # Starting `ci.yml` on main and reading how it ended. Nothing else; no checkout.
   actions: write
 
+# It waits for the run and ends as that run did. A run started by a workflow
+# belongs to GitHub's own robot, so nobody is mailed when it fails; this
+# scheduled one mails its owner.
 jobs:
   start:
     name: Start the full CI run on main
     runs-on: ubuntu-24.04
-    timeout-minutes: 5
+    timeout-minutes: 120
     steps:
       - name: Dispatch ci.yml on main
         env:
           GH_TOKEN: ${{ github.token }}
           REPOSITORY: ${{ github.repository }}
-        run: gh workflow run ci.yml --repo "$REPOSITORY" --ref main -f historical_migrations=true
+        run: |
+          # The newest weekly run by the name ci.yml gives it; 0 when there is none.
+          newest() {
+            gh api "repos/$REPOSITORY/actions/workflows/ci.yml/runs?branch=main&event=workflow_dispatch&per_page=50" \
+              --jq '[.workflow_runs[] | select(.display_title == "Weekly full run") | .id] | max // 0'
+          }
+          before="$(newest)"
+          gh workflow run ci.yml --repo "$REPOSITORY" --ref main -f historical_migrations=true
+          run="$before"
+          for _ in $(seq 30); do
+            sleep 10
+            run="$(newest)" || run="$before"
+            [ "$run" = "$before" ] || break
+          done
+          [ "$run" != "$before" ] || { echo "::error::the full run did not start"; exit 1; }
+          echo "https://github.com/$REPOSITORY/actions/runs/$run" | tee -a "$GITHUB_STEP_SUMMARY"
+          # One unanswered question is no result; the job's own time limit ends the wait.
+          state=""
+          until [[ "$state" == completed\ * ]]; do
+            sleep 60
+            state="$(gh api "repos/$REPOSITORY/actions/runs/$run" --jq '.status + " " + (.conclusion // "")')" || state=""
+          done
+          echo "the full run: $state"
+          [ "$state" = "completed success" ]

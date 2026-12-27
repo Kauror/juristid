@@ -237,7 +237,7 @@ def test_the_live_closure_still_closes(signed_in, specialist):
         data={"title": "", "stage": str(StageVocabulary.objects.get(key="in_force").pk)},
     )
 
-    assert filed.stored, filed.errors or filed.error
+    assert filed.stored, filed.error
     matter.refresh_from_db()
     assert not matter.is_open
     assert matter.disposition == Disposition.COMPLETED

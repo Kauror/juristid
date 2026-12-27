@@ -260,3 +260,42 @@ none of the owner's decisions was against it.
    ChatGPT's and Claude's connectors, so the figures are in none of them.
 4. **«Vastamata».** In Statistika the proposals without a lawyer's answer are called «Vastamata», no longer
    «Tulemuseta» (owner, 25.12.2026). The list's address keeps `naita=tulemuseta`, so saved links still open.
+
+## Amendment 27.12.2026: every year since 2016, and what is confirmed kept apart from what is not
+
+The proposals of the opinions sent since 2016 have now been read, and what became of most of them looked up, outside
+the API. The owner asked for that work to reach Statistika, «Küsi andmetelt» and ChatGPT («Can this carry over to
+statistics? Especially mcp and the küsi in statistics?»), and approved three things on 27.12.2026 («Yes 1-3, i like
+the idea of disclamer where we tell which data has been validated by human, elwhich is still pending»). This changes
+the owner's decisions of 20.12.2026 (only a lawyer's mark counts for anything) and 25.12.2026 (from 2026 on; not for
+ChatGPT).
+
+1. **Statistika counts opinions sent in 2016 or later** (`proposal_outcomes.COUNTED_SINCE`). `outcomes.SINCE_YEAR`
+   stays 2026: it picks the opinions the nightly helper sends to the paid model, and a test holds that counting older
+   years sends none of them.
+2. **Three groups, one each** (`app.ai_helpers.results`). A proposal is *confirmed* once a lawyer has answered «Kas
+   arvestati?», and then only their answer counts; *the AI's* while nobody has answered and the latest stage that
+   could tell points to an answer, the one the Teema's tab offers; otherwise *unknown*. The first two are shown
+   side by side and never added together. «Pole kindel» (ADR 0283) and a reworded text answer nothing.
+3. **An opinion or a Teema is confirmed on lawyers' answers alone**, as before. Only where those leave it open may the
+   AI's reading place it, and then it is the AI's: one confirmed «Ei» beside an AI «Jah» is «AI: arvestati», and one
+   confirmed «Ei» beside an AI «Ei» is «AI: ei arvestatud».
+4. **It is said.** While a figure holds an AI result, both blocks say «Kinnitatud tulemused on jurist üle vaadanud. AI
+   tulemused ootavad veel juristi kinnitust.» An AI result reads «AI: …» and its bar is striped. «Tulemusega» became
+   «Juristi kinnitatud» and «Vastamata» became «Tulemus teadmata», which now holds only proposals with neither; the
+   addresses `naita=tulemusega` and `naita=tulemuseta` still open.
+5. **Single proposals, for ChatGPT and «Küsi»: `get_koda_proposals`.** Each with its result, who the result rests on,
+   and the source's stage, passage and link; found by words, Teema, period, result and basis. It says that only
+   opinions that have been read are covered, so a missing Teema is never «koda asked for nothing». Department figures
+   as before: no lawyer's name and no lawyer's note. `get_opinion_outcomes` stays «Küsi»'s own and gives the AI's
+   figures under keys of their own.
+6. **Every answer ends with how much is confirmed.** In «Küsi» the application writes the line from the tools'
+   results, so the model cannot leave it out; when two reads say different counts, the sentence of point 4 stands
+   there instead. ChatGPT is given the line and told to repeat it, which cannot be enforced.
+7. **«Piiratud» stays out of ChatGPT** (ADR 0282). An outcome keeps its source document's id, and that document may be
+   restricted while the opinion is not. A place whose source the reader may not open is dropped for that reader, with
+   its guess, from the counts too; so are the places of a proposal merged in from an opinion they may not see.
+8. The ledger's own counts now leave out a deleted opinion and one the reader may not open; before, only the Teema's
+   visibility was asked.
+
+No migration, and nothing here asks the model anything.

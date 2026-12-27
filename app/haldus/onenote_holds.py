@@ -56,8 +56,8 @@ FILTERS = (
 #: What each decision does, said on its button's form before anybody presses.
 EFFECT: dict[str, str] = {
     HoldDecisionKind.ASSOCIATE: (
-        "Fail lisatakse valitud teema dokumendiks tavalise impordi kaudu (OneNote'i "
-        "lisamise päeval). Teised selle lehega seotud teemad faili ei saa."
+        "Fail lisatakse kõigi lehega seotud teemade dokumendiks tavalise impordi kaudu "
+        "(OneNote'i lisamise päeval)."
     ),
     HoldDecisionKind.ACCEPT_REVISION: (
         "Uued baidid lisatakse sama dokumendi järgmiseks versiooniks; varasem versioon "
@@ -70,6 +70,11 @@ EFFECT: dict[str, str] = {
         "Kirje jääb ootele, kuni tõendeid lisandub; otsus salvestatakse ajalukku."
     ),
 }
+
+
+#: The form's association is with every Teema of the shared page (owner, 14.12.2026);
+#: the stored decision's own label is the one-Teema one.
+ALL_TEEMAD_LABEL = "Seotud kõigi teemadega"
 
 
 def _require(request: HttpRequest) -> None:
@@ -157,9 +162,11 @@ def _item(request: HttpRequest, key: str) -> HttpResponse:
     forms = [
         {
             "decision": str(option),
-            "label": HoldDecisionKind(option).label,
+            "label": ALL_TEEMAD_LABEL
+            if option == HoldDecisionKind.ASSOCIATE
+            else HoldDecisionKind(option).label,
             "effect": EFFECT[option],
-            "needs_teema": option == HoldDecisionKind.ASSOCIATE,
+            "all_teemad": option == HoldDecisionKind.ASSOCIATE,
             "blocked": _blocked(item, option),
         }
         for option in item.options
@@ -198,6 +205,8 @@ def _decide(request: HttpRequest) -> HttpResponseBase:
         from app.accounts.admin_views import ask_for_fresh_proof
 
         return ask_for_fresh_proof(request, _item_url(key), message=FRESH_PROOF, keep=["reason"])
+    # A page opened before the form named every Teema still posts the one it chose.
+    all_teemad = request.POST.get("koik") == "1"
     try:
         onenote_coverage.decide_hold(
             key,
@@ -207,6 +216,7 @@ def _decide(request: HttpRequest) -> HttpResponseBase:
             reason=request.POST.get("reason", ""),
             token=request.POST.get("token", ""),
             link_id=request.POST.get("teema", ""),
+            all_teemad=all_teemad,
             client={
                 "ip_address": client_ip(request),
                 "user_agent": request.META.get("HTTP_USER_AGENT", ""),
@@ -218,4 +228,5 @@ def _decide(request: HttpRequest) -> HttpResponseBase:
         messages.error(request, str(refusal))
         return redirect(_item_url(key))
     messages.success(request, "Otsus on salvestatud.")
-    return redirect(_item_url(key))
+    # On every Teema nothing of the item is held any more: it has no page of its own.
+    return redirect("haldus:onenote_holds" if all_teemad else _item_url(key))

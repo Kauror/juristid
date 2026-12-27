@@ -27,10 +27,10 @@ from app.core.enums import Visibility
 from app.matters.matter_create_services import create_matter
 from app.matters.matter_edit_services import set_organisations
 from app.matters.models import Matter, MatterSourceOrganisation
-from app.matters.organisation_fields import organisations_by_usage
 from app.matters.register_services import refresh_matter_from_register
 from app.matters.service_support import _UNSET
 from tests import factories
+from tests.sender_shortlist import sender_shortlist
 
 pytestmark = pytest.mark.django_db
 
@@ -567,7 +567,7 @@ def test_usage_counts_distinct_matters_per_sender(specialist):
     both.collaborators.add(factories.UserFactory(), factories.UserFactory())
     both.policy_areas.add(factories.PolicyAreaFactory(), factories.PolicyAreaFactory())
 
-    ranked = organisations_by_usage(specialist)
+    ranked = sender_shortlist(specialist)
     assert ranked[0] == first
     assert second in ranked
 
@@ -590,11 +590,11 @@ def test_a_hidden_matter_does_not_rank_its_sender(specialist, reader, administra
         )
     factories.MatterFactory(owner=specialist, source_organisations=[open_sender])
 
-    ranked = organisations_by_usage(reader)
-    assert ranked == organisations_by_usage(specialist)
+    ranked = sender_shortlist(reader)
+    assert ranked == sender_shortlist(specialist)
     assert ranked[0] == hidden_sender
 
-    for_outsider = organisations_by_usage(administrator)
+    for_outsider = sender_shortlist(administrator)
     assert for_outsider.index(open_sender) < for_outsider.index(hidden_sender)
 
 

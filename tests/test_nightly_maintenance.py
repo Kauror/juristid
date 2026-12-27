@@ -63,6 +63,7 @@ def test_the_cutoff_keeps_the_last_second_of_retention_and_deletes_the_one_befor
     assert counts == {
         "dry_run": False,
         "failed": [],
+        "skipped": ["lovable_parity"],
         "mcp_calls_deleted": 1,
         "sessions_deleted": 1,
         "failures_deleted": 0,

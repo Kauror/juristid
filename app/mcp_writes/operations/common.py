@@ -180,8 +180,8 @@ def require_writable_matter(matter: Any) -> None:
 def refuse_source_owned(matter: Any, key: str) -> None:
     """A field Lovable owns on a synchronised Teema (audit 2026-11-11 TL-01),
     refused when the change is proposed, in the service's own words — so nobody
-    is asked to approve a change the commit would refuse
-    (`app.matters.source_ownership`; the service refuses it again at commit)."""
+    is asked to approve a change the save would refuse
+    (`app.matters.source_ownership`; the service refuses it again at the save)."""
     from app.matters.source_ownership import ownership, refusal_message
 
     if ownership(matter).locks(key):

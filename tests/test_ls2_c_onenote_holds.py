@@ -416,7 +416,9 @@ def test_the_administrator_lists_opens_and_decides_one_item(signed, world, peopl
     detail = client.get(reverse(URL), {"kirje": item.key})
     text = detail.content.decode()
     assert (
-        detail.status_code == 200 and "Seotud ühe teemaga" in text and item.resource.sha256 in text
+        detail.status_code == 200
+        and "Seotud kõigi teemadega" in text
+        and item.resource.sha256 in text
     )
     response = client.post(
         reverse(URL),

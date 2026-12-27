@@ -230,6 +230,8 @@ TABLE_ONLY = frozenset(
         "ai_helpers.ValdkondProposal",
         "ai_helpers.FindingDecision",
         "ai_helpers.PastPositions",
+        "ai_helpers.SuggestionChange",
+        "ai_helpers.UnsureMark",
     }
 )
 

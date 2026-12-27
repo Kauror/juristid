@@ -865,8 +865,7 @@ class StageSelect(forms.Select):
     """The `Uus hetkeseis` select, with each option's stage *key* on the option.
 
     The option's value is the row's primary key, which is what the form posts;
-    the key is what `Märgi ka menetluse kulgu` is offered by
-    (`MatterProgressForm.phase_offers_json`, docs/adr/0128 §1). Read off the
+    the key says which stage it is to anything reading the page. Read off the
     instance the choice iterator already holds, so drawing it costs no query.
     """
 

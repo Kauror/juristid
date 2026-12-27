@@ -2,6 +2,11 @@
 # Disaster-recovery rehearsal, end to end, on SYNTHETIC data with a DISPOSABLE
 # restic repository (technical quality review r108, workstream D2).
 #
+# RUN BY HAND, and tied to one release: the archive, its tree and what the smoke test
+# expects are r108's (c4beea3a). No workflow runs it, so a green result says nothing
+# about later releases; for one, give it that release's archive, tree and revision
+# (DR_SOURCE_ARCHIVE, DR_EXPECTED_TREE, DR_EXPECTED_REVISION) and read app-smoke.py first.
+#
 # Runs inside a throwaway remote compute job (Linux, PostgreSQL 18 service, no
 # Docker, no root). Never on the production host, never with production data:
 # the database is migrations + seed_e2e_data, the evidence is what that seed

@@ -244,8 +244,8 @@ def clean_typed_organisation_name(value: str | None) -> str:
 
 #: How many bodies the sender control offers without being asked. Eight is what
 #: fits the row at the widths this form is used at, and it is a *target* rather
-#: than a maximum on relevance: see `organisations_by_usage`, which fills the
-#: eight rather than offering however many happen to have sender history.
+#: than a maximum on relevance: `OrganisationChoices.shortlist_and_tail` fills
+#: the eight rather than offering however many happen to have sender history.
 SENDER_SHORTLIST_SIZE = 8
 
 
@@ -328,8 +328,7 @@ class OrganisationChoices:
 
         The one ranking every sender and organisation control offers — usage
         first, topped up alphabetically so two readers with no history see the
-        same eight and neither sees none. `organisations_by_usage` is this
-        method's first half, not a second implementation of it (AUD-011).
+        same eight and neither sees none (AUD-011).
         Pure Python over :attr:`catalogue`; no query.
 
         **A reading with no reader has no shortlist**, and returns the whole
@@ -353,7 +352,7 @@ class OrganisationChoices:
         return shortlist, tail
 
 
-def read_organisation_choices(viewer: Any, *, spellings: bool = True) -> OrganisationChoices:
+def read_organisation_choices(viewer: Any) -> OrganisationChoices:
     """Read the catalogue, the usage ranking and the spellings, once.
 
     Four queries at most, and the same four every control used to make for
@@ -361,16 +360,19 @@ def read_organisation_choices(viewer: Any, *, spellings: bool = True) -> Organis
     `_usage_order`; the second runs only when the sender history did not fill
     the row.
 
-    **This is the one ranking.** `organisations_by_usage` used to be a second
-    implementation of «eight chips, topped up alphabetically, the rest is the
-    tail» — its own two passes, its own fetch of the ranked rows and its own
-    alphabetical top-up query — and the three sender forms each sliced their
-    tail out of yet another read of the catalogue. Two implementations of one
-    order are two orders the day one of them is touched, so it now delegates
-    here (AUD-011, docs/adr/0073 amendment of 2026-10-10).
+    **This is the one ranking** of «eight chips, topped up alphabetically, the
+    rest is the tail»: every control slices its own answer out of it, because
+    two implementations of one order are two orders the day one of them is
+    touched (AUD-011, docs/adr/0073 amendment of 2026-10-10). Three sources, in
+    descending order of how much they say about this reader's work:
 
-    ``spellings=False`` skips the alias read for a caller that renders no
-    picker and only wants the order (`organisations_by_usage`).
+    1. **used as a sender on Matters this reader can see**, most often first —
+       the only signal that is about senders at all;
+    2. **used as an addressee on Matters this reader can see** — a different
+       fact, but a ministry this department writes to is a better guess than
+       the alphabet;
+    3. **the catalogue, alphabetically**, so a department whose records name one
+       sender is still offered eight (`OrganisationChoices.shortlist_and_tail`).
     """
     from app.organisations.models import Organisation
 
@@ -389,51 +391,8 @@ def read_organisation_choices(viewer: Any, *, spellings: bool = True) -> Organis
         catalogue=catalogue,
         ranked=ranked,
         ranked_for_a_reader=viewer is not None,
-        alias_terms=organisation_alias_terms() if spellings else {},
+        alias_terms=organisation_alias_terms(),
     )
-
-
-def organisations_by_usage(viewer: Any) -> list[Organisation]:
-    """The bodies to offer as senders without being asked, best first.
-
-    Three sources, in descending order of how much they actually say about this
-    reader's work, and the later ones exist only to *fill* what the earlier ones
-    left empty:
-
-    1. **used as a sender on Matters this reader can see**, most often first.
-       The real signal, and the only one that is about senders at all.
-    2. **used as an addressee on Matters this reader can see.** A weaker signal
-       and deliberately a different fact — who writes to Koda and who Koda
-       writes to are not the same list — but a ministry this department
-       corresponds with is a better guess than the alphabet.
-    3. **the catalogue, alphabetically.** Deterministic, so two readers with no
-       history see the same eight and neither sees one.
-
-    The layering is the fix for what this used to do. It ranked senders and
-    stopped: a department whose new-system records happened to name one sender
-    got a "quick choice" row holding exactly one chip, with every other body —
-    including the nine it writes to every week — behind a disclosure. Falling
-    back only when there was *nothing* at all meant the empty case was handled
-    and the nearly-empty case, which is the one a young dataset is actually in,
-    was not.
-
-    This is presentation ordering and nothing else. Which bodies are valid
-    senders is unchanged (all of them), what a sender *means* is unchanged, and
-    no Matter's stored relations are read for anything but the count.
-
-    Authorization is `visible_to` on both usage passes, so a restricted Matter
-    cannot move a chip and cannot put a body on this row that the reader would
-    otherwise have no reason to see there.
-
-    **One ranking, not two.** This is the shortlist half of
-    `read_organisation_choices(...).shortlist_and_tail()`, read without the
-    spellings because nothing here renders a picker. It used to be a second
-    implementation of the same order beside that one, and every sender form now
-    reads the order through `OrganisationPickerChoicesMixin.attach_sender_choices`
-    instead of calling this (AUD-011, docs/adr/0073 amendment of 2026-10-10).
-    """
-    shortlist, _tail = read_organisation_choices(viewer, spellings=False).shortlist_and_tail()
-    return shortlist
 
 
 class OrganisationSpellings:

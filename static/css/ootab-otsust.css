@@ -1,0 +1,386 @@
+/* Haldus → Ootab otsust (docs/adr/0283): linked by that page alone. The answers, labels and
+ * marked words are the Teema «AI» tab's own classes (static/css/app.css). */
+
+.dec__kinds {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--spacing-1) var(--spacing-6);
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.dec__kinds .tabs__tab {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+}
+
+.dec__kinds .tabs__count {
+  margin-left: var(--spacing-1);
+  color: var(--text-secondary);
+}
+
+.dec__filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--spacing-2);
+  align-items: center;
+}
+
+.dec__filters select {
+  width: auto;
+}
+
+.message.dec__note {
+  margin: 0 0 var(--spacing-25);
+}
+
+.dec__group {
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-card);
+  background: var(--surface-panel);
+  overflow: clip;
+}
+
+.dec__group + .dec__group {
+  margin-top: var(--spacing-25);
+}
+
+.dec__ghead {
+  display: grid;
+  grid-template-columns: 24px minmax(0,1fr) auto;
+  gap: var(--spacing-3);
+  align-items: center;
+  padding: var(--spacing-1) var(--spacing-3);
+  background: var(--surface-raised);
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.dec__gtitle {
+  font-size: var(--typography-size-row);
+  font-weight: 600;
+  margin: 0;
+  line-height: 1.35;
+}
+
+.dec__gtitle a {
+  color: inherit;
+}
+
+.dec__meta {
+  color: var(--text-secondary);
+  font-size: var(--typography-size-meta);
+}
+
+.dec__row {
+  display: grid;
+  grid-template-columns: 24px minmax(0,1fr) minmax(0,1.15fr) 13.5rem;
+  gap: var(--spacing-1) var(--spacing-3);
+  padding: var(--spacing-15) var(--spacing-3);
+  border-bottom: 1px solid var(--border-subtle);
+  align-items: start;
+}
+
+.dec__row:last-child {
+  border-bottom: 0;
+}
+
+.dec__row.is-picked {
+  background: var(--surface-selected);
+}
+
+.dec__tick {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  cursor: pointer;
+}
+
+.dec__tick input {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--accent-primary);
+}
+
+.dec__tick input:disabled {
+  visibility: hidden;
+}
+
+.dec__what {
+  font-size: var(--typography-size-row);
+  font-weight: 600;
+  line-height: 1.35;
+  margin: 0;
+}
+
+.dec__row p {
+  margin: 0;
+}
+
+.dec__row .dec__ai {
+  margin-top: var(--spacing-05);
+  color: var(--text-secondary);
+  line-height: 1.4;
+}
+
+.dec__quote {
+  line-height: 1.4;
+}
+
+.dec__place + .dec__place {
+  margin-top: var(--spacing-15);
+}
+
+.dec__place {
+  display: flex;
+  gap: var(--spacing-2);
+  align-items: flex-start;
+}
+
+.dec__place input {
+  margin: 3px 0 0;
+  width: 16px;
+  height: 16px;
+  flex: none;
+  accent-color: var(--accent-primary);
+}
+
+.dec__refused {
+  grid-column: 2/-1;
+}
+
+.dec__what a {
+  color: inherit;
+}
+
+.dec__act {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-05);
+  align-items: stretch;
+}
+
+.dec__act .ledger__answers {
+  display: flex;
+}
+
+.dec__act .ledger__answer {
+  flex: 1 1 auto;
+  min-height: 28px;
+  padding-inline: var(--spacing-2);
+}
+
+.dec__more {
+  display: flex;
+  gap: var(--spacing-1);
+  justify-content: space-between;
+}
+
+.dec__done {
+  grid-template-columns: 24px minmax(0,1fr) auto;
+  align-items: center;
+  padding-block: var(--spacing-05);
+  color: var(--text-secondary);
+}
+
+.dec__done .dec__what {
+  font-weight: 500;
+  color: var(--text-secondary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.dec__mark {
+  color: var(--status-success);
+  font-weight: 700;
+  text-align: center;
+}
+
+.dec__mark--later {
+  color: var(--status-warning);
+}
+
+.dec__said {
+  display: flex;
+  gap: var(--spacing-3);
+  align-items: center;
+  white-space: nowrap;
+}
+
+.dec__said b {
+  color: var(--text-primary);
+}
+
+.dec__edit {
+  grid-column: 2/-1;
+  display: grid;
+  grid-template-columns: repeat(auto-fit,minmax(20rem,1fr));
+  gap: var(--spacing-2) var(--spacing-3);
+  padding-top: var(--spacing-2);
+  border-top: 1px solid var(--border-subtle);
+}
+
+.dec__edit .dec__field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-1);
+  color: var(--text-secondary);
+  font-weight: 600;
+}
+
+.dec__edit textarea,
+.dec__edit select {
+  font: inherit;
+  font-weight: 400;
+  width: 100%;
+}
+
+.dec__editbtns {
+  grid-column: 1/-1;
+  display: flex;
+  gap: var(--spacing-2);
+}
+
+.dec__bar {
+  position: sticky;
+  bottom: var(--spacing-3);
+  z-index: 5;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--spacing-2) var(--spacing-4);
+  align-items: center;
+  padding: var(--spacing-2) var(--spacing-3);
+  border: 1px solid var(--accent-primary);
+  border-radius: var(--radius-card);
+  background: var(--surface-elevated);
+}
+
+.dec__bar[hidden] {
+  display: none;
+}
+
+.dec__bar span {
+  flex: 1 1 auto;
+  font-size: var(--typography-size-row);
+}
+
+.dec__else {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--spacing-1) var(--spacing-5);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.dec__else a {
+  display: inline-flex;
+  gap: var(--spacing-1);
+  min-height: 24px;
+  align-items: center;
+}
+
+.dec__row .dec__flag {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--spacing-1) var(--spacing-2);
+  align-items: center;
+  margin: 0 0 var(--spacing-05);
+}
+
+@media (max-width:1180px) {
+  .dec__row {
+    grid-template-columns: 24px minmax(0,1fr) 13.5rem;
+  }
+  .dec__evi {
+    grid-column: 2;
+    grid-row: 2;
+  }
+  .dec__act {
+    grid-column: 3;
+    grid-row: 1/3;
+  }
+  .dec__done {
+    grid-template-columns: 24px minmax(0,1fr) auto;
+  }
+}
+
+@media (max-width:700px) {
+  .dec__kinds {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: var(--spacing-2);
+    border: 0;
+  }
+  .dec__kinds .tabs__tab {
+    display: block;
+    min-height: 48px;
+    text-align: left;
+    white-space: normal;
+    padding: var(--spacing-2) var(--spacing-3);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-control);
+  }
+  .dec__kinds .tabs__tab.is-active {
+    box-shadow: none;
+    border-color: var(--accent-primary);
+    background: var(--surface-selected);
+  }
+  .dec__kinds .tabs__count {
+    display: block;
+    margin: 0;
+  }
+  .dec__filters {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+  .dec__filters select {
+    width: 100%;
+    min-height: 44px;
+  }
+  .dec__ghead {
+    row-gap: 0;
+    padding: var(--spacing-15) var(--spacing-3);
+  }
+  .dec__gmeta {
+    grid-column: 2;
+  }
+  .dec__row {
+    grid-template-columns: 24px minmax(0,1fr);
+    padding: var(--spacing-2) var(--spacing-3);
+  }
+  .dec__evi,
+  .dec__act,
+  .dec__edit {
+    grid-column: 2;
+    grid-row: auto;
+  }
+  .dec__act .ledger__answer,
+  .dec__more .button,
+  .dec__said .button,
+  .dec__editbtns .button {
+    min-height: 44px;
+  }
+  .dec__done {
+    grid-template-columns: 24px minmax(0,1fr);
+  }
+  .dec__said {
+    grid-column: 2;
+    flex-wrap: wrap;
+  }
+  .dec__edit {
+    grid-template-columns: minmax(0,1fr);
+  }
+  .dec__bar {
+    bottom: 0;
+    margin-inline: calc(var(--spacing-3)*-1);
+    border-radius: 0;
+  }
+  .dec__bar .button {
+    min-height: 44px;
+    flex: 1 1 auto;
+    justify-content: center;
+  }
+}

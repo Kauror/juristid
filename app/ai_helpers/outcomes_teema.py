@@ -25,10 +25,11 @@ from typing import Any
 
 from django.conf import settings
 from django.db import transaction
-from django.db.models import Q, QuerySet
+from django.db.models import BooleanField, ExpressionWrapper, Q, QuerySet
+from django.db.models.functions import Coalesce
 from django.http import Http404
 
-from app.ai_helpers import ledger, outcomes, runner
+from app.ai_helpers import ledger, outcomes, runner, suggestions
 from app.ai_helpers import teema as ai_teema
 from app.ai_helpers.enums import (
     STAGE_ORDER,
@@ -39,6 +40,7 @@ from app.ai_helpers.enums import (
     Outcome,
     ProposalStage,
     ProposalStatus,
+    SuggestionKind,
     Verdict,
 )
 from app.ai_helpers.models import KodaProposal, OpinionListing, ProposalOutcome
@@ -88,16 +90,22 @@ def _production() -> bool:
 
 
 def _visible_opinions(user: Any, matter: Any) -> QuerySet[Any]:
+    """The opinions this reader may see: this Teema's, or with None every Teema's they may
+    open (Haldus → «Ootab otsust», docs/adr/0283)."""
+    from app.matters.models import Matter
     from app.submissions.models import Submission
 
-    return Submission.objects.visible_to(user).not_deleted().filter(matter=matter)
+    rows = Submission.objects.visible_to(user).not_deleted()
+    if matter is None:
+        return rows.filter(matter__in=Matter.objects.visible_to(user))
+    return rows.filter(matter=matter)
 
 
 def _all(user: Any, matter: Any) -> QuerySet[KodaProposal]:
     """Every proposal of this Teema whose opinion this reader may see, whatever its state."""
-    rows = KodaProposal.objects.filter(
-        matter=matter, submission__in=_visible_opinions(user, matter)
-    )
+    rows = KodaProposal.objects.filter(submission__in=_visible_opinions(user, matter))
+    if matter is not None:
+        rows = rows.filter(matter=matter)
     if _production():
         rows = rows.filter(mocked=False)
     return rows
@@ -316,14 +324,90 @@ def section(user: Any, matter: Any) -> dict[str, Any]:
     }
 
 
+def _whose(rows: QuerySet[ProposalOutcome]) -> QuerySet[Any]:
+    """The proposals ``rows`` are places of; a merged proposal's place is the other one's. One
+    list for the whole query: asked again for every proposal it took seconds (ADR 0283)."""
+    return (
+        rows.order_by()
+        .annotate(whose=Coalesce("proposal__merged_into_id", "proposal_id"))
+        .values("whose")
+    )
+
+
+def _awaiting(user: Any, matter: Any) -> QuerySet[KodaProposal]:
+    """Proposals nobody has marked that have a place to look at, their own or one of a
+    proposal merged into them."""
+    pointed = _outcomes(_owners(user, matter)).exclude(outcome=Outcome.INSUFFICIENT)
+    return _proposals(user, matter).filter(pk__in=_whose(pointed), verdict="")
+
+
 @ai_teema.badge(Helper.OUTCOMES)
 def badge(user: Any, matter: Any) -> tuple[int, bool]:
     """Proposals not marked yet that have a place to look at; whether there are any at all."""
-    proposals = _proposals(user, matter)
-    pointed = _outcomes(_owners(user, matter)).exclude(outcome=Outcome.INSUFFICIENT)
-    owners = set(pointed.values_list("proposal_id", flat=True))
-    waiting = proposals.filter(verdict="").filter(Q(pk__in=owners) | Q(merged__pk__in=owners))
-    return waiting.distinct().count(), proposals.exists()
+    return _awaiting(user, matter).count(), _proposals(user, matter).exists()
+
+
+# -- every Teema at once: Haldus → «Ootab otsust» (docs/adr/0283) -----------------------
+
+
+def _pointing(user: Any, readings: tuple[str, ...]) -> ExpressionWrapper:
+    """Whether one of the places `places_of` finds says so: the same rows, so that a filter
+    and the row it lists never disagree."""
+    said = _outcomes(_owners(user, None)).filter(outcome__in=readings)
+    return ExpressionWrapper(Q(pk__in=_whose(said)), output_field=BooleanField())
+
+
+def waiting_everywhere(user: Any) -> QuerySet[KodaProposal]:
+    """Every waiting proposal this reader may see. Each row carries what its places say:
+    ``says_yes``, ``says_partly``, ``says_no``; more than one means the places disagree."""
+    return _awaiting(user, None).annotate(
+        says_yes=_pointing(user, (Outcome.REFLECTED,)),
+        says_partly=_pointing(user, (Outcome.PARTIAL,)),
+        says_no=_pointing(user, (Outcome.NOT_REFLECTED, Outcome.REVERSED)),
+    )
+
+
+def proposals_everywhere(user: Any) -> QuerySet[KodaProposal]:
+    """Every proposal in the ledger this reader may see."""
+    return _proposals(user, None)
+
+
+def places_of(user: Any, proposals: list[KodaProposal]) -> dict[Any, list[ProposalOutcome]]:
+    """The places a lawyer's answer to each of ``proposals`` may rest on, earliest first; the
+    places of a proposal merged into one are that one's."""
+    keys = [proposal.pk for proposal in proposals]
+    family = _owners(user, None).filter(Q(pk__in=keys) | Q(merged_into__in=keys))
+    order = {str(stage): place for place, stage in enumerate(STAGE_ORDER)}
+    found: dict[Any, list[ProposalOutcome]] = {key: [] for key in keys}
+    for row in _places(list(_outcomes(family).select_related("proposal"))):
+        owner = row.proposal_id if row.proposal_id in found else row.proposal.merged_into_id
+        found[owner].append(row)
+    for rows in found.values():
+        rows.sort(key=lambda r: (order.get(str(r.stage), len(order)), r.created_at))
+    return found
+
+
+def offered(rows: list[ProposalOutcome]) -> str:
+    """The answer every place of ``rows`` points to, or "" when they disagree."""
+    said = {SUGGEST[str(row.outcome)] for row in rows if str(row.outcome) in SUGGEST}
+    return str(said.pop()) if len(said) == 1 else ""
+
+
+def passages(rows: list[ProposalOutcome]) -> list[ProposalOutcome]:
+    """One place for each different passage and reading of it: the earliest. The same passage
+    read as «Jah» at one stage and «Ei» at another is two, so the disagreement shows."""
+    seen: dict[tuple[str, str], ProposalOutcome] = {}
+    for row in rows:
+        said = str(SUGGEST.get(str(row.outcome), row.outcome))
+        seen.setdefault((_plain(row.quote) or str(row.pk), said), row)
+    return list(seen.values())
+
+
+def runs_of(row: ProposalOutcome, asked: str) -> list[tuple[str, bool]]:
+    """The place's passage, koda's own words marked where the place says yes."""
+    if STEP.get(str(row.outcome)) == "yes":
+        return shared(row.quote, asked)
+    return [(row.quote, False)]
 
 
 @ai_teema.decider("arvestamine", Helper.OUTCOMES)
@@ -375,6 +459,27 @@ def _proof(user: Any, matter: Any, proposal: KodaProposal) -> ProposalOutcome | 
     return rows[0]
 
 
+@transaction.atomic
+def answer(
+    user: Any,
+    matter: Any,
+    proposal: KodaProposal,
+    *,
+    verdict: str,
+    note: str,
+    source: ProposalOutcome | None = None,
+) -> KodaProposal:
+    """«Kas arvestati?» answered, on the Teema or in Haldus: the mark, and with it the place
+    that shows it: ``source`` when the person chose one, else `_proof`'s."""
+    marked = ledger.mark(proposal, actor=user, verdict=verdict, note=note)
+    place = source or _proof(user, matter, marked)
+    if place is not None:
+        ledger.choose_source(place, actor=user, proposal=marked)
+    suggestions.clear_unsure(SuggestionKind.OUTCOME, marked.pk)
+    return marked
+
+
+@transaction.atomic
 def _victory(row: ProposalOutcome, *, proposal: KodaProposal, matter: Any, actor: Any) -> str:
     """«Lisa töövõidu kandidaadiks», as `riigikogu.views.propose_victory` does it."""
     from app.intelligence.services import add_work_victory_candidate
@@ -392,7 +497,7 @@ def _victory(row: ProposalOutcome, *, proposal: KodaProposal, matter: Any, actor
     detail = f"{row.quote}\n\nTõendi tugevus: {level}."
     if proposal.note:
         detail += f"\n\n{proposal.note}"
-    add_work_victory_candidate(
+    made = add_work_victory_candidate(
         matter=matter,
         title=(proposal.text or "Koja ettepanek")[:500],
         detail=detail + (" See on mudeli simuleeritud näidis." if row.mocked else ""),
@@ -400,6 +505,7 @@ def _victory(row: ProposalOutcome, *, proposal: KodaProposal, matter: Any, actor
         actor=actor,
         source_text=row.quote[:2000],
     )
+    ledger.note_victory(proposal, actor=actor, victory=made)
     return "Töövõidu kandidaat lisatud. Kinnitab inimene teema lehel."
 
 
@@ -429,16 +535,13 @@ def decide_proposal(user: Any, matter: Any, key: str, decision: str, post: Any) 
             raise Http404(NOT_HERE)
         raise DomainError(ledger.NOT_IN_LEDGER)
     if decision == "margi":
-        with transaction.atomic():
-            marked = ledger.mark(
-                proposal,
-                actor=user,
-                verdict=str(post.get("hinnang", "")),
-                note=str(post.get("markus", "")),
-            )
-            place = _proof(user, matter, marked)
-            if place is not None:
-                ledger.choose_source(place, actor=user, proposal=marked)
+        answer(
+            user,
+            matter,
+            proposal,
+            verdict=str(post.get("hinnang", "")),
+            note=str(post.get("markus", "")),
+        )
         return "Hinnang salvestatud."
     if decision == "muuda":
         ledger.edit(proposal, actor=user, text=str(post.get("tekst", "")))

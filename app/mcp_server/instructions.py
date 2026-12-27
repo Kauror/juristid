@@ -100,6 +100,12 @@ Tools:
   sender, trends since 2011, records. The page's own figures, not recomputed; not Minu
   statistika. valdkond narrows every figure to one Valdkond; with_opinions lists the
   opinions themselves (Teema, addressee, sender, date).
+- get_koda_proposals(words?, matter?, period?, year?, from?, to?, result?, basis?, page?):
+  what koda asked for in its opinions since 2016 and what came of each proposal, with the
+  source. A result is confirmed by a lawyer, an AI reading waiting for one («AI: …»), or
+  unknown: keep them apart, never add them, and end the answer with the returned disclaimer
+  line, word for word. Only opinions that have been read are here; a matter missing from it
+  is not one where koda asked for nothing.
 - get_metric(metric?, period?, record_mode?, origin?, track?, stage?, valdkond?): one
   Statistika figure by key, the page's own number with its status, coverage and
   breakdown; no metric lists them all. Use it before computing a total yourself.
@@ -154,6 +160,9 @@ Which tool:
 - What do we have on X: search_everything, then get_matter or fetch.
 - What Koda said about X: search_records with source_kinds SUBMISSION (sent opinions), then fetch
   the opinion itself. Quote Koda's position from the opinion, not from a snippet.
+- What koda asked for and what it got: get_koda_proposals. Say which results a lawyer has
+  confirmed and which are an AI reading («AI: …»), never add the two, and end the answer with
+  the returned disclaimer line, word for word. It covers only opinions that have been read.
 - Where a matter stands: get_matter; its history: get_matter_activity; its files:
   get_matter_documents.
 - What enters into force: get_upcoming_commencements. What is due: get_upcoming_deadlines.

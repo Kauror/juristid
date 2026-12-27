@@ -25,7 +25,6 @@ from app.matters.matter_edit_services import (
     change_track,
     set_matter_dates,
     set_organisations,
-    set_position,
 )
 from app.matters.models import Matter
 from app.matters.response_deadlines import change_response_deadline
@@ -156,18 +155,6 @@ def test_dates_are_recorded_and_clearable(normal_matter, specialist):
     normal_matter.refresh_from_db()
     assert normal_matter.response_deadline is None
     assert normal_matter.received_date == _days(-5)
-
-
-def test_position_and_rationale_are_separate(normal_matter, specialist):
-    set_position(
-        matter=normal_matter,
-        position_summary="Koda ei toeta pakendiaktsiisi tõusu.",
-        rationale_summary="Liikmete hinnangul kasvab halduskoormus.",
-        actor=specialist,
-    )
-    normal_matter.refresh_from_db()
-    assert "pakendiaktsiisi" in normal_matter.position_summary
-    assert "halduskoormus" in normal_matter.rationale_summary
 
 
 # -- closure ----------------------------------------------------------------

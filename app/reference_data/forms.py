@@ -31,7 +31,7 @@ class RevisionForm(forms.Form):
 
 
 class OrganisationCreateForm(OrganisationQuickCreateForm):
-    """The quick-create's three fields; the catalogue page refuses a duplicate."""
+    """Name, type and registry code; the catalogue page refuses a duplicate."""
 
 
 class OrganisationRenameForm(RevisionForm):
