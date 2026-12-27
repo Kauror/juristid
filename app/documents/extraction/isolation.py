@@ -557,13 +557,17 @@ def _apply_limits(limits: ChildLimits) -> None:  # pragma: no cover - runs in th
     cap(resource.RLIMIT_FSIZE, limits.file_bytes)
     cap(resource.RLIMIT_NOFILE, limits.open_files)
     cap(resource.RLIMIT_CORE, 0)
-    # The first process the kernel's OOM killer should pick inside the
-    # parser's cgroup is the parser, never the service that reports on it.
-    with contextlib.suppress(OSError):
-        Path("/proc/self/oom_score_adj").write_text("1000")
 
 
-def _protect_parent() -> None:
+def _prctl(option: int, value: int) -> None:
+    import ctypes
+
+    libc = ctypes.CDLL(None, use_errno=True)
+    if libc.prctl(option, value, 0, 0, 0) != 0:
+        raise OSError(ctypes.get_errno(), f"prctl({option}) failed")
+
+
+def protect_process() -> None:
     """Make this process's /proc entries (environ, mem) unreadable to its children.
 
     A child runs as the same user; without this, the environment it was
@@ -573,12 +577,19 @@ def _protect_parent() -> None:
     """
     if not sys.platform.startswith("linux"):
         return
-    import ctypes
-
-    libc = ctypes.CDLL(None, use_errno=True)
     pr_set_dumpable = 4
-    if libc.prctl(pr_set_dumpable, 0, 0, 0, 0) != 0:  # pragma: no cover - defensive
-        raise OSError(ctypes.get_errno(), "prctl(PR_SET_DUMPABLE) failed")
+    _prctl(pr_set_dumpable, 0)
+
+
+def adopt_orphans() -> None:
+    """Become the parent of any process below this one whose own parent has ended.
+
+    Only for the parser service, which then ends them. Linux only.
+    """
+    if not sys.platform.startswith("linux"):
+        return
+    pr_set_child_subreaper = 36
+    _prctl(pr_set_child_subreaper, 1)
 
 
 def run_child(
@@ -599,7 +610,7 @@ def run_child(
     if sys.platform == "win32":  # POSIX only; mypy checks the rest on Linux
         raise ParserUnavailable("parser isolation needs a POSIX host")
     if protect_parent:
-        _protect_parent()
+        protect_process()
     scratch_root.mkdir(parents=True, exist_ok=True)
     job = Path(tempfile.mkdtemp(prefix="parse-", dir=scratch_root))
     try:
