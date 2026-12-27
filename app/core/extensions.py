@@ -2,7 +2,8 @@
 
 An add-on (`app.stats_chat`, docs/adr/0260) registers here from its `AppConfig.ready()`;
 the core only reads the registry. With the add-on removed the registry is empty and the
-page is what it was. One kind of entry so far: a tab on the Statistika strip.
+page is what it was. Two kinds of entry: a tab on the Statistika strip, and a part of the
+nightly maintenance step.
 """
 
 from __future__ import annotations
@@ -22,6 +23,25 @@ class Tab:
     url_name: str
     #: Whether this request's person sees the tab; the add-on decides.
     visible: Callable[[Any], bool]
+
+
+#: One part of `nightly_maintenance`: called with ``dry_run`` and ``now``, returns its count.
+NightlyPart = Callable[..., int]
+_NIGHTLY_PARTS: dict[str, NightlyPart] = {}
+
+
+class OutsideUnavailable(Exception):
+    """A nightly part could not read somebody else's server. Not a fault here: the step
+    fails only when it has gone on for several nights (`app.core.nightly_outcome`)."""
+
+
+def register_nightly_part(key: str, part: NightlyPart) -> None:
+    """``key`` is the count's name in the step's outcome."""
+    _NIGHTLY_PARTS[key] = part
+
+
+def nightly_parts() -> tuple[tuple[str, NightlyPart], ...]:
+    return tuple(_NIGHTLY_PARTS.items())
 
 
 _STATISTIKA_TABS: dict[str, Tab] = {}

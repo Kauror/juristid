@@ -90,6 +90,7 @@ REQUIRE_PERSISTENT_STORES = False
 APPLICATION_ENVIRONMENT = "test"
 # The suite never contacts koda.ee; a test that needs a title patches the fetch.
 PUBLICATION_TITLE_FETCH = False
+KODA_NEWS_CHECK = False
 REGISTER_WATCH_FETCH = False
 REGISTER_WATCH_AI = False
 REGISTER_SWEEP = False
