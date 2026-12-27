@@ -17,6 +17,7 @@ working day. **INFO** — a digest; read it.
 | `instance_role` | fast, daily | CRIT | `JURISTID_INSTANCE_ROLE` in `config/juristid.env` is neither `live` nor `test`, or the file cannot be read (docs/adr/0271); the nightly cycle and the sync refuse to run, the backup and these checks go on | correct the line: the word alone, no comment after it |
 | `healthz` | fast | CRIT | the public `/healthz` did not answer 200 ok | 503 = database (RECOVERY.md Scenario B); no answer = tunnel or web (RECOVERY.md "Cloudflare tunnel recovery") |
 | `db` | fast | CRIT | `pg_isready` failed inside the db container | RECOVERY.md Scenario B |
+| `intake_reader` | fast | WARN | the reader of files chosen on `Uus teema` has not turned for 15 minutes: the form fills nothing in, though its container runs | the reader's log (README "Everyday operations"); restart `intake-reader` alone |
 | `space` | fast | WARN / CRIT | free space on the data or backup root below the thresholds (default 20 / 5 GiB) | the deploy preflight refuses below 2 GiB; do not free space by deleting Docker objects |
 | `backup_age` | daily | WARN / CRIT | the newest complete set is older than the RPO (*decision*, `MONITOR_RPO_HOURS`) / there is no complete set | RECOVERY.md "Has a backup been taken lately?"; take a set by hand if the schedule did not |
 | `partials` | daily | WARN | unfinished `.partial` runs under `sets/` | look at them; they are not backups and nothing removes them |
