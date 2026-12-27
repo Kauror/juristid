@@ -38,7 +38,8 @@ opinions.
 **Authorization.** Facts are read only for Teemad the reader may see
 (`Matter.objects.visible_to`), so a restricted or deleted Teema contributes
 nothing and an administrator without a business role reads an empty list
-(docs/adr/0181).
+(docs/adr/0181). An imported statement (3) is left out when the Teema has a sent
+opinion the reader may not see.
 """
 
 from __future__ import annotations
@@ -554,6 +555,24 @@ def _on_callers_matter[F: (OpinionFact, DeclinedFact)](
     return replace(fact, matter=matter)
 
 
+def _teemad_with_unseen_opinions(user: Any, scope: Any) -> set[Any]:
+    """The Teemad in ``scope`` with a sent opinion ``user`` may not see.
+
+    Asks nothing for a reader whose scope holds every record.
+    """
+    from app.core.authorization import scope_for_user
+    from app.submissions.models import Submission
+
+    if scope_for_user(user).sees_all_restricted:
+        return set()
+    return set(
+        Submission.objects.historically_sent()
+        .filter(matter_id__in=scope)
+        .exclude(pk__in=Submission.objects.visible_to(user).values("pk"))
+        .values_list("matter_id", flat=True)
+    )
+
+
 def _opinion_facts(user: Any, matters: dict[Any, MatterFacts] | None = None) -> list[OpinionFact]:
     """`opinion_facts`, read from the database."""
     from app.legacy_import.lovable_sync import is_sync_ending
@@ -644,7 +663,10 @@ def _opinion_facts(user: Any, matters: dict[Any, MatterFacts] | None = None) -> 
             )
         )
 
-    # 3. The imported register's «välja saadetud».
+    # 3. The imported register's «välja saadetud». It does not say which opinion
+    # it is about, so a Teema with a sent opinion this reader may not see is left
+    # out, as in the old Excel layout (`legacy_workbook._imported_marks`).
+    unseen = _teemad_with_unseen_opinions(user, scope)
     labels = {m.owner_key: m.owner for m in known.values()}
     native: dict[Any, list[int]] = {}
     for index, fact in enumerate(facts):
@@ -654,7 +676,7 @@ def _opinion_facts(user: Any, matters: dict[Any, MatterFacts] | None = None) -> 
     ).items():
         if outcome.outcome != OpinionOutcome.SENT or outcome.sent_on is None:
             continue
-        if matter_id not in known:
+        if matter_id not in known or matter_id in unseen:
             continue
         sent_on: date = outcome.sent_on
         same = [
