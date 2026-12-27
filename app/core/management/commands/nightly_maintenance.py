@@ -26,7 +26,8 @@ Deletions that each had no schedule of their own, and one record:
 
 * **New koda.ee news** (docs/adr/0283 §10): articles that carry a Teema's own file become
   suggestions on «Ootab otsust» (``koda_news_suggested``). Off unless `KODA_NEWS_CHECK`; its app
-  registers it (`app.core.extensions`). Stops by itself after three minutes. Deletes nothing; a dry run reads nothing.
+  registers it (`app.core.extensions`). Stops by itself after three minutes. Deletes nothing;
+  a dry run reads nothing.
 
 Each part runs on its own: one that fails does not stop the other, and the step is FAILED if
 either failed (exit 1), never reported as success. A part that could not read somebody else's
