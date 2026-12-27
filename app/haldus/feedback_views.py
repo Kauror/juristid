@@ -29,7 +29,8 @@ STATUS_FILTERS = (("open", "Avatud"), ("closed", "Lahendatud"), ("all", "Kõik")
 MAX_ROWS = 500
 
 
-def _filtered(request: HttpRequest) -> tuple[list[PageComment], dict[str, str]]:
+def _filtered(request: HttpRequest) -> tuple[list[PageComment], int, dict[str, str]]:
+    """The newest `MAX_ROWS` comments of the filter, and how many it has in all."""
     queryset = services.visible(request.user, sees_all=access.sees_all(request))
     status = request.GET.get("olek", "all")
     if status not in {key for key, _ in STATUS_FILTERS}:
@@ -41,14 +42,16 @@ def _filtered(request: HttpRequest) -> tuple[list[PageComment], dict[str, str]]:
     family = request.GET.get("leht", "")
     if family:
         queryset = queryset.filter(page_family=family[:100])
-    return list(queryset[:MAX_ROWS]), {"olek": status, "leht": family}
+    comments = list(queryset[:MAX_ROWS])
+    total = queryset.count() if len(comments) == MAX_ROWS else len(comments)
+    return comments, total, {"olek": status, "leht": family}
 
 
 @never_cache
 @require_http_methods(["GET"])
 def feedback_page(request: HttpRequest) -> HttpResponse:
     _require(request, SECTION)
-    comments, chosen = _filtered(request)
+    comments, total, chosen = _filtered(request)
     with_pictures = set(
         PageComment.objects.filter(
             pk__in=[c.pk for c in comments], screenshot__isnull=False
@@ -76,7 +79,8 @@ def feedback_page(request: HttpRequest) -> HttpResponse:
             request,
             SECTION,
             groups=services.grouped(comments),
-            total=len(comments),
+            total=total,
+            shown=len(comments),
             chosen=chosen,
             status_filters=STATUS_FILTERS,
             families=[(key, pages.family_label(key, title)) for key, title in families],
@@ -91,7 +95,7 @@ def feedback_export(request: HttpRequest) -> HttpResponse:
     if not access.may_open_list(request):
         raise Http404(NOT_HERE)
     _require(request, SECTION)
-    comments, _ = _filtered(request)
+    comments, total, _ = _filtered(request)
     buffer = io.BytesIO()
     rows = []
     with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as archive:
@@ -110,7 +114,7 @@ def feedback_export(request: HttpRequest) -> HttpResponse:
         archive.writestr(
             "tagasiside.json",
             json.dumps(
-                {"exported_at": timezone.now().isoformat(), "comments": rows},
+                {"exported_at": timezone.now().isoformat(), "total": total, "comments": rows},
                 ensure_ascii=False,
                 indent=2,
             ),
