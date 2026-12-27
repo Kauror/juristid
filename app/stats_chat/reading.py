@@ -4,7 +4,8 @@ The readers are the MCP server's own (`fetch`, `get_matter`, `get_matter_documen
 decide first what the person asking may open. A file's text goes to the model provider with
 the question, so this module narrows further:
 
-* a «Piiratud» record is not read by these tools, whoever asks;
+* nothing «Piiratud» is in any tool's answer, a figure's included, whoever asks (owner,
+  27.12.2026: «Küsi should leave out piiratud»);
 * a file locked by the virus check is not read (ADR 0270 leaves its text alone; this is
   «Küsi»'s own rule);
 * a file that may hold survey answers, and with them people's personal data, is not read: any
@@ -28,8 +29,6 @@ from app.mcp_server import ids
 FETCH = "fetch"
 DOCUMENTS = "get_matter_documents"
 SEARCH = "search_everything"
-#: The tools this module added: each leaves «Piiratud» records out.
-TOOLS = (FETCH, "get_matter", DOCUMENTS)
 
 #: What all the texts read for one question may take together, in characters, and what one
 #: reading takes at most (`MCP_FETCH_MAX_CHARS`): none starts that could pass the first.
@@ -70,11 +69,11 @@ class ChangedFile(Exception):
     """A newer version came between the reading and the check."""
 
 
-def scope(tool: str) -> contextlib.AbstractContextManager[None]:
-    """What the tool's reader runs in."""
+def scope() -> contextlib.AbstractContextManager[None]:
+    """What every tool's reader runs in: nothing «Piiratud» (docs/adr/0282)."""
     from app.core.authorization import without_restricted
 
-    return without_restricted() if tool in TOOLS else contextlib.nullcontext()
+    return without_restricted()
 
 
 def _is_spreadsheet(version: Any) -> bool:

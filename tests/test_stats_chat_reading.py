@@ -244,3 +244,37 @@ def test_reading_stops_at_the_questions_limit(asker, monkeypatch):
     assert [step["tool"] for step in found.steps] == ["fetch"]
     refused = client.requests[2]["messages"][-1]["content"][0]
     assert refused["is_error"] and refused["content"] == reading.FULL
+
+
+def test_no_tool_returns_or_counts_a_restricted_record(asker):
+    """Search, lists and figures too: for the head, who sees them everywhere else."""
+    from app.stats_chat.loop import system_prompt
+
+    head = factories.DepartmentHeadFactory()
+    hidden = factories.MatterFactory(
+        title="Salajane kaubandusasi", visibility=Visibility.RESTRICTED
+    )
+
+    def answers() -> dict[str, str]:
+        asked = {
+            "list_matters": {},
+            "search_everything": {"query": "Salajane kaubandusasi"},
+            "query_data": {"entity": "matters"},
+            "get_recent_activity": {},
+            "get_matter": {"matter": str(hidden.pk)},
+        }
+        runs = {name: tools.run(head, name, given) for name, given in asked.items()}
+        assert all(runs[n].outcome == "ok" for n in ("list_matters", "search_everything"))
+        # Search repeats the question's own words beside its results.
+        found = (runs["search_everything"].result or {}).get("results")
+        said = {name: str(run.result) + run.error for name, run in runs.items()}
+        return {**said, "search_everything": str(found)}
+
+    before = answers()
+    counted = before["query_data"]
+    assert not [name for name, text in before.items() if "Salajane" in text]
+    type(hidden).objects.filter(pk=hidden.pk).update(visibility=Visibility.NORMAL)
+    shown = answers()
+    assert counted != shown["query_data"]
+    assert "Salajane" in shown["list_matters"] and "Salajane" in shown["get_matter"]
+    assert "never\n  say or guess how many are left out" in system_prompt("27.12.2026")

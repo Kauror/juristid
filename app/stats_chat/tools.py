@@ -204,7 +204,7 @@ def run(user: Any, name: str, raw: Any) -> ToolRun:
         # The block only bounds the readers' statements: the kept opinion facts
         # may serve them (QA w3-04).
         with facts_cache.reading_only(), bounded_statement_timeout(STATEMENT_TIMEOUT_MS):
-            with reading.scope(name):
+            with reading.scope():
                 answer = read_labelled(spec, readers, user, validated)
             answer = reading.narrowed(name, answer)
     except reading.ClosedFile:
