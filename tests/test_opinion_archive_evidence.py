@@ -1,10 +1,7 @@
-"""Holding the archive's bytes, and reading them only where policy allows.
+"""The archive's stored bytes, and reading them only where policy allows.
 
-Three properties, each of which failed silently in an earlier design:
+Two properties, each of which failed silently in an earlier design:
 
-* **materialisation is pinned and idempotent.** The archive is 105 MB of real
-  correspondence and the operation copies it into the evidence store; running
-  it twice, or against a different ZIP, must not produce two answers;
 * **an unscanned file is not parsed where real data lives.** ADR 0014 says so
   and this is the test that keeps saying it when somebody reasonably observes
   how much more useful the archive would be with its bodies searchable;
@@ -22,30 +19,21 @@ import datetime
 
 import pytest
 
-from app.legacy_import.opinion_binary import OpinionArchiveBinary, OpinionArchiveText
-from app.legacy_import.opinion_enums import ArchiveTextState
-from app.legacy_import.opinion_materialize import (
-    OpinionMaterializeError,
-    materialize,
-    plan_materialization,
+from app.legacy_import.opinion_binary import (
+    OpinionArchiveBinary,
+    OpinionArchiveText,
     storage_key_for,
 )
+from app.legacy_import.opinion_enums import ArchiveTextState
 from tests import synthetic_opinions as syn
+from tests.opinion_archive_rows import archive_batch, held_letter
 
 pytestmark = pytest.mark.django_db
 
 
-# ---------------------------------------------------------------------------
-# A catalogued archive, the state materialisation starts from
-# ---------------------------------------------------------------------------
-
-
 @pytest.fixture
-def catalogued(tmp_path, evidence_root):
-    """Two letters and one duplicate, catalogued and ready to materialise."""
-    from app.legacy_import.opinion_apply import apply_plan, open_batch
-    from app.legacy_import.opinion_plan import build_plan
-
+def held(evidence_root):
+    """Two letters, one of them filed at two paths, with their bytes in the store."""
     letters = [
         syn.opinion(date="2024-04-10", recipient="Naidisministeerium", title="Esimene"),
         syn.opinion(date="2024-05-11", recipient="Teine amet", title="Teine"),
@@ -54,80 +42,15 @@ def catalogued(tmp_path, evidence_root):
         name="Opinions/koopia/2024-04-10 - Naidisministeerium - Esimene.pdf",
         data=letters[0].data,
     )
-    path = syn.write_archive(tmp_path / "Opinions.zip", [*letters, duplicate])
-    plan = build_plan(archive_path=path)
-    apply_plan(plan, batch=open_batch(plan))
-    return path, plan.archive_sha256, letters
+    batch = archive_batch()
+    for letter in [*letters, duplicate]:
+        held_letter(letter, batch=batch)
+    return letters
 
 
-# ---------------------------------------------------------------------------
-# Materialisation
-# ---------------------------------------------------------------------------
-
-
-def test_the_archive_must_be_pinned_before_a_single_byte_is_copied(catalogued):
-    path, _, _ = catalogued
-    with pytest.raises(OpinionMaterializeError):
-        plan_materialization(archive_path=path, expected_archive_sha256="")
-
-
-def test_a_different_archive_is_refused_rather_than_merged(catalogued, tmp_path):
-    other = syn.write_archive(
-        tmp_path / "other.zip",
-        [syn.opinion(date="2020-01-01", recipient="Kolmas", title="Kolmas")],
-    )
-    with pytest.raises(OpinionMaterializeError):
-        materialize(archive_path=other, expected_archive_sha256="f" * 64)
-    assert OpinionArchiveBinary.objects.count() == 0
-
-
-def test_planning_writes_nothing(catalogued):
-    path, digest, _ = catalogued
-    report = plan_materialization(archive_path=path, expected_archive_sha256=digest)
-    assert report.distinct_binaries == 2
-    assert OpinionArchiveBinary.objects.count() == 0
-
-
-def test_identical_bytes_at_two_paths_are_stored_once(catalogued):
-    path, digest, letters = catalogued
-    materialize(archive_path=path, expected_archive_sha256=digest)
-
-    # Three occurrences, two letters: the duplicate is the same evidence at a
-    # second path, not a second piece of evidence.
-    assert OpinionArchiveBinary.objects.count() == 2
-    binary = OpinionArchiveBinary.objects.get(sha256=letters[0].sha256)
-    assert binary.occurrences.count() == 2
-    assert binary.storage_key == storage_key_for(binary.sha256)
-
-
-def test_materialising_twice_changes_nothing(catalogued):
-    path, digest, _ = catalogued
-    first = materialize(archive_path=path, expected_archive_sha256=digest)
-    second = materialize(archive_path=path, expected_archive_sha256=digest)
-    assert OpinionArchiveBinary.objects.count() == 2
-    assert first.binaries_created == 2
-    assert second.binaries_created == 0
-    assert second.binaries_reused == 2
-    assert second.occurrences_already_linked == 3
-
-
-def test_a_row_whose_object_vanished_is_reported_rather_than_papered_over(catalogued, settings):
-    """The one case a naive "already have it" check gets wrong.
-
-    A row saying the bytes are held, with nothing behind it, makes the archive
-    report full coverage over an empty store. The run says so and exits
-    non-zero rather than quietly re-writing: the object may have been deleted,
-    the storage class may be mounted wrong, and re-writing would hide which.
-    """
-    path, digest, letters = catalogued
-    materialize(archive_path=path, expected_archive_sha256=digest)
-    binary = OpinionArchiveBinary.objects.get(sha256=letters[0].sha256)
-    (settings.EVIDENCE_ROOT / binary.storage_key).unlink()
-
-    report = materialize(archive_path=path, expected_archive_sha256=digest)
-    assert report.missing_stored_object == 1
-    assert not report.ok
-    assert report.binaries_reused == 1, "the intact letter is still reused"
+def test_a_storage_key_is_derived_from_the_bytes_alone():
+    sha = "ab" + "cd" + "0" * 60
+    assert storage_key_for(sha) == f"opinion-archive/ab/cd/{sha}"
 
 
 # ---------------------------------------------------------------------------
@@ -135,11 +58,9 @@ def test_a_row_whose_object_vanished_is_reported_rather_than_papered_over(catalo
 # ---------------------------------------------------------------------------
 
 
-def test_real_data_environments_block_extraction_and_say_so(catalogued, settings):
+def test_real_data_environments_block_extraction_and_say_so(held, settings):
     from app.legacy_import.opinion_text import extract_all
 
-    path, digest, _ = catalogued
-    materialize(archive_path=path, expected_archive_sha256=digest)
     settings.REAL_DATA_ALLOWED = True
 
     report = extract_all()
@@ -152,13 +73,9 @@ def test_real_data_environments_block_extraction_and_say_so(catalogued, settings
     assert states == {ArchiveTextState.BLOCKED}
 
 
-def test_turning_the_policy_off_makes_a_blocked_row_stale_rather_than_permanent(
-    catalogued, settings
-):
+def test_turning_the_policy_off_makes_a_blocked_row_stale_rather_than_permanent(held, settings):
     from app.legacy_import.opinion_text import extract_all
 
-    path, digest, _ = catalogued
-    materialize(archive_path=path, expected_archive_sha256=digest)
     settings.REAL_DATA_ALLOWED = True
     extract_all()
 
@@ -167,13 +84,11 @@ def test_turning_the_policy_off_makes_a_blocked_row_stale_rather_than_permanent(
     assert report.skipped_up_to_date == 0, "a BLOCKED row must be reconsidered, not kept"
 
 
-def test_a_pdf_with_no_text_layer_is_recorded_as_such(catalogued, settings):
+def test_a_pdf_with_no_text_layer_is_recorded_as_such(held, settings):
     """Not a failure, not an absence: a fact about the corpus worth counting."""
     from app.legacy_import.opinion_text import extract_all
 
-    path, digest, _ = catalogued
     settings.REAL_DATA_ALLOWED = False
-    materialize(archive_path=path, expected_archive_sha256=digest)
 
     report = extract_all()
     # The synthetic PDFs carry a signature and no text stream, which is exactly
@@ -187,18 +102,17 @@ def test_a_pdf_with_no_text_layer_is_recorded_as_such(catalogued, settings):
 # ---------------------------------------------------------------------------
 
 
-def test_an_archive_binary_is_not_an_orphan(catalogued, settings):
+def test_an_archive_binary_is_not_an_orphan(held, settings):
     from app.documents.references import holder_of, referenced_storage_keys
 
-    path, digest, letters = catalogued
-    materialize(archive_path=path, expected_archive_sha256=digest)
+    letters = held
     binary = OpinionArchiveBinary.objects.get(sha256=letters[0].sha256)
 
     assert binary.storage_key in referenced_storage_keys()
     assert holder_of(binary.storage_key) == "OpinionArchiveBinary"
 
 
-def test_the_pruner_does_not_select_the_archive(catalogued, settings):
+def test_the_pruner_does_not_select_the_archive(held, settings):
     """The pruner reports every unreferenced object it would remove.
 
     Asserted on the report rather than on a deletion, because a deletion pass
@@ -210,8 +124,6 @@ def test_the_pruner_does_not_select_the_archive(catalogued, settings):
 
     from django.core.management import call_command
 
-    path, digest, _ = catalogued
-    materialize(archive_path=path, expected_archive_sha256=digest)
     keys = list(OpinionArchiveBinary.objects.values_list("storage_key", flat=True))
     assert keys
 
@@ -224,12 +136,9 @@ def test_the_pruner_does_not_select_the_archive(catalogued, settings):
         assert (settings.EVIDENCE_ROOT / key).exists()
 
 
-def test_the_restore_fingerprint_counts_every_holder_of_evidence(catalogued, settings):
+def test_the_restore_fingerprint_counts_every_holder_of_evidence(held, settings):
     """A restore check that knew about one holder would pass over a lost archive."""
     from app.documents.references import EVIDENCE_REFERENCES
-
-    path, digest, _ = catalogued
-    materialize(archive_path=path, expected_archive_sha256=digest)
 
     labels = {reference.label for reference in EVIDENCE_REFERENCES}
     assert "OpinionArchiveBinary" in labels
@@ -260,12 +169,10 @@ def test_text_is_rebuildable_and_the_binary_is_not(db):
     assert "legacy_import.OpinionArchiveBinary" not in rebuildable_model_labels()
 
 
-def test_a_text_row_records_the_parser_that_produced_it(catalogued, settings):
+def test_a_text_row_records_the_parser_that_produced_it(held, settings):
     from app.legacy_import.opinion_text import PARSER_NAME, PARSER_VERSION, extract_all
 
-    path, digest, _ = catalogued
     settings.REAL_DATA_ALLOWED = False
-    materialize(archive_path=path, expected_archive_sha256=digest)
     extract_all()
 
     text = OpinionArchiveText.objects.first()
@@ -277,79 +184,22 @@ def test_a_text_row_records_the_parser_that_produced_it(catalogued, settings):
 
 
 # ---------------------------------------------------------------------------
-# Materialisation and the archive projection
+# The archive projection
 # ---------------------------------------------------------------------------
-#
-# `_link_occurrences` points a catalogued occurrence at the bytes it names, and
-# does it with a compare-and-set `update()` — it links only a row still holding
-# no binary — so no `post_save` handler can see the write. That makes it the bulk
-# half of the ADR 0041 contract: the caller owes a refresh bounded by what it
-# touched, which here is one binary per group of identical bytes.
 
 
-def test_materialising_a_letter_leaves_it_findable_without_a_rebuild(catalogued):
-    """Held and searchable are one event, not two.
-
-    Before this, materialisation left every new binary out of the projection and
-    `verify` said so; converging it needed a rebuild an operator remembered.
-    The bytes are the same either way — what changed is that the row describing
-    them arrives with them.
-    """
+def test_a_held_letter_is_findable_without_a_rebuild(held):
     from app.legacy_import.opinion_search import archive_index_findings, rebuild_archive_index
     from app.legacy_import.opinion_search_models import OpinionArchiveSearchDocument
 
-    path, digest, _ = catalogued
-    materialize(archive_path=path, expected_archive_sha256=digest)
-
-    assert OpinionArchiveSearchDocument.objects.count() == OpinionArchiveBinary.objects.count() == 2
-    # The duplicate filing is on the row, which is the whole point of one row
-    # per binary rather than one per occurrence.
+    # One row per binary; the second filing is on the row.
     counts = sorted(OpinionArchiveSearchDocument.objects.values_list("occurrence_count", flat=True))
     assert counts == [1, 2]
     assert archive_index_findings() == []
     assert rebuild_archive_index().written == 0
 
 
-def test_a_later_snapshot_refiling_held_bytes_refreshes_that_row(catalogued, tmp_path):
-    """The staling path a signal cannot see, through the command that walks it.
-
-    A second archive holding a letter we already have reuses the existing binary
-    — which by now has an indexed row — and links the new occurrence with a
-    queryset `update()`. Before the bounded refresh below it, that row went on
-    reporting one filing where the archive held two, and `verify` reported a
-    clean run throughout.
-    """
-    from app.legacy_import.opinion_apply import apply_plan, open_batch
-    from app.legacy_import.opinion_plan import build_plan
-    from app.legacy_import.opinion_search import archive_index_findings, rebuild_archive_index
-    from app.legacy_import.opinion_search_models import OpinionArchiveSearchDocument
-    from tests import synthetic_opinions as syn
-
-    path, digest, letters = catalogued
-    materialize(archive_path=path, expected_archive_sha256=digest)
-    binary = OpinionArchiveBinary.objects.get(sha256=letters[1].sha256)
-    row = OpinionArchiveSearchDocument.objects.get(binary=binary)
-    assert row.occurrence_count == 1
-
-    refiled = syn.SyntheticOpinion(
-        name="Opinions/2025 ymberkorraldus/2024-05-11 - Teine amet - Teine.pdf",
-        data=letters[1].data,
-    )
-    later = syn.write_archive(tmp_path / "Opinions-2025.zip", [refiled])
-    plan = build_plan(archive_path=later)
-    apply_plan(plan, batch=open_batch(plan))
-    materialize(archive_path=later, expected_archive_sha256=plan.archive_sha256)
-
-    # No rebuild_archive_index() here, deliberately.
-    row.refresh_from_db()
-    assert row.occurrence_count == 2
-    assert "Opinions/2025 ymberkorraldus" in row.occurrence_paths
-    assert archive_index_findings() == []
-    # And it landed where a rebuild would have.
-    assert rebuild_archive_index().written == 0
-
-
-def test_extraction_leaves_the_projection_fresh_without_a_rebuild(catalogued, settings):
+def test_extraction_leaves_the_projection_fresh_without_a_rebuild(held, settings):
     """The whole walk, end to end, over stored bytes and the real parser.
 
     `extract_all` records an outcome for every materialised binary through
@@ -371,9 +221,7 @@ def test_extraction_leaves_the_projection_fresh_without_a_rebuild(catalogued, se
     from app.legacy_import.opinion_search_models import OpinionArchiveSearchDocument
     from app.legacy_import.opinion_text import extract_all
 
-    path, digest, _ = catalogued
     settings.REAL_DATA_ALLOWED = False
-    materialize(archive_path=path, expected_archive_sha256=digest)
     assert archive_index_findings() == []
 
     report = extract_all()
@@ -389,7 +237,7 @@ def test_extraction_leaves_the_projection_fresh_without_a_rebuild(catalogued, se
     assert refresh_archive_binaries(OpinionArchiveBinary.objects.values_list("pk", flat=True)) == 0
 
 
-def test_the_policy_withdrawing_permission_takes_the_searchable_body_with_it(catalogued, settings):
+def test_the_policy_withdrawing_permission_takes_the_searchable_body_with_it(held, settings):
     """`BLOCKED` is a re-extraction too, and it removes from the corpus.
 
     `extract-text --force` in an environment where `REAL_DATA_ALLOWED` is on
@@ -411,9 +259,8 @@ def test_the_policy_withdrawing_permission_takes_the_searchable_body_with_it(cat
     from app.legacy_import.opinion_search_models import OpinionArchiveSearchDocument
     from app.legacy_import.opinion_text import _record, extract_all
 
-    path, digest, letters = catalogued
+    letters = held
     settings.REAL_DATA_ALLOWED = False
-    materialize(archive_path=path, expected_archive_sha256=digest)
     binary = OpinionArchiveBinary.objects.get(sha256=letters[0].sha256)
     _record(binary, state=ArchiveTextState.DONE, body="Sünteetiline eraldatud keha.")
     row = OpinionArchiveSearchDocument.objects.get(binary=binary)

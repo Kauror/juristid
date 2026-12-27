@@ -1,13 +1,7 @@
 {% load form_labels %}
 {% comment %}
-The fields of a structured-fact form, and only the fields.
-
-One file because there are two surfaces now and there must not be two forms.
-`fact_form.html` is the standalone page a deep link, a bookmark or a browser
-without scripting opens; `inline_form.html` is the accordion the Matter page
-opens under the section the record lands in. Both render *this*, so a field
-that appears on one appears on the other, with the same widget, the same label
-and the same errors beside it (docs/adr/0065).
+The fields of a structured-fact form, and only the fields. `fact_form.html`
+renders them on a page of their own.
 
 Rendered only where the form actually declares it, so the same block serves a
 period form, a commencement form and a one-line reason form.

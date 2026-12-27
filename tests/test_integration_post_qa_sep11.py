@@ -24,14 +24,13 @@ the world.
 **A closed Matter against the opinion routes (#180 x #182).** Pinned here
 first, then decided. `register_sent_opinion` deliberately does not take the
 closed-Matter guard, because filing a historical send onto finished work is
-what the register import does — and that half is unchanged and asserted below.
+what an import does — and that half is unchanged and asserted below.
 What was *also* true, and should not have been, is that a lawyer could reach
 the same service from the Dokumendid page and create canonical business content
 on a Matter somebody had declared finished. That is now refused at the
 interactive use case above these services, which is the layer the import does
 not go through; the surface's own contract is
-`tests/test_closed_matter_documents.py` and the import's is
-`tests/test_opinion_apply_hardening.py`. The tests below are what says the
+`tests/test_closed_matter_documents.py`. The tests below are what says the
 services themselves kept their generality.
 
 **Register state against the workspace (#181 x #180).** The chip row is built

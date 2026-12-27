@@ -73,7 +73,7 @@ def test_an_application_change_without_the_note_is_refused() -> None:
         [".github/workflows/ci.yml", "scripts/ci/update_shard_timings.py"],
         ["docs/adr/0076-closed-matter-dokumendid-is-read-only.md", "docs/release-notes/README.md"],
         ["deploy/unraid-main/compose.yml", "Dockerfile", "uv.lock", "pyproject.toml"],
-        ["README.md", "AGENTS.md", "prompts/x.md", "tools/onenote_export/x.py"],
+        ["README.md", "AGENTS.md", "prompts/x.md", "tools/onenote_capture/x.py"],
         [],
     ],
     ids=["tests", "ci", "docs", "deploy", "root-and-tooling", "rebuild-of-the-same-revision"],

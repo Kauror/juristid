@@ -346,7 +346,7 @@ def test_a_draft_without_its_file_is_not_offered_the_send(signed_in, specialist)
 
 
 def test_a_historical_send_with_no_addressee_still_reads_everywhere(signed_in, specialist):
-    """The shape `opinion_apply` writes when a recipient could not be resolved."""
+    """The shape the archive's load wrote when a recipient could not be resolved."""
     matter = factories.MatterFactory(owner=specialist, title="Arhiiviteema")
     document = create_document(
         matter=matter,

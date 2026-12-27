@@ -27,9 +27,9 @@ consequences and reversibility.
 | [0016](0016-authentication-modes-and-the-shared-gate.md) | Authentication modes and the shared gate | Accepted, amended 2026-12-27 (a browser that has opened the gate is counted by itself), amended 2026-10-08 (a fourth mode, `local_password`, dormant; it replaces the shared gate after activation; one mode in force and the shared gate itself unchanged), amended 2026-10-18 (JOPS-003/004: real data refuses `replace-me` placeholders and short secrets, E016–E019; the web process serves only after `manage.py check --deploy --fail-level ERROR`; JRF-02: real data behind a password throttle refuses a missing `DJANGO_BEHIND_TLS_PROXY`, E020; the gate idle limit is bounded 300 s–absolute, E021), amended 2026-11-24 (wording: the throttle's address is Cloudflare's `CF-Connecting-IP` under E020, no longer client-writable) |
 | [0017](0017-statistics-and-the-metric-catalogue.md) | Statistics, the metric catalogue and operational snapshots | Accepted |
 | [0018](0018-structured-matter-facts.md) | Structured Matter facts, and the generated department views | Accepted |
-| [0019](0019-opinion-archive-reconciliation.md) | Reconstructing historical submissions from the opinions archive | Accepted |
+| [0019](0019-opinion-archive-reconciliation.md) | Reconstructing historical submissions from the opinions archive | Accepted; the loader was deleted 2026-12-27, its amendment |
 | [0020](0020-historical-cutover-current-state.md) | The historical cutover, and what a closed archive row may claim | Accepted |
-| [0021](0021-final-register-cutover.md) | The final register cutover, and the two columns that mean different things | Accepted, amended 2026-09-26 |
+| [0021](0021-final-register-cutover.md) | The final register cutover, and the two columns that mean different things | Accepted, amended 2026-09-26; its code was deleted 2026-12-27, its amendment |
 | [0022](0022-deployment-backup-and-recovery.md) | Deployment, backup and recovery on the Unraid host | Accepted |
 | [0023](0023-searchable-opinion-archive.md) | Making the whole opinions archive searchable evidence | Accepted |
 | [0024](0024-test-data-classification.md) | Test data is a stored class on the Matter, and purging it is a later decision | Accepted |
@@ -74,7 +74,7 @@ consequences and reversibility.
 | [0062](0062-related-materials-and-human-confirmed-links.md) | Seotud materjalid: derived suggestions, human-confirmed links | Accepted |
 | [0063](0063-one-organisation-catalogue-behind-saatja-and-adressaat.md) | One Organisation catalogue behind Saatja and Adressaat, and a sender may be named where it is used | Accepted; «two controls, on purpose» superseded by 0073 |
 | [0064](0064-assisted-intake-happens-while-the-teema-is-being-created.md) | Assisted intake happens while the Teema is being created | Accepted; session is the form token since 0112 |
-| [0065](0065-adding-a-structured-fact-happens-on-the-matter.md) | Adding a structured fact happens on the Matter, not on a page of its own | Accepted |
+| [0065](0065-adding-a-structured-fact-happens-on-the-matter.md) | Adding a structured fact happens on the Matter, not on a page of its own | Accepted; the forms it describes were deleted 2026-12-27, its amendment |
 | [0066](0066-the-malware-scan-gate-is-a-real-scanner.md) | The malware scan gate is a real scanner | Superseded by 0072 |
 | [0067](0067-uus-teema-asks-two-questions-about-one-catalogue.md) | `Uus teema` asks two questions about one catalogue, and creates real work | Accepted; the «Vali nimekirjast» disclosure superseded by 0073 |
 | [0068](0068-the-snapshot-records-which-step-it-photographed.md) | The operational snapshot records which step it photographed | Accepted |

@@ -610,7 +610,7 @@ deploy/                    compose files, cron and runbooks for the host; the re
 ops/kit/                   the release kit: gates, migration step, expected state
 scripts/deploy/            host scripts: backup, restore, nightly cycle, monitor
 scripts/ci/                what CI runs besides pytest: shard proofs, release gates
-tools/                     release fingerprint, update watch, OneNote export helpers
+tools/                     release fingerprint, update watch, OneNote capture helpers
 ci/shard-timings.json      balance input for the shards, regenerated from green runs
 ci_*.py, conftest.py       how the suite is split and which tests a draft runs
 ```

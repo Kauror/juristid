@@ -178,39 +178,25 @@ def test_linking_records_the_matter_without_claiming_the_letter_was_sent(
     assert row.decided_by_id == administrator.pk
 
 
-def test_confirming_a_send_without_any_date_is_refused(
+def test_the_queue_offers_no_confirmation_of_a_sending(
     client, administrator, break_glass, normal_matter
 ):
+    """Nothing would file the opinion, so the queue neither offers nor accepts it."""
     batch, item = catalogue()
     row = candidate(batch, item, matter=normal_matter)
     client.force_login(administrator)
 
-    client.post(
-        reverse("legacy_import:opinion_decide", args=[row.pk]),
-        {"decision": "confirm-sent"},
-        follow=True,
-    )
-    row.refresh_from_db()
-    assert row.state == OpinionCandidateState.PENDING
-    assert row.review_approves_submission is False
-
-
-def test_a_reviewed_date_is_recorded_as_a_reviewed_date(
-    client, administrator, break_glass, normal_matter
-):
-    """Never as a register value: a person's judgement must stay legible as one."""
-    batch, item = catalogue()
-    row = candidate(batch, item, matter=normal_matter)
-    client.force_login(administrator)
+    page = client.get(reverse("legacy_import:opinion_queue")).content.decode()
+    assert "Kinnita saadetuks" not in page
+    assert "Seo teemaga" in page
 
     client.post(
         reverse("legacy_import:opinion_decide", args=[row.pk]),
         {"decision": "confirm-sent", "sent_date": "2024-04-10"},
     )
     row.refresh_from_db()
-    assert row.review_approves_submission is True
-    assert row.reviewed_sent_date == datetime.date(2024, 4, 10)
-    assert row.excel_sent_date is None
+    assert row.state == OpinionCandidateState.PENDING
+    assert row.review_approves_submission is False
 
 
 def test_deciding_twice_leaves_one_decision(client, administrator, break_glass, normal_matter):
@@ -473,10 +459,7 @@ def test_a_date_only_submission_never_renders_an_invented_time(client, specialis
     assert submission.sent_at_precision == SentAtPrecision.DATE
 
 
-@pytest.mark.parametrize("decision", ["link", "confirm-sent"])
-def test_an_archive_file_is_never_settled_on_a_test_matter(
-    client, administrator, break_glass, decision
-):
+def test_an_archive_file_is_never_settled_on_a_test_matter(client, administrator, break_glass):
     """QA-STATS-04: the archive is real correspondence; a TEST Matter is not its home.
 
     Settling a letter on a development record put real evidence on it and
@@ -495,7 +478,7 @@ def test_an_archive_file_is_never_settled_on_a_test_matter(
 
     response = client.post(
         reverse("legacy_import:opinion_decide", args=[row.pk]),
-        {"decision": decision, "sent_date": "2024-04-10"},
+        {"decision": "link"},
     )
     assert [str(m) for m in get_messages(response.wsgi_request)] == [TEST_MATTER_REFUSED]
     row.refresh_from_db()

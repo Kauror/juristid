@@ -30,20 +30,21 @@ from __future__ import annotations
 
 import re
 import sys
+from datetime import date
 from pathlib import Path
 
 import pytest
 from playwright.sync_api import expect
 
 from e2e.conftest import (
-    KAIK_ROW,
     SANDRA,
     give_first_step,
     open_add_panel,
-    open_kaik_row,
+    open_commencement_correction,
     sign_in,
     start_first_step,
 )
+from e2e.test_process_strip import add_a_commencement
 
 pytestmark = pytest.mark.e2e
 
@@ -112,22 +113,18 @@ def create_with_a_staged_file(page, base_url: str, title: str, pdf: Path) -> str
     return page.url
 
 
-def test_the_inline_add_forms_still_work_on_a_teema_filed_with_a_staged_file(
-    page, base_url, letter_pdf
-):
-    """#150's accordion, on a Matter created by #151 + #152's `Uus teema`.
+def test_the_date_forms_still_work_on_a_teema_filed_with_a_staged_file(page, base_url, letter_pdf):
+    """The period control, on a Matter created by #151 + #152's `Uus teema`.
 
     The composed risk is binding, not markup. `bindPeriodFields` runs on
-    `DOMContentLoaded` and again on every `htmx:afterSwap`, and #152 added
-    fragments that swap on the create form while #150 added fragments that swap
-    on this one. A listener registered twice makes the precision radios fire
-    `sync` twice, which is invisible until it is not — so this asserts the
-    control actually narrows, that it narrows on the second open too, and that
-    the accordion still holds exactly one form.
+    `DOMContentLoaded` and again on every `htmx:afterSwap`. A listener registered
+    twice makes the precision radios fire `sync` twice, which is invisible until it
+    is not, so this asserts the control actually narrows, on the form that adds a
+    date and on the one that corrects a commencement, and on the second open too.
     """
     sign_in(page, base_url, SANDRA)
     where = create_with_a_staged_file(
-        page, base_url, "Lugemise kaudu loodud teema, millele lisatakse töövõit", letter_pdf
+        page, base_url, "Lugemise kaudu loodud teema, millele lisatakse tähtaeg", letter_pdf
     )
 
     # The file really did arrive as evidence: the journey completed rather than
@@ -137,13 +134,9 @@ def test_the_inline_add_forms_still_work_on_a_teema_filed_with_a_staged_file(
     expect(page.get_by_text("kaaskiri.pdf").first).to_be_visible()
     page.goto(where)
 
-    # **The fragment route, not the Teema page.** `+ Töövõit` and `+ Jõustumine`
-    # are composer panels since the approved target, and the composer's panels
-    # are not this accordion (docs/adr/0074 §7, §8). What this test is about —
-    # that `bindPeriodFields` still narrows the control on a Matter created
-    # through assisted intake, and narrows it on the second open too — is a
-    # property of the fragment, which is where it is now asserted.
-    page.goto(f"{where.rstrip('/')}/toovoidud/lisa/")
+    add_a_commencement(page, what="Pakendiseaduse muudatused", when="1.1.2027")
+
+    page.goto(f"{where.rstrip('/')}/olulised-tahtajad/lisa/")
     page.wait_for_load_state("networkidle")
     form = page.locator("form").filter(has=page.get_by_label("Kvartali täpsusega")).first
     expect(form).to_be_visible()
@@ -153,51 +146,41 @@ def test_the_inline_add_forms_still_work_on_a_teema_filed_with_a_staged_file(
     expect(form.get_by_label("Kvartal", exact=True)).to_be_visible()
 
     # And the same control on the other fact, opened in its turn, binds once.
-    page.goto(f"{where.rstrip('/')}/joustumine/lisa/")
-    page.wait_for_load_state("networkidle")
-    other = page.locator("form").filter(has=page.get_by_label("Kvartali täpsusega")).first
+    other = open_commencement_correction(page, base_url, where)
     other.get_by_label("Kvartali täpsusega").check()
     expect(other.get_by_label("Kuupäev", exact=True)).to_be_hidden()
     expect(other.get_by_label("Kvartal", exact=True)).to_be_visible()
 
-    # And back, through a fragment that has now been swapped twice — and it
-    # still saves, which is the end of what this test is about.
-    page.goto(f"{where.rstrip('/')}/toovoidud/lisa/")
+    # And back to the first form, a second time, and it still saves.
+    page.goto(f"{where.rstrip('/')}/olulised-tahtajad/lisa/")
     page.wait_for_load_state("networkidle")
     form = page.locator("form").filter(has=page.get_by_label("Kvartali täpsusega")).first
     form.get_by_label("Kvartali täpsusega").check()
     expect(form.get_by_label("Kuupäev", exact=True)).to_be_hidden()
 
-    form.get_by_label(re.compile(r"^Töövõit(?!\w)")).fill("Erisus jäi rakendusmäärusesse")
+    form.get_by_label(re.compile(r"^Mis on oodata(?!\w)")).fill("Rakendusmääruse esimene lugemine")
     form.get_by_label("Kvartal", exact=True).select_option("2")
-    form.get_by_label("Aasta", exact=True).fill("2031")
+    form.get_by_label("Aasta", exact=True).fill(str(date.today().year + 1))
     form.get_by_role("button", name="Salvesta", exact=True).click()
     page.wait_for_load_state("networkidle")
 
     # The record landed, and the standalone route redirected back to the Matter.
     assert page.url.startswith(where.rstrip("/"))
-    # The win's words are its row's sub-line, behind the row's toggle: a
-    # `Teema käik` row arrives closed as its one line (docs/adr/0074 §14,
-    # amended 2026-09-27).
-    open_kaik_row(page.locator(KAIK_ROW).filter(has_text="Erisus jäi rakendusmäärusesse").first)
-    expect(page.get_by_text("Erisus jäi rakendusmäärusesse").first).to_be_visible()
+    marker = page.locator(".tl-step--event", has_text="Rakendusmääruse esimene lugemine")
+    expect(marker).to_contain_text("II kvartal")
 
 
-def test_an_inline_commencement_does_not_reach_the_composers_own_period_control(
+def test_the_commencement_form_does_not_reach_the_composers_own_period_control(
     page, base_url, letter_pdf
 ):
-    """#150's `owner` scoping, with #152's fragments on the same page.
+    """`owner` scoping, on a Matter filed with a staged file (#150, #152).
 
-    `bindOnePeriodControl` looks for `#joustumise-liik` inside the control's own
-    form rather than anywhere in the bound scope. When the scope is the whole
-    document — which is what `DOMContentLoaded` passes, and what
-    `htmx:afterSwap` passes for a swap target without `querySelector` — an
-    unscoped lookup would let the commencement form's «üldises korras» radio
-    hide the composer's «Oluline tähtaeg» fields several hundred pixels above
-    it. That is a cross-form defect, so it needs both forms on one real page.
+    `bindOnePeriodControl` looks for `#joustumise-liik` inside the control's own form
+    rather than anywhere in the bound scope. The commencement's «üldises korras» hides
+    that form's own date control, and the composer's «Oluline tähtaeg» keeps its own.
     """
     sign_in(page, base_url, SANDRA)
-    create_with_a_staged_file(
+    where = create_with_a_staged_file(
         page, base_url, "Lugemise kaudu loodud teema kahe perioodikontrolliga", letter_pdf
     )
 
@@ -213,20 +196,14 @@ def test_an_inline_commencement_does_not_reach_the_composers_own_period_control(
     panel_precision = page.locator("#marge-tahtaeg label.precision__chip").first
     expect(panel_precision).to_be_visible()
 
-    # Now the inline commencement form, and the answer that removes its own
-    # date control entirely. Reached through the fragment route, because the
-    # Teema page's own `+ Jõustumine` is a `LISA TEEMALE` panel now and this
-    # test is about the *other* form keeping its date control
-    # (docs/adr/0074 §7, docs/adr/0075 §2).
-    page.goto(f"{page.url.split('#')[0].rstrip('/')}/joustumine/lisa/")
-    page.wait_for_load_state("networkidle")
-    form = page.locator("form").filter(has=page.get_by_label("Jõustub üldises korras")).first
-    expect(form).to_be_visible()
+    # Now the commencement's own form, and the answer that removes its date control.
+    add_a_commencement(page, what="Pakendiseaduse muudatused", when="1.1.2027")
+    form = open_commencement_correction(page, base_url, where)
     form.get_by_label("Jõustub üldises korras").check()
 
     expect(form.get_by_label("Kuupäev", exact=True)).to_be_hidden()
     # The panel is a different form on a different page and keeps its own.
-    page.go_back()
+    page.goto(where)
     page.wait_for_load_state("networkidle")
     open_add_panel(page, "marge-tahtaeg")
     expect(page.locator("#marge-tahtaeg label.precision__chip").first).to_be_visible()

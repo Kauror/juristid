@@ -74,7 +74,7 @@ def snapshot_label() -> str:
     names *keeps its old row, legitimately*. So after any refresh that retires a
     row, the label could name the **older** workbook while every current row on
     screen came from the newer one — which is the exact failure
-    ``opinion_plan.register_snapshot_sha256`` records having already had in
+    the opinion archive's load had already had in
     production, from an unordered ``.first()`` over the same kind of column
     (CORR-01).
 
@@ -98,9 +98,9 @@ def snapshot_label() -> str:
     into a per-row label, and that is a design decision rather than a defect fix.
     """
     from app.legacy_import.current_state import CurrentRegisterState
-    from app.legacy_import.final_cutover import reviewed_snapshot
     from app.legacy_import.models import latest_finished_snapshot
     from app.legacy_import.parser import SOURCE_SYSTEM
+    from app.legacy_import.reviewed_snapshots import reviewed_label
 
     # `order_by()` clears `Meta.ordering`, which otherwise joins `matters_matter`
     # and sorts the whole table on each of the surfaces that render this — to
@@ -121,8 +121,7 @@ def snapshot_label() -> str:
         if digest not in present:
             return ""
 
-    snapshot = reviewed_snapshot(digest)
-    return snapshot.label if snapshot else ""
+    return reviewed_label(digest)
 
 
 # ---------------------------------------------------------------------------

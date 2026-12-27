@@ -105,8 +105,7 @@ def stage_transition(
 
     Only on an open Matter, unless the stage is the one it already holds
     (`_move_stage`, RULE-03): a closed file's stage moves through
-    `reopen_matter_into_stage`. The register refresh is not a caller — it
-    turns the period directly, as an import (`refresh_matter_from_register`).
+    `reopen_matter_into_stage`.
 
     ``follow_ups_confirmed`` is the person's answer to «this file still has a
     Koja arvamuse järelkontroll — close anyway?», passed on to `close_matter`,
@@ -137,9 +136,7 @@ def change_stage(
 
     `stage_transition` with nothing recorded inside it — the shape every
     surface that only moves the stage uses: `Muuda teemat` and the header's own
-    control. The register refresh is not one of them: it turns the period
-    itself, as an import, and never closes or reopens anything
-    (`refresh_matter_from_register`).
+    control.
 
     **Superseded in part on 2026-10-02 by docs/adr/0131 §10.** This used to
     say that a stage change says nothing about whether Koda is finished, and

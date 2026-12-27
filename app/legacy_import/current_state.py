@@ -21,9 +21,7 @@ even starts.
 
 Three things follow from being derived, and they are the whole discipline here:
 
-**It never decides anything canonical.** Retiring a Matter, reactivating one and
-refreshing its fields are all performed against ``Matter`` by services in
-``app.matters.register_services``. This table records what the source said; it is not
+**It never decides anything canonical.** This table records what the source said; it is not
 consulted to find out what the application then did.
 
 **It stores no visibility.** Every read goes through the Matter, exactly as
@@ -41,8 +39,7 @@ every command that rebuilt these rows (Git tag ``excel-register-import-last``).
 Production has held none since the Lovable register replaced the Excel one
 (docs/adr/0199, amendment 2026-11-29); the readers of this table then answer from
 ``LovableOpinionOutcome`` and the Teema itself. Rows are made by the browser tests'
-world (``seed_e2e_data``) and by tests, partly through
-``final_cutover.rebuild_current_state``.
+world (``seed_e2e_data``) and by tests (``tests/register_state.py``).
 """
 
 from __future__ import annotations
