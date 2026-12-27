@@ -165,7 +165,29 @@ def _ooxml_has_macros(handle: IO[bytes]) -> bool:
         return any(posixpath.basename(name.lower()) == _VBA_PART for name in archive.namelist())
 
 
-def look_inside(mime_type: str, body: UploadBody) -> Refusal | None:
+class UnpackingBudget:
+    """How much the ZIPs of one save may unpack to, together.
+
+    Each ZIP has its own limit (`extraction.limits`); this is the one the files of a
+    save share, so what a save costs does not grow with how many ZIPs it holds. Twice
+    what one request may carry: files that hardly shrink when packed, such as photos
+    and PDFs, always fit.
+    """
+
+    def __init__(self, limit: int | None = None) -> None:
+        self.left = 2 * settings.UPLOAD_MAX_REQUEST_BYTES if limit is None else limit
+
+    def take(self, size: int) -> bool:
+        """Whether ``size`` more bytes fit. What does not fit is not counted."""
+        if size > self.left:
+            return False
+        self.left -= size
+        return True
+
+
+def look_inside(
+    mime_type: str, body: UploadBody, budget: UnpackingBudget | None = None
+) -> Refusal | None:
     """The refusal for a file whose type and leading bytes already agree, or ``None``.
 
     An Office package this cannot read is let through: whether a `.docx` is
@@ -186,14 +208,15 @@ def look_inside(mime_type: str, body: UploadBody) -> Refusal | None:
             return Refusal(RefusalReason.MACROS) if marked else None
     if mime_type == ZIP_MIME_TYPE:
         with body.open() as handle:
-            return _ZipCheck().check(handle, depth=1)
+            return _ZipCheck(budget).check(handle, depth=1)
     return None
 
 
 class _ZipCheck:
     """One ZIP and the ZIPs in it, under one running total."""
 
-    def __init__(self) -> None:
+    def __init__(self, budget: UnpackingBudget | None = None) -> None:
+        self.budget = budget
         self.limits = current_limits()
         self.members = 0
         self.inflated = 0
@@ -205,11 +228,14 @@ class _ZipCheck:
         try:
             infos = [i for i in guard_office_container(handle, self.limits) if not i.is_dir()]
             self.members += len(infos)
-            self.inflated += sum(info.file_size for info in infos)
+            size = sum(info.file_size for info in infos)
+            self.inflated += size
             if (
                 self.members > self.limits.max_archive_members
                 or self.inflated > self.limits.max_uncompressed_bytes
             ):
+                return unreadable
+            if self.budget is not None and not self.budget.take(size):
                 return unreadable
             with zipfile.ZipFile(handle) as archive:
                 for info in infos:
