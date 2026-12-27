@@ -159,6 +159,10 @@ receipt of a saved change is always available. Every value is a setting
 prepared, refused, rate-limited, counted-only), and `manage.py mcp_writes budgets` the
 counters by principal key (ids and client hash prefixes, never a token or a client URL).
 
+*Amendment 27.12.2026 (owner's decision).* The user, the grant and the token family keep one person's limits.
+The client no longer does: everybody in the department connects with the same client, so one person at work used up
+the others' limit. A client is counted against the department's limits, the «deployment» rows above.
+
 ## Alternatives considered
 
 - **A separate executor service** (`mcp-executor`, its own role with the business
