@@ -38,7 +38,7 @@ import logging
 import time
 from collections.abc import Callable
 from dataclasses import dataclass
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 from functools import partial
 from typing import Any
 
@@ -108,6 +108,20 @@ PARSER_UNAVAILABLE = "PARSER_UNAVAILABLE"
 #: verdict on the file either. The row is PENDING again, to be read with the
 #: full limit another time.
 PUT_BACK = "PUT_BACK"
+
+#: How ``extraction_note`` of such a waiting row begins; the time it was put back follows,
+#: in UTC and fixed width, so the notes sort by it. No page shows a waiting row's note. A
+#: claim and a hand-back leave the note alone; whatever ends the reading writes over it.
+PUT_BACK_MARK = "put_back "
+
+
+def put_back_note(at: datetime) -> str:
+    return PUT_BACK_MARK + at.astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def was_put_back(version: DocumentVersion) -> bool:
+    """Whether the shorter limit has already run out for this file."""
+    return version.extraction_note.startswith(PUT_BACK_MARK)
 
 
 class ClaimLost(RuntimeError):
@@ -473,7 +487,7 @@ def _run(
         return _hand_back(version, fence=fence, started=started)
 
     if first_seconds is not None and outcome.error_code in (TIMEOUT, CPU_LIMIT):
-        _release(version, fence=fence)
+        _release(version, fence=fence, note=put_back_note(timezone.now()))
         return ExtractionReport(
             version_id=version.pk,
             state=PUT_BACK,
@@ -690,8 +704,10 @@ def _settle(version: DocumentVersion, *, state: str, note: str, fence: Any) -> N
     version.extraction_note = detail
 
 
-def _release(version: DocumentVersion, *, fence: Any) -> None:
+def _release(version: DocumentVersion, *, fence: Any, note: str | None = None) -> None:
     """Hand an unfinished claim back: PENDING again, attempts untouched.
+
+    The note is left as it is unless there is a new one (:data:`PUT_BACK_MARK`).
 
     Fenced like every other write, so a pass that already lost its claim
     raises ClaimLost instead of reopening a row somebody else owns.
@@ -699,12 +715,15 @@ def _release(version: DocumentVersion, *, fence: Any) -> None:
     updated = DocumentVersion.objects.filter(pk=version.pk, extraction_claimed_at=fence).update(
         extraction_state=ExtractionState.PENDING,
         extraction_claimed_at=None,
+        extraction_note=version.extraction_note if note is None else note,
         updated_at=timezone.now(),
     )
     if not updated:
         raise ClaimLost(f"Version {version.pk} is no longer claimed by this pass.")
     version.extraction_state = ExtractionState.PENDING
     version.extraction_claimed_at = None
+    if note is not None:
+        version.extraction_note = note
 
 
 @transaction.atomic
