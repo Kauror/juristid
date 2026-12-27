@@ -29,7 +29,8 @@ import pytest
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.utils import timezone
 
-from app.ai_helpers.enums import Outcome, ProposalStage, ProposalStatus, Verdict
+from app.ai_helpers import switches
+from app.ai_helpers.enums import Helper, Outcome, ProposalStage, ProposalStatus, Verdict
 from app.ai_helpers.models import KodaProposal, ProposalOutcome
 from app.core.authorization import (
     restricted_is_left_out,
@@ -64,8 +65,15 @@ from app.matters.models import Matter, MatterEngagement, MatterExternalPosition
 from app.matters.workspace import add_matter_external_position
 from app.mcp_server import anonymous, readers, sensitivity, server
 from app.mcp_server.query_data import catalogue
-from app.register_watch.models import CandidateStatus, TopicCandidate
-from app.riigikogu.models import Invitation, ParliamentDocument
+from app.register_watch.models import (
+    CandidateStatus,
+    TargetOrigin,
+    TopicCandidate,
+    WatchSource,
+    WatchTarget,
+)
+from app.riigikogu.enums import AnalysisStatus, AnalysisType
+from app.riigikogu.models import Analysis, Bill, Invitation, ParliamentDocument
 from app.search.indexing import rebuild_all
 from tests import factories
 from tests.lovable_observability_support import control
@@ -167,6 +175,8 @@ def calls(world: dict[str, Any]) -> list[tuple[str, dict[str, Any]]]:  # noqa: F
             ("search_records", {"query": SHARED_WORD, "matter": matter}),
         ]
         out.append(("get_koda_proposals", {"matter": matter}))
+        out.append(("get_matter_positions", {"matter": matter}))
+        out.append(("get_matter_draft_changes", {"matter": matter}))
     out += [("get_koda_proposals", {}), ("get_koda_proposals", {"words": SHARED_WORD})]
     out += [("get_koda_proposals", {"basis": basis}) for basis in ("confirmed", "ai", "unknown")]
     out += [("list_matters", {}), ("list_matters", {"record_mode": "ALL"})]
@@ -405,6 +415,41 @@ def _open_records(world: dict[str, Any]) -> None:  # noqa: F811
     now = timezone.now()
     _mixed(Verdict.YES, AI_YES, "", "", on=first, sent=now)
     _mixed("", on=world["host"], sent=now)
+    # A bill both Teemad follow, whose positions nobody has compared with what they may read.
+    bill = Bill.objects.create(
+        uuid=uuid.uuid4(), mark=901, type_code="SE", membership=15, title="Avalik eelnõu"
+    )
+    for matter in (first, world["host"]):
+        WatchTarget.objects.create(
+            matter=matter,
+            source=WatchSource.RIIGIKOGU,
+            identifier=str(bill.uuid),
+            label="901 SE",
+            origin=TargetOrigin.TITLE,
+        )
+    for helper in (Helper.POSITIONS, Helper.BILL_CHANGES):
+        switches.update(helper, enabled=True, matters=[], owners=[], batch_size=5, actor=None)
+
+
+def _hidden_comparison(hidden: dict[str, Any]) -> None:
+    """Others' positions on the open bill, compared with the hidden opinion of koda's."""
+    said = {
+        "organisation": HIDDEN_LOOSE,
+        "stance": HIDDEN_LOOSE,
+        "quote": HIDDEN_LOOSE,
+        "document": "avalik-fail",
+        "relation": "SAME",
+    }
+    Analysis.objects.create(
+        bill=Bill.objects.get(mark=901),
+        analysis_type=AnalysisType.POSITIONS,
+        source_key="hidden",
+        schema_version="1",
+        prompt_version="1",
+        status=AnalysisStatus.DONE,
+        sources=[{"document": f"arvamus-{hidden['submission'].pk}", "hash": "x"}],
+        result={"issues": [{"issue": HIDDEN_LOOSE, "positions": [said]}]},
+    )
 
 
 def _hidden_proposals(hidden: dict[str, Any]) -> None:
@@ -510,6 +555,7 @@ def test_no_answer_changes_when_restricted_records_appear(
     hidden = HIDDEN_WORLDS[which](world, capture_evidence, extract)
     loose = _hidden_records(world, which, hidden)
     _hidden_proposals(hidden)
+    _hidden_comparison(hidden)
     rebuild_all()
 
     after = {_key(n, a): ask(n, a) for n, a in asked}
@@ -541,6 +587,7 @@ def test_no_answer_changes_when_restricted_records_appear(
         "get_recent_activity",
         "get_opinion_statistics",
         "get_koda_proposals",
+        "get_matter_positions",
         "get_metric",
         "query_data",
         "list_feedback",
