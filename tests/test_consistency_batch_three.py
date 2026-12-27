@@ -9,7 +9,7 @@ unchanged beside this module. This one holds what docs/adr/0122 made consistent:
    surface — Minu asjad, the register's deadline populations, Ülevaade and
    Osakond — through one rule, and becomes past only when it has ended;
 3. **no raw control byte in production source** — the `\\b` in
-   `opinion_sources.ADDRESSEE_SEPARATOR` that had been saved as a backspace.
+   an addressee separator that had been saved as a backspace.
 """
 
 from __future__ import annotations
@@ -828,7 +828,7 @@ TEXT_SUFFIXES = {".py", ".html", ".css", ".js", ".sh", ".txt", ".toml", ".yml", 
 
 def test_production_source_carries_no_raw_control_byte():
     """`\\b` typed through a shell that reads it as a backspace is how
-    `opinion_sources.ADDRESSEE_SEPARATOR` came to hold two 0x08 bytes: the file
+    an addressee separator came to hold two 0x08 bytes: the file
     compiled, the tests passed, and «ning» never separated anything. A byte like
     that is invisible in review, so the tree is read for it instead."""
     offenders = []
@@ -844,17 +844,11 @@ def test_production_source_carries_no_raw_control_byte():
 
 
 def test_ning_separates_addressees_as_a_whole_word():
-    from app.legacy_import.opinion_sources import ADDRESSEE_SEPARATOR, addressee_bodies, fold
-    from app.legacy_import.register_semantics import _ADDRESSEE_SEPARATOR
+    from app.legacy_import.register_semantics import split_addressees
 
-    # The same pattern the register's own reading of the column uses.
-    assert ADDRESSEE_SEPARATOR.pattern == _ADDRESSEE_SEPARATOR.pattern == r"[,;/]|\bning\b"
-    both = addressee_bodies("Justiitsministeerium ning Siseministeerium")
-    assert {fold("Justiitsministeerium"), fold("Siseministeerium")} <= both
+    assert split_addressees("Justiitsministeerium ning Siseministeerium") == (
+        "Justiitsministeerium",
+        "Siseministeerium",
+    )
     # Inside a word it is not a separator.
-    assert addressee_bodies("Kuninglik Kolledž") == frozenset({fold("Kuninglik Kolledž")})
-    # The separators that always worked still do, and the whole string stays a key.
-    assert addressee_bodies("Siseministeerium, HTM") >= {
-        fold("Siseministeerium, HTM"),
-        fold("Siseministeerium"),
-    }
+    assert split_addressees("Kuninglik Kolledž") == ("Kuninglik Kolledž",)

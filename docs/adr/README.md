@@ -27,7 +27,7 @@ consequences and reversibility.
 | [0016](0016-authentication-modes-and-the-shared-gate.md) | Authentication modes and the shared gate | Accepted, amended 2026-10-08 (a fourth mode, `local_password`, dormant; it replaces the shared gate after activation; one mode in force and the shared gate itself unchanged), amended 2026-10-18 (JOPS-003/004: real data refuses `replace-me` placeholders and short secrets, E016–E019; the web process serves only after `manage.py check --deploy --fail-level ERROR`; JRF-02: real data behind a password throttle refuses a missing `DJANGO_BEHIND_TLS_PROXY`, E020; the gate idle limit is bounded 300 s–absolute, E021), amended 2026-11-24 (wording: the throttle's address is Cloudflare's `CF-Connecting-IP` under E020, no longer client-writable) |
 | [0017](0017-statistics-and-the-metric-catalogue.md) | Statistics, the metric catalogue and operational snapshots | Accepted |
 | [0018](0018-structured-matter-facts.md) | Structured Matter facts, and the generated department views | Accepted |
-| [0019](0019-opinion-archive-reconciliation.md) | Reconstructing historical submissions from the opinions archive | Accepted |
+| [0019](0019-opinion-archive-reconciliation.md) | Reconstructing historical submissions from the opinions archive | Accepted; the loader was deleted 2026-12-27, its amendment |
 | [0020](0020-historical-cutover-current-state.md) | The historical cutover, and what a closed archive row may claim | Accepted |
 | [0021](0021-final-register-cutover.md) | The final register cutover, and the two columns that mean different things | Accepted, amended 2026-09-26 |
 | [0022](0022-deployment-backup-and-recovery.md) | Deployment, backup and recovery on the Unraid host | Accepted |

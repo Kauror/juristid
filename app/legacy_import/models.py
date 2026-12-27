@@ -99,9 +99,8 @@ def latest_finished_snapshot(source_system: str) -> str:
     """The snapshot digest of the most recent finished import, or ``""``.
 
     **The only answer to "which source file is current".** Two callers ask it
-    for different reasons — a reconciliation has to read one register rather
-    than the union of every register ever imported
-    (:func:`app.legacy_import.opinion_plan.select_register_snapshot`), and the
+    for different reasons — a reconciliation had to read one register rather
+    than the union of every register ever imported, and the
     register text on a work list has to name the workbook it is a photograph of
     (:func:`app.legacy_import.register_display.snapshot_label`) — and two
     answers to that question is how one surface names the file another surface

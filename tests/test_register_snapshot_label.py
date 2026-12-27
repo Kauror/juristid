@@ -16,7 +16,7 @@ caption could name the **older** workbook while every current row on screen came
 from the newer one.
 
 That is not a hypothetical failure mode in this codebase. It is the one
-`opinion_plan.register_snapshot_sha256` records having already had in
+the opinion archive's load had already had in
 production, from an unordered `.first()` over the same kind of column: *"in
 production, the older of two snapshots, while the matcher read both."*
 

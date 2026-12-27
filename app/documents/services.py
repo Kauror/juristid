@@ -947,9 +947,8 @@ def capture_closure_evidence(
 #
 # Everything above this line is a *primitive*: the supported way to bring bytes
 # into the evidence store, whoever is bringing them and whatever state the
-# Matter is in. That generality is load-bearing. `app.legacy_import.opinion_apply`
-# files real historical letters onto archive Matters, `historical_apply` puts
-# OneNote material there, `email_intake` lands what arrived in the mailbox, and
+# Matter is in. That generality is load-bearing. `historical_apply` puts
+# OneNote material onto archive Matters, `email_intake` lands what arrived in the mailbox, and
 # the intake staging commits what somebody dropped on a Matter weeks ago. Most
 # of those Matters are closed — the register is full of finished work — and a
 # leaf that refused a closed Matter would break the import rather than protect

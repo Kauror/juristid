@@ -688,12 +688,6 @@ you would keep a migration under review.
 
 ### What must not be run here, and why
 
-- **`opinion_archive apply`.** Canonical historical opinion Submissions are
-  blocked by **two** gates and clearing either alone is not enough: filing needs
-  an identified administrator, which `AUTH_MODE=shared_gate` does not honestly
-  provide, *and* the production canonical-apply path still lacks its P4
-  hardening. The plan proposes 244 Submissions. Changing the authentication mode
-  would not make applying them correct.
 - **`check_era_contracts` without `--check`.** It regenerates a Markdown file
   under the container's `/app`. Always `--check` here.
 - **Everything already in *What must not happen here* below**, which applies here

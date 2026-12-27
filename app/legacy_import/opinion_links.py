@@ -9,8 +9,8 @@ candidate names one Matter, and choosing it means choosing against the others.
 `OpinionArchiveMatterLink` is the place where the answer may be *both*. It is a
 weaker statement than a Submission and deliberately so — it says "this evidence
 concerns this Matter", not "the Chamber sent this opinion to that ministry on
-that date". Only the canonical Submission says the latter, only the apply path
-creates one, and nothing here ever will.
+that date". Only the canonical Submission says the latter, and nothing here ever
+creates one.
 
 What this module refuses is as important as what it does:
 
@@ -26,7 +26,6 @@ What this module refuses is as important as what it does:
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
 from typing import Any
 
 from django.db import models, transaction
@@ -36,10 +35,7 @@ from app.core.errors import DomainError
 from app.legacy_import.opinion_archive import OpinionArchiveItem, OpinionSubmissionImport
 from app.legacy_import.opinion_binary import OpinionArchiveBinary, OpinionArchiveMatterLink
 from app.legacy_import.opinion_enums import (
-    AUTOMATIC_MATCH_CLASSES,
-    HUMAN_DECIDED_STATES,
     ArchiveLinkBasis,
-    OpinionCandidateState,
 )
 
 #: Bases a person may not withdraw from this screen. Both are statements about
@@ -51,24 +47,6 @@ PROTECTED_BASES: frozenset[str] = frozenset({ArchiveLinkBasis.APPLIED_SUBMISSION
 
 class LinkRefused(DomainError):
     """The relationship was not recorded, and the reason is worth reading."""
-
-
-@dataclass
-class LinkReport:
-    considered: int = 0
-    created: int = 0
-    unchanged: int = 0
-    findings: list[str] = field(default_factory=list)
-
-    def as_text(self) -> str:
-        rows = [
-            ("vaadatud", self.considered),
-            ("uusi seoseid", self.created),
-            ("juba olemas", self.unchanged),
-        ]
-        lines = [f"  {label:<32} {value:>12}" for label, value in rows]
-        lines.extend(f"  leid: {finding}" for finding in self.findings)
-        return "\n".join(lines)
 
 
 @transaction.atomic
@@ -163,76 +141,6 @@ def _submission_stands_on(*, binary: OpinionArchiveBinary, matter: Any) -> bool:
         .exclude(submission__status=SubmissionStatus.REGISTERED_IN_ERROR)
         .exists()
     )
-
-
-def derive_links() -> LinkReport:
-    """Create the links that follow from evidence already accepted.
-
-    Two derivations, both exact:
-
-    * a candidate in an **automatic** match class — the classes an apply may
-      act on without a person, every one of them resting on an exact identity
-      rather than a resemblance. Not one a person rejected, set aside or called
-      a duplicate or no opinion: that decision stands;
-    * an **applied** Submission — the file is demonstrably filed against that
-      Matter, so the archive page saying otherwise would simply be out of date.
-
-    Nothing here touches a REVIEWED link, and nothing here removes anything.
-    Running it twice changes nothing.
-    """
-    from app.legacy_import.opinion_archive import OpinionMatchCandidate
-
-    report = LinkReport()
-
-    automatic = (
-        OpinionMatchCandidate.objects.filter(
-            matter__isnull=False,
-            match_class__in=AUTOMATIC_MATCH_CLASSES,
-            item__binary__isnull=False,
-        )
-        .exclude(state=OpinionCandidateState.SUPERSEDED)
-        .exclude(state__in=HUMAN_DECIDED_STATES - {OpinionCandidateState.LINKED})
-        .select_related("item", "item__binary", "matter")
-    )
-    for candidate in automatic.iterator():
-        report.considered += 1
-        _record(
-            report,
-            binary=candidate.item.binary,
-            matter=candidate.matter,
-            basis=ArchiveLinkBasis.EXACT_BINARY,
-            item=candidate.item,
-            candidate=candidate,
-            note=f"Klass {candidate.match_class}.",
-        )
-
-    applied = OpinionSubmissionImport.objects.filter(item__binary__isnull=False).select_related(
-        "item", "item__binary", "submission", "submission__matter"
-    )
-    for record in applied.iterator():
-        report.considered += 1
-        _record(
-            report,
-            binary=record.item.binary,
-            matter=record.submission.matter,
-            basis=ArchiveLinkBasis.APPLIED_SUBMISSION,
-            item=record.item,
-            candidate=record.candidate,
-            note="Kanoonilise arvamuse kaudu.",
-        )
-    return report
-
-
-def _record(report: LinkReport, *, binary: Any, matter: Any, basis: str, **extra: Any) -> None:
-    try:
-        _, created = link_matter(binary=binary, matter=matter, basis=basis, **extra)
-    except LinkRefused as error:
-        report.findings.append(str(error))
-        return
-    if created:
-        report.created += 1
-    else:
-        report.unchanged += 1
 
 
 def links_for(binary: OpinionArchiveBinary) -> list[OpinionArchiveMatterLink]:

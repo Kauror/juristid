@@ -205,21 +205,8 @@ class OpinionCandidateState(models.TextChoices):
 
 
 #: The states only a person ever puts a row into. ``opinion_decide`` is the sole
-#: writer of every one of them; ``PENDING`` and ``APPLIED`` are the importer's
-#: own bookkeeping and nobody else's. That split is what lets an automatic rerun
-#: recognise a decision without asking who made it.
-#:
-#: An occurrence carrying one of these is not eligible for automatic
-#: application. A reviewer who rejected a file, called it a duplicate, said it
-#: is not an opinion, deferred it, or linked it to a Matter *without* asserting
-#: it was sent has answered the question the automatic path was about to answer
-#: again — and answering it again from the same evidence that was already on the
-#: screen would make the queue a suggestion box (Stage-2H brief 25, 63).
-#:
-#: ``LINKED`` appears here even though it is the one state that may still
-#: produce a Submission: that path runs through ``_plan_reviewed_submissions``,
-#: which requires ``review_approves_submission`` and files the result as a
-#: reviewed decision rather than a register value.
+#: writer of every one of them; ``PENDING`` and ``APPLIED`` were written by the
+#: archive's load and nobody else.
 HUMAN_DECIDED_STATES: frozenset[str] = frozenset(
     {
         OpinionCandidateState.LINKED,
@@ -229,16 +216,6 @@ HUMAN_DECIDED_STATES: frozenset[str] = frozenset(
         OpinionCandidateState.DEFERRED,
     }
 )
-
-
-#: The only state an automatic run may move a candidate out of.
-#:
-#: Everything a person decided is untouchable, and so is APPLIED — a candidate
-#: that produced a canonical Submission describes something that happened, and
-#: newer evidence about the archive does not un-happen it. New evidence that
-#: contradicts either surfaces as a conflict for a reviewer; it never rewrites
-#: the answer already on the record (brief 35).
-SUPERSEDABLE_STATES: frozenset[str] = frozenset({OpinionCandidateState.PENDING})
 
 
 #: States a review decision may not move a candidate out of.
