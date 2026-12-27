@@ -241,3 +241,13 @@ def build_coverage_report(*, snapshot_sha256: str = "") -> CoverageReport:
             report.unresolved[key] = (spelling, occurrences + 1, matters)
 
     return report
+
+
+def is_imported_snapshot(sha256: str) -> bool:
+    """Whether this database holds register rows read from that workbook."""
+    from app.legacy_import.models import MatterSourceReference
+    from app.legacy_import.parser import SOURCE_SYSTEM
+
+    return MatterSourceReference.objects.filter(
+        source_system=SOURCE_SYSTEM, source_snapshot_sha256=sha256
+    ).exists()

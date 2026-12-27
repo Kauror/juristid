@@ -3097,18 +3097,6 @@
       "seconds": 0.347,
       "tests": 4
     },
-    "tests/test_opinion_apply_hardening.py": {
-      "seconds": 4.821,
-      "tests": 38
-    },
-    "tests/test_opinion_apply_state.py": {
-      "seconds": 5.381,
-      "tests": 41
-    },
-    "tests/test_opinion_archive.py": {
-      "seconds": 3.326,
-      "tests": 58
-    },
     "tests/test_opinion_archive_evidence.py": {
       "seconds": 1.211,
       "tests": 19
@@ -3128,10 +3116,6 @@
     "tests/test_opinion_archive_workspace.py": {
       "seconds": 9.507,
       "tests": 46
-    },
-    "tests/test_opinion_catalogue_phase.py": {
-      "seconds": 1.578,
-      "tests": 23
     },
     "tests/test_opinion_counts_reconcile.py": {
       "seconds": 6.535,
@@ -3161,10 +3145,6 @@
       "seconds": 5.707,
       "tests": 54
     },
-    "tests/test_opinion_register_snapshot.py": {
-      "seconds": 0.473,
-      "tests": 12
-    },
     "tests/test_opinion_sent_files.py": {
       "seconds": 6.671,
       "tests": 22
@@ -3184,10 +3164,6 @@
     "tests/test_opinion_working_documents.py": {
       "seconds": 15.458,
       "tests": 43
-    },
-    "tests/test_opinion_zip_paths.py": {
-      "seconds": 0.055,
-      "tests": 20
     },
     "tests/test_opinions_under_documents.py": {
       "seconds": 15.857,

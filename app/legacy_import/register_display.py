@@ -74,7 +74,7 @@ def snapshot_label() -> str:
     names *keeps its old row, legitimately*. So after any refresh that retires a
     row, the label could name the **older** workbook while every current row on
     screen came from the newer one — which is the exact failure
-    ``opinion_plan.register_snapshot_sha256`` records having already had in
+    the opinion archive's load had already had in
     production, from an unordered ``.first()`` over the same kind of column
     (CORR-01).
 

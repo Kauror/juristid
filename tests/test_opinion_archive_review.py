@@ -26,27 +26,18 @@ from app.legacy_import.opinion_archive import (
     OpinionMatchCandidate,
 )
 from app.legacy_import.opinion_binary import OpinionArchiveBinary, OpinionArchiveMatterLink
-from app.legacy_import.opinion_content_match import MATCHER_VERSION
 from app.legacy_import.opinion_enums import (
-    AUTOMATIC_MATCH_CLASSES,
     ArchiveLinkBasis,
     OpinionCandidateState,
     OpinionMatchClass,
-    OpinionSignal,
 )
 from app.legacy_import.opinion_links import (
     LinkRefused,
-    derive_links,
     link_matter,
     links_for,
     unlink_matter,
 )
-from app.legacy_import.opinion_supersede import (
-    SupersessionRefused,
-    supersede_candidate,
-    superseded_findings,
-    sweep_superseded,
-)
+from app.legacy_import.opinion_supersede import superseded_findings
 from tests import factories
 
 pytestmark = pytest.mark.django_db
@@ -141,128 +132,19 @@ def candidate(item, *, matter=None, klass=OpinionMatchClass.UNMATCHED, state=Non
 # ---------------------------------------------------------------------------
 
 
-def test_a_reclassified_proposal_is_retired_and_says_by_what(item, normal_matter):
-    old = candidate(item, klass=OpinionMatchClass.UNMATCHED)
-    new = candidate(item, matter=normal_matter, klass=OpinionMatchClass.REVIEW_REQUIRED)
-
-    report = sweep_superseded()
-    old.refresh_from_db()
-    assert report.superseded == 1
-    assert old.state == OpinionCandidateState.SUPERSEDED
-    assert old.superseded_by_id == new.pk
-    assert old.supersession_reason
-
-
-def test_the_evidence_on_a_retired_proposal_is_kept(item, normal_matter):
-    old = candidate(item, klass=OpinionMatchClass.UNMATCHED)
-    old.signals = [OpinionSignal.EXACT_SENT_DATE]
-    old.explanation = "Nii arvas esimene läbimine."
-    old.save()
-    candidate(item, matter=normal_matter, klass=OpinionMatchClass.REVIEW_REQUIRED)
-
-    sweep_superseded()
-    old.refresh_from_db()
-    assert old.signals == [OpinionSignal.EXACT_SENT_DATE]
-    assert old.explanation == "Nii arvas esimene läbimine."
-
-
-def test_an_applied_proposal_is_never_retired(item, normal_matter):
-    applied = candidate(
-        item,
-        matter=normal_matter,
-        klass=OpinionMatchClass.EXACT_BINARY_MATTER,
-        state=OpinionCandidateState.APPLIED,
-    )
-    replacement = candidate(item, matter=normal_matter, klass=OpinionMatchClass.REVIEW_REQUIRED)
-
-    with pytest.raises(SupersessionRefused):
-        supersede_candidate(superseded=applied, replacement=replacement, reason="uuem tõend")
-    applied.refresh_from_db()
-    assert applied.state == OpinionCandidateState.APPLIED
-
-
-@pytest.mark.parametrize(
-    "state",
-    [
-        OpinionCandidateState.LINKED,
-        OpinionCandidateState.REJECTED,
-        OpinionCandidateState.DUPLICATE,
-        OpinionCandidateState.NOT_AN_OPINION,
-        OpinionCandidateState.DEFERRED,
-    ],
-)
-def test_a_human_decision_is_never_overwritten_by_a_rerun(item, normal_matter, state):
-    decided = candidate(item, matter=normal_matter, state=state)
-    candidate(item, matter=normal_matter, klass=OpinionMatchClass.REVIEW_REQUIRED)
-
-    report = sweep_superseded()
-    decided.refresh_from_db()
-    assert report.superseded == 0
-    assert decided.state == state
-
-
-def test_a_proposal_never_supersedes_itself(item):
-    row = candidate(item)
-    with pytest.raises(SupersessionRefused):
-        supersede_candidate(superseded=row, replacement=row, reason="iseennast")
-
-
-def test_a_cycle_is_refused(item, normal_matter):
-    first = candidate(item, klass=OpinionMatchClass.UNMATCHED)
-    second = candidate(item, matter=normal_matter, klass=OpinionMatchClass.REVIEW_REQUIRED)
-    supersede_candidate(superseded=first, replacement=second, reason="uuem tõend")
-
-    second.refresh_from_db()
-    with pytest.raises(SupersessionRefused):
-        supersede_candidate(superseded=second, replacement=first, reason="tagasi")
-
-
-def test_retiring_the_same_pair_twice_is_the_same_answer(item, normal_matter):
-    old = candidate(item, klass=OpinionMatchClass.UNMATCHED)
-    new = candidate(item, matter=normal_matter, klass=OpinionMatchClass.REVIEW_REQUIRED)
-    supersede_candidate(superseded=old, replacement=new, reason="uuem tõend")
-    again = supersede_candidate(superseded=old, replacement=new, reason="uuem tõend")
-    assert again.pk == old.pk
-
-
-def test_a_retirement_without_a_reason_is_refused(item, normal_matter):
-    old = candidate(item, klass=OpinionMatchClass.UNMATCHED)
-    new = candidate(item, matter=normal_matter, klass=OpinionMatchClass.REVIEW_REQUIRED)
-    with pytest.raises(SupersessionRefused):
-        supersede_candidate(superseded=old, replacement=new, reason="   ")
-
-
-def test_a_second_matter_is_not_swept_away_by_the_newer_one(item, normal_matter):
-    """Two live proposals on one letter is the multi-Matter case.
-
-    It belongs in front of a person, not resolved by whichever row is newer.
-    """
-    other = factories.ArchiveMatterFactory(title="Teine teema")
-    first = candidate(item, matter=normal_matter, klass=OpinionMatchClass.REVIEW_REQUIRED)
-    second = candidate(item, matter=other, klass=OpinionMatchClass.REVIEW_REQUIRED)
-
-    report = sweep_superseded()
-    first.refresh_from_db()
-    second.refresh_from_db()
-    assert report.superseded == 0
-    assert first.state == OpinionCandidateState.PENDING
-    assert second.state == OpinionCandidateState.PENDING
-
-
-def test_a_plan_writes_nothing(item, normal_matter):
-    old = candidate(item, klass=OpinionMatchClass.UNMATCHED)
-    candidate(item, matter=normal_matter, klass=OpinionMatchClass.REVIEW_REQUIRED)
-
-    report = sweep_superseded(dry_run=True)
-    old.refresh_from_db()
-    assert report.superseded == 1
-    assert old.state == OpinionCandidateState.PENDING
+def supersede(*, superseded, replacement) -> None:
+    """A replaced proposal, as the archive's load left it."""
+    superseded.state = OpinionCandidateState.SUPERSEDED
+    superseded.superseded_by = replacement
+    superseded.superseded_at = timezone.now()
+    superseded.supersession_reason = "uuem tõend"
+    superseded.save()
 
 
 def test_a_retired_proposal_is_out_of_the_default_queue(client, administrator, item, normal_matter):
     old = candidate(item, klass=OpinionMatchClass.UNMATCHED)
-    candidate(item, matter=normal_matter, klass=OpinionMatchClass.REVIEW_REQUIRED)
-    sweep_superseded()
+    new = candidate(item, matter=normal_matter, klass=OpinionMatchClass.REVIEW_REQUIRED)
+    supersede(superseded=old, replacement=new)
 
     client.force_login(administrator)
     response = client.get(reverse("legacy_import:opinion_queue"))
@@ -273,7 +155,7 @@ def test_a_retired_proposal_is_out_of_the_default_queue(client, administrator, i
 def test_an_inconsistent_chain_is_a_finding(item, normal_matter):
     old = candidate(item, klass=OpinionMatchClass.UNMATCHED)
     new = candidate(item, matter=normal_matter, klass=OpinionMatchClass.REVIEW_REQUIRED)
-    supersede_candidate(superseded=old, replacement=new, reason="uuem tõend")
+    supersede(superseded=old, replacement=new)
 
     OpinionMatchCandidate.objects.filter(pk=old.pk).update(state=OpinionCandidateState.PENDING)
     assert any("ASENDATUD" in finding for finding in superseded_findings())
@@ -342,35 +224,6 @@ def test_a_reviewer_may_withdraw_their_own_link(binary, normal_matter, administr
     )
     unlink_matter(binary=binary, matter=normal_matter, actor=administrator)
     assert OpinionArchiveMatterLink.objects.count() == 0
-
-
-def test_derivation_only_follows_exact_evidence(item, binary, normal_matter):
-    """A REVIEW_REQUIRED candidate is not exact and must not become a link."""
-    candidate(item, matter=normal_matter, klass=OpinionMatchClass.REVIEW_REQUIRED)
-    derive_links()
-    assert OpinionArchiveMatterLink.objects.count() == 0
-
-    candidate(item, matter=normal_matter, klass=OpinionMatchClass.EXACT_BINARY_MATTER)
-    derive_links()
-    link = OpinionArchiveMatterLink.objects.get()
-    assert link.basis == ArchiveLinkBasis.EXACT_BINARY
-    assert link.matter_id == normal_matter.pk
-
-
-def test_every_derived_class_is_one_the_apply_may_act_on(item, normal_matter):
-    """The derivation reuses the automatic classes rather than a second list."""
-    assert OpinionMatchClass.REVIEW_REQUIRED not in AUTOMATIC_MATCH_CLASSES
-    assert OpinionMatchClass.CONFLICT not in AUTOMATIC_MATCH_CLASSES
-    assert OpinionMatchClass.CONTENT_MULTI_SIGNAL not in AUTOMATIC_MATCH_CLASSES
-
-
-def test_derivation_is_idempotent(item, normal_matter):
-    candidate(item, matter=normal_matter, klass=OpinionMatchClass.EXACT_BINARY_MATTER)
-    first = derive_links()
-    second = derive_links()
-    assert first.created == 1
-    assert second.created == 0
-    assert second.unchanged == 1
 
 
 def test_the_link_screen_never_creates_a_matter(client, administrator, break_glass, binary):
@@ -460,223 +313,5 @@ def test_linking_creates_no_submission(client, administrator, break_glass, binar
     assert Submission.objects.count() == 0
 
 
-# ---------------------------------------------------------------------------
-# The second pass
-# ---------------------------------------------------------------------------
-
-
-def register_matter(*, year, number, title, sent, counterparty):
-    """A Matter as the Excel importer would have left it."""
-    from app.legacy_import.parser import SOURCE_SYSTEM
-
-    matter = factories.ArchiveMatterFactory(
-        reference_year=year, reference_number=number, title=title
-    )
-    factories.MatterSourceReferenceFactory(
-        matter=matter,
-        source_system=SOURCE_SYSTEM,
-        source_sheet=str(year),
-        source_row_number=number,
-        source_row_raw={"A": f"{year}_{number}", "B": title, "F": sent, "G": counterparty},
-    )
-    return matter
-
-
-def give_text(binary, body):
-    from app.legacy_import.opinion_binary import OpinionArchiveText
-    from app.legacy_import.opinion_enums import ArchiveTextState
-
-    OpinionArchiveText.objects.update_or_create(
-        binary=binary,
-        defaults={
-            "state": ArchiveTextState.DONE,
-            "body": body,
-            "characters": len(body),
-            "parser": "test",
-            "parser_version": "1",
-        },
-    )
-
-
-LETTER = (
-    "Rahandusministeerium\n\n"
-    "Tallinn, 10.04.2024\n\n"
-    "Arvamus maksukorralduse seaduse muutmise eelnõu 512 SE kohta.\n"
-)
-
-
-def test_two_content_signals_propose_a_matter_for_review(item, binary):
-    from app.legacy_import.opinion_content_match import apply_content_matches
-
-    row = register_matter(
-        year=2024,
-        number=7,
-        title="Maksukorralduse seaduse muutmine 512 SE",
-        sent="2024-04-10",
-        counterparty="Rahandusministeerium",
-    )
-    give_text(binary, LETTER)
-
-    report = apply_content_matches()
-    assert report.proposed == 1
-
-    proposal = OpinionMatchCandidate.objects.get(match_class=OpinionMatchClass.CONTENT_MULTI_SIGNAL)
-    assert proposal.matter_id == row.pk
-    assert proposal.state == OpinionCandidateState.PENDING
-    # Traceable to the run that produced it, like every other queue row.
-    assert proposal.batch.importer_version == MATCHER_VERSION
-    assert set(proposal.signals) >= {
-        OpinionSignal.CONTENT_EXACT_DATE,
-        OpinionSignal.CONTENT_EXACT_LAW_REFERENCE,
-    }
-
-
-def test_the_second_pass_never_files_anything(item, binary):
-    from app.legacy_import.opinion_content_match import apply_content_matches
-    from app.submissions.models import Submission
-
-    register_matter(
-        year=2024,
-        number=7,
-        title="Maksukorralduse seaduse muutmine 512 SE",
-        sent="2024-04-10",
-        counterparty="Rahandusministeerium",
-    )
-    give_text(binary, LETTER)
-    apply_content_matches()
-
-    assert Submission.objects.count() == 0
-    assert OpinionArchiveMatterLink.objects.count() == 0
-
-
-def test_one_signal_alone_proposes_nothing(item, binary):
-    from app.legacy_import.opinion_content_match import apply_content_matches
-
-    register_matter(
-        year=2024,
-        number=7,
-        title="Hoopis teine teema",
-        sent="2024-04-10",
-        counterparty="Kliimaministeerium",
-    )
-    give_text(binary, LETTER)
-
-    report = apply_content_matches()
-    assert report.proposed == 0
-    assert OpinionMatchCandidate.objects.count() == 0
-
-
-def test_two_corroborated_rows_are_a_conflict_not_a_winner(item, binary):
-    """No comparison between rows anywhere: two answers is the answer."""
-    from app.legacy_import.opinion_content_match import apply_content_matches
-
-    register_matter(
-        year=2024,
-        number=7,
-        title="Maksukorralduse seaduse muutmine 512 SE",
-        sent="2024-04-10",
-        counterparty="Rahandusministeerium",
-    )
-    register_matter(
-        year=2024,
-        number=8,
-        title="Teine kiri samast eelnõust 512 SE",
-        sent="2024-04-10",
-        counterparty="Rahandusministeerium",
-    )
-    give_text(binary, LETTER)
-
-    report = apply_content_matches()
-    assert report.proposed == 0
-    assert report.conflicted == 1
-    proposal = OpinionMatchCandidate.objects.get()
-    assert proposal.match_class == OpinionMatchClass.CONFLICT
-    assert proposal.matter_id is None
-
-
-def test_a_letter_the_first_pass_already_matched_is_left_alone(item, binary, normal_matter):
-    from app.legacy_import.opinion_content_match import apply_content_matches
-
-    register_matter(
-        year=2024,
-        number=7,
-        title="Maksukorralduse seaduse muutmine 512 SE",
-        sent="2024-04-10",
-        counterparty="Rahandusministeerium",
-    )
-    give_text(binary, LETTER)
-    candidate(item, matter=normal_matter, klass=OpinionMatchClass.EXACT_BINARY_MATTER)
-
-    report = apply_content_matches()
-    assert report.already_matched == 1
-    assert report.proposed == 0
-
-
-def test_a_letter_with_no_extracted_text_is_skipped_rather_than_guessed_at(item, binary):
-    from app.legacy_import.opinion_content_match import apply_content_matches
-
-    register_matter(
-        year=2024,
-        number=7,
-        title="Maksukorralduse seaduse muutmine 512 SE",
-        sent="2024-04-10",
-        counterparty="Rahandusministeerium",
-    )
-    report = apply_content_matches()
-    assert report.no_text == 1
-    assert report.proposed == 0
-
-
-def test_planning_the_second_pass_writes_nothing(item, binary):
-    from app.legacy_import.opinion_content_match import plan_content_matches
-
-    register_matter(
-        year=2024,
-        number=7,
-        title="Maksukorralduse seaduse muutmine 512 SE",
-        sent="2024-04-10",
-        counterparty="Rahandusministeerium",
-    )
-    give_text(binary, LETTER)
-
-    report = plan_content_matches()
-    assert report.proposed == 1
-    assert OpinionMatchCandidate.objects.count() == 0
-
-
-def test_a_named_month_in_the_dateline_is_read_as_a_date(item, binary):
-    from app.legacy_import.opinion_content_match import read_evidence
-
-    evidence = read_evidence("Tallinn, 10. aprill 2024\n\nArvamus 512 SE kohta.")
-    assert datetime.date(2024, 4, 10) in evidence.dates
-
-
-def test_an_impossible_date_is_not_a_date(item, binary):
-    from app.legacy_import.opinion_content_match import read_evidence
-
-    assert read_evidence("31.02.2024").dates == frozenset()
-
-
-def test_the_reports_never_name_a_letter(item, binary):
-    """Aggregates only: these are printed into CI logs and pasted into tickets."""
-    from app.legacy_import.opinion_content_match import apply_content_matches
-
-    register_matter(
-        year=2024,
-        number=7,
-        title="Maksukorralduse seaduse muutmine 512 SE",
-        sent="2024-04-10",
-        counterparty="Rahandusministeerium",
-    )
-    give_text(binary, LETTER)
-    text = apply_content_matches().as_text()
-
-    assert "Maksukorralduse" not in text
-    assert "naidis.pdf" not in text
-    assert binary.sha256 not in text
-
-
-def test_a_domain_refusal_is_a_domain_error(item, normal_matter, binary):
-    """Both services raise from one hierarchy, so a view can catch one thing."""
-    assert issubclass(SupersessionRefused, DomainError)
+def test_a_domain_refusal_is_a_domain_error():
     assert issubclass(LinkRefused, DomainError)

@@ -210,3 +210,8 @@ filing itself.
   strip says so on the page.
 - Nothing about the `Submission` threshold changed. The corpus is more
   findable, not more filed.
+
+## Status update 2026-12-27
+
+The matching described here no longer runs: the archive's loader was deleted (ADR 0019,
+amendment). The searchable archive, its links and its text stay.

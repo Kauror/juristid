@@ -120,40 +120,12 @@ host lock and in COMPARE mode
 
 | | Operation | Plan | Apply | Owner decides |
 | --- | --- | --- | --- | --- |
-| 3.4 | Opinion archive catalogue | `opinion_archive plan --opinions … --expect-archive-sha256 …` | `opinion_archive catalogue --expect-archive-sha256 …` (required, ADR 0184) | Archive digest |
-| 3.5 | Opinion archive bytes | `opinion_archive materialize-plan` | `opinion_archive materialize` | Holding bytes is not filing them |
-| 3.6 | Opinion canonical records | `opinion_archive plan` (same plan) | `opinion_archive apply` | Only automatic classes file themselves |
 | 3.7 | Archive text and search | `opinion_archive_search status` | `extract-text`, then `rebuild` | Not blocked by any gate, and no longer performed by anything running on its own (ADR 0072). There is no scan state in front of a parser, and corpus-wide extraction is not a deployed service: draining this backlog is what took production's checkpoint `fsync` from 2.5 s to 155 s on 2026-09-10. Run `run_extraction_worker --once --limit N` deliberately, outside working hours, and watch the array; the rebuild after it remains a separate owner-decided operation |
-| 3.8 | Second-pass proposals | `opinion_archive content-plan` | `content-apply` | Proposals only; nothing files (ADR 0023) |
 | 3.10 | Counterparty coverage — diagnostic only | `reference_data coverage --expect-register-snapshot-sha256 <sha>` | *(none — it never writes)* | Whether the reviewed institutions resolve enough of the register to be worth a backfill decision |
 | 3.11 | Lovable register replacement | `lovable_pilot replace --package P --step validate`, `plan`, `dry-run` | `--step apply` with `JURISTID_LOVABLE_PILOT=1` on that one-off container only, then `--step verify` and `lovable_sync enroll --cohort lovable-register` | Package and plan digests, operator intent and a named, verified backup set; site and MCP stopped for the window (ADR 0203 §1, §4) |
 
-**3.4, 3.5 and 3.6 are three different acts, and the order is fixed.**
-Cataloguing records what the archive holds; materialising holds the bytes;
-applying decides whose letter it is. Run them as
-
-> 3.4 catalogue → 3.5 materialise → 3.7 search → review → 3.6 apply
-
-`opinion_archive catalogue` writes only `OpinionArchiveBatch`,
-`OpinionArchiveItem`, `OpinionArchiveMetadata` and `OpinionMatchCandidate`. It
-creates **no** Submission — not even for a proposal 3.6 would file without
-asking anyone — and its report says `loodud arvamusi 0` rather than leaving that
-to be inferred.
-
-`opinion_archive apply` is unchanged and still does 3.4 and 3.6 together, which
-is why 3.6's row names it. Use it for 3.6 *after* the review, not as the way to
-reach 3.5: doing that files letters before anybody has read them.
-
-Between 3.5 and 3.6 sits the part no command performs. The review queue asks
-two questions since ADR 0181: who works it (`may_use_opinion_queue` — an
-account acting as ADMINISTRATOR, unchanged) and whether they may read business
-content (`may_read_business_content`). An ADMINISTRATOR without a business role
-reads it only through an audited break-glass grant; without one the queue
-answers 403 (`QUEUE_NEEDS_A_READER`). Behind the shared gate nobody acts as
-ADMINISTRATOR — the persona list offers SPECIALIST and DEPARTMENT_HEAD only
-(`PERSONA_ROLES`), and Haldus's verified administrator session grants no
-business role (ADR 0186 §1) — so 3.4 and 3.5 can run on the current deployment
-while 3.6 is still not reachable on it (ADR 0016, ADR 0019).
+The opinion archive's load (formerly 3.4–3.6 and 3.8) was deleted on 2026-12-27 ([ADR 0019](adr/0019-opinion-archive-reconciliation.md),
+amendment). `opinion_archive status` and `verify` stay and only read.
 
 ### A schema change to a derived table
 

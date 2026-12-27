@@ -190,7 +190,7 @@ def _store_files(
     touched: set[Any],
 ) -> None:
     """File a letter's bytes as archive binaries, bytes before rows."""
-    from app.legacy_import.opinion_materialize import storage_key_for
+    from app.legacy_import.opinion_binary import storage_key_for
 
     for ordinal, (spec, sha, data) in enumerate(files):
         binary = OpinionArchiveBinary.objects.filter(sha256=sha).first()

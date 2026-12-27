@@ -797,19 +797,16 @@ def test_superseding_a_proposal_leaves_the_row_saying_what_is_left(held, normal_
     by somebody else. The class is not, and here the retired row was the one
     naming it.
 
-    No special case inside `supersede_candidate` to make this pass: it saves
-    the row like anything else, and the general handler is what notices.
+    The row is saved like anything else, and the general handler is what notices.
     """
-    from app.legacy_import.opinion_supersede import supersede_candidate
+    from tests.test_opinion_archive_review import supersede
 
     first, _second = held
     old = a_candidate(first, klass=OpinionMatchClass.CONFLICT)
     replacement = a_candidate(first, klass=OpinionMatchClass.REVIEW_REQUIRED, matter=normal_matter)
     assert _row(first).match_class == OpinionMatchClass.CONFLICT
 
-    supersede_candidate(
-        superseded=old, replacement=replacement, reason="Hilisem jooks liigitas ümber."
-    )
+    supersede(superseded=old, replacement=replacement)
 
     row = _row(first)
     assert row.match_class == OpinionMatchClass.REVIEW_REQUIRED
@@ -999,12 +996,12 @@ def test_the_candidate_findings_report_counts_and_nothing_else(held):
 
 def test_a_superseded_candidate_alone_leaves_the_row_empty(held, normal_matter):
     """The exclusion is the projection's, and the drift check shares it."""
-    from app.legacy_import.opinion_supersede import supersede_candidate
+    from tests.test_opinion_archive_review import supersede
 
     first, _second = held
     old = a_candidate(first, klass=OpinionMatchClass.UNMATCHED)
     replacement = a_candidate(first, klass=OpinionMatchClass.REVIEW_REQUIRED, matter=normal_matter)
-    supersede_candidate(superseded=old, replacement=replacement, reason="Ümber liigitatud.")
+    supersede(superseded=old, replacement=replacement)
     replacement.delete()
 
     assert _row(first).review_state == ""
@@ -1512,11 +1509,6 @@ def test_the_occurrence_findings_report_counts_and_nothing_else(held):
 # filename title, recipient and date, so metadata never wins there and a test
 # that changed one would assert that nothing happened — and pass. The archive
 # really contains letters whose names carry none of the three.
-#
-# The write that mattered is `_write_metadata`, shared by `catalogue_plan` and
-# `apply_plan` and suspended by only the second. A KodaDash workbook arriving
-# after the archive was catalogued and materialised is one `catalogue` run
-# writing readings against occurrences already held and already indexed.
 
 
 def a_nameless_letter(

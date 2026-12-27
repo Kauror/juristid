@@ -63,13 +63,10 @@ class SourceLimitExceeded(RuntimeError):
 
 
 _DEFAULTS: dict[str, int] = {
-    # Opinion archives: a ZIP, or a directory of the same files.
-    "LEGACY_IMPORT_MAX_ARCHIVE_BYTES": 4 * GiB,
-    "LEGACY_IMPORT_MAX_ARCHIVE_MEMBERS": 20_000,
+    # One file of a source, and how far a ZIP member may expand.
     "LEGACY_IMPORT_MAX_MEMBER_BYTES": 512 * MiB,
-    "LEGACY_IMPORT_MAX_TOTAL_UNCOMPRESSED_BYTES": 8 * GiB,
     "LEGACY_IMPORT_MAX_COMPRESSION_RATIO": 200,
-    # Workbooks: the register and the KodaDash artifact.
+    # Workbooks: the register.
     "LEGACY_IMPORT_MAX_WORKBOOK_BYTES": 200 * MiB,
     "LEGACY_IMPORT_MAX_WORKBOOK_PARTS": 5_000,
     "LEGACY_IMPORT_MAX_WORKBOOK_UNCOMPRESSED_BYTES": 512 * MiB,
@@ -82,7 +79,7 @@ _DEFAULTS: dict[str, int] = {
     # formatting — and loads at most 34 (docs/adr/0184).
     "LEGACY_IMPORT_MAX_SHEET_COLUMNS": 1_000,
     # Source trees and the documents in them (docs/adr/0184): the OneNote
-    # archive, an evidence package, the migration audit, an opinions folder.
+    # archive, an evidence package, the migration audit.
     "LEGACY_IMPORT_MAX_JSON_BYTES": 64 * MiB,
     "LEGACY_IMPORT_MAX_TEXT_BYTES": 64 * MiB,
     "LEGACY_IMPORT_MAX_CSV_BYTES": 256 * MiB,
@@ -114,10 +111,7 @@ def _configured(name: str) -> int:
 
 @dataclass(frozen=True)
 class SourceLimits:
-    max_archive_bytes: int
-    max_archive_members: int
     max_member_bytes: int
-    max_total_uncompressed_bytes: int
     max_compression_ratio: int
     max_workbook_bytes: int
     max_workbook_parts: int
@@ -144,10 +138,7 @@ class SourceLimits:
 def current_limits() -> SourceLimits:
     """The limits in force now. Read per call, so a test or an operator can change them."""
     return SourceLimits(
-        max_archive_bytes=_configured("LEGACY_IMPORT_MAX_ARCHIVE_BYTES"),
-        max_archive_members=_configured("LEGACY_IMPORT_MAX_ARCHIVE_MEMBERS"),
         max_member_bytes=_configured("LEGACY_IMPORT_MAX_MEMBER_BYTES"),
-        max_total_uncompressed_bytes=_configured("LEGACY_IMPORT_MAX_TOTAL_UNCOMPRESSED_BYTES"),
         max_compression_ratio=_configured("LEGACY_IMPORT_MAX_COMPRESSION_RATIO"),
         max_workbook_bytes=_configured("LEGACY_IMPORT_MAX_WORKBOOK_BYTES"),
         max_workbook_parts=_configured("LEGACY_IMPORT_MAX_WORKBOOK_PARTS"),
@@ -315,53 +306,6 @@ def check_zip_directory(
             )
 
 
-class InflationBudget:
-    """Counts the bytes members *actually* inflate to, across one archive read."""
-
-    def __init__(self, *, max_member_bytes: int, max_total_bytes: int, what: str) -> None:
-        self.max_member_bytes = max_member_bytes
-        self.max_total_bytes = max_total_bytes
-        self.what = what
-        self.total = 0
-
-    def _charge(self, info: zipfile.ZipInfo, member: int, more: int) -> int:
-        member += more
-        self.total += more
-        if member > self.max_member_bytes or member > info.file_size:
-            raise SourceLimitExceeded(
-                f"The {self.what} member {info.filename!r} inflates past its limit "
-                f"(declared {info.file_size} bytes)."
-            )
-        if self.total > self.max_total_bytes:
-            raise SourceLimitExceeded(
-                f"The {self.what} inflates to more than {self.max_total_bytes} bytes."
-            )
-        return member
-
-    def read(self, archive: zipfile.ZipFile, info: zipfile.ZipInfo) -> bytes:
-        """One member's bytes, inflated in chunks and counted as they come."""
-        parts: list[bytes] = []
-        size = 0
-        with _member(archive, info, self.what) as handle:
-            while block := _chunk(handle, info, self.what):
-                size = self._charge(info, size, len(block))
-                parts.append(block)
-        return b"".join(parts)
-
-    def digest(self, archive: zipfile.ZipFile, info: zipfile.ZipInfo) -> tuple[str, int, bytes]:
-        """(SHA-256, size, first 8 bytes) of one member, never holding it whole."""
-        digest = hashlib.sha256()
-        size = 0
-        head = b""
-        with _member(archive, info, self.what) as handle:
-            while block := _chunk(handle, info, self.what):
-                size = self._charge(info, size, len(block))
-                if len(head) < 8:
-                    head = (head + block)[:8]
-                digest.update(block)
-        return digest.hexdigest(), size, head
-
-
 def _member(archive: zipfile.ZipFile, info: zipfile.ZipInfo, what: str) -> Any:
     try:
         return archive.open(info)
@@ -369,37 +313,6 @@ def _member(archive: zipfile.ZipFile, info: zipfile.ZipInfo, what: str) -> Any:
         raise SourceLimitExceeded(
             f"The {what} member {info.filename!r} cannot be read: {error}"
         ) from error
-
-
-def _chunk(handle: BinaryIO, info: zipfile.ZipInfo, what: str) -> bytes:
-    try:
-        return handle.read(_CHUNK)
-    except (zipfile.BadZipFile, zlib.error, EOFError) as error:
-        # zipfile stops at the declared size and then fails the CRC: a member
-        # that under-declares its size ends up here, refused.
-        raise SourceLimitExceeded(f"The {what} member {info.filename!r} is damaged: {error}") from (
-            error
-        )
-
-
-def archive_budget(limits: SourceLimits) -> InflationBudget:
-    return InflationBudget(
-        max_member_bytes=limits.max_member_bytes,
-        max_total_bytes=limits.max_total_uncompressed_bytes,
-        what="archive",
-    )
-
-
-def check_opinion_zip(path: Path, archive: zipfile.ZipFile, limits: SourceLimits) -> None:
-    check_file_size(path, limits.max_archive_bytes, what="archive")
-    check_zip_directory(
-        archive.infolist(),
-        max_members=limits.max_archive_members,
-        max_member_bytes=limits.max_member_bytes,
-        max_total_bytes=limits.max_total_uncompressed_bytes,
-        max_ratio=limits.max_compression_ratio,
-        what="archive",
-    )
 
 
 # ---------------------------------------------------------------------------
