@@ -850,8 +850,26 @@ def personal_note_revision(record: MatterPersonalNote | None) -> str:
     return record.updated_at.isoformat() if record is not None else ""
 
 
+def _same_note_text(stored: str, sent: str) -> bool:
+    """Whether a stored note is the text a page says it sent.
+
+    Compared as the form stores it: trimmed, and with one kind of line end, as
+    the two ways a page sends a note write a line break differently.
+    """
+
+    def plain(text: str) -> str:
+        return text.replace("\r\n", "\n").replace("\r", "\n").strip()
+
+    return plain(stored) == plain(sent)
+
+
 def save_personal_note(
-    *, matter: Matter, author: Any, body: str, expected_revision: str | None = None
+    *,
+    matter: Matter,
+    author: Any,
+    body: str,
+    expected_revision: str | None = None,
+    sent_before: Sequence[str] = (),
 ) -> MatterPersonalNote:
     """Autosave a private draft.
 
@@ -881,6 +899,13 @@ def save_personal_note(
     ``expected_revision=None`` means «no opinion», and is not an unchecked
     door: it is for the caller that is creating a Matter and its first note in
     one act, where there is no earlier version for a second tab to be holding.
+
+    ``sent_before`` is what the same page has already sent and had no answer to.
+    A page that is left while an autosave is travelling sends its last words
+    with the revision from before that autosave, and cannot know the new one. A
+    stored note that is exactly such a text is this page's own earlier save, so
+    writing over it loses nothing the page has not seen. Any other stored text
+    is another tab's, and is refused as above.
     """
     if author is None or not getattr(author, "is_authenticated", False):
         raise DomainError("Märkmeid saab salvestada ainult sisselogitud kasutaja.")
@@ -893,19 +918,25 @@ def save_personal_note(
             .filter(matter=matter, author=author)
             .first()
         )
-        if expected_revision is not None and personal_note_revision(locked) != expected_revision:
+        if (
+            expected_revision is not None
+            and personal_note_revision(locked) != expected_revision
+            and not (locked and any(_same_note_text(locked.body, text) for text in sent_before))
+        ):
             # Read *after* the lock, so the version compared against is the one
             # that is committed rather than the one that was on screen.
             raise PersonalNoteConflict(locked or MatterPersonalNote(matter=matter, author=author))
         if locked is None:
             # Two tabs saving the first note at once: the second waits here on
             # the unique row, and is told of the other's note like any later one.
-            written, created = MatterPersonalNote.objects.get_or_create(
-                matter=matter, author=author, defaults={"body": body or ""}
-            )
-            if not created and written.body != (body or ""):
+            written, created = MatterPersonalNote.objects.select_for_update(
+                no_key=True
+            ).get_or_create(matter=matter, author=author, defaults={"body": body or ""})
+            if created or written.body == (body or ""):
+                return written
+            if not any(_same_note_text(written.body, text) for text in sent_before):
                 raise PersonalNoteConflict(written)
-            return written
+            locked = written
         locked.body = body or ""
         locked.save(update_fields=["body", "updated_at"])
         return locked

@@ -1271,6 +1271,9 @@ def save_note(request: HttpRequest, pk: Any) -> HttpResponse:
             author=request.user,
             body=form.cleaned_data.get("body") or "",
             expected_revision=form.cleaned_data.get("revision") or "",
+            # What this page sent earlier and has had no answer to, if anything
+            # (static/js/app.js, `autosaveUnanswered`).
+            sent_before=request.POST.getlist(f"{NOTE_PREFIX}-sent"),
         )
     except PersonalNoteConflict as conflict:
         return _note_conflict(request, conflict)
