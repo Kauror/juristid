@@ -43,6 +43,15 @@ SERIES = {
     "5": "#2a9fb0",
     "6": "#a0782c",
     "7": "#c45a9a",
+    # The same eight lighter, as on the page (55% over white).
+    "8": "#84a7cf",
+    "9": "#eeb692",
+    "10": "#93c9a6",
+    "11": "#d8989e",
+    "12": "#b6a4ce",
+    "13": "#8acad4",
+    "14": "#cbb58b",
+    "15": "#dfa4c7",
     "muted": "#9aa3ad",
 }
 #: The bands of a share bar, darkest first (`statband--<n>`).

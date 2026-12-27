@@ -23,6 +23,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from app.reporting import opinion_stats as stats
+from app.reporting.charts import PALETTE_SIZE
 
 Value = int | float | None
 
@@ -139,7 +140,9 @@ def monthly(
         for bar in bars:
             counts.append(next((s.count for s in bar.segments if s.owner == owner), 0))
         series.append(
-            Series(owner, tuple(counts), "arvamust", str(index % 8), tuple(map(str, counts)))
+            Series(
+                owner, tuple(counts), "arvamust", str(index % PALETTE_SIZE), tuple(map(str, counts))
+            )
         )
     return ChartSpec(
         key="kuud",
