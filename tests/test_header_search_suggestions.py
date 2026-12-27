@@ -35,6 +35,7 @@ from app.organisations.models import Organisation, OrganisationType
 from app.search.indexing import rebuild_all
 from app.search.views import MIN_SUGGESTION_CHARACTERS, SUGGESTION_LIMIT
 from tests import factories
+from tests.search_statements import reads
 
 pytestmark = pytest.mark.django_db
 
@@ -361,7 +362,7 @@ def test_a_refused_query_produces_no_results_rather_than_an_error(
 def _statements_for(client, query: str) -> list[str]:
     with CaptureQueriesContext(connection) as captured:
         client.get(reverse("search:suggestions"), {"q": query})
-    return [entry["sql"] for entry in captured]
+    return [entry["sql"] for entry in reads(captured)]
 
 
 def test_the_cost_does_not_grow_with_the_corpus(crowd, client, specialist) -> None:
