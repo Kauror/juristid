@@ -30,6 +30,7 @@ it was counted, and the tool steps are for a technical administrator only (owner
         <p class="notice notice--warning" role="status">{% if q.status == "FAILED" %}Vastust ei õnnestunud koostada. Proovi uuesti või sõnasta küsimus teisiti.{% else %}{{ q.reason }}{% endif %}</p>
       {% else %}
         <div class="kusi__answer">{% for paragraph in turn.answer %}<p>{{ paragraph }}</p>{% endfor %}</div>
+        {% if card.disclaimer %}<p class="kusi__hint">{{ card.disclaimer }}</p>{% endif %}
         {% if q.unverified %}
           <p class="notice notice--warning" role="status">Neid arve ei leidu tööriistade tulemustes, kontrolli tabelist: {{ q.unverified|join:", " }}</p>
         {% endif %}

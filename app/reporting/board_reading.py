@@ -164,7 +164,7 @@ def _opinion(
 
     if block.kind == blocks.SUCCESS:
         return _department(
-            opinion_views.success_block(found),
+            opinion_views.success_block(person, found),
             "reporting/_opinion_success_body.html",
             context,
             f"{page}#stat-arvestamine",
@@ -283,7 +283,7 @@ def suggested_figures(
         figures = opinion_views.figures_for(person, params)
         found["ulevaade-kuud"] = [(bar.label, str(bar.total)) for bar in figures.bars[-3:]]
         found["ulevaade-saatjad"] = [(row.label, str(row.sent)) for row in figures.senders[:3]]
-        success = opinion_views.success_block(figures)
+        success = opinion_views.success_block(person, figures)
         if success is not None:
             found[blocks.SUCCESS_KEY] = [
                 (part.label, str(part.count)) for part in success.opinions.parts[:2]

@@ -4782,6 +4782,14 @@ def statistics_period_params(
     return params
 
 
+def koda_proposals(user: Any, **asked: Any) -> dict[str, Any]:
+    """`get_koda_proposals`: koda's single proposals, what came of each and who says so."""
+    from app.mcp_server import koda_proposals as proposals
+
+    _require_reader(user)
+    return proposals.run(user, **asked)
+
+
 def opinion_statistics(
     user: Any,
     *,

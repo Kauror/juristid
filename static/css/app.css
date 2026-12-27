@@ -18609,6 +18609,15 @@ a.statcol:hover .statcol__value {
 .statseries--yes { background: var(--status-success); }
 .statseries--no { background: var(--status-danger); }
 
+/* The same colour with stripes: the AI's reading, which no lawyer has confirmed (27.12.2026). */
+.statseries--byai {
+  background-image: repeating-linear-gradient(
+    45deg,
+    transparent 0 3px,
+    color-mix(in srgb, var(--surface-raised) 55%, transparent) 3px 6px
+  );
+}
+
 .statseries--faint {
   background: color-mix(in srgb, var(--text-secondary) 22%, transparent);
 }
@@ -18746,6 +18755,22 @@ a.statcol:hover .statcol__value {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
   gap: var(--spacing-4);
+}
+
+/* «Koja ettepanekute arvestamine»: the lawyers' results beside the AI's. */
+.statresult {
+  margin-top: var(--spacing-4);
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
+  gap: var(--spacing-4);
+}
+
+.statpanel .statresult__note,
+.statresult__note {
+  margin: 0 0 var(--spacing-3);
+  max-width: none;
+  color: var(--text-muted);
+  font-size: var(--typography-size-sm);
 }
 
 .statsuccess__line {

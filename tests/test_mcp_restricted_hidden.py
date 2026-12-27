@@ -29,6 +29,8 @@ import pytest
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.utils import timezone
 
+from app.ai_helpers.enums import Outcome, ProposalStage, ProposalStatus, Verdict
+from app.ai_helpers.models import KodaProposal, ProposalOutcome
 from app.core.authorization import (
     restricted_is_left_out,
     scope_for_user,
@@ -68,6 +70,7 @@ from app.search.indexing import rebuild_all
 from tests import factories
 from tests.lovable_observability_support import control
 from tests.test_mcp_sensitivity_labels import _InlineRuntime
+from tests.test_proposal_results import AI_YES, _mixed, _of, _outcome
 from tests.test_read_side_existence_oracles import (  # noqa: F401 - `world` is a fixture
     HIDDEN_ACTION,
     HIDDEN_ENGAGEMENT,
@@ -80,6 +83,7 @@ from tests.test_read_side_existence_oracles import (  # noqa: F401 - `world` is 
     add_restricted_matter,
     world,
 )
+from tests.test_statistika_proposal_outcomes import _on
 
 pytestmark = pytest.mark.django_db
 
@@ -162,6 +166,9 @@ def calls(world: dict[str, Any]) -> list[tuple[str, dict[str, Any]]]:  # noqa: F
             ("get_matter_documents", {"matter": matter}),
             ("search_records", {"query": SHARED_WORD, "matter": matter}),
         ]
+        out.append(("get_koda_proposals", {"matter": matter}))
+    out += [("get_koda_proposals", {}), ("get_koda_proposals", {"words": SHARED_WORD})]
+    out += [("get_koda_proposals", {"basis": basis}) for basis in ("confirmed", "ai", "unknown")]
     out += [("list_matters", {}), ("list_matters", {"record_mode": "ALL"})]
     out += [("list_matters", {"next_action_kind": k}) for k in ("DO", "WAIT", "MONITOR", "NONE")]
     out += [
@@ -394,6 +401,45 @@ def _open_records(world: dict[str, Any]) -> None:  # noqa: F811
     _invitation(f"Avalik kutse {SHARED_WORD}")
     _comment(1, world["owner"], first, f"Avalik märkus {SHARED_WORD}")
     _comment(2, world["owner"], None, "Märkus lehel, mis pole teema")
+    _on()
+    now = timezone.now()
+    _mixed(Verdict.YES, AI_YES, "", "", on=first, sent=now)
+    _mixed("", on=world["host"], sent=now)
+
+
+def _hidden_proposals(hidden: dict[str, Any]) -> None:
+    """A proposal of the hidden opinion; one merged into a proposal ChatGPT reads; and, on two more
+    it reads, a place whose source is the hidden document."""
+    submission = hidden["submission"]
+    own, merged = (
+        KodaProposal.objects.create(
+            submission=submission,
+            matter=submission.matter,
+            position=place,
+            text=f"{HIDDEN_LOOSE} {SHARED_WORD} {place}",
+            quote=HIDDEN_LOOSE,
+        )
+        for place in (91, 92)
+    )
+    for proposal in (own, merged):
+        _outcome(proposal, official=False)
+    seen = KodaProposal.objects.exclude(submission=submission)
+    answered, read, unread, target = _of(seen.get(position=4).submission)
+    KodaProposal.objects.filter(pk=merged.pk).update(
+        status=ProposalStatus.DISMISSED, merged_into=target
+    )
+    document = hidden["version"].document
+    for proposal in (answered, read, unread):
+        place = _outcome(
+            proposal, Outcome.NOT_REFLECTED, official=False, stage=ProposalStage.ADOPTED
+        )
+        ProposalOutcome.objects.filter(pk=place.pk).update(
+            quote=HIDDEN_LOOSE,
+            explanation=HIDDEN_LOOSE,
+            source_title=HIDDEN_LOOSE,
+            source_document=str(document.pk),
+            source_url=f"/dokumendid/{document.pk}/",
+        )
 
 
 def _hidden_records(world: dict[str, Any], which: str, hidden: dict[str, Any]) -> dict[str, Any]:  # noqa: F811
@@ -463,6 +509,7 @@ def test_no_answer_changes_when_restricted_records_appear(
 
     hidden = HIDDEN_WORLDS[which](world, capture_evidence, extract)
     loose = _hidden_records(world, which, hidden)
+    _hidden_proposals(hidden)
     rebuild_all()
 
     after = {_key(n, a): ask(n, a) for n, a in asked}
@@ -493,6 +540,7 @@ def test_no_answer_changes_when_restricted_records_appear(
         "get_upcoming_commencements",
         "get_recent_activity",
         "get_opinion_statistics",
+        "get_koda_proposals",
         "get_metric",
         "query_data",
         "list_feedback",

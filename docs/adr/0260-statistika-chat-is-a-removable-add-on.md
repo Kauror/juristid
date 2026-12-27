@@ -159,3 +159,10 @@ container now runs three workers with four threads each, and the department is t
 (`limits.RUNNING_AT_ONCE`), still one a person. The limits are checked and the question stored under a lock on the
 settings row, so questions sent at the same instant cannot pass together. The model is asked after that lock is
 released. A question a limit refused stays in the box, to be sent again.
+
+## Amendment 27.12.2026: single proposals, and a line saying what a lawyer has confirmed
+
+«Küsi» is offered one more of the MCP server's read tools, `get_koda_proposals` (ADR 0264, amendment 27.12.2026).
+Under an answer that rests on it or on `get_opinion_outcomes` the application writes how many results a lawyer has
+confirmed, how many are the AI's and how many are unknown. The line comes from the tools' results, not from the model,
+and goes into the answer's Excel file too.

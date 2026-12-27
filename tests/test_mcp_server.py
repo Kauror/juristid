@@ -45,6 +45,7 @@ TOOL_NAMES = {
     "get_draft_candidate",
     "get_data_freshness",
     "get_opinion_statistics",
+    "get_koda_proposals",
     # Deliberately (docs/adr/0245): Minu asjad «Viimased tegevused» for an AI client.
     "get_recent_activity",
     # Deliberately (docs/adr/0247): one search across every kind of record.
@@ -139,10 +140,10 @@ def _tools(fakes) -> list[dict[str, Any]]:
     return tools
 
 
-def test_exactly_the_twenty_five_read_only_tools_are_listed(fakes):
+def test_exactly_the_twenty_six_read_only_tools_are_listed(fakes):
     tools = _tools(fakes)
     assert {tool["name"] for tool in tools} == TOOL_NAMES
-    assert len(tools) == 25
+    assert len(tools) == 26
     for tool in tools:
         annotations = tool["annotations"]
         assert annotations["readOnlyHint"] is True, tool["name"]
@@ -200,6 +201,17 @@ def test_every_input_schema_is_strict_and_names_no_identity(fakes):
             "lawyer",
             "valdkond",
             "with_opinions",
+        },
+        "get_koda_proposals": {
+            "words",
+            "matter",
+            "period",
+            "year",
+            "from",
+            "to",
+            "result",
+            "basis",
+            "page",
         },
         "search_everything": {"query", "kinds", "since", "until", "sort", "page"},
         "query_data": {
