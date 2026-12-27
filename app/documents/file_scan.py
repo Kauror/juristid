@@ -53,6 +53,12 @@ SILENT_AFTER = dt.timedelta(hours=2)
 WAITED_TOO_LONG = dt.timedelta(hours=2)
 #: The scanner's signatures are updated daily; older than this, updating has stopped.
 SIGNATURES_STALE_AFTER = dt.timedelta(days=4)
+#: A clean answer older than this is asked for again: the signatures of that day did not
+#: know what today's do.
+RECHECK_AFTER = dt.timedelta(days=30)
+#: Clean files asked about again in one night, between these hours (local time).
+RECHECK_FILES = 100
+RECHECK_HOURS = range(1, 5)
 
 
 # -- the switch ------------------------------------------------------------------------
@@ -208,6 +214,65 @@ def scan_version(version: DocumentVersion, *, engine: str = "") -> str | None:
     return str(verdict.state)
 
 
+# -- a clean answer, asked for again ---------------------------------------------------
+
+
+def _due_again(engine: str, now: dt.datetime) -> FileScan | None:
+    """The clean answer to ask for again now, or None: by day, or when tonight's are done.
+
+    ``updated_at`` is when the row was last asked about, so a file that cannot be read
+    tonight goes behind the others and is tried once a night.
+    """
+    local = timezone.localtime(now)
+    if local.hour not in RECHECK_HOURS:
+        return None
+    tonight = local.replace(hour=RECHECK_HOURS.start, minute=0, second=0, microsecond=0)
+    asked = FileScan.objects.filter(created_at__lt=tonight, updated_at__gte=tonight)
+    if asked.count() >= RECHECK_FILES:
+        return None
+    return (
+        FileScan.objects.filter(
+            Exists(_on_file()),
+            state=FileScanState.CLEAN,
+            scanned_at__lt=now - RECHECK_AFTER,
+            updated_at__lt=tonight,
+        )
+        .exclude(engine=engine)  # the same signatures would say the same
+        .order_by("updated_at")
+        .first()
+    )
+
+
+def _ask_again(scan: FileScan, *, engine: str) -> str | None:
+    """Examine a clean file once more. The file stays as it is until there is an answer.
+
+    Only «clean» and «found» replace the old answer; a try that ended any other way leaves it.
+    """
+    version = DocumentVersion.objects.filter(
+        sha256=scan.sha256, document__removed_at__isnull=True
+    ).first()
+    verdict = None
+    try:
+        verdict = _examine(version) if version is not None else None
+    except (ScannerUnavailable, DatabaseError):
+        raise
+    except Exception as error:
+        logger.warning("virus check: not repeated scan=%s (%s)", scan.pk, type(error).__name__)
+    with transaction.atomic():
+        row = FileScan.objects.select_for_update().get(pk=scan.pk)
+        if row.state != FileScanState.CLEAN:
+            return None
+        if verdict is not None and verdict.state in (FileScanState.CLEAN, FileScanState.FOUND):
+            row.state = verdict.state
+            row.detail = verdict.detail
+            row.engine = engine
+            row.scanned_at = timezone.now()
+        row.save()
+    if row.state == FileScanState.FOUND:
+        logger.error("virus check: %s in scan=%s, clean before", row.detail, row.pk)
+    return str(row.state)
+
+
 @dataclass(frozen=True)
 class Turn:
     """What one turn of the worker did."""
@@ -220,7 +285,11 @@ class Turn:
 
 
 def run_turn(*, limit: int = TURN_FILES) -> Turn:
-    """Examine what waits, oldest first. Does nothing while the switch is off."""
+    """Examine what waits, oldest first. Does nothing while the switch is off.
+
+    With nothing waiting, at night, one old clean answer is asked for again; so a new file
+    never waits for more than one of those.
+    """
     row = control()
     if not row.enabled or row.started_at is None or not scanner_backends.configured():
         return Turn()
@@ -248,6 +317,13 @@ def run_turn(*, limit: int = TURN_FILES) -> Turn:
         examined += 1
         found += state == FileScanState.FOUND
         unchecked += state == FileScanState.UNCHECKED
+    if not examined and (due := _due_again(engine.name, timezone.now())) is not None:
+        try:
+            found += _ask_again(due, engine=engine.name) == FileScanState.FOUND
+        except ScannerUnavailable as error:
+            logger.warning("virus check: scanner gone: %s", error)
+            return Turn(unavailable=True)
+        examined += 1
     return Turn(examined, found, unchecked)
 
 
