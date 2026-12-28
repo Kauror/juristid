@@ -1,8 +1,8 @@
 """UX-001 (2026-11-25): «Menetluse kulg» as one track of compact items with popovers.
 
-* Every item is one component: dot, name, date at its recorded precision and at
-  most one line per fact; the whole text is in the item's popover.
-* A phase carrying several commencements keeps them as separate lines and as
+* Every item is one component: dot, name and date at its recorded precision; the
+  text is in the item's popover, and an ⓘ after the date says there is some.
+* A phase carrying several commencements keeps them as separate dates and as
   separate popover facts, each ending in its **own** «Allikas».
 * «Allikas» is what is stored: an http(s) source address is a safe link
   (new tab, no opener); Lovable is named and said to be changed in Lovable;
@@ -68,8 +68,9 @@ def test_a_phase_with_two_commencements_keeps_each_with_its_own_source():
 
     tip = tip_for(step, frozenset())
 
-    # Date first on the rail's line, so a narrow column cuts the words, not the date.
-    assert tip.lines == ("1.1.2027 · põhiosa", "1.7.2028 · osad sätted")
+    # Dates on the rail, words in the popover (KO, 2026-12-28).
+    assert tip.lines == ("1.1.2027", "1.7.2028")
+    assert tip.has_more_text
     assert [fact.date for fact in tip.facts] == ["1.1.2027", "1.7.2028"]
     assert [fact.description for fact in tip.facts] == ["põhiosa", "osad sätted"]
     assert tip.facts[0].source.url == "https://www.riigiteataja.ee/akt/1"
@@ -120,7 +121,8 @@ def test_a_lovable_record_says_lovable_and_where_it_is_changed():
 
     tip = tip_for(step, frozenset({"x"}))
 
-    assert tip.lines == ("1.7.2027", "Üldises korras")
+    assert tip.lines == ("1.7.2027",)
+    assert tip.has_more_text
     assert tip.facts[0].owned_by_lovable is True
     assert tip.facts[0].source.label == "Lovable"
     assert "Lovable'is" in LOVABLE_OWNED_NOTE
@@ -130,7 +132,11 @@ def test_a_record_without_an_author_is_teadmata_not_invented():
     record = SimpleNamespace(pk="x", title="T", note="", created_by=None, source_url="")
     step = RailStep(key="event:x", label="T", kind=KIND_EVENT, state="future", record=record)
 
-    assert tip_for(step, frozenset()).facts[0].source.label == "teadmata"
+    tip = tip_for(step, frozenset())
+
+    assert tip.facts[0].source.label == "teadmata"
+    # Only a source, no text: the popover stays and no ⓘ is drawn.
+    assert not tip.has_more_text
 
 
 def test_a_roadmap_phase_has_no_popover_and_its_date_stays():
@@ -144,7 +150,27 @@ def test_a_roadmap_phase_has_no_popover_and_its_date_stays():
     assert not tip.has_popover
 
 
-def test_a_detail_only_point_shows_one_line_and_the_whole_in_the_popover():
+def test_two_commencements_on_one_day_are_one_date_and_two_facts():
+    records = (
+        _effective("a", description="põhiosa", display="1.1.2027"),
+        _effective("b", description="osad sätted", display="1.1.2027"),
+    )
+    step = RailStep(
+        key="joustumine",
+        label="Jõustumine",
+        kind=KIND_PHASE,
+        state="future",
+        notes=("põhiosa 1.1.2027", "osad sätted 1.1.2027"),
+        note_records=records,
+    )
+
+    tip = tip_for(step, frozenset())
+
+    assert tip.lines == ("1.1.2027",)
+    assert [fact.description for fact in tip.facts] == ["põhiosa", "osad sätted"]
+
+
+def test_a_detail_only_point_keeps_its_text_in_the_popover():
     step = RailStep(
         key="milestone:x",
         label="Lõpetatud",
@@ -156,7 +182,8 @@ def test_a_detail_only_point_shows_one_line_and_the_whole_in_the_popover():
 
     tip = tip_for(step, frozenset())
 
-    assert tip.lines == ("1.10.2026", "Vastus esitatud ja järeltegevus tehtud")
+    assert tip.lines == ("1.10.2026",)
+    assert tip.has_more_text
     assert tip.facts[0].description == "Vastus esitatud ja järeltegevus tehtud"
     assert tip.facts[0].source is None
 
@@ -266,12 +293,30 @@ def test_estimates_over_several_years_draw_one_compact_item_each(signed_in, spec
         visible = item[: item.index('class="tl-tip"')]
         assert "Allikas" not in visible
         assert "uxtl__icon--remove" not in item
-        # Date and one line of the note, nothing more on the rail.
+        # The date and the ⓘ; the note is in the popover alone.
         assert visible.count('class="tl-step__date"') == 1
-        assert visible.count('class="tl-step__note"') == 1
+        assert visible.count('class="uxicon"') == 1
+        assert "Ministeeriumi hinnang" not in visible
+        assert "Ministeeriumi hinnang" in item
     # The precision the record holds, unchanged: a quarter and a year read as such.
     assert re.search(r"tl-step__date\">\s*[IV]+ kv", strip) or "kvartal" in strip
     assert re.search(r'tl-step__date">\d{4}<', strip)
+
+
+@pytest.mark.django_db
+def test_the_icon_only_where_there_is_text_and_the_text_is_escaped(signed_in, specialist):
+    matter = _riigikogus(specialist)
+    today = timezone.localdate()
+    _estimate(matter, when=today + timedelta(days=90), by=specialist)
+    _estimate(matter, when=today + timedelta(days=180), note="§ 1 <b>x</b>", by=specialist)
+
+    strip = _strip(signed_in, matter)
+    bare, described = [item for item in _items(strip) if "Eeldatav jõustumine" in item]
+
+    assert "uxicon" not in bare
+    assert described.count('class="uxicon"') == 1
+    assert "§ 1 &lt;b&gt;x&lt;/b&gt;" in described
+    assert "<b>x</b>" not in strip
 
 
 @pytest.mark.django_db

@@ -455,3 +455,14 @@ another, and there is no migration.
   `Jõustumine` is «jõustumise kirje on olemas» and the box is «Eeldatav
   jõustumine — menetluse kulu hinnang, mitte jõustumise kirje».
 
+## Amendment, 2026-12-28 — the text behind an ⓘ
+
+*Asked for by the owner on 28.12.2026: «could we add this additional information
+into an information icon or just when hovering? to make the timeline slightly
+more tidy?»*
+
+Replaces the «one line per fact» of the 2026-11-25 amendment, point 2. An item
+prints its name and its date; a phase with several commencements prints each
+different date. What a date is about is in the popover only, and an ⓘ after the
+date (the icon of the Statistika cards) says when there is such text. The
+popover, its content and how it opens are unchanged. No migration.
