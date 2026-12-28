@@ -181,8 +181,9 @@ KO, on a Teema whose card read «11.12.2026 · vastatud · 12 p hiljem» with th
 the Lovable note under it: «this does not have to say anything about sent stuff only
 future». This replaces §4's «every ended one is listed in the rail's `Arvamuse tähtajad`».
 
-- **The card shows the current deadline while it is still owed**, also when the Teema has
-  had no other. An overdue deadline nobody answered is still owed and stays. A settled one
+- **The card shows the current deadline while it is still owed**, unless `KOJA ARVAMUS`
+  just above already states it, which it does until an opinion is sent or filed: one day is
+  said once, and always on one of the two. An overdue deadline nobody answered is still owed and stays. A settled one
   (closed Teema, or «lõpetatud» under §3) does not: the card reads the header's own
   `selectors.response_deadline_of`. «· praegune» is gone, with nothing left to tell it
   apart from.

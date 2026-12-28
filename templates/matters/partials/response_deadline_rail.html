@@ -10,7 +10,9 @@ amendment of that day). An answered deadline is read on the opinion's own row in
 
 An overdue deadline nobody answered is still ahead and stays; a settled one (a
 closed file, «lõpetatud») is not — the header's own reading,
-`selectors.response_deadline_of`. The one ended deadline that stays is one whose
+`selectors.response_deadline_of`. Nor is one `Koja arvamus` just above already
+states, which it does until an opinion is sent: one day is said once
+(`rail_deadline`, `_header_context`). The one ended deadline that stays is one whose
 answering opinion was withdrawn with nothing in its place («vajab
 ülevaatamist»): unfinished work, told only to a reader who may see that opinion.
 
@@ -18,12 +20,12 @@ With nothing to say the card is not drawn, but its place is: a hidden, empty
 element with the same id. A save that redraws only a part of the page swaps this
 card by that id, and without the place a card could neither leave nor arrive.
 {% endcomment %}
-<div id="arvamuse-tahtajad"{% if response_deadline and not response_deadline.settled or deadlines_to_review %} class="railcard"{% else %} hidden{% endif %}{% if rail_out_of_band %} hx-swap-oob="true"{% endif %}>
-  {% if response_deadline and not response_deadline.settled or deadlines_to_review %}
+<div id="arvamuse-tahtajad"{% if rail_deadline or deadlines_to_review %} class="railcard"{% else %} hidden{% endif %}{% if rail_out_of_band %} hx-swap-oob="true"{% endif %}>
+  {% if rail_deadline or deadlines_to_review %}
     <span class="railcard__label">Arvamuse tähtajad</span>
-    {% if response_deadline and not response_deadline.settled %}
+    {% if rail_deadline %}
       <div class="railcard__row">
-        <span class="railcard__opinion"><time datetime="{{ response_deadline.value|date:'Y-m-d' }}">{{ response_deadline.display }}</time></span>
+        <span class="railcard__opinion"><time datetime="{{ rail_deadline.value|date:'Y-m-d' }}">{{ rail_deadline.display }}</time></span>
       </div>
     {% endif %}
     {% for ended in deadlines_to_review %}

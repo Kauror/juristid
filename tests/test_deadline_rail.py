@@ -15,6 +15,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from app.core.dates import format_estonian_date
+from app.documents.enums import DocumentRole
 from app.matters.closure_services import close_matter
 from app.matters.closure_work import live_work_at_closure
 from app.matters.enums import ResponseDeadlineChange, ResponseDeadlineOutcome
@@ -64,9 +65,9 @@ class _Element(HTMLParser):
             self.words.append(data)
 
 
-def _card(body: str) -> tuple[dict[str, str | None], str]:
+def _card(body: str, wanted: str = CARD) -> tuple[dict[str, str | None], str]:
     """The card's place on the page, which is always there, and what it says."""
-    parser = _Element(CARD)
+    parser = _Element(wanted)
     parser.feed(body)
     (attributes,) = parser.found
     return attributes, " ".join(" ".join(parser.words).split())
@@ -78,6 +79,12 @@ def _page_card(client, matter) -> str:
     # Nothing to say is nothing to see: no empty card, no heading.
     assert ("hidden" in attributes) is (words == "")
     return words
+
+
+def _opinion_card(client, matter) -> str:
+    """`Koja arvamus`, the card just above."""
+    page = client.get(reverse("matters:matter_detail", kwargs={"pk": matter.pk}))
+    return _card(page.content.decode(), "koja-arvamus")[1]
 
 
 def _requested(owner, deadline):
@@ -117,11 +124,47 @@ def _answer(matter, actor, submission):
 
 
 @pytest.mark.parametrize("days", [12, 0, -3])
-def test_an_open_deadline_is_shown_with_no_history_behind_it(signed_in, specialist, days):
-    """A passed day nobody answered is still work ahead."""
+def test_an_open_deadline_after_a_sent_opinion_is_on_the_card(signed_in, specialist, send, days):
+    """`Koja arvamus` names the opinion then, so this card alone states the day.
+    A passed day nobody answered is still work ahead."""
+    matter = _requested(specialist, _day(days))
+    send(matter, on=_day(-5))
+    day = format_estonian_date(_day(days))
+
+    assert _page_card(signed_in, matter) == f"{HEADING} {day}"
+    assert day not in _opinion_card(signed_in, matter)
+
+
+@pytest.mark.parametrize("days", [12, 0, -3])
+def test_a_deadline_koja_arvamus_already_states_is_not_said_twice(signed_in, specialist, days):
     matter = _requested(specialist, _day(days))
 
-    assert _page_card(signed_in, matter) == f"{HEADING} {format_estonian_date(_day(days))}"
+    assert _page_card(signed_in, matter) == ""
+    assert format_estonian_date(_day(days)) in _opinion_card(signed_in, matter)
+
+
+def _opinion_file(capture_evidence, matter):
+    """An opinion filed on the Teema with no send recorded for it."""
+    capture_evidence(
+        matter,
+        b"%PDF-1.4 synthetic opinion file",
+        "arvamus.pdf",
+        "application/pdf",
+        role=DocumentRole.KODA_SUBMISSION_FINAL,
+    )
+
+
+def test_an_opinion_file_with_no_send_does_not_lose_the_deadline(
+    signed_in, specialist, capture_evidence
+):
+    """`Koja arvamus` lists the file in the deadline's place, though nothing is
+    recorded as sent; the open day must then be on this card."""
+    matter = _requested(specialist, _day(6))
+    _opinion_file(capture_evidence, matter)
+    day = format_estonian_date(_day(6))
+
+    assert day not in _opinion_card(signed_in, matter)
+    assert _page_card(signed_in, matter) == f"{HEADING} {day}"
 
 
 def test_a_teema_that_never_had_a_deadline_has_no_card(signed_in, specialist):
@@ -160,8 +203,9 @@ def test_a_deadline_that_ended_without_an_answer_is_not_on_the_card(signed_in, s
     assert _page_card(signed_in, matter) == ""
 
 
-def test_a_moved_deadline_shows_only_the_day_that_holds(signed_in, specialist):
+def test_a_moved_deadline_shows_only_the_day_that_holds(signed_in, specialist, send):
     matter = _requested(specialist, _day(3))
+    send(matter, on=_day(-5))
     change_response_deadline(
         matter=matter,
         deadline=_day(30),
@@ -174,8 +218,10 @@ def test_a_moved_deadline_shows_only_the_day_that_holds(signed_in, specialist):
     assert MatterResponseDeadline.objects.filter(matter=matter).count() == 1
 
 
-def test_a_closed_teemas_deadline_is_not_on_the_card(signed_in, specialist):
+def test_a_closed_teemas_deadline_is_not_on_the_card(signed_in, specialist, send):
     matter = _requested(specialist, _day(20))
+    send(matter, on=_day(-5))
+    assert _page_card(signed_in, matter) != ""
     close_matter(
         matter=matter,
         disposition=Disposition.MONITORING_STOPPED,
@@ -186,9 +232,12 @@ def test_a_closed_teemas_deadline_is_not_on_the_card(signed_in, specialist):
     assert _page_card(signed_in, matter) == ""
 
 
-def test_an_old_deadline_a_sent_opinion_discharged_is_not_on_the_card(signed_in, specialist, send):
+def test_an_old_deadline_a_sent_opinion_discharged_is_not_on_the_card(
+    signed_in, specialist, send, capture_evidence
+):
     """From before requests were tracked: the header says «lõpetatud» (§3)."""
     matter = factories.MatterFactory(owner=specialist, response_deadline=_day(5))
+    _opinion_file(capture_evidence, matter)
     assert _page_card(signed_in, matter) == f"{HEADING} {format_estonian_date(_day(5))}"
 
     send(matter, on=_day(0))
@@ -253,10 +302,22 @@ def test_a_corrected_opinion_takes_the_card_away_and_brings_it_back(
 
 
 @pytest.mark.parametrize("tab", ["dokumendid", "registrid", "ai"])
-def test_a_deadline_ended_from_another_tab_leaves_the_card_there_too(signed_in, specialist, tab):
-    """Those tabs carry the rail and are answered with the header alone."""
+@pytest.mark.parametrize("sent", [True, False])
+def test_a_deadline_ended_from_another_tab_leaves_both_cards_there(
+    signed_in, specialist, send, tab, sent
+):
+    """Those tabs carry the rail and are answered with the header and the two cards."""
     matter = _requested(specialist, _day(6))
+    if sent:
+        send(matter, on=_day(-5))
     page = reverse("matters:matter_detail", kwargs={"pk": matter.pk})
+    # «AI» answers 404 while no helper has anything to show, so its rail is read
+    # from the Teema page: one `_header_context` draws all of them.
+    before = signed_in.get(page if tab == "ai" else f"{page}{tab}/").content.decode()
+    # On the tab as on the Teema: the day stands on exactly one of the two.
+    day = format_estonian_date(_day(6))
+    assert (day in _card(before)[1]) is sent
+    assert (day in _card(before, "koja-arvamus")[1]) is not sent
 
     response = signed_in.post(
         reverse("matters:response_deadline", kwargs={"pk": matter.pk}),
@@ -272,4 +333,4 @@ def test_a_deadline_ended_from_another_tab_leaves_the_card_there_too(signed_in, 
     body = response.content.decode()
     attributes, words = _card(body)
     assert attributes["hx-swap-oob"] == "true" and words == ""
-    assert format_estonian_date(_day(6)) not in body.split('id="koja-arvamus"')[1]
+    assert day not in _card(body, "koja-arvamus")[1]

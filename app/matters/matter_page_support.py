@@ -838,6 +838,12 @@ def _header_context(request: HttpRequest, matter: Matter) -> dict[str, Any]:
     stages = list(stages_including(matter.stage))
     prefetch_related_objects([matter], "legal_instruments")
     ended = functools.cache(lambda: ended_deadlines(matter, request.user))
+    response_deadline = selectors.response_deadline_of(matter, request.user)
+    opinion_lines = opinion_rail(matter, viewer=request.user)
+    opinion_rail_deadline = _opinion_rail_deadline(matter, request.user)
+    # `KOJA ARVAMUS` prints its deadline only where it lists no file, and a file
+    # may stand there with no send recorded: then it states neither.
+    stated_above = opinion_rail_deadline is not None and not opinion_lines
     return {
         "matter": matter,
         # A closure from Lovable held for Juristid-only work (TL-02): asked only
@@ -970,7 +976,14 @@ def _header_context(request: HttpRequest, matter: Matter) -> dict[str, Any]:
         # whichever `MatterImportantDate` happens to be nearest
         # (TEEMA_TARGET_SPEC §B, docs/adr/0074 §2). The work model answers that
         # broader question for the surfaces that ask it (`work_items`).
-        "response_deadline": selectors.response_deadline_of(matter, request.user),
+        "response_deadline": response_deadline,
+        # What `ARVAMUSE TÄHTAJAD` states: the deadline still owed, unless
+        # `KOJA ARVAMUS` just above it already does.
+        "rail_deadline": (
+            response_deadline
+            if response_deadline and not response_deadline.settled and not stated_above
+            else None
+        ),
         # The deadline's history and the form's choices. Callables, cached, so
         # only a surface that draws them pays: the header asks for the last
         # ended one when no deadline is current, the rail for those whose answer
@@ -1016,11 +1029,11 @@ def _header_context(request: HttpRequest, matter: Matter) -> dict[str, Any]:
         # The rail renders on every Matter surface, so what the rail reads is
         # read here rather than three times over. Each opinion file with the
         # send that tells it apart and its working documents (docs/adr/0129 §9).
-        "opinion_rail": opinion_rail(matter, viewer=request.user),
+        "opinion_rail": opinion_lines,
         # `KOJA ARVAMUS` states the `Arvamuse tähtaeg` until Koda has sent an
         # opinion on this file, and never after — a later request's deadline
         # is the header's and the process strip's (owner's round, 2026-10-07).
-        "opinion_rail_deadline": _opinion_rail_deadline(matter, request.user),
+        "opinion_rail_deadline": opinion_rail_deadline,
         "today": timezone.localdate(),
     }
 
