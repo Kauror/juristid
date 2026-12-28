@@ -60,8 +60,9 @@ def test_with_its_price_the_rules_and_the_texts_so_far_are_cached(asker):  # noq
     assert len(sent) == 2
     for request in sent:
         assert request["cache_control"] == {"type": "ephemeral"}  # five minutes, never an hour
-        (rules,) = request["system"]
+        rules, who = request["system"]
         assert rules["cache_control"] == {"type": "ephemeral"}
+        assert "cache_control" not in who
     assert sent[0]["system"] == sent[1]["system"] and sent[0]["tools"] == sent[1]["tools"]
 
 

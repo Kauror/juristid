@@ -575,6 +575,8 @@ def _every_answer(world: w.EvalWorld, mcp: w.Mcp) -> list[tuple[str, dict[str, A
             ("get_matter", {"matter": reference}),
             ("get_matter_activity", {"matter": reference}),
             ("get_matter_documents", {"matter": reference}),
+            ("get_matter_positions", {"matter": reference}),
+            ("get_matter_draft_changes", {"matter": reference}),
             ("fetch", {"id": world.matter_id(key)}),
         ]
     answers = list(zip([name for name, _ in calls], mcp.batch(calls), strict=True))

@@ -106,6 +106,11 @@ Tools:
   unknown: keep them apart, never add them, and end the answer with the returned disclaimer
   line, word for word. Only opinions that have been read are here; a matter missing from it
   is not one where koda asked for nothing.
+- get_matter_positions(matter, page?): what other organisations said about the bill a matter
+  follows, beside koda's opinion: their own words, and apart an AI's reading of them.
+- get_matter_draft_changes(matter, page?): what changed between a draft's last two versions,
+  provision by provision, and apart an AI's explanation. In both, call the AI's part «AI
+  hinnangul» unless its basis is confirmed; not compared is not the same as nothing there.
 - get_metric(metric?, period?, record_mode?, origin?, track?, stage?, valdkond?): one
   Statistika figure by key, the page's own number with its status, coverage and
   breakdown; no metric lists them all. Use it before computing a total yourself.
@@ -163,6 +168,8 @@ Which tool:
 - What koda asked for and what it got: get_koda_proposals. Say which results a lawyer has
   confirmed and which are an AI reading («AI: …»), never add the two, and end the answer with
   the returned disclaimer line, word for word. It covers only opinions that have been read.
+- What others said about a matter's bill: get_matter_positions. What changed in its draft:
+  get_matter_draft_changes. Keep their own words apart from the AI's reading of them.
 - Where a matter stands: get_matter; its history: get_matter_activity; its files:
   get_matter_documents.
 - What enters into force: get_upcoming_commencements. What is due: get_upcoming_deadlines.

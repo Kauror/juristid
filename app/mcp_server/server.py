@@ -737,6 +737,46 @@ def tool_specs() -> list[ToolSpec]:
             count=_length_of("proposals"),
         ),
         ToolSpec(
+            name="get_matter_positions",
+            title="Other organisations' positions",
+            description=(
+                "What other organisations said about the Riigikogu bill a matter follows, beside "
+                "koda's opinion («Teiste seisukohad» on the matter's AI tab): «who else opposes "
+                "this?», «who agrees with koda?». Each row has the organisation's own words, and "
+                "apart from them an AI's reading: the issue, the stance and how it stands beside "
+                "koda's. basis says whether a lawyer has confirmed the reading (confirmed) or not "
+                "(ai). 20 per page. Only opinions that have been read: an organisation missing "
+                "here may still have given one. Read-only."
+            ),
+            arguments=schemas.GetMatterPositionsArguments,
+            output=schemas.MatterPositionsOutput,
+            invoking="Reading other organisations' positions…",
+            invoked="Read other organisations' positions",
+            read=lambda readers, user, a: readers.matter_positions(
+                user, a["matter"], page=_page(a)
+            ),
+            count=_length_of("positions"),
+        ),
+        ToolSpec(
+            name="get_matter_draft_changes",
+            title="What changed in the draft",
+            description=(
+                "What changed between the last two versions of the drafts a matter follows, a "
+                "Riigikogu bill or a ministry's draft («Mis eelnõus muutus» on the matter's AI "
+                "tab): per provision the words before and after, and apart from them an AI's "
+                "explanation that no lawyer has confirmed. 15 per page. A matter whose drafts have "
+                "not been compared says so; that is not «nothing changed». Read-only."
+            ),
+            arguments=schemas.GetMatterDraftChangesArguments,
+            output=schemas.MatterDraftChangesOutput,
+            invoking="Reading what changed in the draft…",
+            invoked="Read what changed in the draft",
+            read=lambda readers, user, a: readers.matter_draft_changes(
+                user, a["matter"], page=_page(a)
+            ),
+            count=_length_of("changes"),
+        ),
+        ToolSpec(
             name="get_metric",
             title="Statistika metric",
             description=(
