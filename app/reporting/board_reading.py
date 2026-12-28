@@ -23,7 +23,7 @@ from urllib.parse import urlencode
 
 from django.urls import reverse
 
-from app.core.dates import format_estonian_day
+from app.core.dates import format_estonian_date, format_estonian_day
 from app.matters import my_statistics, stat_periods
 from app.reporting import board_blocks as blocks
 from app.reporting import context as ctx
@@ -145,12 +145,14 @@ def read(
 
 
 def _with_days(label: str, key: str, today: date) -> str:
-    """«Eelmine nädal 21.12–27.12»: the week moves, so its days are named."""
+    """«Eelmine nädal 21.12–27.12»: the week moves, so its days are named, over a new year
+    with their years."""
     if not label or key != ctx.PERIOD_LAST_WEEK:
         return label
     week = ctx.last_week(today)
-    days = (format_estonian_day(day) for day in (week.first_day, week.last_day) if day)
-    return f"{label} {'–'.join(days)}"
+    days = [day for day in (week.first_day, week.last_day) if day]
+    named = format_estonian_day if days[0].year == days[-1].year else format_estonian_date
+    return f"{label} {'–'.join(map(named, days))}"
 
 
 def _block(block: Block, tile: BoardTile, person: Any, period_key: str, today: date) -> Reading:

@@ -172,7 +172,7 @@ for a single number, «such as last week». No migration: `BoardTile.period` is 
     A number of today («Hetkeseis») has none and is offered none; a chart or a table of Statistika keeps the board's.
     - **«Eelmine nädal»** is the last full week, Monday to Sunday, and moves with the calendar. It is offered to numbers
       only: not on the board's bar, not on Statistika's pages and not for a «Küsi» answer.
-    - The tile names its own period above the number, the week with its days. A tile that follows the board names
+    - The tile names its own period above the number, the week with its days (over a new year with their years). A tile that follows the board names
       nothing there, as before.
     - The link opens the same days. An own figure's week opens its page as that week, so the figure is set against the
       week before, as that page does; other periods keep the comparison their page makes.

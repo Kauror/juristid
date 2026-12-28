@@ -17,7 +17,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from app.matters import my_statistics
-from app.reporting import board, board_blocks, tile_period
+from app.reporting import board, board_blocks, board_reading, tile_period
 from app.reporting import context as ctx
 from app.reporting.models import BoardSettings, BoardTile
 from tests import factories
@@ -85,6 +85,21 @@ def test_the_last_week_is_the_full_one_before_this(today):
 def test_the_last_week_over_a_new_year():
     week = ctx.last_week(dt.date(2027, 1, 5))
     assert (week.first_day, week.last_day) == (dt.date(2026, 12, 28), dt.date(2027, 1, 3))
+
+
+@pytest.mark.parametrize(
+    ("today", "days"),
+    [
+        (dt.date(2027, 1, 3), "21.12–27.12"),
+        (dt.date(2027, 1, 4), "28.12.2026–3.1.2027"),
+        (dt.date(2027, 1, 10), "28.12.2026–3.1.2027"),
+        (dt.date(2027, 1, 11), "4.1–10.1"),
+    ],
+)
+def test_the_box_names_the_days_over_a_new_year(empty, today, days):
+    for key in ("oma-sissekanded", "ENTRY_COUNT"):
+        reading = board_reading.read(_put(empty, key, period=WEEK), empty, "", today)
+        assert reading.own_period == f"Eelmine nädal {days}"
 
 
 # -- which numbers have a period -------------------------------------------------------
@@ -193,6 +208,45 @@ def test_ones_own_figure_is_its_pages_for_that_week(client, empty, weeks, key):
         assert "võrreldes eelmise nädalaga" in body
         assert f"{there.selected.arrow} {there.selected.change} võrreldes" in body
     assert "eelmise aastaga" not in body
+
+
+@pytest.mark.parametrize("period", [WEEK, "2025", "12kuud", "viimased5", ""])
+def test_a_figure_is_its_pages_while_another_tile_needs_all_years(client, empty, weeks, period):
+    """One read serves every tile: a longer span beside it changes nothing in a figure."""
+    client.force_login(empty)
+    today = timezone.localdate()
+    for day in (today - dt.timedelta(days=370), dt.date(2025, 3, 3), dt.date(2022, 3, 3)):
+        factories.MatterFactory(owner=empty, received_date=day)
+        factories.EntryFactory(author=empty, occurred_at=_at(day))
+    own = [key for key in NUMBERS if key.startswith("oma-")]
+    tiles = [_put(empty, key, period="" if key in NOW_ONLY else period) for key in own]
+    wide = BoardTile(person=empty, kind="OWN", key="oma-uued", period="koik")
+    together = board_reading.own_figures([*tiles, wide], empty, "", today)
+    assert together._first.year < 2022
+    for tile in tiles:
+        reading = board_reading.read(tile, empty, "", today, together)
+        card, span = reading.data["card"], reading.data["period"]
+        page = client.get(card.url).context["stats"]
+        theirs = next(c for group in page.groups for c in group.cards if c.key == card.key)
+        assert span == page.period
+        for name in ("cell", "delta", "arrow", "change", "tone", "hint", "hint_help", "off"):
+            assert getattr(card, name) == getattr(theirs, name), (tile.key, name)
+
+
+@pytest.mark.parametrize(
+    ("key", "count"), [("MATTERS_TOTAL", "2"), ("SUBMISSIONS_SENT", "2"), ("ENTRY_COUNT", "3")]
+)
+def test_the_statistika_page_behind_a_number_has_the_same_week(client, empty, weeks, key, count):
+    for day in (weeks[0] - dt.timedelta(days=1), *weeks):
+        matter = factories.MatterFactory(received_date=dt.date(2020, 5, 5))
+        _submission(matter, title=f"Arvamus {day}", sent_on=day)
+    client.force_login(empty)
+    body = _body(client, _put(empty, key, period=WEEK))
+    assert _number(body) == count
+    address = html.unescape(re.search(r'board__foot"><span><a href="([^"]+)"', body)[1])
+    page = client.get(address).content.decode()
+    assert 'is-active">Eelmine nädal <span' in page
+    assert _number(page.split(f'id="metric-{key}-label"', 1)[1]) == count
 
 
 def test_the_departments_number_opens_that_weeks_records(client, empty, weeks):
