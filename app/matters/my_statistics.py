@@ -1009,6 +1009,52 @@ def load_series(
     return SeriesData(recording, reliable, ownership, all_facts, series)
 
 
+#: The rows and the total of each figure known for today only, by its key.
+type PresentState = dict[str, tuple[list[DrillRow], int]]
+
+
+def present_card(
+    figure: FigureDef, present: PresentState, period: Any, path: str, chosen: bool = False
+) -> Card:
+    """The card of a figure known for today only; ``present`` is empty for a past period."""
+    url = period.url(path, naitaja=figure.key)
+    if figure.key in present:
+        return Card(figure, Cell(Coverage.VERIFIED, present[figure.key][1]), url, chosen)
+    return Card(figure, Cell(Coverage.UNKNOWN), url, chosen, None, "ainult täna", ONLY_TODAY)
+
+
+def counted_card(
+    figure: FigureDef,
+    person: Any,
+    data: SeriesData,
+    period: Any,
+    path: str,
+    chosen: bool = False,
+) -> Card:
+    """The card of a figure over ``period``, which ``data`` must hold with its comparison."""
+    url = period.url(path, naitaja=figure.key)
+    counted, compared = period.counted, period.comparison
+    if figure.mode == OWNED:
+        now = owned_at(data.ownership, person.pk, period.until)
+        before = owned_at(data.ownership, person.pk, compared.end)
+        hint, why = _hint(now, data.ownership.reliable, Day(period.until, period.until))
+        return Card(figure, now, url, chosen, _delta(now, before), hint, why)
+    found = data.series[figure.key]
+    if found.off:
+        return Card(figure, Cell(Coverage.UNKNOWN), url, chosen, off=found.off)
+    now, before = found.cell(counted), found.cell(compared)
+    if found.readings is not None and now.coverage is Coverage.PARTIAL:
+        hint, why = (
+            "osaline",
+            f"Seda allikat loetakse alates {format_estonian_date(found.since)}.",
+        )
+    elif found.readings is not None:
+        hint, why = ("", "") if now.exact else ("lugemata", NOT_READ)
+    else:
+        hint, why = _hint(now, found.since, counted)
+    return Card(figure, now, url, chosen, _delta(now, before), hint, why)
+
+
 def my_statistics(
     person: Any,
     today: date,
@@ -1031,50 +1077,20 @@ def my_statistics(
     # The page shows the person's own figures only (KO 20.12, TS-0003); the incoming
     # figures stay with the department view.
     selected = selected if selected in OWN_KEYS else DEFAULT_FIGURE
-    counted, compared = period.counted, period.comparison
-    first = min(period.start, compared.start)
+    first = min(period.start, period.comparison.start)
 
     data = load_series(person, today, first, period.until, incoming=False)
-    recording, reliable, ownership, series = (
-        data.recording,
-        data.reliable,
-        data.ownership,
-        data.series,
-    )
+    ownership, series = data.ownership, data.series
 
-    present: dict[str, tuple[list[DrillRow], int]] = {}
+    present: PresentState = {}
     if period.is_current:
-        present = _present_state(person, today)
+        present = present_state(person, today)
 
     def card_for(figure: FigureDef) -> Card:
-        url = period.url(path, naitaja=figure.key)
         chosen = figure.key == selected
         if figure.mode == PRESENT:
-            if figure.key in present:
-                total = present[figure.key][1]
-                return Card(figure, Cell(Coverage.VERIFIED, total), url, chosen)
-            return Card(
-                figure, Cell(Coverage.UNKNOWN), url, chosen, None, "ainult täna", ONLY_TODAY
-            )
-        if figure.mode == OWNED:
-            now = owned_at(ownership, person.pk, period.until)
-            before = owned_at(ownership, person.pk, compared.end)
-            hint, why = _hint(now, ownership.reliable, Day(period.until, period.until))
-            return Card(figure, now, url, chosen, _delta(now, before), hint, why)
-        found = series[figure.key]
-        if found.off:
-            return Card(figure, Cell(Coverage.UNKNOWN), url, chosen, off=found.off)
-        now, before = found.cell(counted), found.cell(compared)
-        if found.readings is not None and now.coverage is Coverage.PARTIAL:
-            hint, why = (
-                "osaline",
-                f"Seda allikat loetakse alates {format_estonian_date(found.since)}.",
-            )
-        elif found.readings is not None:
-            hint, why = ("", "") if now.exact else ("lugemata", NOT_READ)
-        else:
-            hint, why = _hint(now, found.since, counted)
-        return Card(figure, now, url, chosen, _delta(now, before), hint, why)
+            return present_card(figure, present, period, path, chosen)
+        return counted_card(figure, person, data, period, path, chosen)
 
     groups = [Group("oma", "Minu töö", [card_for(figure) for figure in OWN])]
     chosen = next(card for group in groups for card in group.cards if card.selected)
@@ -1114,12 +1130,12 @@ def my_statistics(
         kinds=bar,
         previous_url=previous_url,
         next_url=next_url,
-        recording=recording,
-        reliable=reliable,
+        recording=data.recording,
+        reliable=data.reliable,
     )
 
 
-def _present_state(person: Any, today: date) -> dict[str, tuple[list[DrillRow], int]]:
+def present_state(person: Any, today: date) -> PresentState:
     """Minu asjad's own overdue band and «Vajab sekkumist» rows, for today."""
     from app.matters import work_items as wi
     from app.matters.my_work import VIEW_ATTENTION, build_portfolio, default_horizon

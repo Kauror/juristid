@@ -190,16 +190,15 @@ def test_the_first_panel_of_ones_own_brings_the_rest_with_one_read(
         for tile in rest
     }
     reads = []
-    real = my_statistics.my_statistics
+    real = my_statistics.load_series
     monkeypatch.setattr(
-        my_statistics, "my_statistics", lambda *a, **k: reads.append(a) or real(*a, **k)
+        my_statistics, "load_series", lambda *a, **k: reads.append(a) or real(*a, **k)
     )
     somebody_elses = board.tiles(other_specialist)[1].pk
     body = client.get(
         reverse("reporting:board_tile", args=[first.pk]),
         {"koos": [str(tile.pk) for tile in rest] + [str(somebody_elses), "x"]},
     ).content.decode()
-    # This year reaches today: the figures of now need no read of their own.
     assert len(reads) == 1
     assert body.count("hx-swap-oob") == len(rest)
     assert str(somebody_elses) not in body

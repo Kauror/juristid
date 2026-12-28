@@ -15,13 +15,15 @@ that it cannot be answered, never the whole department's figure under one person
 from __future__ import annotations
 
 from collections.abc import Callable
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import date
+from functools import cached_property
 from typing import Any
 from urllib.parse import urlencode
 
 from django.urls import reverse
 
+from app.core.dates import format_estonian_date, format_estonian_day
 from app.matters import my_statistics, stat_periods
 from app.reporting import board_blocks as blocks
 from app.reporting import context as ctx
@@ -62,6 +64,8 @@ class Reading:
     note: str = ""
     #: The span the figures are for, in the page's words; "" where the drawing says it.
     period: str = ""
+    #: The same, on a single number that has a period of its own: said beside the number.
+    own_period: str = ""
     #: The filters, as names: «Vastutaja: Mari».
     filters: tuple[str, ...] = ()
     #: The block on its own page, under the same filters and period, and that page's name.
@@ -75,24 +79,80 @@ class Reading:
     result: Any = None
 
 
-#: The person's cards already read for one answer, by period: every tile of their own
-#: figures is one read of «Minu statistika».
-type OwnCards = dict[Any, dict[str, Any]]
+class OwnFigures:
+    """The person's own figures for one answer, of whatever periods its tiles have.
+
+    What the figures are counted from is read once, over the days of all the periods together,
+    so a period more costs no read more. Each figure is the one its own page shows.
+    """
+
+    def __init__(self, person: Any, today: date, periods: list[Any]) -> None:
+        self._person, self._today = person, today
+        self._first = min((min(p.start, p.comparison.start) for p in periods), default=today)
+        self._path = reverse("matters:my_statistics")
+
+    @cached_property
+    def _data(self) -> my_statistics.SeriesData:
+        return my_statistics.load_series(
+            self._person, self._today, self._first, self._today, incoming=False
+        )
+
+    @cached_property
+    def _present(self) -> my_statistics.PresentState:
+        return my_statistics.present_state(self._person, self._today)
+
+    def card(self, key: str, period: Any) -> my_statistics.Card:
+        """The card of the block ``key`` for a period this was made with."""
+        figure = _own_figure(key)
+        if figure.mode == my_statistics.PRESENT:
+            return my_statistics.present_card(figure, self._present, period, self._path)
+        return my_statistics.counted_card(figure, self._person, self._data, period, self._path)
+
+
+def own_figures(tiles: list[BoardTile], person: Any, period_key: str, today: date) -> OwnFigures:
+    """One read for those of ``tiles`` that are the person's own figures."""
+    periods = [
+        _own_span(tile.key, person, _tiles_period(tile, person, period_key), today)[0]
+        for tile in tiles
+        if tile.key.removeprefix(blocks.OWN_PREFIX) in my_statistics.OWN_KEYS
+    ]
+    return OwnFigures(person, today, periods)
+
+
+def _tiles_period(tile: BoardTile, person: Any, period_key: str) -> str:
+    """The tile's own period where it has one, else the board's."""
+    has_own = tile.period and tile_period.of(tile, person) is not None
+    return tile.period if has_own else period_key
 
 
 def read(
-    tile: BoardTile, person: Any, period_key: str, today: date, own: OwnCards | None = None
+    tile: BoardTile, person: Any, period_key: str, today: date, own: OwnFigures | None = None
 ) -> Reading:
     if tile.kind == BoardTileKind.QUERY:
         return _query(tile, person, period_key, today)
     block = blocks.BLOCKS.get(tile.key)
     if block is None:
         return Reading(note=GONE)
-    if tile.period and tile_period.of(tile, person) is not None:
-        period_key = tile.period
+    chosen = _tiles_period(tile, person, period_key)
     if block.is_own:
-        return _own(block, person, period_key, today, {} if own is None else own)
-    return _block(block, tile, person, period_key, today)
+        own = own or own_figures([tile], person, period_key, today)
+        found = _own(block, person, chosen, today, own)
+    else:
+        found = _block(block, tile, person, chosen, today)
+    if tile.period and tile.period == chosen and block.is_number:
+        found = replace(found, own_period=_with_days(found.period, chosen, today))
+    return found
+
+
+def _with_days(label: str, key: str, today: date) -> str:
+    """«Eelmine nädal 21.12–27.12»: the week moves, so its days are named, over a new year
+    with their years."""
+    if not label or key != ctx.PERIOD_LAST_WEEK:
+        return label
+    week = ctx.last_week(today)
+    days = [day for day in (week.first_day, week.last_day) if day]
+    named = format_estonian_day if days[0].year == days[-1].year else format_estonian_date
+    return f"{label} {'–'.join(map(named, days))}"
 
 
 def _block(block: Block, tile: BoardTile, person: Any, period_key: str, today: date) -> Reading:
@@ -221,40 +281,39 @@ def _department(found: Any, template: str, context: ReportingContext, url: str) 
 def own_period(context: ReportingContext, today: date) -> Any:
     """The board's period as «Minu statistika» writes one (docs/adr/0223 §11).
 
-    A calendar year stays one, so it is compared with the year before to the same day.
+    A calendar year stays one, so it is compared with the year before to the same day; so does
+    a week from Monday to Sunday, compared with the week before.
     """
     start = context.period.start_date or stat_periods.FIRST_DAY
     end = min(context.period.end_date or today, today)
     whole = start == date(start.year, 1, 1) and end in (today, date(start.year, 12, 31))
     if whole and start.year == end.year:
         return stat_periods.parse({"periood": stat_periods.YEAR, "algus": str(start)}, today)
+    if start.weekday() == 0 and (end - start).days == 6:
+        return stat_periods.parse({"periood": stat_periods.WEEK, "algus": str(start)}, today)
     asked = {"periood": stat_periods.CUSTOM, "algus": str(start), "kuni": str(end)}
     return stat_periods.parse(asked, today)
 
 
-def own_cards(person: Any, period: Any, today: date) -> dict[str, Any]:
-    """The person's cards as their own page has them, by block key."""
-    found = my_statistics.my_statistics(
-        person, today, period, path=reverse("matters:my_statistics")
-    )
-    return {
-        f"{blocks.OWN_PREFIX}{card.key}": card for group in found.groups for card in group.cards
-    }
+def _own_figure(key: str) -> my_statistics.FigureDef:
+    return my_statistics.FIGURES[key.removeprefix(blocks.OWN_PREFIX)]
 
 
-def _own(block: Block, person: Any, period_key: str, today: date, read: OwnCards) -> Reading:
-    figure = my_statistics.FIGURES[block.key.removeprefix(blocks.OWN_PREFIX)]
+def _own_span(key: str, person: Any, period_key: str, today: date) -> tuple[Any, str]:
+    """The period an own figure is counted for, and its name."""
     context = ctx.from_params(person, {ctx.PARAM_PERIOD: period_key}, today=today)
-    period, label = own_period(context, today), context.period.label
-    if figure.mode == my_statistics.PRESENT:
+    period = own_period(context, today)
+    if _own_figure(key).mode == my_statistics.PRESENT:
         # Known for today only, whatever the board's period: one that reaches today has it.
-        period, label = period if period.is_current else stat_periods.current(today), POINT_IN_TIME
-    if period not in read:
-        read[period] = own_cards(person, period, today)
-    card = read[period][block.key]
+        return (period if period.is_current else stat_periods.current(today)), POINT_IN_TIME
+    return period, context.period.label
+
+
+def _own(block: Block, person: Any, period_key: str, today: date, own: OwnFigures) -> Reading:
+    period, label = _own_span(block.key, person, period_key, today)
     return Reading(
         template="reporting/_own_value.html",
-        data={"card": card, "period": period},
+        data={"card": own.card(block.key, period), "period": period},
         period=label,
     )
 
@@ -269,15 +328,13 @@ def suggested_figures(
     """
     context = ctx.from_params(person, {ctx.PARAM_PERIOD: period_key}, today=today)
     found: dict[str, list[tuple[str, str]]] = {}
-    if any(blocks.BLOCKS[key].is_own for key in keys):
-        period = own_period(context, today)
-        cards = own_cards(person, period, today)
-        if not period.is_current:
-            now = own_cards(person, stat_periods.current(today), today)
-            cards |= {
-                k: card for k, card in now.items() if card.figure.mode == my_statistics.PRESENT
-            }
-        found |= {key: [("", cards[key].cell.text)] for key in keys if key in cards}
+    spans = {
+        key: _own_span(key, person, period_key, today)[0]
+        for key in keys
+        if blocks.BLOCKS[key].is_own
+    }
+    own = OwnFigures(person, today, list(spans.values()))
+    found |= {key: [("", own.card(key, period).cell.text)] for key, period in spans.items()}
     params = period_params(context)
     if params is not None and any(blocks.BLOCKS[key].is_opinion for key in keys):
         figures = opinion_views.figures_for(person, params)

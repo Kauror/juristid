@@ -98,7 +98,10 @@ def test_a_sentence_beside_the_sourced_ones_is_not_shown(asker):  # noqa: F811
 
 
 def test_a_number_its_own_source_does_not_hold_is_marked(asker):  # noqa: F811
-    question = _asked(asker, _file(text=TEXT), _point("Koda soovis 17, mitte 19 kuud."))
+    document = _file(text=TEXT)
+    document.title = "Arvamus"  # the numbered name of a made-up one could be the 19th
+    document.save(update_fields=["title"])
+    question = _asked(asker, document, _point("Koda soovis 17, mitte 19 kuud."))
     assert question.unverified == ["19"]
 
 

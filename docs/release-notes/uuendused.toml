@@ -57,6 +57,8 @@ changes = [
   "Otsing leiab saadetud arvamusi nüüd ka siis, kui arvamuses on kasutatud teist sõna: näiteks «alampalk» leiab ka arvamusi, kus on kirjas «töötasu alammäär».",
   # KO 28.12.2026 («maybe four columns up top, which are smaller ones»; «merge and deploy it on your own all the way through»): ADR 0281 §18. Kuupäev = paigalduse päev; tõsta õigesse kirjesse, kui see on hiljem.
   "Minu asjad → «Minu statistika»: üksikud arvud on nüüd väikeste plokkidena kõige üleval, neli või viis reas. Pliiatsi alt saab valida, mitu neid ühes reas on, ja iga arvu ka suuremaks teha või allapoole tõsta.",
+  # KO 28.12.2026 («Yes to number 1. Yes to number 2.»): ADR 0281 §19 ja §20. Kuupäev = paigalduse päev; tõsta õigesse kirjesse, kui see on hiljem.
+  "«Minu statistika» üksikul arvul võib nüüd olla oma periood, näiteks «Eelmine nädal». Väikesi arve mahub töölauale 12 ja nende kõrvale veel 12 suuremat plokki.",
 ]
 
 [[day]]
