@@ -3,7 +3,7 @@
 
 {% comment %}
 «Minu statistika» under Minu asjad (KO 25. and 26.12.2026, docs/adr/0281): the blocks one person put
-together, on up to three columns. The page holds the tiles' names and places; each tile's figures are read
+together: a row of small numbers, and up to three columns under it. The page holds the tiles' names and places; each tile's figures are read
 after it is drawn, one after another, by `reporting:board_tile`.
 
 The settings (`.board__setting`) show only while the board is being changed: the pen, `?muuda=1`,
@@ -39,6 +39,7 @@ change also works without a script.
       </div>
     </details>
     {% if tiles %}
+      <div class="statview__switch board__rowsize board__setting" role="group" aria-labelledby="arve-reas"><span class="board__rowlabel" id="arve-reas">Arve reas</span>{% for size in row_sizes %}<button type="submit" class="statview__button" form="board-form" formaction="{% url 'reporting:board_row_size' %}" name="reas" value="{{ size }}" data-board-rowsize aria-pressed="{% if size == row_size %}true{% else %}false{% endif %}">{{ size }}</button>{% endfor %}</div>
       <a class="statchip board__pen" href="?muuda=1" data-board-edit="1" title="Muuda töölauda" aria-label="Muuda töölauda"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"><path d="M10.8 2.7 13.3 5.2 5.5 13H3v-2.5z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></svg></a>
       <a class="statchip is-active board__setting" href="{% url 'matters:my_board' %}" data-board-edit="">Valmis</a>
     {% endif %}
@@ -49,8 +50,8 @@ change also works without a script.
   {% endif %}
   {% if suggestions %}{% include "reporting/_board_suggestions.html" %}{% endif %}
   {% if tiles %}
-    <div class="board" id="board" data-board>
-      {% for item in tiles %}{% include "reporting/_board_tile.html" with tile=item.tile first=forloop.first last=forloop.last %}{% endfor %}
+    <div class="board" id="board" data-board data-row="{{ row_size }}">
+      {% for item in tiles %}{% include "reporting/_board_tile.html" with tile=item.tile first=item.first last=item.last %}{% endfor %}
     </div>
   {% endif %}
   {% if suggestions %}

@@ -114,6 +114,8 @@ def test_the_first_change_keeps_the_panel_it_was_made_on(client, specialist, rou
     expected = {
         "reporting:board_remove": rest,
         "reporting:board_move": [*rest, first.pk],
+        # No longer small, it stands under the small ones.
+        "reporting:board_resize": [*rest, first.pk],
     }.get(route, [first.pk, *rest])
     assert now == expected
     assert BoardTile.objects.filter(person=specialist).count() == len(expected)
