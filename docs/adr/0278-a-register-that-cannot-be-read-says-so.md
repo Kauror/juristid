@@ -45,3 +45,9 @@ stopped answering, the run's log said it, the Teemad did not, and nobody was tol
 - If the sweep itself does not run, this state stands still; the «Register sweep» row already reports that.
 - The sweep makes six more requests a night, one for each RIK register, and one more to a register whose drafts are
   all older than a week.
+
+## Amendment, 28.12.2026: a never-read register is said on «Registritest» only
+
+The owner asked for the never-read note, and the one that only a draft's stages are read (ADR 0277), to stand on the
+«Registritest» tab alone. Neither is on «Teema» or «Dokumendid» any more. The note that a register has failed three
+nights in a row stays on «Teema», because it is rare and a document may be missed meanwhile; it left «Dokumendid».

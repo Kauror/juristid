@@ -537,6 +537,7 @@ def test_the_file_type_bars_answer_what_their_own_counts_answered(
 ):
     from django.db.models import Sum
 
+    from app.documents.pending import megabytes
     from app.reporting.selectors import historical
 
     viewer = getattr(world, who) if who == "martin" else request.getfixturevalue(who)
@@ -548,7 +549,7 @@ def test_the_file_type_bars_answer_what_their_own_counts_answered(
         if subset.count():
             old[type_key] = (
                 subset.count(),
-                f"{int(subset.aggregate(total=Sum('size_bytes'))['total'] or 0)} baiti",
+                megabytes(subset.aggregate(total=Sum("size_bytes"))["total"] or 0),
             )
 
     result = historical.historical_resources_by_type(context)

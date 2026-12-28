@@ -1633,7 +1633,8 @@ def test_valdkonniti_uses_the_approved_area_view(client, department_head, world)
     assert response.status_code == 200
     assert response.context["page"].is_areas
     assert "uxstat" not in body, "there is no team grid in the area scope"
-    assert "Vastutajata valdkonnad" in body
+    assert not response.context["page"].area_page.unowned_areas
+    assert "Vastutajata valdkonnad" not in body, "every area here has an owner"
     assert "Kõige aktiivsemad asutused" in body
     assert "Aruandlus" in body
 

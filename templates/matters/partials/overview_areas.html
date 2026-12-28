@@ -29,7 +29,6 @@ department governs.
       <span class="areatable__num">Avatud</span>
       <span class="areatable__num">Üle tähtaja</span>
       <span class="areatable__num">Tegevuseta</span>
-      <span>Vastutajad</span>
     </div>
 
     {% for row in page.areas %}
@@ -48,20 +47,6 @@ department governs.
           </span>
           <span class="areatable__num">
             <span class="visually-hidden">Tegevuseta </span>{% if row.no_action %}<a class="areatable__warning" href="{{ row.no_action_url }}">{{ row.no_action }}</a>{% else %}<span class="areatable__zero">—</span>{% endif %}
-          </span>
-          <span class="arearow__owners">
-            {% if row.owners %}
-              {% for owner in row.owners %}<span class="avatar avatar--sm" title="{{ owner.name }}">{{ owner.initials }}</span>{% endfor %}
-            {% elif row.is_unowned %}
-              {% comment %}
-                Only when the area has open work and *nobody at all* owns any of
-                it. An area with five owned Matters and one unassigned one is
-                being watched, and calling it "vastutajata" would be false
-                (§19.3) — and an area with no open work at all is not unowned,
-                it is quiet, which is why the empty rows say nothing here.
-              {% endcomment %}
-              <a class="arearow__unowned" href="{{ row.unassigned_url }}">vastutajata</a>
-            {% endif %}
           </span>
         </summary>
         <div class="arearow__body">

@@ -146,3 +146,8 @@ tests pin both.
   Teema, and how. Until it exists the files stay held, sealed and visible as
   waiting.
 * **Searching the provenance note** (ONENOTE-UI-004).
+
+## Amendment, 28.12.2026: the date without its words
+
+The owner removed «lisatud OneNote'i» from under the date on «Dokumendid». The day printed and the order are as before,
+and a file with no such day still says «Lisamise kuupäev teadmata».

@@ -41,6 +41,15 @@ next step and no history renders as a short, deliberate page.
       (implementation brief §52).
     {% endcomment %}
     {% include "matters/partials/matter_banner.html" %}
+    {% comment %}
+      This Teema's register has failed several nights in a row (docs/adr/0278): a person has
+      to look. That a register is never read stands on «Registritest» only (28.12.2026).
+    {% endcomment %}
+    {% for note in register_notes %}{% if note.kind == "failing" %}
+      <div class="banner banner--hold" data-register-note="{{ note.kind }}">
+        <p class="banner__text">{% include "matters/partials/register_note.html" %}</p>
+      </div>
+    {% endif %}{% endfor %}
 
     {% comment %}
       What the maintained register observed, where it observed anything. Every

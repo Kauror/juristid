@@ -41,6 +41,7 @@ from urllib.parse import urlencode
 from django.db.models import Count, Exists, OuterRef, Q, QuerySet, Sum
 from django.urls import reverse
 
+from app.documents.pending import megabytes
 from app.legacy_import.source_pages import (
     LegacySourcePage,
     LegacySourceResource,
@@ -462,7 +463,7 @@ def historical_resources_by_type(context: ReportingContext) -> MetricResult:
                 label=type_key,
                 value=number,
                 url=_materials_url(context, failityyp=type_key),
-                note=f"{int(size)} baiti",
+                note=megabytes(size),
             )
         )
 

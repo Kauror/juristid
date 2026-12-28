@@ -30,7 +30,7 @@ The same wrapper, header and rail as `Registritest` (`matter_registers.html`).
             {% if section.pending %}
             <ul class="classify">
               {% for row in section.pending %}{% with p=row.proposal %}
-              <li class="classify__row">
+              <li class="classify__row classify__row--text">
                 <div class="classify__topic">
                   <span>Valdkond: {{ row.areas|join:", "|default:"— (teemal juba olemas)" }}</span>
                   <span class="classify__meta">Menetlusliik: {{ row.track|default:"— (teemal juba olemas või ebaselge)" }} · kindlus {{ row.confidence }}</span>
@@ -49,9 +49,6 @@ The same wrapper, header and rail as `Registritest` (`matter_registers.html`).
             {% else %}
             <p class="statpanel__empty">Ettepanekut, mis ootaks otsust, ei ole.</p>
             {% endif %}
-            {% for p in section.decided %}
-            <p class="regwatch__meta">{% if p.status == "ACCEPTED" %}Kinnitas{% else %}Kõrvale jättis{% endif %} {{ p.decided_by.display_name|default:"—" }} {{ p.decided_at|date:"j.n.Y" }}</p>
-            {% endfor %}
 
           {% elif section.key == "BILL_CHANGES" %}
             {% if not section.bills and not section.drafts %}
@@ -70,7 +67,7 @@ The same wrapper, header and rail as `Registritest` (`matter_registers.html`).
             {% if section.pending %}
             <ul class="classify">
               {% for row in section.pending %}{% with m=row.match %}
-              <li class="classify__row">
+              <li class="classify__row classify__row--text">
                 <div class="classify__topic">
                   <a href="{{ row.url }}" rel="noopener" target="_blank">Küsimustik {{ m.survey_id }} {{ m.title }}</a>
                   <span class="classify__meta">{{ m.starts_on|date:"j.n.Y"|default:"—" }} – {{ m.ends_on|date:"j.n.Y"|default:"—" }}</span>

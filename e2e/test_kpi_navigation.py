@@ -270,8 +270,8 @@ def test_the_unowned_areas_rail_lists_the_areas_and_not_the_files(page, base_url
     sign_in(page, base_url, HEAD)
     open_overview(page, base_url, "valdkonniti")
 
+    # Drawn only while an area has nobody (28.12.2026); the seeded world may have none.
     block = page.locator("#vastutajata-valdkonnad")
-    expect(block).to_be_visible()
 
     # What holds whatever the seed contains: nothing in the block sends the
     # reader to the whole ownerless register.

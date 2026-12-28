@@ -536,6 +536,13 @@ def test_the_tab_shows_the_positions_and_a_writer_confirms_and_sets_aside(
     assert "Näidisliit seisukoht." in tab and "Näidisühing seisukoht." in tab
     assert "Näidis: mudeli vastus on simuleeritud." in tab
     assert _decide_url(matter) in tab and "Väljamõeldis" not in tab
+    # Each organisation's name opens the whole opinion.
+    documents = {
+        p["organisation"]: p["document"]
+        for i in Analysis.objects.get(status=AnalysisStatus.DONE).result["issues"]
+        for p in i["positions"]
+    }
+    assert f'/{documents["Näidisliit"]}/download"' in tab
 
     prints = _fingerprints()
     answer = client.post(_decide_url(matter), {"leid": prints["Näidisliit"], "otsus": "kinnita"})

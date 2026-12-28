@@ -311,10 +311,26 @@ def test_the_unowned_areas_rail_links_each_area_to_its_ownerless_files(
         assert "vastutaja=puudub" in href, href
 
 
+def test_the_unowned_areas_block_is_not_drawn_when_every_area_has_somebody(
+    client, department_head, specialist
+):
+    area = PolicyArea.objects.filter(is_active=True).order_by("sort_order")[1]
+    owned = create_matter(title="Kellegi oma", reference_year=2026, actor=specialist)
+    owned.owner = specialist
+    owned.save(update_fields=["owner"])
+    owned.policy_areas.add(area)
+    client.force_login(department_head)
+
+    body = client.get(reverse(OVERVIEW) + "?vaade=valdkonniti").content.decode()
+
+    assert area.name_et in body
+    assert "vastutajata-valdkonnad" not in body
+
+
 def test_an_owner_is_named_once_per_area_however_many_files_they_hold(
     department_head, specialist, other_specialist, today
 ):
-    """The Vastutajad column names people, not files.
+    """An area's owners are people, not files.
 
     `owner_rows` asks the database for a *set* — area, owner, display name — so
     somebody holding four files in one area must appear once. It inherits
