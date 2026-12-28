@@ -8,7 +8,7 @@ from urllib.parse import quote
 import pytest
 from django.utils import timezone
 
-from app.ai_helpers import news_watch
+from app.ai_helpers import news_watch, overview_watch
 from app.ai_helpers.models import NewsMatch
 from app.core import nightly_outcome
 from app.core.enums import Visibility
@@ -70,6 +70,7 @@ def site(monkeypatch, settings):
     fake = Site()
     monkeypatch.setattr(news_watch, "read_koda_page", fake)
     monkeypatch.setattr(news_watch, "PAUSE_SECONDS", 0)
+    monkeypatch.setattr(overview_watch, "run", lambda *, now: 0)
     # An article nobody matches, so that both of the last pages hold news.
     fake.add("vana", day=NOW - dt.timedelta(days=400))
     fake.add("vana-kaks", day=NOW - dt.timedelta(days=400))
@@ -173,7 +174,7 @@ def test_koda_ee_not_answering_alarms_on_the_third_night(site, down):
 
 
 def test_a_fault_of_our_own_fails_the_same_night(site, monkeypatch):
-    monkeypatch.setattr(news_watch, "_documents", lambda since: 1 / 0)
+    monkeypatch.setattr(news_watch, "documents_since", lambda since: 1 / 0)
     counts = nightly_maintenance.run(now=NOW)
     assert counts["failed"] == ["koda_news"] and counts["unread"] == []
 

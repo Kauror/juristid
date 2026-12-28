@@ -579,9 +579,10 @@ def _maintenance(since: dt.datetime, rc: int, reported: dict[str, Any] | None) -
         return StepOutcome(step, FAILED, f"exit {rc} with no outcome line")
     counts = {k: int(reported.get(k) or 0) for k in RETENTION_COUNTS}
     # The Lovable comparison and the koda.ee suggestions are kept, and never a deletion.
-    kept = ("lovable_parity_recorded", "koda_news_suggested")
+    suggested = ("koda_news_suggested", "koda_overviews_suggested")
+    kept = ("lovable_parity_recorded", *suggested)
     counts_kept = {k: int(reported[k] or 0) for k in kept if k in reported}
-    done = any(counts.values()) or bool(counts_kept.get("koda_news_suggested"))
+    done = any(counts.values()) or any(counts_kept.get(k) for k in suggested)
     counts |= counts_kept
     # Somebody else's server that did not answer: the alarm is for several nights of it.
     unread = [str(name)[:20] for name in reported.get("unread") or []]

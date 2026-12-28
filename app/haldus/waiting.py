@@ -53,6 +53,7 @@ from app.ai_helpers.models import (
 from app.core.errors import DomainError
 from app.core.request_params import uuid_or_none
 from app.core.web_addresses import display_host
+from app.matters.enums import WebsiteOverviewKind
 from app.matters.locks import lock_matter_for_write
 from app.matters.models import Matter, MatterEngagement
 from app.organisations.models import Organisation
@@ -742,7 +743,7 @@ SAME_FILE = "Sama fail"
 
 class News(Kind):
     key = "uudised"
-    label = "Uudised"
+    label = "Uudised ja ülevaated"
     stored = SuggestionKind.NEWS
     many = True
     year_field = "published_on__year"
@@ -766,6 +767,7 @@ class News(Kind):
         for item in items:
             teemad = list(item.matters.all())
             year = str(item.published_on.year)
+            overview = news_match.kind_of(item) == WebsiteOverviewKind.OVERVIEW
             drawn.append(
                 Row(
                     kind=self.key,
@@ -778,11 +780,14 @@ class News(Kind):
                     title=item.title,
                     title_url=item.url,
                     meta=_joined(
+                        WebsiteOverviewKind.OVERVIEW.label if overview else "",
                         display_host(item.url).removeprefix("www."),
                         _day(item.published_on),
                         f"{SAME_FILE}: {item.same_file}" if item.same_file else "",
+                        # Why an overview was suggested is counted, not a model's word.
+                        item.reason if overview else "",
                     ),
-                    explanation=item.reason,
+                    explanation="" if overview else item.reason,
                     places=[
                         Place(str(m.pk), "Teema", "", [(_named(m), False)], text_url=_teema(m))
                         for m in teemad

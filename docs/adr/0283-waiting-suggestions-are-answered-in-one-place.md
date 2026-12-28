@@ -16,8 +16,8 @@ or wording is wrong.
    answer goes through the service the Teema itself uses, so Statistika, history and the Teema say the same.
 2. **Open to every business reader, linked from Haldus only.** Only who may write answers; a technical administrator
    without business content gets 404.
-3. **One class per kind** (`KINDS`): Koja ettepanekud, Valdkond ja menetlusliik, Saatja ja valdkond, Küsimustikud, Uudised. A
-   further kind is one more class. A kind whose helper is switched off is left out. What needs its own page (register
+3. **One class per kind** (`KINDS`): Koja ettepanekud, Valdkond ja menetlusliik, Saatja ja valdkond, Küsimustikud, Uudised ja
+   ülevaated. A further kind is one more class. A kind whose helper is switched off is left out. What needs its own page (register
    documents, letters, invitations) is a count with a link.
 4. **«Kinnita valitud» takes one page at most, each row answered as suggested and with its own history entry.** The
    server refuses, not only the page: a row marked «Vaata üle» (`KodaProposal.look_again`, set by `flag_proposals`), one
@@ -53,6 +53,16 @@ or wording is wrong.
 12. **A refused «Salvesta» keeps what was typed,** also when a colleague has answered the row meanwhile: the words
     then stay under the answered row, without «Salvesta». With several suggested Teemad «Muuda» keeps each one ticked
     until the person takes it off, and the field adds one more.
+13. **Overviews are looked at too** (`app/ai_helpers/overview_watch.py`; owner, 28.12.2026: «we are not searching for
+    matches in there? … this could be automatic»). The same switch, table, page and answers as the news; «Jah» files an
+    `Ülevaade`, because the address says so. koda.ee's site map gives these pages no useful day, so the «Hetkel käsil»
+    list and the newest page of its archive are read: a page leaves the list when its deadline passes. A shared file is
+    enough, by the rule of §10. An overview often has none, so otherwise words, people and dates are counted: the
+    titles (or, weaker, the overview's text) must share a word that says what it is about, and the lawyer named on the
+    page, the ministry and a deadline, round or sent opinion near the day must bear it out. **Words alone never
+    suggest, and neither does the lawyer.** At most three Teemad; when more are equally like, none. No model is asked,
+    and the row says what was alike, not «AI:». The weights are constants, to be set by a trial on the overviews
+    lawyers have filed themselves.
 
 ## Consequences
 
@@ -67,5 +77,6 @@ or wording is wrong.
 
 ## Tests
 
-`tests/test_haldus_waiting.py`, `tests/test_haldus_waiting_news.py`; the route is also in `tests/test_business_write_boundary.py` and
+`tests/test_haldus_waiting.py`, `tests/test_haldus_waiting_news.py`, `tests/test_koda_news_watch.py`,
+`tests/test_koda_overview_watch.py`; the route is also in `tests/test_business_write_boundary.py` and
 `tests/test_idor_sweep_restricted_world.py`.

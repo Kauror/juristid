@@ -113,7 +113,7 @@ def changed_since(since: dt.datetime) -> list[str]:
     return [url for _, url in sorted(found, reverse=True)]
 
 
-def _files(page: str) -> dict[str, str]:
+def files_on(page: str) -> dict[str, str]:
     """The files the page links to, by their comparable name."""
     named: dict[str, str] = {}
     for link in _FILE.findall(page):
@@ -124,7 +124,7 @@ def _files(page: str) -> dict[str, str]:
     return named
 
 
-def _documents(since: dt.date) -> dict[str, list[tuple[Any, dt.date]]]:
+def documents_since(since: dt.date) -> dict[str, list[tuple[Any, dt.date]]]:
     """Teema and day of every document received since then, by comparable file name."""
     rows = (
         DocumentVersion.objects.filter(
@@ -142,21 +142,34 @@ def _documents(since: dt.date) -> dict[str, list[tuple[Any, dt.date]]]:
     return found
 
 
+def published_day(page: str) -> dt.date | None:
+    """The day the page says it was published."""
+    published = _PUBLISHED.search(page)
+    when = _moment(published.group(1)) if published else None
+    return timezone.localtime(when).date() if when is not None else None
+
+
+def same_file(
+    files: dict[str, str], day: dt.date, documents: dict[str, list[tuple[Any, dt.date]]]
+) -> tuple[list[Matter], str] | None:
+    """The Teemad that have one of the page's files, and that file's name."""
+    for key, name in files.items():
+        teemad = {matter for matter, got in documents.get(key, ()) if abs(got - day) <= WINDOW}
+        if 0 < len(teemad) <= MOST_TEEMAD:
+            return list(Matter.objects.filter(pk__in=teemad).order_by("pk")), name[:400]
+    return None
+
+
 def _article(
     url: str, page: str, documents: dict[str, list[tuple[Any, dt.date]]]
 ) -> news_match.Article | None:
-    title = title_from_html(page)
-    published = _PUBLISHED.search(page)
-    when = _moment(published.group(1)) if published else None
-    if not title or when is None:
+    title, day = title_from_html(page), published_day(page)
+    if not title or day is None:
         return None
-    day = timezone.localtime(when).date()
-    for key, name in _files(page).items():
-        teemad = {matter for matter, got in documents.get(key, ()) if abs(got - day) <= WINDOW}
-        if 0 < len(teemad) <= MOST_TEEMAD:
-            matters = list(Matter.objects.filter(pk__in=teemad).order_by("pk"))
-            return news_match.Article(url, title[:300], day, matters, same_file=name[:400])
-    return None
+    found = same_file(files_on(page), day, documents)
+    if found is None:
+        return None
+    return news_match.Article(url, title[:300], day, found[0], same_file=found[1])
 
 
 def run(*, now: dt.datetime | None = None) -> int:
@@ -169,7 +182,7 @@ def run(*, now: dt.datetime | None = None) -> int:
     urls = [
         url for url in changed_since(now - LOOK_BACK) if news_match.address_key(url) not in known
     ]
-    documents = _documents((now - LOOK_BACK - WINDOW).date())
+    documents = documents_since((now - LOOK_BACK - WINDOW).date())
     articles, unread = [], 0
     looked = urls[:MOST_ARTICLES]
     for url in looked:
