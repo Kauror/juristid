@@ -96,7 +96,7 @@ def _clear(page, base_url: str) -> None:
 def _add_with_the_pen(page, name: str) -> None:
     """The small pen on a block opens «Lisa enda statistika lauale»; pressing that adds it."""
     form = page.locator(f'form[data-board-label="{name}"]')
-    page.locator(".boardpen__menu").filter(has=form).locator("summary").click()
+    page.locator("[data-board-pen]").filter(has=form).locator("summary").click()
     form.get_by_role("button", name="Lisa enda statistika lauale", exact=True).click()
 
 
