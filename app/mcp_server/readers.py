@@ -4790,6 +4790,22 @@ def koda_proposals(user: Any, **asked: Any) -> dict[str, Any]:
     return proposals.run(user, **asked)
 
 
+def matter_positions(user: Any, matter: Any, *, page: int = 1) -> dict[str, Any]:
+    """`get_matter_positions`: other organisations' positions beside koda's («AI» tab)."""
+    from app.mcp_server import bill_readings
+
+    _require_reader(user)
+    return bill_readings.run_positions(user, matter=matter, page=page)
+
+
+def matter_draft_changes(user: Any, matter: Any, *, page: int = 1) -> dict[str, Any]:
+    """`get_matter_draft_changes`: what changed between a draft's last two versions («AI» tab)."""
+    from app.mcp_server import bill_readings
+
+    _require_reader(user)
+    return bill_readings.run_changes(user, matter=matter, page=page)
+
+
 def opinion_statistics(
     user: Any,
     *,

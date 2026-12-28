@@ -22,6 +22,8 @@ from app.mcp_server import ids
 from app.stats_chat import reading
 
 PROPOSALS = "get_koda_proposals"
+POSITIONS = "get_matter_positions"
+CHANGES = "get_matter_draft_changes"
 MAX_POINTS = 8
 MAX_SOURCES = 3
 POINT_CHARS = 700
@@ -141,6 +143,8 @@ def _source(pointer: Mapping[str, Any], runs: list[Any]) -> dict[str, Any] | Non
         found = _fetched(pointer.get("quote"), run.result)
     elif run.name == PROPOSALS:
         found = _proposal(pointer.get("quote"), run.result)
+    elif run.name in (POSITIONS, CHANGES):
+        found = _reading(pointer.get("quote"), run.result, run.name)
     else:
         return None
     return None if found is None else {**found, "call": call}
@@ -253,6 +257,34 @@ def _proposal(quote: Any, result: Mapping[str, Any]) -> dict[str, Any] | None:
     return None
 
 
+def _reading(quote: Any, result: Mapping[str, Any], name: str) -> dict[str, Any] | None:
+    """An organisation's own words, or a draft's, from the Teema's «AI» tab. Never the AI's."""
+    from app.ai_helpers.enums import Helper
+
+    helper = Helper.POSITIONS if name == POSITIONS else Helper.BILL_CHANGES
+    matter = result.get("matter") or {}
+    for item in result.get("positions" if name == POSITIONS else "changes") or []:
+        if name == POSITIONS:
+            about, texts = item.get("organisation"), [item.get("organisation_words")]
+        else:
+            about = f"{item.get('draft') or ''} {item.get('provision') or ''}".strip()
+            texts = [item.get("after"), item.get("before")]
+        for text in texts:
+            words = _found(quote, text, whole_sentence=True)
+            if words:
+                return {
+                    "id": str(matter.get("id") or ""),
+                    "title": f"{helper.label}: {about}" if about else str(helper.label),
+                    "matter": str(matter.get("title") or ""),
+                    "date": "",
+                    "url": str(result.get("url") or ""),
+                    "quote": words,
+                    "basis": str(item.get("basis") or "ai"),
+                    "helper": str(helper),
+                }
+    return None
+
+
 # -- showing it again ------------------------------------------------------------------------
 
 
@@ -267,7 +299,7 @@ class Reader:
         key = (
             str(source.get("id")),
             str(source.get("version") or ""),
-            str(source.get("quote")) if source.get("outcome") else "",
+            str(source.get("quote")) if source.get("outcome") or source.get("helper") else "",
         )
         if key not in self._open:
             self._open[key] = self._asked(source)
@@ -281,6 +313,8 @@ class Reader:
                 return self._file(source)
             if not self._record(str(source.get("id"))):
                 return False
+            if source.get("helper"):
+                return self._reading(source)
             return not source.get("outcome") or self._outcome(source)
 
     def _file(self, source: Mapping[str, Any]) -> bool:
@@ -303,6 +337,14 @@ class Reader:
         except readers.ReaderError:
             return False
         return True
+
+    def _reading(self, source: Mapping[str, Any]) -> bool:
+        """The Teema's «AI» tab still says it: not set aside, not replaced, the helper on."""
+        from app.mcp_server import bill_readings
+
+        return bill_readings.still_said(
+            self.user, str(source["id"]), str(source["helper"]), str(source["quote"])
+        )
 
     def _outcome(self, source: Mapping[str, Any]) -> bool:
         """The passage about a proposal still stands and its own document is open too."""
