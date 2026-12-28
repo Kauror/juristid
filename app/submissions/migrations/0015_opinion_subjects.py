@@ -21,7 +21,7 @@ class Migration(migrations.Migration):
                 ('updated_at', models.DateTimeField(auto_now=True)),
                 ('words', models.TextField(verbose_name='teemasõnad')),
                 ('passages', models.JSONField(default=list, verbose_name='lõigud arvamusest')),
-                ('model', models.CharField(blank=True, max_length=80, verbose_name='mudel')),
+                ('ai_model', models.CharField(blank=True, max_length=80, verbose_name='mudel')),
                 ('submission', models.OneToOneField(on_delete=django.db.models.deletion.CASCADE, related_name='subjects', to='submissions.submission', verbose_name='arvamus')),
                 ('version', models.ForeignKey(on_delete=django.db.models.deletion.CASCADE, related_name='+', to='documents.documentversion', verbose_name='loetud fail')),
             ],

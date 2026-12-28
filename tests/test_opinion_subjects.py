@@ -16,10 +16,12 @@ from app.core.enums import Visibility
 from app.matters.deletion import permanently_delete_matter, plan_matter_deletion
 from app.mcp_server import readers
 from app.mcp_server import subjects as naming
+from app.register_watch import ai_call
 from app.search.indexing import rebuild_all
 from app.search.services import search
 from app.submissions.models import OpinionSubjects, Submission
 from tests import factories
+from tests.admin_session import choose, pass_gate
 from tests.test_ai_helper_koda_said import _gate, _on, _sent  # noqa: F401
 from tests.test_register_ai_call_characterization import FakeClient, response
 
@@ -60,14 +62,79 @@ def test_an_opinion_is_found_by_a_word_it_does_not_use(specialist):
     assert _ids(specialist, "pakendiaktsiis") == []
 
 
-def test_the_words_are_not_shown_and_the_ordinary_search_is_as_before(specialist):
-    _with_words("elatustase")
-    rebuild_all()
-    assert search(query="elatustase", user=specialist) == []
+def _box(user: Any, query: str) -> list[Any]:
+    return [row.submission_id for row in search(query=query, user=user)]
+
+
+def test_the_search_box_finds_it_without_showing_the_word_or_asking_a_model(
+    client, specialist, monkeypatch
+):
+    submission = _with_words("elatustase")  # no rebuild: storing the words wrote the row
+    _with_words("elatustase")  # a second Teema: a lone hit opens its Teema at once
+    monkeypatch.setattr(ai_call, "make_client", lambda *a, **k: pytest.fail("a model was asked"))
+    assert submission.pk in _box(specialist, "elatustase")
+    assert submission.pk in _box(specialist, "elatus")
+    result, _ = search(query="elatustase", user=specialist)
+    assert "elatustase" not in "".join(run.text for run in result.snippet)
+    pass_gate(client)
+    choose(client, specialist)
+    page = client.get("/otsing/", {"q": "elatustase"}).content.decode()
+    assert submission.title in page and page.count("elatustase") == _echoes(client)
     found = readers.search_everything(specialist, "elatustase")
-    assert found["total"] == 0 and found["sent_opinions"]["total"] == 1
-    said = json.dumps(found["sent_opinions"], ensure_ascii=False)
+    assert found["sent_opinions"]["total"] == 2
+    said = json.dumps([found["results"], found["sent_opinions"]], ensure_ascii=False)
     assert "elatustase" not in said and PASSAGE not in said and "AI gave" in said
+
+
+def _echoes(client: Any) -> int:
+    """How often the page repeats the query itself, counted on one that finds nothing."""
+    return client.get("/otsing/", {"q": "leidmatusex"}).content.decode().count("leidmatusex")
+
+
+def test_the_words_are_looked_up_in_the_index(specialist):
+    from django.db import connection
+
+    _with_words("elatustase")
+    with connection.cursor() as cursor:
+        cursor.execute("SET LOCAL enable_seqscan = off")
+        cursor.execute(
+            "EXPLAIN SELECT 1 FROM search_searchdocument WHERE search_estonian @@ "
+            "plainto_tsquery('estonian', 'elatustase')"
+        )
+        plan = " ".join(row[0] for row in cursor.fetchall())
+    assert "Bitmap Index Scan on search_estonian" in plan
+
+
+def test_the_words_leave_the_index_with_the_letter_and_when_deleted(specialist):
+    submission = _with_words("elatustase")
+    document = submission.final_version.document
+    document.visibility_override = Visibility.RESTRICTED
+    document.save()
+    assert _box(specialist, "elatustase") == []
+    assert naming.opinions_named(specialist, ["elatustase"]) == []
+    document.visibility_override = ""
+    document.save()
+    assert _box(specialist, "elatustase") == [submission.pk]
+    submission.final_version = _another_file(submission)
+    submission.save()
+    assert _box(specialist, "elatustase") == []
+    subjects.store(submission, [_said("uus sõna")], model="proov")
+    assert _box(specialist, "uus sõna") == [submission.pk]
+    OpinionSubjects.objects.get().delete()
+    assert _box(specialist, "uus sõna") == []
+
+
+def test_the_integrity_check_knows_the_words(specialist):
+    from app.search.models import SearchDocument
+
+    submission = _with_words("elatustase")
+    rebuild_all()
+    row = SearchDocument.objects.get(submission=submission)
+    assert row.subject_text == "elatustase"
+    call_command("check_search_integrity")
+    SearchDocument.objects.filter(pk=row.pk).update(subject_text="muu")
+    with pytest.raises((CommandError, SystemExit)):
+        call_command("check_search_integrity")
 
 
 def test_a_closed_opinion_is_not_found_by_its_words():
@@ -75,6 +142,9 @@ def test_a_closed_opinion_is_not_found_by_its_words():
     rebuild_all()
     for user in (factories.UserFactory(), factories.DepartmentHeadFactory()):
         assert _ids(user, "elatustase") == []
+    # The box shows a «Piiratud» Teema to those who may open it, by these words as by its own.
+    asker = factories.UserFactory()
+    assert set(_box(asker, "elatustase")) == set(_box(asker, "Arvamus")) - {None}
 
 
 def test_every_word_of_a_query_is_looked_for(specialist):

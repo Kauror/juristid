@@ -56,6 +56,14 @@ Tool count 19 → 20. The first eight tools' digest does not move. The release k
   same day). When those words name more than 60, only the opinion's own words count. The answer says that being listed
   is no evidence of what an opinion says.
 
-The rows, their order and their total are unchanged, and so is the ordinary search box. To let the box find opinions by
-these words too, add them to `alias_text` in `search.child_indexing._submission_values` and raise `INDEX_VERSION`; that
-is a decision of its own.
+### 28.12.2026: the ordinary search box too
+
+Owner, 28.12.2026: the box «should also find [opinions] by meaning if it doesn't use AI, meaning that it's indexed».
+
+- The words are in the opinion's own row of the search index, in a column of their own (`subject_text`), and in its three
+  word vectors at the lowest weight. The box, the search in Teemad and `search_everything` therefore find the opinion
+  through the index they already use. No search asks a model: the words were stored beforehand.
+- They come after the opinion's title, addressees and names. No excerpt quotes them.
+- Words of a letter since replaced or made «Piiratud» are not indexed, and leave the index when that happens.
+- `INDEX_VERSION` does not move and no rebuild is owed: no opinion had such words before, so the rows already written
+  hold what a rebuild would give them. Loading the words writes the opinions' own rows again.

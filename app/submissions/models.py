@@ -661,8 +661,9 @@ class OpinionSubjects(BaseModel):
 
     ``words`` is what `app.mcp_server.subjects` looks in, one subject a line; ``passages`` the
     passage of the opinion each rests on, found word for word before it was kept. No lawyer has
-    confirmed them, so they are shown nowhere, are no source, and are not in the search index:
-    the ordinary search box finds what it found before.
+    confirmed them, so they are shown nowhere and are no source. The search index holds them in
+    a column of their own (`SearchDocument.subject_text`), which is how the search box finds an
+    opinion by them: a search asks no model.
 
     ``version`` is the letter they were read from. Once the opinion stands on another file they
     find nothing, and may be replaced.
@@ -679,7 +680,8 @@ class OpinionSubjects(BaseModel):
     )
     words = models.TextField(verbose_name="teemasõnad")
     passages = models.JSONField(default=list, verbose_name="lõigud arvamusest")
-    model = models.CharField(max_length=80, blank=True, verbose_name="mudel")
+    # Not «model»: Django reads that name off a queryset, and so does the deletion signal.
+    ai_model = models.CharField(max_length=80, blank=True, verbose_name="mudel")
 
     class Meta:
         verbose_name = "arvamuse teemasõnad (AI)"

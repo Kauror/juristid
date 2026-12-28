@@ -95,7 +95,7 @@ from app.search.indexing import (
     refresh_work_victory,
 )
 from app.search.models import SearchRebuildReason
-from app.submissions.models import Submission, SubmissionRecipient
+from app.submissions.models import OpinionSubjects, Submission, SubmissionRecipient
 from app.taxonomy.models import PolicyArea, Tag, TagAlias
 
 
@@ -380,6 +380,24 @@ def refresh_on_submission_save(
     refresh_submission(instance)
 
 
+@receiver(post_save, sender=OpinionSubjects, dispatch_uid="search_refresh_opinion_subjects")
+@receiver(post_delete, sender=OpinionSubjects, dispatch_uid="search_refresh_subjects_removed")
+def refresh_on_opinion_subjects(
+    sender: type[OpinionSubjects], instance: OpinionSubjects, **kwargs: Any
+) -> None:
+    """The subject words are indexed text of the opinion's row. Not when the opinion goes too:
+    see `refresh_on_recipient_change`."""
+    if indexing_is_suspended():
+        return
+    if kwargs.get("signal") is post_delete and not _deletion_started_at(
+        kwargs.get("origin"), OpinionSubjects
+    ):
+        return
+    submission = Submission.objects.filter(pk=instance.submission_id).first()
+    if submission is not None:
+        refresh_submission(submission)
+
+
 @receiver(post_save, sender=SubmissionRecipient, dispatch_uid="search_refresh_recipient_added")
 @receiver(post_delete, sender=SubmissionRecipient, dispatch_uid="search_refresh_recipient_removed")
 def refresh_on_recipient_change(
@@ -502,6 +520,12 @@ def refresh_on_document_change(sender: type[Document], instance: Document, **kwa
     ).distinct()
     for version in versions:
         refresh_document_version(version)
+    # A letter made «Piiratud», or opened again, takes its opinion's subject words along. Only a
+    # save that may have changed that asks.
+    written = kwargs.get("update_fields")
+    if not kwargs.get("created") and (written is None or "visibility_override" in written):
+        for submission in Submission.objects.filter(subjects__version__document=instance):
+            refresh_submission(submission)
 
 
 @receiver(post_save, sender=DocumentVersion, dispatch_uid="search_refresh_document_filenames")

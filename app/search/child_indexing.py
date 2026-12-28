@@ -30,6 +30,7 @@ from typing import Any
 from django.db.models import OuterRef, QuerySet, Subquery
 from django.utils import timezone
 
+from app.core.enums import Visibility
 from app.core.richtext import plain_text
 from app.core.text import normalize_for_matching
 from app.documents.enums import DerivativeStatus
@@ -104,7 +105,9 @@ def indexable_entries() -> QuerySet[Entry]:
 
 
 def indexable_submissions() -> QuerySet[Submission]:
-    return Submission.objects.select_related("matter").prefetch_related(
+    return Submission.objects.select_related(
+        "matter", "subjects__version__document"
+    ).prefetch_related(
         "recipient_rows__organisation__aliases",
         "recipient_rows__organisation__predecessor",
         "recipient_rows__organisation__successors",
@@ -623,6 +626,18 @@ def _entry_values(entry: Entry, now: object) -> dict[str, object]:
     }
 
 
+def _subject_words(submission: Submission) -> str:
+    """The AI's subject words for this opinion, unless its letter has changed or is «Piiratud»."""
+    held = getattr(submission, "subjects", None)
+    if (
+        held is None
+        or held.version_id != submission.final_version_id
+        or held.version.document.visibility_override == Visibility.RESTRICTED
+    ):
+        return ""
+    return str(held.words)
+
+
 def _submission_values(submission: Submission, now: object) -> dict[str, object]:
     recipients = [
         row.organisation.name for row in submission.recipient_rows.all() if row.organisation_id
@@ -653,6 +668,7 @@ def _submission_values(submission: Submission, now: object) -> dict[str, object]
             dict.fromkeys([names_with_folded_forms(recipients), *aliases])
         ).strip(),
         "people_text": "",
+        "subject_text": _subject_words(submission),
         # `summary` and `notes`, both canonical authored text.
         #
         # **`summary` is here because the substance moved into it.** Until

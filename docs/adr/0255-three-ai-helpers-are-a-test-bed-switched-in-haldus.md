@@ -322,5 +322,5 @@ A search finds the words it is given, and koda's opinions on «alampalk» are ca
   refuses). Going back empties `submissions_opinionsubjects` before the older version starts (tried 27.12.2026).
 - **Older opinions.** `load_opinion_subjects` loads a file prepared outside the application. Each passage is looked for
   again in the letter, and an opinion that has its words is left alone.
-- **What they are for.** Only for finding (ADR 0247, amendment of the same day). Nobody has confirmed them, so they are
+- **What they are for.** Only for finding (ADR 0247, the amendments of 27 and 28.12.2026). Nobody has confirmed them, so they are
   shown on no page, are in no tool's answer, are no source, and are not in the export's readable part.

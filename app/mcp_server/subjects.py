@@ -13,6 +13,7 @@ from typing import Any
 
 from django.db.models import F, Q
 
+from app.core.enums import Visibility
 from app.mcp_server import ids
 
 #: Words for one subject, everyday and official: the beginnings that show a search is about it,
@@ -95,7 +96,9 @@ def opinions_named(user: Any, queries: Iterable[str]) -> list[Any]:
             )
             every &= here
             every_wider &= here | Q(
-                subjects__words__icontains=stem, subjects__version=F("final_version")
+                ~Q(final_version__document__visibility_override=Visibility.RESTRICTED),
+                subjects__words__icontains=stem,
+                subjects__version=F("final_version"),
             )
         own |= every
         wider |= every_wider

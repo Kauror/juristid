@@ -59,7 +59,7 @@ def store(submission: Submission, rows: list[dict[str, str]], *, model: str) -> 
         "version_id": submission.final_version_id,
         "words": "\n".join(row["subject"] for row in rows),
         "passages": rows,
-        "model": model,
+        "ai_model": model,
     }
     held, new = OpinionSubjects.objects.get_or_create(submission=submission, defaults=said)
     if new or held.version_id == submission.final_version_id:
