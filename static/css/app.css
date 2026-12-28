@@ -13562,10 +13562,14 @@ section:has(.pw-more[open]) tbody.uxextra {
   #teema-vaade-wrap .uxtl__item--opinion:not(.uxtl__item--open) .uxtl__body .uxtl__fileline {
     position: relative;
     z-index: 1;
+    align-items: baseline;
     margin-right: 0;
   }
 
+  /* On the filename's baseline rather than the glyph's, so the name stands
+   * level with the date and the line keeps every closed row's height. */
   #teema-vaade-wrap .uxtl__item--opinion:not(.uxtl__item--open) .uxtl__body .uxtl__file {
+    align-items: baseline;
     margin-top: 0;
   }
 

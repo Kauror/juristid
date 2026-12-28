@@ -183,6 +183,10 @@ def test_every_row_arrives_closed_and_unboxed(seeded):
     # A closed row is one line: nothing on the list is taller than a line and
     # its padding at this width.
     assert max(r["height"] for r in drawn) < 40, drawn
+    # The opinion's file adds nothing to its line's height.
+    (opinion,) = [r for r in drawn if r["primary"]]
+    others = [r["height"] for r in drawn if "Jõustub" in r["text"]]
+    assert others and abs(opinion["height"] - others[0]) < 0.5, (opinion, others)
 
 
 def test_only_the_blue_dot_rows_read_as_prominent(seeded):
