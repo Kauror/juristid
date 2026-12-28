@@ -254,9 +254,14 @@ def test_the_rail_draws_one_joustumine_and_says_what_it_is(page, base_url):
     nodes = rail.locator(".tl-step__what")
     labels = [nodes.nth(index).inner_text() for index in range(nodes.count())]
     assert labels.count("Jõustumine") == 1
-    # As text on the page, not as a `title` a touch screen never delivers —
-    # date first since UX-001, so a narrow column never cuts the date.
-    assert "1.1.2027 · QA põhiosa" in rail.inner_text()
+    # The date on the rail; what it is about is in the item's popover, not in a
+    # `title` a touch screen never delivers (UX-001; KO, 2026-12-28).
+    assert "1.1.2027" in rail.inner_text()
+    assert "QA põhiosa" not in rail.inner_text()
+    item = rail.locator(".tl-step").filter(has=page.get_by_text("Jõustumine", exact=True))
+    item.locator(".tl-step__sum").click()
+    expect(item.locator(".tl-tip__text")).to_be_visible()
+    expect(item.locator(".tl-tip__text")).to_have_text("QA põhiosa")
 
 
 def test_the_current_phase_and_an_anchored_phase_cannot_be_removed(page, base_url):

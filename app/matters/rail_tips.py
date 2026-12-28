@@ -1,11 +1,12 @@
 """What one item of «Menetluse kulg» shows in its popover, and what it shows on the rail (UX-001).
 
 The rail item itself is compact: its name, its date at the precision it was
-recorded, one line of description and its acts. Everything else — the whole
-description, the notes, whose fact it is and where it is published — is in a
-small popover on the item. This module reads that off the `RailStep` the page
-already built (`legal_process.matter_rail`) and the records it already carries:
-it reads nothing from the database, so the page pays no query per item.
+recorded and its acts. Everything else — the description, the notes, whose fact
+it is and where it is published — is in a small popover on the item, and an ⓘ
+after the date says when there is such text (KO, 2026-12-28). This module reads
+that off the `RailStep` the page already built (`legal_process.matter_rail`) and
+the records it already carries: it reads nothing from the database, so the page
+pays no query per item.
 
 **One fact, one source.** A `Jõustumine` phase can carry several canonical
 commencements — «põhiosa 1.1.2027», «osad sätted 1.7.2028» — each with its own
@@ -64,14 +65,13 @@ class TipFact:
 
 @dataclass(frozen=True)
 class RailTip:
-    """The visible line under an item's name, and the popover behind it.
+    """The dates under an item's name, and the popover behind them.
 
-    ``lines`` are what the rail prints, one line each, cut with an ellipsis by
-    the stylesheet and never in the text: for a phase carrying several facts,
-    one per fact — «1.1.2027 · põhiosa», date first — so separate commencements
-    stay separate and a narrow column never cuts a date. ``facts`` is the
-    popover. An item whose popover would only repeat its own visible lines has
-    no ``facts`` and so no popover.
+    ``lines`` are what the rail prints: the date, or for a phase carrying
+    several facts each different date on its own line. What a date is about is
+    never printed (KO, 2026-12-28); it is in ``facts``, the popover. An item
+    whose popover would only repeat its own visible lines has no ``facts`` and
+    so no popover.
     """
 
     lines: tuple[str, ...] = ()
@@ -80,6 +80,14 @@ class RailTip:
     @property
     def has_popover(self) -> bool:
         return bool(self.facts)
+
+    @property
+    def has_more_text(self) -> bool:
+        """Whether the popover holds words the rail does not print: the ⓘ."""
+        return any(
+            fact.notes or (fact.description and fact.description not in self.lines)
+            for fact in self.facts
+        )
 
 
 def _safe_url(value: Any) -> tuple[str, str]:
@@ -182,8 +190,8 @@ def tip_for(step: Any, lovable_ids: frozenset[str] | None = None) -> RailTip:
     """What `step` prints under its name and holds in its popover."""
     owned_ids = frozenset(lovable_ids or ())
 
-    # A phase carrying canonical facts: one visible line per fact, and one
-    # popover fact per line, each with the record it came from.
+    # A phase carrying canonical facts: their dates on the rail, and one
+    # popover fact each, with the record it came from.
     if step.notes:
         records = tuple(step.note_records) + (None,) * (len(step.notes) - len(step.note_records))
         facts = []
@@ -196,12 +204,7 @@ def tip_for(step: Any, lovable_ids: frozenset[str] | None = None) -> RailTip:
             description, notes = _record_text(record)
             source, owned = _source(record, owned_ids)
             display = getattr(record, "display_date", "") or ""
-            # The date first on the rail's one line, so a narrow column's
-            # ellipsis cuts the description and never the date (UX-001).
-            if isinstance(display, str) and display and description:
-                fact_lines.append(f"{display} · {description}")
-            else:
-                fact_lines.append(line)
+            fact_lines.append(display if isinstance(display, str) and display else line)
             edit_url, cancel_url = _commencement_urls(record, owned)
             facts.append(
                 TipFact(
@@ -222,7 +225,8 @@ def tip_for(step: Any, lovable_ids: frozenset[str] | None = None) -> RailTip:
             facts.append(
                 TipFact(date=estimate[0], description=ROADMAP_ESTIMATE_NOTE, is_estimate=True)
             )
-        return RailTip(lines=tuple(fact_lines), facts=tuple(facts))
+        # Two facts on one day are one date on the rail and two in the popover.
+        return RailTip(lines=tuple(dict.fromkeys(fact_lines)), facts=tuple(facts))
 
     record = step.record
     if record is not None:
@@ -230,7 +234,7 @@ def tip_for(step: Any, lovable_ids: frozenset[str] | None = None) -> RailTip:
         source, owned = _source(record, owned_ids)
         if step.is_event and getattr(record, "title", "") == description:
             description = ""
-        lines = tuple(line for line in (step.display_date, description) if line)
+        lines = (step.display_date,) if step.display_date else ()
         fact = TipFact(
             date=step.display_date,
             description=description,
@@ -242,7 +246,7 @@ def tip_for(step: Any, lovable_ids: frozenset[str] | None = None) -> RailTip:
 
     # No record: a phase dated on the roadmap, or a dated point such as
     # «Arvamuse tähtaeg» or «Lõpetatud» whose `detail` is its one sentence.
-    lines = tuple(line for line in (step.display_date, step.detail) if line)
+    lines = (step.display_date,) if step.display_date else ()
     detail_facts: tuple[TipFact, ...] = (
         (TipFact(date=step.display_date, description=step.detail),) if step.detail else ()
     )

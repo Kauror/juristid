@@ -420,10 +420,8 @@ def test_a_closed_matter_draws_two_columns(page, base_url, width):
     # `MONITORING_STOPPED`, which reads «Koda ei tegele edasi» (docs/adr/0131 §10,
     # amendment of 2026-10-25). One reading of a closure, not a strip-local
     # second one.
-    # UX-001: one visible line under the date, and the whole in the popover.
-    expect(
-        page.locator(".tl-step .tl-step__note", has_text=re.compile(r"^Koda ei tegele edasi$"))
-    ).to_have_count(1)
+    # Behind the ⓘ after the date, in the popover (UX-001; KO, 2026-12-28).
+    expect(page.locator(".tl-step .tl-step__sum > .uxicon")).to_have_count(1)
     expect(page.locator(".tl-step .tl-tip__text", has_text="Koda ei tegele edasi")).to_have_count(1)
     assert_fits(page, width)
 
@@ -514,8 +512,9 @@ def test_a_commencement_is_the_rightmost_destination(page, base_url, width):
     add_a_commencement(page, what="põhiosa", when=et(400))
 
     assert labels(page) == ["Arvamuse tähtaeg", "Jõustumine"]
-    # UX-001: «mis jõustub» is the column's one visible line, whole in its popover.
-    expect(page.locator(".tl-step .tl-step__note", has_text="põhiosa")).to_have_count(1)
+    # UX-001: «mis jõustub» is in the column's popover, behind its ⓘ.
+    expect(page.locator(".tl-step .tl-step__sum", has_text="põhiosa")).to_have_count(0)
+    expect(page.locator(".tl-step .tl-tip__text", has_text="põhiosa")).to_have_count(1)
     # The noun, never the chronology's tensed wording.
     for tensed in ("Jõustub", "Jõustus"):
         expect(page.locator(".tl-step__what", has_text=tensed)).to_have_count(0)
@@ -679,8 +678,7 @@ def test_no_retired_source_has_left_a_label_on_the_strip(page, base_url, width):
     # the procedure and what Koda sent; they read in `Teema käik`.
     assert dated_labels(page) == ["Koja arvamus"]
     assert labels(page).count("Jõustumine") == 1
-    # The commencements folded onto `Jõustumine`, one line each (UX-001: other
-    # items now print their one line of description too, so count this node's).
+    # The commencements folded onto `Jõustumine`, one date each.
     joustumine = page.locator(".tl-step").filter(
         has=page.locator(".tl-step__what", has_text="Jõustumine")
     )
