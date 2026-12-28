@@ -20,9 +20,22 @@ from dataclasses import dataclass, replace
 from typing import Any
 
 from django.db.models import Q
+from django.http import QueryDict
 from django.utils import timezone
 
+from app.matters.models import Matter
+from app.matters.register_filters import (
+    COMMENCEMENT_PARAM,
+    FACT_ABSENT,
+    FACT_PRESENT,
+    OPINION_STATES,
+    SENT_END_PARAM,
+    SENT_START_PARAM,
+    VICTORY_PARAM,
+    apply_register_filters,
+)
 from app.search.models import SearchSourceKind
+from app.workflow.enums import Track
 
 #: (parameter value, chip label, the kinds it shows). ``None`` is "the rest".
 KIND_GROUPS: tuple[tuple[str, str, tuple[str, ...] | None], ...] = (
@@ -71,6 +84,20 @@ GROUP_CHOICES: tuple[tuple[str, str], ...] = (
     ("ei", "Ei"),
 )
 
+#: «Täpsem otsing» (KO 28.12.2026), as the parameters the Teemad list already
+#: reads: field of :class:`SearchFilters`, the parameter, and the values it may
+#: hold (``None``: a vocabulary key, which only the database knows). The
+#: conditions themselves are the register's own (`apply_register_filters`), so
+#: «Arvamus: Saadetud» is the same Teemad here and there.
+ADVANCED_CHOICES: tuple[tuple[str, str, tuple[str, ...] | None], ...] = (
+    ("opinion", "arvamus", OPINION_STATES),
+    ("area", "valdkond", None),
+    ("stage", "hetkeseis", None),
+    ("track", "menetlusliik", tuple(Track.values)),
+    ("victory", VICTORY_PARAM, (FACT_PRESENT, FACT_ABSENT)),
+    ("commencement", COMMENCEMENT_PARAM, (FACT_PRESENT, FACT_ABSENT)),
+)
+
 _EARLIEST_YEAR = 1990
 _LATEST_YEAR = 2100
 
@@ -104,6 +131,14 @@ class SearchFilters:
     #: One Teema's hits only: «Näita kõiki N vastet selles teemas».
     matter: uuid.UUID | None = None
     flat: bool = False
+    opinion: str = ""
+    sent_from: dt.date | None = None
+    sent_to: dt.date | None = None
+    area: str = ""
+    stage: str = ""
+    track: str = ""
+    victory: str = ""
+    commencement: str = ""
 
     @classmethod
     def from_query(cls, params: Mapping[str, Any]) -> SearchFilters:
@@ -129,6 +164,10 @@ class SearchFilters:
         order = str(params.get("jarjesta") or "")
         if order not in {key for key, _ in ORDER_CHOICES}:
             order = DEFAULT_ORDER
+        advanced: dict[str, str] = {}
+        for field, name, allowed in ADVANCED_CHOICES:
+            value = str(params.get(name) or "").strip()
+            advanced[field] = value if allowed is None or value in allowed else ""
         return cls(
             kind=kind,
             state=state,
@@ -141,6 +180,9 @@ class SearchFilters:
             order=order,
             matter=_uuid(params.get("teema")),
             flat=params.get("ruhmita") == "ei",
+            sent_from=_date(params.get(SENT_START_PARAM)),
+            sent_to=_date(params.get(SENT_END_PARAM)),
+            **advanced,
         )
 
     @property
@@ -153,7 +195,23 @@ class SearchFilters:
             or self.owner is not None
             or self.changed
             or self.matter is not None
+            or self.advanced
         )
+
+    @property
+    def advanced(self) -> bool:
+        """Whether anything inside «Täpsem otsing» narrows, so the page keeps it open."""
+        return bool(self._advanced_params())
+
+    def _advanced_params(self) -> dict[str, str]:
+        found = {
+            name: value for field, name, _ in ADVANCED_CHOICES if (value := getattr(self, field))
+        }
+        if self.sent_from is not None:
+            found[SENT_START_PARAM] = self.sent_from.isoformat()
+        if self.sent_to is not None:
+            found[SENT_END_PARAM] = self.sent_to.isoformat()
+        return found
 
     @property
     def grouped(self) -> bool:
@@ -192,6 +250,11 @@ class SearchFilters:
             condition &= Q(matter__owner_id=getattr(user, "pk", None))
         if self.matter is not None:
             condition &= Q(matter_id=self.matter)
+        if advanced := self._advanced_params():
+            asked = QueryDict(mutable=True)
+            asked.update({**advanced, "olek": "koik"})
+            teemad, _ = apply_register_filters(Matter.objects.all(), user, asked)
+            condition &= Q(matter_id__in=teemad.order_by().values("pk"))
         return condition if condition.children else None
 
     def params(self) -> dict[str, str]:
@@ -219,7 +282,7 @@ class SearchFilters:
             found["teema"] = str(self.matter)
         if self.flat:
             found["ruhmita"] = "ei"
-        return found
+        return found | self._advanced_params()
 
     def with_kind(self, kind: str) -> SearchFilters:
         return replace(self, kind=kind)

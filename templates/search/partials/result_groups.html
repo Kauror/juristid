@@ -13,16 +13,20 @@
       {% if g.rows %}<summary class="searchgroup__summary">{% else %}<div class="searchgroup__summary">{% endif %}
         <span class="searchgroup__head">
           <a class="result__title" href="{{ g.target }}" title="{{ g.matter.title }}">{{ g.matter.title }}</a>
-          {% with status=g.matter.work_status %}
-            <span class="badge badge--state badge--{{ status.modifier }}"><span class="badge__dot" aria-hidden="true"></span>{{ status.label }}</span>
-          {% endwith %}
-          {% if g.matter.stage %}<span class="badge">{{ g.matter.stage.label_et }}</span>{% endif %}
-          {% if g.matter.record_mode == "ARCHIVE" %}<span class="badge badge--archive">Arhiiv</span>{% endif %}
-          {% if g.rows %}<span class="searchgroup__count">{{ g.group.hit_count }}</span>{% endif %}
-        </span>
-        <span class="result__why"{% if g.group.title_hit %} data-match="{{ g.group.title_hit.match_kind }}"{% endif %}>
-          {% if g.matter.owner %}vastutaja {{ g.matter.owner|name_among:colleagues }}{% endif %}
-          {% if g.action %}{% if g.matter.owner %}· {% endif %}järgmiseks: {{ g.action.text|truncatechars:60 }}{% endif %}
+          {% if g.matter.owner or g.action %}
+            <span class="result__why"{% if g.action %} title="{{ g.action.text }}"{% endif %}>
+              {% if g.matter.owner %}vastutaja {{ g.matter.owner|name_among:colleagues }}{% endif %}
+              {% if g.action %}{% if g.matter.owner %}· {% endif %}järgmiseks: {{ g.action.text|truncatechars:60 }}{% endif %}
+            </span>
+          {% endif %}
+          <span class="searchgroup__badges">
+            {% with status=g.matter.work_status %}
+              <span class="badge badge--state badge--{{ status.modifier }}"><span class="badge__dot" aria-hidden="true"></span>{{ status.label }}</span>
+            {% endwith %}
+            {% if g.matter.stage %}<span class="badge">{{ g.matter.stage.label_et }}</span>{% endif %}
+            {% if g.matter.record_mode == "ARCHIVE" %}<span class="badge badge--archive">Arhiiv</span>{% endif %}
+            <span class="searchgroup__count">{% if g.rows %}{{ g.group.hit_count }}{% endif %}</span>
+          </span>
         </span>
         {% if g.group.title_hit.snippet %}
           <span class="result__snippet">„{% for run in g.group.title_hit.snippet %}{% if run.highlight %}<mark>{{ run.text }}</mark>{% else %}{{ run.text }}{% endif %}{% endfor %}“</span>

@@ -28,6 +28,7 @@ from app.core.decorators import viewer_for
 from app.core.extensions import statistika_tabs
 from app.matters.continuation_lines import continuation_lines
 from app.matters.models import Matter
+from app.matters.register_views import COMMENCEMENT_LABELS, OPINION_LABELS, VICTORY_LABELS
 from app.matters.selectors import current_action_of, open_action_prefetch
 from app.search import destinations
 from app.search.filters import (
@@ -56,6 +57,9 @@ from app.search.services import (
     search_matters,
     search_page,
 )
+from app.taxonomy.vocabulary import policy_area_choices
+from app.workflow.enums import Track
+from app.workflow.models import StageVocabulary
 
 #: The oldest reporting year the search page offers as a filter.
 FIRST_FILTER_YEAR = 2000
@@ -258,6 +262,8 @@ def _filter_context(
             f"{urlencode({'q': query, **filters.with_matter(None).params()})}"
         ),
         "year_choices": _year_choices() if query else (),
+        "advanced_selects": _advanced_selects(filters),
+        "vocabulary_selects": _vocabulary_selects(filters) if query and filters.advanced else (),
         "clear_filters_url": f"{reverse('search:search')}?{urlencode({'q': query})}",
         "nav_active": "otsing",
     }
@@ -431,6 +437,53 @@ def _owner_choices(facets: list[Facet], filters: SearchFilters) -> list[tuple[st
             (f.owner_name for f in facets if f.owner_id == filters.owner), ""
         )
     return sorted(owners.items(), key=lambda item: item[1].casefold())
+
+
+def _select(name: str, label: str, chosen: str, options: list[tuple[str, str]]) -> dict[str, Any]:
+    """One choice of «Täpsem otsing».
+
+    A key the vocabulary no longer offers (an old link) stays as a choice of its
+    own, so the page never says «Kõik» above results that key narrowed.
+    """
+    if chosen and chosen not in dict(options):
+        options = [*options, (chosen, chosen)]
+    return {"name": name, "label": label, "chosen": chosen, "options": options}
+
+
+def _advanced_selects(filters: SearchFilters) -> list[dict[str, Any]]:
+    """The choices of «Täpsem otsing» in the Teemad list's own words, without a query."""
+    return [
+        _select("arvamus", "Arvamus", filters.opinion, list(OPINION_LABELS.items())),
+        _select("menetlusliik", "Menetlusliik", filters.track, list(Track.choices)),
+        _select("toovoit", "Töövõit", filters.victory, list(VICTORY_LABELS.items())),
+        _select(
+            "joustumine", "Jõustumine", filters.commencement, list(COMMENCEMENT_LABELS.items())
+        ),
+    ]
+
+
+def _vocabulary_selects(filters: SearchFilters) -> list[dict[str, Any]]:
+    """«Valdkond» and «Hetkeseis», whose choices the database holds."""
+    stages = StageVocabulary.objects.filter(is_active=True).order_by("sort_order")
+    return [
+        _select("valdkond", "Valdkond", filters.area, policy_area_choices()),
+        _select(
+            "hetkeseis", "Hetkeseis", filters.stage, list(stages.values_list("key", "label_et"))
+        ),
+    ]
+
+
+@require_safe
+@login_required
+def vocabulary_choices(request: HttpRequest) -> HttpResponse:
+    """«Valdkond» and «Hetkeseis», fetched the first time «Täpsem otsing» is opened.
+
+    Two statements an ordinary search has no use for, and its page has no room
+    for in its budget (PERFORMANCE-AUDIT.md §10). A page that already narrows by
+    something in the panel draws it open, with these in place.
+    """
+    selects = _vocabulary_selects(SearchFilters.from_query(request.GET))
+    return render(request, "search/partials/advanced_selects.html", {"selects": selects})
 
 
 def _sort_links(query: str, filters: SearchFilters) -> dict[str, str]:

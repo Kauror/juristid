@@ -1,0 +1,11 @@
+{% for select in selects %}
+  <label class="searchfilters__field">
+    <span class="searchfilters__label">{{ select.label }}</span>
+    <select class="field__input field__input--compact" name="{{ select.name }}" data-autosubmit>
+      <option value="">Kõik</option>
+      {% for value, label in select.options %}
+        <option value="{{ value }}"{% if select.chosen == value %} selected{% endif %}>{{ label }}</option>
+      {% endfor %}
+    </select>
+  </label>
+{% endfor %}

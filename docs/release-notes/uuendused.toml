@@ -73,6 +73,8 @@ changes = [
   "Osakond → «Valdkonniti»: valdkonna all on viis viimati saabunud teemat ja link kõigi teemade juurde.",
   "Statistika ploki või «Küsi» tabeli saab väikese pliiatsi alt lisada enda statistika lauale.",
   "«Minu statistika» plokkide selgitused on nüüd ⓘ all.",
+  # KO 28.12.2026 («the sections take huge amount of room. also add advanced filter»): otsingu read ühel real, «Täpsem otsing». Rea tekst ootab KO kinnitust. Kuupäev = paigalduse päev; tõsta õigesse kirjesse, kui see on hiljem.
+  "Otsingu tulemused mahuvad nüüd ühele reale teema kohta ja «Täpsem otsing» lubab valida näiteks ainult teemad, millel on arvamus saadetud.",
 ]
 
 [[day]]
