@@ -173,23 +173,16 @@ def _ties(matters: Iterable[Matter]) -> dict[Any, set[str]]:
     return ties
 
 
-def certain_matches(
-    candidates: Iterable[TopicCandidate], matters: Iterable[Matter] | None = None
-) -> list[tuple[TopicCandidate, Matter, str]]:
-    """Each draft certainly covered by one open Teema, and why. Reads only.
-
-    ``matters`` narrows what may be answered, never what is compared: a draft that two
-    open Teemad fit is nobody's, whichever of them was asked about.
-    """
-    every = list(teemad())
-    ties = _ties(every)
-    wanted = None if matters is None else {matter.pk for matter in matters}
+def _fits(
+    drafts: list[tuple[TopicCandidate, Draft]], matters: list[Matter]
+) -> list[tuple[TopicCandidate, Draft, list[tuple[Matter, str]]]]:
+    """Each draft at least one of ``matters`` fits, with those Teemad and why."""
+    ties = _ties(matters)
     found = []
-    for candidate in candidates:
-        draft = Draft.of(candidate)
+    for candidate, draft in drafts:
         fits = [
             (matter, why)
-            for matter in every
+            for matter in matters
             if (
                 why := basis(
                     draft,
@@ -199,9 +192,33 @@ def certain_matches(
                 )
             )
         ]
-        if len(fits) == 1 and (wanted is None or fits[0][0].pk in wanted):
-            found.append((candidate, *fits[0]))
+        if fits:
+            found.append((candidate, draft, fits))
     return found
+
+
+def certain_matches(
+    candidates: Iterable[TopicCandidate], matters: Iterable[Matter] | None = None
+) -> list[tuple[TopicCandidate, Matter, str]]:
+    """Each draft certainly covered by one open Teema, and why. Reads only.
+
+    ``matters`` narrows what may be answered, never what is compared: a draft that two
+    open Teemad fit is nobody's, whichever of them was asked about. The other Teemad are
+    read only when one of ``matters`` fits a draft, so an ordinary «Uus teema» stays cheap.
+    """
+    drafts = [(candidate, Draft.of(candidate)) for candidate in candidates]
+    wanted = None
+    if drafts and matters is not None:
+        wanted = {matter.pk for matter in matters}
+        own = _fits(drafts, list(teemad().filter(pk__in=wanted)))
+        drafts = [(candidate, draft) for candidate, draft, _fit in own]
+    if not drafts:
+        return []
+    return [
+        (candidate, *fits[0])
+        for candidate, _draft, fits in _fits(drafts, list(teemad()))
+        if len(fits) == 1 and (wanted is None or fits[0][0].pk in wanted)
+    ]
 
 
 def _open_to_matching() -> QuerySet[TopicCandidate]:

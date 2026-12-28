@@ -381,6 +381,15 @@ def test_a_matching_that_fails_never_stops_the_teema_from_being_saved(specialist
     assert _status(draft) == CandidateStatus.NEW
 
 
+def test_a_filed_teema_beside_another_that_fits_takes_nothing(specialist):
+    _teema("Näidismääruse eelnõu")
+    draft = _draft("Näidismääruse eelnõu", *ROUND)
+    filed = factories.MatterFactory(title="Näidismääruse eelnõu", received_date=DAY)
+
+    assert already_teema.match_new_teema(filed, actor=specialist) == 0
+    assert _status(draft) == CandidateStatus.NEW
+
+
 def test_a_sender_the_lawyer_named_stays(specialist):
     factories.OrganisationFactory(name="Kaitseministeerium")
     named = factories.OrganisationFactory(name="Näidisamet")

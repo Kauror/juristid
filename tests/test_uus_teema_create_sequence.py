@@ -143,7 +143,10 @@ def _counts() -> dict[str, int]:
 #: 203 since 2026-12-26: a first private note is written with `get_or_create`, so two
 #: tabs saving it at once cannot overwrite each other; that is one more read and a
 #: savepoint with its release.
-FULL_SAVE_QUERIES = 203
+#: 206 since 2026-12-28 (ADR 0218): the save asks which waiting drafts the new Teema
+#: covers; that is one read when none waits, in a savepoint with its release so that a
+#: failure there never stops the save.
+FULL_SAVE_QUERIES = 206
 
 
 def test_a_full_save_writes_this_trail_in_this_order(specialist, evidence_root):
