@@ -1,7 +1,7 @@
 {# The box. While an answer is being made only its place is on the page. #}
 <div id="kusi-vorm"{% if out_of_band %} hx-swap-oob="true"{% endif %}>
 {% if not running %}
-  <form class="card card--form" method="post" action="{% url 'stats_chat:ask_post' %}" data-kusi-form>
+  <form class="card card--form form" method="post" action="{% url 'stats_chat:ask_post' %}" data-kusi-form>
     {% csrf_token %}
     {% if conversation %}<input type="hidden" name="vestlus" value="{{ conversation }}">{% endif %}
     <div class="field">
