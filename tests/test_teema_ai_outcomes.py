@@ -212,7 +212,7 @@ def test_the_tab_groups_proposals_under_their_opinion_with_the_places_of_every_s
         "Võrdlus.",
     ):
         assert words in section
-    for verdict in ("Arvestatud", "Hiljem tagasi võetud", 'value="kinnita"'):
+    for verdict in ("Arvestatud", "Hiljem tagasi võetud"):
         assert verdict not in section
     # The rejected proposal is never shown.
     assert "Leiutatud ettepanek" not in tab
@@ -228,11 +228,13 @@ def test_the_tab_groups_proposals_under_their_opinion_with_the_places_of_every_s
         "ledger__dot--no",
     ]
     assert steps.count("ledger__dot--yes") == 3 and steps.count("ledger__dot--no") == 1
-    # The reading quotes what the submitted bill did: one line, not a second box.
-    assert section.count("sama säte, sama sõnastus") == 1
-    assert section.count('class="ledger__compare') == 3
-    # Three different places, so «Vali allikas» on each of them.
-    assert section.count('value="vali"') == 3
+    # The reading quotes what the submitted bill did but is read as «Osaliselt»: its own box,
+    # because «Kinnita» on it gives another answer.
+    assert "sama säte, sama sõnastus" not in section
+    assert section.count('class="ledger__compare') == 4
+    # «Kinnita» on each of the four places (owner, 28.12.2026), and nobody asked for a source.
+    assert section.count('value="kinnita"') == 4
+    assert "Vali allikas" not in section
     # The model's latest guess (later reversed) is the dashed answer «Ei»; nothing else dashed.
     assert section.count("ledger__answer--ai") == 1
     assert 'ledger__answer ledger__answer--ai" aria-pressed="false">Ei</button>' in section
@@ -283,8 +285,8 @@ def test_shared_marks_runs_of_three_words_or_more():
 
 
 def test_answering_saves_the_one_place_shown_as_its_proof(client, specialist, ledger):
-    """KO 20.12.2026: «Vali allikas» is an extra click when there is one place; the answer saves
-    it. The same passage at two stages is one place: the earlier stage's, shown in full, is kept."""
+    """KO 20.12.2026: the answer saves the place it rests on by itself. The same passage at two
+    stages is one place: the earlier stage's, shown in full, is kept."""
     matter = ledger["matter"]
     two = ledger["proposals"][1]
     common = "Ettepanek pikendada aruande esitamise tähtaega arvestati"
@@ -302,7 +304,7 @@ def test_answering_saves_the_one_place_shown_as_its_proof(client, specialist, le
     client.force_login(specialist)
     section = _section(client, matter)
     card = section.split(f'id="ettepanek-{two.pk}"', 1)[1].split("</article>", 1)[0]
-    assert 'value="vali"' not in card and "sama säte, sama sõnastus" in card
+    assert card.count('value="kinnita"') == 1 and "sama säte, sama sõnastus" in card
     # koda's words and the law's share «pikendada aruande esitamise tähtaega»: marked on both.
     assert card.count('<mark class="ledger__hit">pikendada aruande esitamise tähtaega</mark>') == 2
     assert 'ledger__answer--ai" aria-pressed="false">Jah</button>' in card
@@ -320,17 +322,20 @@ def test_answering_saves_the_one_place_shown_as_its_proof(client, specialist, le
     assert sources.count() == 1
 
 
-def test_answering_chooses_nothing_when_the_model_found_different_places(specialist, ledger):
+def test_answering_keeps_the_latest_agreeing_place_when_they_differ(specialist, ledger):
+    """KO 28.12.2026: nobody is asked for the source. The reading quotes what the submitted
+    bill did, so the earlier of the two, shown in full, is kept."""
     matter = ledger["matter"]
     one = ledger["proposals"][0]
     outcomes_teema.decide_proposal(specialist, matter, str(one.pk), "margi", {"hinnang": "YES"})
     one.refresh_from_db()
-    assert one.verdict == "YES" and one.chosen_outcome is None
+    assert one.verdict == "YES"
+    assert one.chosen_outcome == ledger["outcomes"][ProposalStage.SUBMITTED]
 
 
 def test_an_answer_saves_only_a_place_that_points_its_way(client, specialist, ledger):
     """Review 20.12.2026: «Jah» never saves a ✕ place as its proof (it would become a
-    Töövõidu kandidaat), and «Ei» never a ✓ one; with none, the lawyer chooses."""
+    Töövõidu kandidaat), and «Ei» never a ✓ one; with none, the answer stands alone."""
     matter = ledger["matter"]
     one = ledger["proposals"][0]
     rows = ledger["outcomes"]
@@ -338,7 +343,11 @@ def test_an_answer_saves_only_a_place_that_points_its_way(client, specialist, le
     outcomes_teema.decide_proposal(specialist, matter, str(one.pk), "margi", {"hinnang": "NO"})
     one.refresh_from_db()
     assert one.chosen_outcome == rows[ProposalStage.ADOPTED]
-    # «Jah» on a proposal whose only place is ✕: nothing saved, «Vali allikas» offered.
+    # Changed to «Jah», it rests on the ✕ no more.
+    outcomes_teema.decide_proposal(specialist, matter, str(one.pk), "margi", {"hinnang": "YES"})
+    one.refresh_from_db()
+    assert one.chosen_outcome == rows[ProposalStage.SUBMITTED]
+    # «Jah» on a proposal whose only place is ✕: nothing saved, and nothing asked.
     two = ledger["proposals"][1]
     quote = "Aruande esitamise tähtaeg on 10 päeva"
     place, _ = outcomes.record(
@@ -356,7 +365,7 @@ def test_an_answer_saves_only_a_place_that_points_its_way(client, specialist, le
     client.force_login(specialist)
     card = _section(client, matter).split(f'id="ettepanek-{two.pk}"', 1)[1]
     card = card.split("</article>", 1)[0]
-    assert f'name="leid" value="{place.pk}"' in card and 'value="vali"' in card
+    assert f'name="leid" value="{place.pk}"' not in card and "Kinnita" not in card
     assert "Lisa töövõidu kandidaadiks" not in card
 
 
@@ -403,14 +412,16 @@ def test_a_writer_marks_a_proposal_with_a_note_and_changes_the_mark(client, spec
         outcomes_teema.decide_proposal(specialist, matter, str(one.pk), "margi", {"hinnang": "X"})
 
 
-def test_choosing_a_source_and_setting_a_place_aside(client, specialist, ledger):
+def test_confirming_a_place_answers_with_what_it_points_to(client, specialist, ledger):
+    """KO 28.12.2026: «Kinnita» or not, the source kept behind it; the answer can be changed."""
     client.force_login(specialist)
     matter = ledger["matter"]
     rows = ledger["outcomes"]
     one = ledger["proposals"][0]
 
-    _post(client, matter, "arvestamine", rows[ProposalStage.READING].pk, "vali")
     _post(client, matter, "arvestamine", rows[ProposalStage.ADOPTED].pk, "jata")
+    assert outcomes_teema.badge(specialist, matter)[0] == 1
+    _post(client, matter, "arvestamine", rows[ProposalStage.READING].pk, "kinnita")
     one.refresh_from_db()
     for row in rows.values():
         row.refresh_from_db()
@@ -419,11 +430,15 @@ def test_choosing_a_source_and_setting_a_place_aside(client, specialist, ledger)
     assert rows[ProposalStage.ADOPTED].status == ProposalStatus.DISMISSED
     section = _section(client, matter)
     assert "Aruande esitamise tähtaeg on 10 päeva" not in section
-    assert section.count('aria-pressed="true">Vali allikas') == 1
-    # The other choice replaces the first.
-    _post(client, matter, "arvestamine", rows[ProposalStage.MINISTRY].pk, "vali")
+    assert one.verdict == outcomes_teema.SUGGEST[rows[ProposalStage.READING].outcome]
+    card = section.split(f'id="ettepanek-{one.pk}"', 1)[1].split("</article>", 1)[0]
+    assert card.count("Kinnitatud") == 1 and 'value="kinnita"' not in card
+    assert outcomes_teema.badge(specialist, matter)[0] == 0 and "aidot" not in section
+    # The answer below still changes it.
+    assert card.count('name="hinnang"') >= 3
+    _post(client, matter, "ettepanek", one.pk, "margi", hinnang="NO", markus="")
     one.refresh_from_db()
-    assert one.chosen_outcome == rows[ProposalStage.MINISTRY]
+    assert one.verdict == "NO" and one.chosen_outcome is None
 
 
 def test_edit_remove_and_restore(client, specialist, ledger):
@@ -487,9 +502,9 @@ def test_merging_keeps_the_first_ask_and_shows_the_others_places_with_it(
     (item,) = [i for g in groups for i in g["proposals"]]
     assert item["proposal"] == kept and len(item["pointers"]) == 4
     assert {p.pk for p in item["merged"]} == {gone.pk, two.pk}
-    # «Vali allikas» on the merged one's place sets the kept one's source.
+    # «Kinnita» on the merged one's place sets the kept one's source.
     row = ledger["outcomes"][ProposalStage.READING]
-    outcomes_teema.decide_outcome(specialist, matter, str(row.pk), "vali", {})
+    outcomes_teema.decide_outcome(specialist, matter, str(row.pk), "kinnita", {})
     kept.refresh_from_db()
     assert kept.chosen_outcome == row
 
@@ -519,10 +534,10 @@ def test_a_reader_sees_and_decides_nothing(client, reader, ledger):
     matter = ledger["matter"]
     tab = client.get(_tab(matter)).content.decode()
     assert "Pikendada tähtaega 30 päevani" in tab and "võib olla arvestatud" in tab
-    for control in ('name="hinnang"', 'value="vali"', "Lisa töövõidu kandidaadiks", "Ühenda"):
+    for control in ('name="hinnang"', 'value="kinnita"', "Lisa töövõidu kandidaadiks", "Ühenda"):
         assert control not in tab
     row = ledger["outcomes"][ProposalStage.READING]
-    assert _post(client, matter, "arvestamine", row.pk, "vali").status_code == 404
+    assert _post(client, matter, "arvestamine", row.pk, "kinnita").status_code == 404
     one = ledger["proposals"][0]
     assert _post(client, matter, "ettepanek", one.pk, "margi", hinnang="YES").status_code == 404
     row.refresh_from_db()
@@ -535,9 +550,9 @@ def test_an_outcome_or_proposal_of_another_teema_is_not_found(client, specialist
     other = factories.MatterFactory(owner=specialist)
     row = ledger["outcomes"][ProposalStage.READING]
     one = ledger["proposals"][0]
-    assert _post(client, other, "arvestamine", row.pk, "vali").status_code == 404
+    assert _post(client, other, "arvestamine", row.pk, "kinnita").status_code == 404
     assert _post(client, other, "ettepanek", one.pk, "eemalda").status_code == 404
-    assert _post(client, ledger["matter"], "arvestamine", "ei-ole", "vali").status_code == 404
+    assert _post(client, ledger["matter"], "arvestamine", "ei-ole", "kinnita").status_code == 404
     # A rejected proposal is never one to decide.
     assert (
         _post(client, ledger["matter"], "ettepanek", ledger["rejected"].pk, "eemalda").status_code
@@ -571,7 +586,7 @@ def test_only_the_chosen_place_of_a_proposal_marked_yes_becomes_a_work_victory_c
 
     with refused(outcomes_teema.NOT_CONFIRMED):
         outcomes_teema.decide_outcome(specialist, matter, str(reading.pk), "toovoit", {})
-    outcomes_teema.decide_outcome(specialist, matter, str(reading.pk), "vali", {})
+    ledger_service.choose_source(reading, actor=specialist, proposal=one)
     # Chosen, but not marked: still not one.
     with refused(outcomes_teema.NOT_CONFIRMED):
         outcomes_teema.decide_outcome(specialist, matter, str(reading.pk), "toovoit", {})
@@ -610,7 +625,7 @@ def test_nothing_simulated_shows_in_production(client, specialist, ledger, setti
     groups = outcomes_teema.section(specialist, matter)["groups"]
     assert all(not item["pointers"] for group in groups for item in group["proposals"])
     row = ledger["outcomes"][ProposalStage.READING]
-    assert _post(client, matter, "arvestamine", row.pk, "vali").status_code == 404
+    assert _post(client, matter, "arvestamine", row.pk, "kinnita").status_code == 404
     # A simulated proposal is not shown either.
     second = ledger["opinions"][1]
     KodaProposal.objects.create(
@@ -627,7 +642,7 @@ def test_the_section_is_off_with_its_helper(client, specialist, ledger):
     matter = ledger["matter"]
     assert ai_teema.tab_badge(specialist, matter) is None
     row = ledger["outcomes"][ProposalStage.READING]
-    assert _post(client, matter, "arvestamine", row.pk, "vali").status_code == 404
+    assert _post(client, matter, "arvestamine", row.pk, "kinnita").status_code == 404
 
 
 def test_a_merge_carries_the_mark_note_and_source_so_statistika_keeps_them(specialist, ledger):
@@ -677,7 +692,7 @@ def test_a_chosen_place_stays_when_a_later_reading_replaces_it(client, specialis
     matter = ledger["matter"]
     one = ledger["proposals"][0]
     reading = ledger["outcomes"][ProposalStage.READING]
-    outcomes_teema.decide_outcome(specialist, matter, str(reading.pk), "vali", {})
+    outcomes_teema.decide_outcome(specialist, matter, str(reading.pk), "kinnita", {})
     ledger_service.mark(one, actor=specialist, verdict=Verdict.YES, note="")
     newer, new = outcomes.record(
         one,

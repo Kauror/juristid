@@ -354,7 +354,7 @@ def _source(question: Question, index: int) -> str:
 @login_required
 @require_POST
 def pin(request: HttpRequest, pk: Any, index: int) -> HttpResponse:
-    """«Lisa statistika töölauale» on a table of the asker's own answer (docs/adr/0281 §13).
+    """«Lisa enda statistika lauale» on a table of the asker's own answer (docs/adr/0281 §13).
 
     The request names the question and the table and nothing else: the read, its arguments
     and the columns come from the stored question.

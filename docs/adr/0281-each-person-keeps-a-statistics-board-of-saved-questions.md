@@ -184,3 +184,14 @@ for a single number, «such as last week». No migration: `BoardTile.period` is 
     among the others. Adding, changing the width and dragging are refused when the part it would go to is full, with a
     sentence that names that part. The version before this one shows a board of more than 12 tiles in full, and adds
     nothing to it.
+
+## Amendment, 2026-12-28 (3): a pen on every block, and the explanation behind ⓘ
+
+Owner's comments of 28.12.2026.
+
+21. **A small pen** stands in a block's tools on Statistika and under a table of «Küsi», in place of the text link. It
+    opens «Lisa enda statistika lauale»; pressing that adds the block without leaving the page. Once the block is on the
+    board the pen is filled and leads there.
+22. **The tile's explanation is behind ⓘ** in its corner: the period with the time of the figures, and the definition.
+    A number's own period (§19) stays in sight, because without it the number would be read wrongly. ⓘ is away while
+    the board is being changed, when the tile's menu stands there.

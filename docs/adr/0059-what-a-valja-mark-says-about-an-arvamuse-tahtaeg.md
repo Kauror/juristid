@@ -223,3 +223,9 @@ lawyer still needs to see. The read model exists so this is unnecessary.
 Total, and in one place. The rule is one `Exists` clause in one queryset;
 removing it restores the previous behaviour exactly, because nothing was written
 to express it.
+
+## Amendment, 28.12.2026: an area lists its newest Teemad
+
+Osakond → «Valdkonniti» used to open an area with its Teemad and mark the late ones «üle». The owner asked for the five
+newest there, by `Saabus`, and a link to all of the area's. `AreaMatterLine` and its lateness are gone; the column
+«Üle tähtaja» counts as before.

@@ -471,7 +471,7 @@ class KodaProposal(BaseModel):
         verbose_name="märkija",
     )
     marked_at = models.DateTimeField(null=True, blank=True, verbose_name="märgitud")
-    #: The pointer the lawyer chose as the place that shows it («Vali allikas»).
+    #: The pointer kept as the place that shows the lawyer's answer.
     chosen_outcome = models.ForeignKey(
         "ProposalOutcome",
         on_delete=models.SET_NULL,

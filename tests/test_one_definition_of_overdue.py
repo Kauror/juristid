@@ -33,12 +33,9 @@ distinction is recorded here so the next reader does not take one for the other.
 
 from __future__ import annotations
 
-import datetime
 from pathlib import Path
 
 import pytest
-
-from app.matters import overview as ov
 
 pytestmark = pytest.mark.django_db
 
@@ -68,64 +65,5 @@ def test_no_template_compares_a_date_against_today():
         "a template is deciding whether a date has passed: "
         + ", ".join(offenders)
         + ". `today` in a template is whatever the view put there; decide it on "
-        "the read model, the way `WorkItem` and `AreaMatterLine` do."
+        "the read model, the way `WorkItem` does."
     )
-
-
-# ---------------------------------------------------------------------------
-# The areas rail
-# ---------------------------------------------------------------------------
-
-
-def _area_line(user, today, deadline):
-    from app.taxonomy.models import PolicyArea
-    from tests import factories
-
-    area = PolicyArea.objects.filter(is_active=True).order_by("sort_order")[0]
-    matter = factories.MatterFactory(
-        owner=user,
-        title="Tähtajaga teema",
-        reference_year=2026,
-        reference_number=901,
-        response_deadline=deadline,
-    )
-    matter.policy_areas.add(area)
-
-    rows, _ = ov.area_rows(user, today, ov.wi.work_items(user, today=today))
-    ov.attach_area_matters(user, rows, today)
-    row = next(row for row in rows if row.key == area.key)
-    return next(line for line in row.matters if line.matter.pk == matter.pk)
-
-
-@pytest.mark.parametrize(
-    ("offset", "expected"),
-    [(-1, True), (0, False), (1, False)],
-    ids=["yesterday", "today", "tomorrow"],
-)
-def test_an_area_line_decides_lateness_from_the_pages_own_day(department_head, offset, expected):
-    """Today is not late. The deadline is the last day it may be done on."""
-    today = datetime.date(2026, 9, 2)
-
-    line = _area_line(department_head, today, today + datetime.timedelta(days=offset))
-
-    assert line.is_overdue is expected
-
-
-def test_an_area_line_without_a_deadline_is_never_late(department_head):
-    today = datetime.date(2026, 9, 2)
-
-    line = _area_line(department_head, today, None)
-
-    assert line.is_overdue is False
-    assert line.deadline is None
-
-
-def test_the_area_line_carries_the_day_it_was_read_against(department_head):
-    """The same Matter, two days, two answers — from the argument rather than
-    from an ambient value. A rail built for a date in the past must say what was
-    late *then*."""
-    deadline = datetime.date(2026, 9, 2)
-
-    late = _area_line(department_head, deadline + datetime.timedelta(days=5), deadline)
-
-    assert late.is_overdue is True

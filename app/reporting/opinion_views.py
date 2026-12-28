@@ -514,7 +514,7 @@ def dashboard(request: HttpRequest) -> HttpResponse:
             ),
             "jurist": jurist,
             "jurist_label": found.jurist_label,
-            # What «Lisa statistika töölauale» keeps with a block (docs/adr/0281).
+            # What «Lisa enda statistika lauale» keeps with a block (docs/adr/0281).
             "board_params": {"jurist": jurist, **trend_carried},
             "jurist_notice": found.jurist_notice,
             "trend_links": [

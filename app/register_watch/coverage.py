@@ -30,7 +30,13 @@ from django.utils import timezone
 
 from app.core.authorization import is_administrator, may_read_business_content
 from app.core.dates import format_estonian_date
-from app.register_watch.models import RegisterAlert, RegisterState, WatchSource, WatchTarget
+from app.register_watch.models import (
+    RegisterAlert,
+    RegisterNoteSeen,
+    RegisterState,
+    WatchSource,
+    WatchTarget,
+)
 from app.register_watch.sources import adr, http, pdr, riigi_teataja, riigikogu
 from app.register_watch.sources.http import FetchError
 
@@ -137,6 +143,9 @@ class Note:
     text: str
     url: str
     link: str = OPEN_REGISTER
+    #: A failing register's: which one, and since when (`unseen`).
+    source: str = ""
+    failing_since: dt.date | None = None
 
 
 # -- the nightly record ------------------------------------------------------------
@@ -357,6 +366,8 @@ def notes(matter: Any, watching: list[Any] | None = None) -> list[Note]:
             text=failing_text(broken[source]),
             url=url,
             link=OPEN_RIIGI_TEATAJA if source in WATCH_ONLY else OPEN_REGISTER,
+            source=str(source),
+            failing_since=broken[source].failing_since,
         )
         for source, url in sources.items()
         if source in broken
@@ -364,6 +375,32 @@ def notes(matter: Any, watching: list[Any] | None = None) -> list[Note]:
     if not failed and never_read and sources and set(sources) <= WATCH_ONLY:
         return [stages_only_note(never_read[0])]
     return failed
+
+
+def unseen(user: Any, matter: Any) -> list[Note]:
+    """The failing registers the Teema's page still tells this person about.
+
+    Once the page has shown one to them, or they pressed ×, it is gone for them on that
+    Teema (owner, 28.12.2026); «Registritest» goes on saying it.
+    """
+    failed = [note for note in notes(matter) if note.kind == "failing"]
+    if not failed:
+        return []
+    seen = set(
+        RegisterNoteSeen.objects.filter(user=user, matter=matter).values_list(
+            "source", "failing_since"
+        )
+    )
+    return [note for note in failed if (note.source, note.failing_since) not in seen]
+
+
+def mark_seen(user: Any, matter: Any, source: str, since: str) -> None:
+    """The page showed ``user`` this failure. One that is no longer said is not kept."""
+    for note in unseen(user, matter):
+        if note.source == source and note.failing_since and note.failing_since.isoformat() == since:
+            RegisterNoteSeen.objects.get_or_create(
+                user=user, matter=matter, source=source, failing_since=note.failing_since
+            )
 
 
 # -- Haldus ------------------------------------------------------------------------

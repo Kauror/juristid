@@ -65,6 +65,12 @@ changes = [
   "Dokumentide loetelus ei ole kuupäeva all enam märget «lisatud OneNote'i».",
   "Osakond → «Valdkonniti»: vastutajate veerg on ära ja «Vastutajata valdkonnad» on näha ainult siis, kui mõnel valdkonnal vastutajat ei ole.",
   "Ajalooliste materjalide maht on megabaitides.",
+  # KO 28.12.2026 (tagasiside rakenduses, suuremad muudatused): ADR 0264, 0278, 0281 ja 0059 muudatused 28.12. Ridade tekst ootab KO kinnitust. Kuupäev = paigalduse päev; tõsta õigesse kirjesse, kui see on hiljem.
+  "Teema «AI» vahekaart: ettepaneku saab iga koha juures kohe kinnitada või kõrvale jätta, allikas salvestub ise. Sinine täpp näitab, millises osas midagi otsust ootab.",
+  "Hoiatus, et registri kontroll ebaõnnestus, kaob teema lehelt, kui oled seda näinud. Vahekaardil «Registritest» on see alles.",
+  "Osakond → «Valdkonniti»: valdkonna all on viis viimati saabunud teemat ja link kõigi teemade juurde.",
+  "Statistika ploki või «Küsi» tabeli saab väikese pliiatsi alt lisada enda statistika lauale.",
+  "«Minu statistika» plokkide selgitused on nüüd ⓘ all.",
 ]
 
 [[day]]

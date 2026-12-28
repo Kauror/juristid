@@ -143,6 +143,7 @@ urlpatterns = [
     path("teemad/<uuid:pk>/dokumendid/", views.matter_documents, name="matter_documents"),
     # «Registritest» (owner, 2026-11-21): the register watch on one Teema.
     path("teemad/<uuid:pk>/registrid/", views.matter_registers, name="matter_registers"),
+    path("teemad/<uuid:pk>/registri-teade/", views.register_note_seen, name="register_note_seen"),
     # «AI» (owner, 16.12.2026): the switched-on AI helpers' findings on one Teema.
     path("teemad/<uuid:pk>/ai/", views.matter_ai, name="matter_ai"),
     path(

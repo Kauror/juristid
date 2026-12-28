@@ -669,18 +669,22 @@ def section(user: Any, matter: Any) -> dict[str, Any]:
         "template": "matters/_ai_past_positions.html",
         "row": row,
         "items": items,
+        "waiting": _waiting(items),
         "may_run": may_run(matter),
         "restricted_line": RESTRICTED_LINE,
         "busy": BUSY,
     }
 
 
+def _waiting(items: list[dict[str, Any]]) -> int:
+    return sum(1 for item in items if not (item["confirmed"] or item["linked"]))
+
+
 @ai_teema.badge(Helper.PAST_POSITIONS)
 def badge(user: Any, matter: Any) -> tuple[int, bool]:
     """The tab is there for every Teema in scope, so «Käivita kohe» can be reached."""
     _row, items = teema_items(user, matter)
-    waiting_count = sum(1 for item in items if not (item["confirmed"] or item["linked"]))
-    return waiting_count, bool(items) or _in_scope(matter)
+    return _waiting(items), bool(items) or _in_scope(matter)
 
 
 def run_now(user: Any, matter: Any, client: Any = None) -> str:

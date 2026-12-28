@@ -222,4 +222,8 @@ def panels(user: Any, matter: Any) -> list[dict[str, Any]]:
                 ),
             }
         )
+    for part in out:
+        # What the blue dot by the section's name says: something in it waits for a decision
+        # (owner, 28.12.2026). «Eelnõu muudatused» has nothing to decide.
+        part.setdefault("waiting", len(part.get("pending", ())))
     return out

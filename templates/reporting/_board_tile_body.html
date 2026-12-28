@@ -1,6 +1,6 @@
 {% comment %}
 A tile's figures (`board_views.tile_body`): the block's switch and definition, its drawing from the
-same partial its own page uses, and a foot that says whose numbers and when. `reading` is a
+same partial its own page uses, and an ⓘ that says whose numbers and when. `reading` is a
 `board_reading.Reading`; its `data` stands in the context under the names the partials read.
 `brought`: another tile's answer carries this one to its place.
 {% endcomment %}
@@ -20,6 +20,16 @@ same partial its own page uses, and a foot that says whose numbers and when. `re
   {% else %}
     <p class="statpanel__empty">{{ reading.note }}</p>
   {% endif %}
-  <div class="board__foot"><span>{% if reading.source_url %}<a href="{{ reading.source_url }}">{{ reading.source }}</a> · {% elif tile.kind == "QUERY" %}{{ reading.source }} · {% endif %}{% if reading.period and not reading.own_period %}{{ reading.period }} · {% endif %}{% for name in reading.filters %}{{ name }} · {% endfor %}Seisuga {{ now|date:"j.m.Y H.i" }}</span>{% if reading.result %}{% include "reporting/_info.html" with result=reading.result definition=reading.result.definition %}{% endif %}</div>
+  {% comment %}Whose numbers and when, in the block's corner (owner, 28.12.2026).{% endcomment %}
+  <details class="statinfo board__about" data-uxpopover>
+    <summary class="statinfo__trigger" title="Selgitus">{% include "matters/partials/action_icon.html" with name="info" %}<span class="visually-hidden">Selgitus</span></summary>
+    <div class="statinfo__body" data-uxfloat="fit">
+      <div class="board__foot"><span>{% if reading.source_url %}<a href="{{ reading.source_url }}">{{ reading.source }}</a> · {% elif tile.kind == "QUERY" %}{{ reading.source }} · {% endif %}{% if reading.period and not reading.own_period %}{{ reading.period }} · {% endif %}{% for name in reading.filters %}{{ name }} · {% endfor %}Seisuga {{ now|date:"j.m.Y H.i" }}</span></div>
+      {% if reading.result %}
+        {% for note in reading.result.notes %}<p class="statinfo__note">{{ note }}</p>{% endfor %}
+        {% include "reporting/_definition.html" with definition=reading.result.definition result=reading.result %}
+      {% endif %}
+    </div>
+  </details>
 </div>
 {% if brought %}</div>{% endif %}

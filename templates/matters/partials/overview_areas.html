@@ -50,31 +50,20 @@ department governs.
           </span>
         </summary>
         <div class="arearow__body">
-          {% for line in row.matters %}
-            {% comment %}
-              The date leads the row. It is what the reader is scanning for, the
-              rows are already ordered by it, and a column that sorts a list has
-              to be the column the eye lands on first (02-EKRAANID §B).
-            {% endcomment %}
-            <a class="arealine" href="{% url 'matters:matter_detail' pk=line.matter.pk %}">
-              {% comment %}
-                Lateness is decided in `overview.AreaMatterLine`, not here: a
-                template's `today` is whatever the view put in the context, and
-                one definition of overdue is the rule this module runs on.
-              {% endcomment %}
-              <span class="arealine__date{% if line.is_overdue %} arealine__date--overdue{% endif %}">
-                {% if line.deadline %}{{ line.deadline|date:"j.n" }}{% if line.is_overdue %} üle{% endif %}{% else %}—{% endif %}
-              </span>
+          {% comment %}The five newest by `Saabus`, whose date leads the row (owner, 28.12.2026).{% endcomment %}
+          {% for matter in row.matters %}
+            <a class="arealine" href="{% url 'matters:matter_detail' pk=matter.pk %}">
+              <span class="arealine__date"><span class="visually-hidden">Saabus </span>{{ matter.received_date|date:"j.n.Y"|default:"—" }}</span>
               <span class="arealine__title">
-                {% if line.matter.is_restricted %}<span role="img" aria-label="Piiratud teema">🔒</span> {% endif %}{{ line.matter.title }}
+                {% if matter.is_restricted %}<span role="img" aria-label="Piiratud teema">🔒</span> {% endif %}{{ matter.title }}
               </span>
-              <span class="arealine__stage">{% if line.matter.stage %}{{ line.matter.stage.label_et }}{% endif %}</span>
+              <span class="arealine__stage">{% if matter.stage %}{{ matter.stage.label_et }}{% endif %}</span>
             </a>
           {% empty %}
-            <p class="railblock__empty">Selle valdkonna teemad avanevad registris.</p>
+            <p class="railblock__empty">Ühtegi avatud teemat ei ole.</p>
           {% endfor %}
           {% if row.open_count %}
-            <a class="arearow__more" href="{{ row.url }}">Näita kõiki {{ row.open_count }} teemat →</a>
+            <a class="arearow__more" href="{{ row.url }}">Vaata kõiki teemasid<span class="visually-hidden">: {{ row.name }}</span></a>
           {% endif %}
         </div>
       </details>
