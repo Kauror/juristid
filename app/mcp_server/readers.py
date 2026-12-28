@@ -1234,8 +1234,10 @@ def search_everything(
     """`search_everything`, retried on the content words when nothing matched them all.
 
     The answer then says so (``relaxed_from``, ``relaxed_note``): the rows match
-    some of the words, not the question as asked.
+    some of the words, not the question as asked. Beside the rows stand the subject's other
+    names and koda's own opinions about it (`subjects.beside`).
     """
+    from app.mcp_server import subjects
 
     def ask(term: str) -> dict[str, Any]:
         return _search_everything(
@@ -1245,7 +1247,7 @@ def search_everything(
     answer = ask(query)
     relaxed = relaxed_term(answer["query"]) if answer["total"] == 0 else None
     if not relaxed:
-        return answer
+        return {**answer, **subjects.beside(user, answer)}
     retry = ask(relaxed)
     retry["relaxed_from"] = answer["query"]
     retry["relaxed_note"] = (
@@ -1253,7 +1255,7 @@ def search_everything(
         "and are ranked by how many they match. For a better answer search again with one to "
         "three Estonian keywords."
     )
-    return retry
+    return {**retry, **subjects.beside(user, retry)}
 
 
 def _search_everything(

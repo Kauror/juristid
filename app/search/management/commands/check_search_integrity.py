@@ -237,7 +237,7 @@ class KindContract:
 
 
 #: The columns a row's searchable text lives in.
-TEXT_COLUMNS = ("title", "identifiers", "alias_text", "people_text", "body_text")
+TEXT_COLUMNS = ("title", "identifiers", "alias_text", "people_text", "subject_text", "body_text")
 
 REPAIR_ALL = "`rebuild_search_index`"
 REPAIR_MATTERS = "`refresh_matter_search <viide>` (üksik teema) või `rebuild_search_index`"
@@ -266,7 +266,7 @@ def _child_texts(
                 expected[source.pk] = None
                 continue
             row = values(source, now)
-            expected[source.pk] = {column: row[column] for column in TEXT_COLUMNS}
+            expected[source.pk] = {column: row.get(column, "") for column in TEXT_COLUMNS}
         return expected
 
     return build
@@ -602,7 +602,7 @@ def _stale_text(report: IntegrityReport, *, sample: int, full: bool) -> list[Fin
             for row in rows:
                 wanted = expected.get(row.source_object_id)
                 if wanted is None or any(
-                    getattr(row, column) != wanted[column] for column in TEXT_COLUMNS
+                    getattr(row, column) != wanted.get(column, "") for column in TEXT_COLUMNS
                 ):
                     stale += 1
             return stale

@@ -53,7 +53,9 @@ Tools:
   sort, applied before the cut; also Monitooring draft candidates and Riigikogu
   invitations, and pending register findings, where the caller may see them.
   Every word of a query must match: search with one to three Estonian keywords
-  («pakendiaktsiis»), not the user's whole question.
+  («pakendiaktsiis»), not the user's whole question. search_also: other names of the
+  subject, search with them too. sent_opinions: koda's own opinions on the subject; how
+  they were matched is no evidence of what they say, so fetch the ones you use.
 - query_data(entity?, filters?, group_by?, metrics?, order_by?, limit?): counts and
   groupings over a fixed catalogue («how many opinions per lawyer in 2026?»). Call it
   with no entity first to get the catalogue. Numbers by group, never record text.

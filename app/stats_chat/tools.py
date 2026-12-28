@@ -69,6 +69,14 @@ RESULT_MAX_CHARS = 32_000
 
 NOT_FOUND = "Nothing with this id or reference is available to this person in Juristid."
 FAILED = "Juristid could not answer this call. Try other arguments."
+#: The one list with an audience of its own (ADR 0218 §6). It takes no id, so its reader's
+#: «not found» only ever means that the page is closed to the person.
+NOT_OPEN = {
+    "list_draft_candidates": (
+        "The list «Uued eelnõud» in Monitooring is not open to this person. Say that it is not "
+        "open to them, never that there are no new drafts or that none was found."
+    )
+}
 UNKNOWN_TOOL = "Unknown tool."
 
 
@@ -217,7 +225,9 @@ def run(user: Any, name: str, raw: Any) -> ToolRun:
     except reading.ChangedFile:
         return done("reader_error", error=reading.CHANGED)
     except Exception as exc:
-        refusal = reader_refusal(exc, readers, not_found=NOT_FOUND, invalid=FAILED, failed=FAILED)
+        refusal = reader_refusal(
+            exc, readers, not_found=NOT_OPEN.get(name, NOT_FOUND), invalid=FAILED, failed=FAILED
+        )
         if refusal is not None:
             return done(refusal[0], error=refusal[1])
         # The exception's text can carry data; its type cannot.
