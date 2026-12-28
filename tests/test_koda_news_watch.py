@@ -8,7 +8,7 @@ from urllib.parse import quote
 import pytest
 from django.utils import timezone
 
-from app.ai_helpers import news_watch
+from app.ai_helpers import news_watch, overview_watch
 from app.ai_helpers.models import NewsMatch
 from app.core import nightly_outcome
 from app.core.enums import Visibility
@@ -70,6 +70,7 @@ def site(monkeypatch, settings):
     fake = Site()
     monkeypatch.setattr(news_watch, "read_koda_page", fake)
     monkeypatch.setattr(news_watch, "PAUSE_SECONDS", 0)
+    monkeypatch.setattr(overview_watch, "run", lambda *, now: 0)
     # An article nobody matches, so that both of the last pages hold news.
     fake.add("vana", day=NOW - dt.timedelta(days=400))
     fake.add("vana-kaks", day=NOW - dt.timedelta(days=400))
@@ -131,6 +132,7 @@ def test_an_article_a_lawyer_added_is_not_read(site, document, teema, specialist
     ("name", "fields"),
     [
         ("lisa 1.pdf", {}),
+        ("Seletuskiri (18 lk)_0.pdf", {}),
         (f"{FILE}.pdf", {"visibility_override": Visibility.RESTRICTED}),
         (f"{FILE}.pdf", {"removed_at": NOW}),
         (f"{FILE}.pdf", {"days_ago": 70}),
@@ -173,7 +175,7 @@ def test_koda_ee_not_answering_alarms_on_the_third_night(site, down):
 
 
 def test_a_fault_of_our_own_fails_the_same_night(site, monkeypatch):
-    monkeypatch.setattr(news_watch, "_documents", lambda since: 1 / 0)
+    monkeypatch.setattr(news_watch, "documents_since", lambda since: 1 / 0)
     counts = nightly_maintenance.run(now=NOW)
     assert counts["failed"] == ["koda_news"] and counts["unread"] == []
 
@@ -200,3 +202,23 @@ def test_one_night_reads_a_bounded_number_and_a_dry_run_none(site, monkeypatch):
 def test_the_same_file_under_another_name(one, other):
     assert news_watch.file_key(one) == news_watch.file_key(other)
     assert news_watch.file_key("Arvamus 2025.pdf") != news_watch.file_key("Arvamus 2026.pdf")
+
+
+@pytest.mark.parametrize(
+    ("name", "says"),
+    [
+        ("Seletuskiri (18 lk)_0.pdf", False),
+        ("Seaduseelnõu (4 lk).pdf", False),
+        ("Määruse ettepanek (200 lk).pdf", False),
+        ("Poliitiline teatis _16 lk_.pdf", False),
+        ("Koja arvamus 2026.pdf", False),
+        ("Määruse eelnõu ja seletuskiri EN.docx", False),
+        ("Seletuskiri 1082 SE.pdf", True),
+        ("Ettepanek COM(2026) 599.pdf", True),
+        ("CELEX_52026PC0482_ET_TXT.pdf", True),
+        ("Üleriigilise planeeringu seletuskiri (2).pdf", True),
+        ("EN_2027_piirarv_VVm.pdf", True),
+    ],
+)
+def test_a_name_of_a_kind_of_document_is_no_evidence(name, says):
+    assert news_watch.says_its_subject(name) is says

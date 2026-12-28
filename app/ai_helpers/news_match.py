@@ -1,4 +1,5 @@
-"""Koda.ee news articles and the Teemad they are about: the suggestions (docs/adr/0283 §9).
+"""Koda.ee news and overviews, and the Teemad they are about: the suggestions (docs/adr/0283
+§9, §13).
 
 A suggestion is loaded (`load`), waits on Haldus → «Ootab otsust», and on «Jah» becomes the
 same `Ülevaade / uudis` record a lawyer adds by hand, filed as the person who said so. An
@@ -25,6 +26,7 @@ from app.core.errors import DomainError
 from app.matters.enums import WebsiteOverviewKind, WebsiteOverviewStatus
 from app.matters.locks import lock_matter_for_write
 from app.matters.models import Matter, MatterWebsiteOverview
+from app.matters.publication_kind import classify_publication_url
 from app.matters.removal import remove_matter_record
 from app.matters.website_overview_services import plan_website_overview, publish_website_overview
 
@@ -44,6 +46,11 @@ def address_key(url: str) -> str:
     if host == "koda.ee" and path.startswith("/uudised/"):
         path = f"/et{path}"
     return f"{host}{path}"
+
+
+def kind_of(match: NewsMatch) -> str:
+    """`Ülevaade` or `Uudis`, as the page's address says."""
+    return classify_publication_url(match.url) or WebsiteOverviewKind.NEWS
 
 
 def filed() -> set[str]:
@@ -109,7 +116,7 @@ def accept(match: NewsMatch, *, actor: Any, matters: Iterable[Matter]) -> NewsMa
         raise DomainError(NO_TEEMA)
     made = []
     for matter in chosen:
-        overview = plan_website_overview(matter=matter, actor=actor, kind=WebsiteOverviewKind.NEWS)
+        overview = plan_website_overview(matter=matter, actor=actor, kind=kind_of(locked))
         publish_website_overview(
             overview=overview,
             url=locked.url,
@@ -180,7 +187,7 @@ def take_back(match: NewsMatch, *, actor: Any) -> NewsMatch:
                 url=locked.url,
                 title=locked.title,
                 published_on=locked.published_on,
-                kind=WebsiteOverviewKind.NEWS,
+                kind=kind_of(locked),
             )
         )
         if not made or len(rows) != len(made):

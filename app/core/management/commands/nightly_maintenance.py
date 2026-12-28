@@ -28,6 +28,8 @@ Deletions that each had no schedule of their own, and one record:
   suggestions on «Ootab otsust» (``koda_news_suggested``). Off unless `KODA_NEWS_CHECK`; its app
   registers it (`app.core.extensions`). Stops by itself after three minutes. Deletes nothing;
   a dry run reads nothing.
+* **New koda.ee overviews** (docs/adr/0283 §13): the same for the «Hetkel käsil» pages, by the
+  file or by likeness (``koda_overviews_suggested``), under the same switch.
 
 Each part runs on its own: one that fails does not stop the other, and the step is FAILED if
 either failed (exit 1), never reported as success. A part that could not read somebody else's
@@ -172,7 +174,8 @@ class Command(BaseCommand):
             f"{counts.get('pictures_deleted', 0)} picture(s) of closed comments and "
             f"{counts.get('save_marks_deleted', 0)} used save mark(s); recorded "
             f"{counts.get('lovable_parity_recorded', 0)} Lovable comparison(s); suggested "
-            f"{counts.get('koda_news_suggested', 0)} koda.ee article(s)."
+            f"{counts.get('koda_news_suggested', 0)} koda.ee article(s) and "
+            f"{counts.get('koda_overviews_suggested', 0)} overview(s)."
         )
         if counts["skipped"]:
             self.stdout.write("Skipped, nothing to work on: " + ", ".join(counts["skipped"]))
