@@ -20,6 +20,10 @@ from django.db import transaction
 from app.ai_helpers import koda_said, subjects
 from app.core.request_params import uuid_or_none
 
+#: Written in one transaction: each opinion's search row is written again, and a colleague
+#: saving that opinion waits no longer than this many take. A stopped run is run again.
+AT_ONCE = 50
+
 
 def _rows(listed: Any) -> dict[Any, list[Any]]:
     if not isinstance(listed, list):
@@ -49,17 +53,19 @@ class Command(BaseCommand):
             raise CommandError("Failis peab olema «model» ja «opinions».")
         wanted = _rows(listed.get("opinions"))
         count: Counter[str] = Counter()
-        with transaction.atomic():
-            for submission in subjects.readable(wanted):
-                count["loetavad"] += 1
-                text = koda_said.scrub(koda_said.opinion_text(submission))
-                kept = subjects.checked(wanted[submission.pk], text)
-                count["valja_jaetud_sonad"] += len(wanted[submission.pk]) - len(kept)
-                if subjects.store(submission, kept, model=model):
-                    count["lisatud"] += 1
-                    count["sonu"] += len(kept)
-            if options["dry_run"]:
-                transaction.set_rollback(True)
+        for start in range(0, len(wanted), AT_ONCE):
+            some = list(wanted)[start : start + AT_ONCE]
+            with transaction.atomic():
+                for submission in subjects.readable(some):
+                    count["loetavad"] += 1
+                    text = koda_said.scrub(koda_said.opinion_text(submission))
+                    kept = subjects.checked(wanted[submission.pk], text)
+                    count["valja_jaetud_sonad"] += len(wanted[submission.pk]) - len(kept)
+                    if subjects.store(submission, kept, model=model):
+                        count["lisatud"] += 1
+                        count["sonu"] += len(kept)
+                if options["dry_run"]:
+                    transaction.set_rollback(True)
         self.stdout.write(
             f"failis={len(wanted)} loetavad={count['loetavad']} lisatud={count['lisatud']} "
             f"sonu={count['sonu']} valja_jaetud_sonad={count['valja_jaetud_sonad']} "
