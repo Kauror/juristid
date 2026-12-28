@@ -324,3 +324,9 @@ A search finds the words it is given, and koda's opinions on «alampalk» are ca
   again in the letter, and an opinion that has its words is left alone.
 - **What they are for.** Only for finding (ADR 0247, the amendments of 27 and 28.12.2026). Nobody has confirmed them, so they are
   shown on no page, are in no tool's answer, are no source, and are not in the export's readable part.
+- **Other forms (owner, 28.12.2026: «Yes add»).** A search looks for the beginnings of words, so «miinimumpalga» did not
+  find «miinimumpalk». A subject is kept with its genitive too, and one in the plural with its singular. They are lines
+  of ``words`` like the subject, so nothing else changes in how a search works. A form that is not the same words in
+  another case is dropped (`ai_helpers.subjects.forms_of`). New opinions get them in the same nightly answer; no
+  opinion is asked again for them. `add_subject_forms` adds them to stored subjects from a prepared list of words, and
+  takes them out with `--remove`. A version older than this searches them as they are.

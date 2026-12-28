@@ -659,8 +659,9 @@ class OpinionSubjects(BaseModel):
     """The subject words an AI gave a sent opinion, for finding it by a word it does not use
     (docs/adr/0255, amendment 27.12.2026).
 
-    ``words`` is what `app.mcp_server.subjects` looks in, one subject a line; ``passages`` the
-    passage of the opinion each rests on, found word for word before it was kept. No lawyer has
+    ``words`` is what `app.mcp_server.subjects` looks in, one subject or one of its other forms a
+    line; ``passages`` holds each subject with its forms and the passage of the opinion it rests
+    on, found word for word before it was kept. No lawyer has
     confirmed them, so they are shown nowhere and are no source. The search index holds them in
     a column of their own (`SearchDocument.subject_text`), which is how the search box finds an
     opinion by them: a search asks no model.

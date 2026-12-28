@@ -5,6 +5,9 @@ it is given. For each opinion the model names up to eight subjects as people ask
 with the passage of the opinion that is about it. A subject whose passage is not in the text
 word for word is dropped (ADR 0227 §7's check).
 
+A search looks for the beginnings of words, so «miinimumpalga» does not find «miinimumpalk»: a
+subject also has its other `forms` (28.12.2026), which are looked in like the subject itself.
+
 They only help «Küsi» and ChatGPT find an opinion (`app.mcp_server.subjects`). They are shown
 nowhere and are no source: what an opinion says is read from the opinion.
 """
@@ -24,11 +27,50 @@ SHORTEST, LONGEST = 3, 60
 MOST_WORDS = 5
 PASSAGE_WORDS = 3
 PASSAGE_CHARS = 300
+#: The genitive, and of a plural its singular too.
+MOST_FORMS = 2
 
 
-def checked(said: Any, text: str) -> list[dict[str, str]]:
-    """Those of the model's ``{"subject", "passage"}`` rows that rest on the opinion's text."""
-    kept: dict[str, dict[str, str]] = {}
+def _same_word(one: str, other: str) -> bool:
+    """Whether they may be one word in two cases: «luba» and «loa», «ettevõte» and «ettevõtte».
+
+    They begin alike for half of the shorter one, which a stem's change leaves in all but the
+    shortest words; those need the first letter only.
+    """
+    shorter = min(len(one), len(other))
+    alike = 1 if shorter <= 4 else (shorter + 1) // 2
+    return one[:alike].casefold() == other[:alike].casefold()
+
+
+def forms_of(subject: str, said: Any) -> list[str]:
+    """Those of the forms given for a subject that can be the same words in another case.
+
+    No passage bears a form out, so it may bring in no word of its own.
+    """
+    kept: dict[str, str] = {}
+    for one in said if isinstance(said, list) else []:
+        form = ai_call.clean_line(one).strip(" .,;:«»\"'") if isinstance(one, str) else ""
+        words = form.split()
+        if (
+            len(kept) < MOST_FORMS
+            and form.casefold() != subject.casefold()
+            and len(form) <= LONGEST
+            and form.isprintable()
+            and len(words) == len(subject.split())
+            and all(map(_same_word, words, subject.split()))
+        ):
+            kept.setdefault(form.casefold(), form)
+    return list(kept.values())
+
+
+def words_of(rows: Iterable[dict[str, Any]]) -> str:
+    """What is looked in: each subject and each of its forms on a line of its own."""
+    return "\n".join(word for row in rows for word in (row["subject"], *row.get("forms", ())))
+
+
+def checked(said: Any, text: str) -> list[dict[str, Any]]:
+    """Those of the model's ``{"subject", "forms", "passage"}`` rows that rest on the text."""
+    kept: dict[str, dict[str, Any]] = {}
     for row in said if isinstance(said, list) else []:
         if not isinstance(row, dict) or len(kept) == MOST:
             continue
@@ -44,11 +86,13 @@ def checked(said: Any, text: str) -> list[dict[str, str]]:
             or not koda_said._quote_found(passage, text)
         ):
             continue
-        kept.setdefault(subject.casefold(), {"subject": subject, "passage": passage})
+        forms = forms_of(subject, row.get("forms"))
+        found = {"subject": subject, "passage": passage} | ({"forms": forms} if forms else {})
+        kept.setdefault(subject.casefold(), found)
     return list(kept.values())
 
 
-def store(submission: Submission, rows: list[dict[str, str]], *, model: str) -> bool:
+def store(submission: Submission, rows: list[dict[str, Any]], *, model: str) -> bool:
     """Keep the opinion's subjects; False when there are none, or it has some of this letter.
 
     Those read from a letter the opinion no longer stands on are replaced.
@@ -57,7 +101,7 @@ def store(submission: Submission, rows: list[dict[str, str]], *, model: str) -> 
         return False
     said = {
         "version_id": submission.final_version_id,
-        "words": "\n".join(row["subject"] for row in rows),
+        "words": words_of(rows),
         "passages": rows,
         "ai_model": model,
     }
