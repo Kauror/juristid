@@ -70,6 +70,10 @@ def matter_documents_url(matter_id: Any) -> str:
     return absolute(reverse("matters:matter_documents", kwargs={"pk": matter_id}))
 
 
+def matter_ai_url(matter_id: Any) -> str:
+    return absolute(reverse("matters:matter_ai", kwargs={"pk": matter_id}))
+
+
 def entry_url(matter_id: Any, entry_id: Any) -> str:
     return absolute(search_links.entry_path(matter_id, entry_id))
 

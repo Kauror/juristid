@@ -103,6 +103,8 @@ LATER_TOOL_NAMES = frozenset(
         "get_data_freshness",
         "get_opinion_statistics",
         "get_koda_proposals",
+        "get_matter_positions",
+        "get_matter_draft_changes",
         "get_recent_activity",
         "search_everything",
         "query_data",
