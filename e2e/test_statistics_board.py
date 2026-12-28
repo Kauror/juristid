@@ -20,7 +20,7 @@ BOARD = "/minu-asjad/statistika/"
 EDIT = f"{BOARD}?muuda=1"
 BLOCKS = (
     "Välja saadetud arvamused kuude lõikes",
-    "Teemasid perioodil",
+    "Teemad adressaadi järgi",
     "Teemad menetlusliigi järgi",
     "Saadetud arvamused eelmise aasta sama ajaga",
 )
