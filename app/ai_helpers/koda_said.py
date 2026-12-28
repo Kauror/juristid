@@ -80,7 +80,9 @@ discarded. Then list up to 8 subjects of the opinion in \
 Estonian, one to five words each, as people would look for them: the everyday name and the \
 official one as separate subjects («alampalk», «töötasu alammäär»), never the name of a person or \
 of koda. For each copy a passage of three to thirty words, word for word, that is about it. Fewer \
-is better than a guess. Answer only with JSON."""
+is better than a guess. In "forms" give the subject's genitive singular («alampalk»: «alampalga»); \
+for a subject in the plural, its nominative singular and its genitive singular; an empty list \
+when there is none. Answer only with JSON."""
 
 SCHEMA: dict[str, Any] = {
     "type": "object",
@@ -99,9 +101,10 @@ SCHEMA: dict[str, Any] = {
                             "type": "object",
                             "properties": {
                                 "subject": {"type": "string"},
+                                "forms": {"type": "array", "items": {"type": "string"}},
                                 "passage": {"type": "string"},
                             },
-                            "required": ["subject", "passage"],
+                            "required": ["subject", "forms", "passage"],
                             "additionalProperties": False,
                         },
                     },
