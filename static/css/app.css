@@ -2156,6 +2156,34 @@ th[aria-sort="descending"] .colhead__mark::after {
   flex-wrap: wrap;
 }
 
+/* The small × of a register's warning, in the corner whatever the text's length. */
+.banner[data-register-note] {
+  flex-wrap: nowrap;
+}
+
+.banner__close {
+  appearance: none;
+  min-width: var(--target-min);
+  min-height: var(--target-min);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  font: inherit;
+  font-size: var(--typography-size-lg);
+  line-height: 1;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.banner__close:hover {
+  color: var(--text-primary);
+}
+
+.banner__close:focus-visible {
+  outline: var(--focus-ring-width) solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
 /* ====================================================================
  * Järgmiseks card
  * ==================================================================== */
@@ -9427,6 +9455,7 @@ button.opinionmenu__item {
 /* ---- foldouts: a disclosure that is not a card --------------------------------------------------- */
 
 .foldout__trigger {
+  min-height: var(--target-min);
   list-style: none;
   cursor: pointer;
   display: flex;
@@ -10006,10 +10035,6 @@ button.opinionmenu__item {
   text-align: left;
   font-variant-numeric: tabular-nums;
   color: var(--text-secondary);
-}
-
-.arealine__date--overdue {
-  color: var(--status-danger);
 }
 
 .badge--quiet {
@@ -18264,7 +18289,7 @@ a.statcol:hover .statcol__value {
   right: var(--spacing-2);
 }
 
-/* «Lisa statistika töölauale» and the hint under the number: one row, two where it is narrow. */
+/* The pen and the hint under the number: one row, two where it is narrow. */
 .mystats__foot {
   display: flex;
   flex-wrap: wrap;
@@ -19148,6 +19173,17 @@ a.statpanel__note {
 
 .aifold__summary::-webkit-details-marker {
   display: none;
+}
+
+/* Something in the section waits for a decision (owner, 28.12.2026). */
+.aidot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-left: var(--spacing-2);
+  border-radius: var(--radius-circle);
+  background: var(--accent-primary);
+  vertical-align: middle;
 }
 
 .aifold__summary::after {
@@ -21104,16 +21140,46 @@ svg[data-stretch] {
 
 /* ---- «Minu statistika töölaud» (docs/adr/0281) ------------------------------------------------ */
 
-/* «Lisa statistika töölauale» in a block's tools: a text link, quieter than the block's title. */
-.boardadd__form {
+/* The pen in a block's tools; filled once the block stands on the board (owner, 28.12.2026). */
+.boardpen {
   display: inline-flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: var(--spacing-1) var(--spacing-2);
-  margin: 0;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: var(--radius-sm);
+  color: var(--text-muted);
 }
 
+.boardpen:hover {
+  color: var(--text-primary);
+  background: var(--surface-hover);
+}
+
+.boardpen--on,
+.boardpen--on:hover {
+  color: var(--accent-link);
+}
+
+.boardpen--on path {
+  fill: currentColor;
+}
+
+.boardpen__body {
+  width: max-content;
+  padding: var(--spacing-1);
+}
+
+.kusi__pen {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: var(--spacing-1);
+}
+
+/* A suggestion's buttons on the board: quiet text links. */
 .boardadd {
+  min-width: var(--target-min);
+  min-height: var(--target-min);
   appearance: none;
   border: 0;
   padding: 0;
@@ -21140,6 +21206,7 @@ svg[data-stretch] {
 }
 
 .boardadd:focus-visible,
+.boardpen:focus-visible,
 .board__tool:focus-visible,
 .board__retry:focus-visible {
   outline: var(--focus-ring-width) solid var(--focus-ring);
@@ -21403,6 +21470,7 @@ button.rangepicker__item.is-active {
 }
 
 .board__card {
+  position: relative;
   container-type: inline-size;
   padding: var(--spacing-4);
 }
@@ -21434,10 +21502,6 @@ button.rangepicker__item.is-active {
   font-weight: var(--typography-weight-semibold);
   color: var(--text-secondary);
   font-variant-numeric: tabular-nums;
-}
-
-.board__tile[data-width="0"] .board__foot {
-  margin-top: var(--spacing-1);
 }
 
 .board__rowsize {
@@ -21604,13 +21668,28 @@ button.rangepicker__item.is-active {
   margin-bottom: var(--spacing-3);
 }
 
+/* The ⓘ in the block's corner; while the board is being changed its menu stands there. */
+.board__about {
+  position: absolute;
+  top: var(--spacing-4);
+  right: var(--spacing-4);
+}
+
+.board__tile[data-width="0"] .board__about {
+  top: var(--spacing-3);
+  right: var(--spacing-3);
+}
+
+#board-page[data-editing] .board__about {
+  display: none;
+}
+
+#board-page:not([data-editing]) .board__head {
+  padding-right: 24px;
+}
+
 .board__foot {
-  display: flex;
-  align-items: center;
-  gap: var(--spacing-1);
-  margin-top: var(--spacing-3);
-  font-size: var(--typography-size-meta-sm);
-  color: var(--text-muted);
+  color: var(--text-secondary);
   font-variant-numeric: tabular-nums;
 }
 

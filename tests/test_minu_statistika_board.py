@@ -132,7 +132,7 @@ def test_a_block_added_from_statistika_stands_after_them(client, specialist):
     assert client.post(reverse("reporting:board_add"), data, **SCRIPT).status_code == 204
     assert _shown(client) == [*OWN, "MATTERS_TOTAL"]
     page = client.get(reverse("matters:my_statistics")).content.decode()
-    assert "Lisa statistika töölauale" not in page, "each of them stands there already"
+    assert "Lisa enda statistika lauale" not in page, "each of them stands there already"
 
 
 def test_choosing_a_period_or_hiding_a_suggestion_loses_no_panel(client, specialist):

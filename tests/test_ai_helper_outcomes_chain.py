@@ -239,11 +239,11 @@ def test_a_night_from_the_opinion_to_statistika(client, specialist, riigikogu, m
     assert sorted(_listed(client, naita="ai")) == sorted([FIRST, SECOND])
     assert _listed(client, naita="tulemuseta") == []
 
-    # A writer chooses the ministry's answer as the source and marks the first «Jah».
+    # A writer confirms the ministry's answer, then marks the first «Jah» below.
     decide = reverse(
         "matters:matter_ai_decide_key", kwargs={"pk": matter.pk, "helper": "arvestamine"}
     )
-    assert client.post(decide, {"leid": str(ministry.pk), "otsus": "vali"}).status_code == 302
+    assert client.post(decide, {"leid": str(ministry.pk), "otsus": "kinnita"}).status_code == 302
     mark = reverse("matters:matter_ai_decide_key", kwargs={"pk": matter.pk, "helper": "ettepanek"})
     answer = client.post(
         mark, {"leid": str(first.pk), "otsus": "margi", "hinnang": "YES", "markus": ""}

@@ -295,7 +295,7 @@ def suggestions(request: HttpRequest) -> HttpResponse:
 @login_required
 @require_POST
 def add(request: HttpRequest) -> HttpResponse:
-    """«Lisa statistika töölauale» on a block, and a choice in the board's «Lisa plokk»."""
+    """«Lisa enda statistika lauale» on a block, and a choice in the board's «Lisa plokk»."""
     params = {key: str(value) for key, value in request.POST.items()}
     try:
         block = board_blocks.get(params.get("plokk", ""))
@@ -324,7 +324,7 @@ def add(request: HttpRequest) -> HttpResponse:
 
 
 def added(request: HttpRequest, make: Callable[[], tuple[BoardTile, bool]]) -> HttpResponse:
-    """The answer to a press of «Lisa statistika töölauale», wherever the button stands."""
+    """The answer to a press of «Lisa enda statistika lauale», wherever the button stands."""
     try:
         tile, _new = make()
     except board.BoardFull as full:

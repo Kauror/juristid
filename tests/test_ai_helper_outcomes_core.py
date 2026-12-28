@@ -350,6 +350,7 @@ def test_a_registered_section_and_its_count_are_on_the_tab_only_while_the_helper
         "label": "Koja ettepanekute arvestamine",
         "template": "x.html",
         "n": 2,
+        "waiting": 0,
     }
 
 

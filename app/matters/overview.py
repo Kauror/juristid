@@ -52,7 +52,8 @@ from dataclasses import dataclass, field
 from datetime import date, timedelta
 from typing import Any
 
-from django.db.models import Count, Q, QuerySet
+from django.db.models import Count, F, Q, QuerySet, Window
+from django.db.models.functions import RowNumber
 from django.urls import reverse
 from django.utils import timezone
 
@@ -129,7 +130,7 @@ SORT_OPTIONS: tuple[tuple[str, str], ...] = (
 INTERVENTION_LIMIT = 60
 FEED_LIMIT = 12
 RAIL_LIMIT = 6
-AREA_MATTER_PREVIEW = 4
+AREA_MATTER_PREVIEW = 5
 
 
 @dataclass(frozen=True)
@@ -973,80 +974,37 @@ def area_rows(
     return active_rows, empty
 
 
-@dataclass(frozen=True)
-class AreaMatterLine:
-    """One Matter under an expanded area row, with lateness already decided.
-
-    The flag is computed here rather than compared in the template for the same
-    reason :class:`wi.WorkItem` carries its own ``today``: a template's ``today``
-    is whatever the view happened to put in the context, so the same question
-    asked from two pages could quietly get two answers.
-
-    ``is_overdue`` is the **operational** answer, not "the date is past". The
-    line prints the Matter's own *Arvamuse tähtaeg* and marks it *üle*, so it
-    has to mean what every other late figure in the product means: a deadline
-    with no SENT Submission, no ``VÄLJA`` completion mark and no open
-    ``Järgmiseks`` (docs/adr/0050, docs/adr/0059).
-
-    It used to read ``response_deadline < today`` plainly, and that is how a
-    count and the list behind it come apart: the number in the row above is
-    taken from the shared work model, so a caret opened onto rows marked *üle*
-    that the figure had not counted. The flag is now read from the **same list**
-    the count is — no second query, no second definition (§18.9).
-    """
-
-    matter: Any
-    deadline: date | None
-    is_overdue: bool
-
-
 def attach_area_matters(
-    user: Any,
-    rows: list[AreaRow],
-    today: date,
-    limit: int = 1,
-    pop: Populations | None = None,
-    items: list[wi.WorkItem] | None = None,
+    user: Any, rows: list[AreaRow], limit: int = AREA_MATTER_PREVIEW, pop: Populations | None = None
 ) -> None:
-    """Load the compact Matter lines for the rows that open on arrival.
+    """The newest ``limit`` open Matters of every area, by `Saabus` (owner, 28.12.2026).
 
-    Only the rows that are actually expanded. Fetching every area's Matters so
-    that a caret *could* open instantly is a page that reads the whole register
-    to render a table of counts (§27).
-
-    ``items`` is the shared work model the caller has already read — the same
-    list :func:`area_rows` counts its *Üle tähtaja* column from. It is passed in
-    rather than re-read so that the caret's rows and the number above them are
-    literally the same set, and it is the response-deadline half of it that
-    decides ``is_overdue``, because that is the date these lines print. Omitting
-    it reads the model again with the same authorization, so a caller that has
-    not got one is not forced to invent it.
+    Two queries however many areas there are: which Matters lead each area, then those
+    Matters. A Matter with no `Saabus` comes after every one that has it.
     """
-    people = _populations(user, pop)
-    shared = items if items is not None else wi.work_items(user, today=today)
-    # The response-deadline rows only. A Matter can be late on a DO deadline it
-    # has nothing to do with, and marking *this* date üle for that reason would
-    # be a third meaning of the word on one page.
-    overdue_deadlines = {
-        item.matter_id
-        for item in shared
-        if item.source_type == wi.SOURCE_RESPONSE_DEADLINE and item.is_overdue
-    }
-    for row in rows[:limit]:
-        object.__setattr__(
-            row,
-            "matters",
-            [
-                AreaMatterLine(
-                    matter=matter,
-                    deadline=matter.response_deadline,
-                    is_overdue=matter.pk in overdue_deadlines,
-                )
-                for matter in people.open_matters.filter(policy_areas__key=row.key)
-                .select_related("stage", "owner")
-                .order_by("response_deadline")[:AREA_MATTER_PREVIEW]
-            ],
+    newest = Window(
+        RowNumber(),
+        partition_by=F("policyarea_id"),
+        order_by=[F("matter__received_date").desc(nulls_last=True), F("matter__created_at").desc()],
+    )
+    links: QuerySet[Any] = Matter.policy_areas.through.objects.all()
+    leading = list(
+        links.filter(
+            matter__in=_populations(user, pop).open_matters.order_by().values("pk"),
+            policyarea__key__in=[row.key for row in rows if row.open_count],
         )
+        .annotate(place=newest)
+        .filter(place__lte=limit)
+        .order_by("policyarea_id", "place")
+        .values_list("policyarea__key", "matter_id")
+    )
+    matters = Matter.objects.select_related("stage").in_bulk({pk for _, pk in leading})
+    shown: dict[str, list[Matter]] = {}
+    for key, pk in leading:
+        if pk in matters:
+            shown.setdefault(key, []).append(matters[pk])
+    for row in rows:
+        object.__setattr__(row, "matters", shown.get(row.key, []))
 
 
 # ---------------------------------------------------------------------------
@@ -1158,7 +1116,7 @@ def build_overview(
     areas, empty = area_rows(
         user, today, items, sort=sort, include_empty=show_empty_areas, pop=people
     )
-    attach_area_matters(user, areas, today, pop=people, items=items)
+    attach_area_matters(user, areas, pop=people)
     page.areas = areas
     page.empty_areas = empty
     page.show_empty_areas = show_empty_areas

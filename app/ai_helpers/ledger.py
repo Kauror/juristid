@@ -441,7 +441,7 @@ def add(submission: Any, *, actor: Any, text: str) -> KodaProposal:
 
 @transaction.atomic
 def choose_source(row: ProposalOutcome, *, actor: Any, proposal: KodaProposal) -> KodaProposal:
-    """«Vali allikas»: ``row`` is the place that shows what became of ``proposal``.
+    """``row`` is the place that shows what became of ``proposal``, kept with the answer.
 
     ``row`` is the proposal's own pointer or that of one merged into it. The pointer is
     confirmed (ACCEPTED) as well, so a «Töövõidu kandidaat» may be made from it.
@@ -457,4 +457,28 @@ def choose_source(row: ProposalOutcome, *, actor: Any, proposal: KodaProposal) -
         pointer.decided_at = timezone.now()
         pointer.save(update_fields=["status", "decided_by", "decided_at", "updated_at"])
     _log(held, ProposalAction.SOURCE, actor, before, {"chosen_outcome": str(pointer.pk)})
+    return held
+
+
+@transaction.atomic
+def clear_source(proposal: KodaProposal, *, actor: Any) -> KodaProposal:
+    """The place kept with an earlier answer says the opposite of the new one, and no other
+    place agrees: the answer stands without one, and that place is unconfirmed again."""
+    held = _held(proposal)
+    place = held.chosen_outcome
+    if place is None:
+        return held
+    held.chosen_outcome = None
+    held.save(update_fields=["chosen_outcome", "updated_at"])
+    place.status = ProposalStatus.PENDING
+    place.decided_by = None
+    place.decided_at = None
+    place.save(update_fields=["status", "decided_by", "decided_at", "updated_at"])
+    _log(
+        held,
+        ProposalAction.SOURCE,
+        actor,
+        {"chosen_outcome": str(place.pk)},
+        {"chosen_outcome": ""},
+    )
     return held

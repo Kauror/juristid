@@ -453,3 +453,44 @@ def test_the_month_filter_narrows_the_sent_list(client, department_head, special
 
     assert "Selle kuu arvamus" in body
     assert "Eelmise aasta arvamus" not in body
+
+
+def test_every_area_lists_its_newest_open_matters_by_saabus(
+    client, department_head, django_assert_max_num_queries
+):
+    """Owner, 28.12.2026: under each area its five newest open Teemad, the date in front;
+    one with no `Saabus` comes last, and the number of areas costs no more queries."""
+    areas = list(PolicyArea.objects.filter(is_active=True).order_by("sort_order")[:3])
+    day = datetime.date(2026, 5, 1)
+    for area in areas:
+        undated = factories.MatterFactory(owner=department_head, title=f"{area.key} kuupäevata")
+        undated.policy_areas.add(area)
+        for number in range(6 if area == areas[0] else 1):
+            matter = factories.MatterFactory(
+                owner=department_head,
+                title=f"{area.key} {number}",
+                received_date=day + datetime.timedelta(days=number),
+            )
+            matter.policy_areas.add(area)
+        closed = factories.MatterFactory(
+            owner=department_head,
+            title="Suletud",
+            received_date=day + datetime.timedelta(days=30),
+            is_open=False,
+            closed_at=timezone.now(),
+            disposition="ENDED",
+        )
+        closed.policy_areas.add(area)
+
+    rows, _ = ov.area_rows(department_head, day, [])
+    with django_assert_max_num_queries(3):
+        ov.attach_area_matters(department_head, rows)
+    shown = {row.key: [matter.title for matter in row.matters] for row in rows}
+    first, second = areas[0].key, areas[1].key
+    assert shown[first] == [f"{first} {number}" for number in (5, 4, 3, 2, 1)]
+    assert shown[second] == [f"{second} 0", f"{second} kuupäevata"]
+
+    client.force_login(department_head)
+    body = client.get("/osakond/", {"vaade": "valdkonniti"}).content.decode()
+    assert "Selle valdkonna teemad avanevad registris." not in body
+    assert body.count("Vaata kõiki teemasid") == 3 and "6.5.2026" in body

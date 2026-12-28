@@ -299,3 +299,18 @@ ChatGPT).
    visibility was asked.
 
 No migration, and nothing here asks the model anything.
+
+## Amendment 28.12.2026: «Kinnita» or not, and the source stays in the background
+
+The owner: «Kinnita, or not; everything else in the background, it has the source to it». This replaces «Vali allikas»
+of 20.12.2026 (afternoon, point 4).
+
+1. **«Vali allikas» is gone.** While a proposal waits, each place that reads one way has «Kinnita» and «Jäta kõrvale».
+   «Kinnita» saves the answer that place points to and the place as its source, in one transaction. A place read as
+   unclear has «Jäta kõrvale» only. «Jah», «Osaliselt» and «Ei» can still be changed at any time.
+2. **The source follows the answer.** An answer given with the three buttons takes the latest place that points the
+   same way, and of the places that quote that same passage the earliest. A source already chosen is kept while it
+   agrees with the answer. Where no place agrees, the answer is saved without a source (`ledger.clear_source`) rather
+   than with one that says the opposite.
+3. **A dot says what waits.** On the AI tab a section with something to decide stands open and has a blue dot
+   («Ootab otsust»); both go when everything in it is decided. «Eelnõu muudatused» asks for no decision and has none.

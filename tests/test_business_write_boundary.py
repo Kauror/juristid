@@ -1816,6 +1816,10 @@ CLASSIFIED_ELSEWHERE: dict[str, str] = {
     # cache entry that expires by itself. Anybody who may open the Teema; no
     # business record and no `ChangeEvent` (tests/test_also_open.py).
     "matters:also_open": "C: the signed-in person's own open page",
+    # C — a failing register's warning (docs/adr/0278, 28.12.2026): the signed-in person
+    # has seen it on this Teema, and it is gone for them. Anybody who may open the Teema;
+    # no business record and no `ChangeEvent`.
+    "matters:register_note_seen": "C: the signed-in person's own seen mark on a warning",
     # C — «Minu vaated» (docs/adr/0222): the signed-in person's own named Teemad
     # views — a name and a canonical register query, never business content.
     # Saved for `request.user`; renamed and removed only as the sender's own

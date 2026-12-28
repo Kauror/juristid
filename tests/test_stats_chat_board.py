@@ -198,12 +198,12 @@ def _choose(client: Any, tile: BoardTile, **data: str) -> int:
 
 def test_an_answer_goes_to_the_board_and_the_button_says_so(client, specialist, teemad):
     question = _months(specialist)
-    assert "Lisa statistika töölauale" in _page(client, question)
+    assert "Lisa enda statistika lauale" in _page(client, question)
     tile = _pinned(client, question)
     assert (tile.kind, tile.title) == ("QUERY", "Saabunud teemad kuude kaupa")
     assert (tile.period, tile.asked_on) == ("kaesolev", TODAY)
     page = _page(client, question)
-    assert "Lisa statistika töölauale" not in page and f"#plokk-{tile.pk}" in page
+    assert "Lisa enda statistika lauale" not in page and f"#plokk-{tile.pk}" in page
 
     body = _body(client, tile)
     assert _figures(body) == ["1", "1", "1"]
@@ -363,7 +363,7 @@ def test_an_unreadable_old_answer_has_no_button_and_the_page_opens(
     question.save()
     if not table or "path" in table:
         page = _page(client, question)
-        assert "Nii palju." in page and "Lisa statistika töölauale" not in page
+        assert "Nii palju." in page and "Lisa enda statistika lauale" not in page
         assert _pin(client, question).status_code == 404
 
 

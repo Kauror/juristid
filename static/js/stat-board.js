@@ -18,7 +18,7 @@
  * picked up and put down elsewhere. While it is held, the others stand as they would after it;
  * the markup changes, and the server is told, when it is put down.
  *
- * The same file serves «Lisa statistika töölauale» on the other Statistika tabs. */
+ * The same file serves «Lisa enda statistika lauale» on the other Statistika tabs. */
 (function () {
   "use strict";
 
@@ -60,7 +60,7 @@
     return new Promise(function () {});
   }
 
-  /* -- «Lisa statistika töölauale» ----------------------------------------- */
+  /* -- «Lisa enda statistika lauale» ----------------------------------------- */
 
   document.addEventListener("submit", function (event) {
     var form = event.target.closest && event.target.closest("form[data-board-add]");
@@ -73,13 +73,18 @@
       form.action,
       new FormData(form),
       function () {
+        var menu = form.closest("details");
+        var name = "Töölaual";
         var link = document.createElement("a");
-        link.className = "boardadd boardadd--on";
+        link.className = "boardpen boardpen--on";
         link.href = form.getAttribute("data-board-add");
-        link.textContent = "Töölaual";
-        var name = button.querySelector(".visually-hidden");
-        if (name) link.appendChild(name.cloneNode(true));
-        form.replaceWith(link);
+        link.title = name;
+        link.appendChild(menu.querySelector("summary svg").cloneNode(true));
+        var said = document.createElement("span");
+        said.className = "visually-hidden";
+        said.textContent = name + ": " + form.getAttribute("data-board-label");
+        link.appendChild(said);
+        menu.replaceWith(link);
         link.focus({ preventScroll: true });
       },
       function (response) {

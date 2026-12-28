@@ -45,11 +45,20 @@ next step and no history renders as a short, deliberate page.
       This Teema's register has failed several nights in a row (docs/adr/0278): a person has
       to look. That a register is never read stands on «Registritest» only (28.12.2026).
     {% endcomment %}
-    {% for note in register_notes %}{% if note.kind == "failing" %}
+    {% for note in register_notes %}
+      {% comment %}
+        Shown once to each person (owner, 28.12.2026): the text tells the server when it has
+        been on the screen, in the background, and × takes the note away at once.
+      {% endcomment %}
       <div class="banner banner--hold" data-register-note="{{ note.kind }}">
-        <p class="banner__text">{% include "matters/partials/register_note.html" %}</p>
+        <p class="banner__text" data-background-swap hx-post="{% url 'matters:register_note_seen' pk=matter.pk %}" hx-trigger="intersect once threshold:0.5" hx-include="next form" hx-swap="none">{% include "matters/partials/register_note.html" %}</p>
+        <form class="banner__actions" method="post" action="{% url 'matters:register_note_seen' pk=matter.pk %}"
+              hx-post="{% url 'matters:register_note_seen' pk=matter.pk %}" hx-target="closest .banner" hx-swap="delete">
+          {% csrf_token %}<input type="hidden" name="allikas" value="{{ note.source }}"><input type="hidden" name="alates" value="{{ note.failing_since|date:'Y-m-d' }}">
+          <button type="submit" class="banner__close" aria-label="Sulge" title="Sulge">×</button>
+        </form>
       </div>
-    {% endif %}{% endfor %}
+    {% endfor %}
 
     {% comment %}
       What the maintained register observed, where it observed anything. Every

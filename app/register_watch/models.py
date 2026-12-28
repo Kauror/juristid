@@ -773,6 +773,39 @@ class RegisterAlert(BaseModel):
         ]
 
 
+class RegisterNoteSeen(BaseModel):
+    """One person has seen a Teema's «Registri kontroll ebaõnnestus» (owner, 28.12.2026).
+
+    Presentation state of the account, like `RegisterAlert`. ``failing_since`` names the
+    failure: a register that is read again and then fails anew is said again.
+    """
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="register_notes_seen",
+        verbose_name="kasutaja",
+    )
+    matter = models.ForeignKey(
+        "matters.Matter",
+        on_delete=models.CASCADE,
+        related_name="register_notes_seen",
+        verbose_name="teema",
+    )
+    source = models.CharField(max_length=20, choices=WatchSource.choices, verbose_name="allikas")
+    failing_since = models.DateField(verbose_name="ei õnnestu alates")
+
+    class Meta:
+        verbose_name = "nähtud registri rike"
+        verbose_name_plural = "nähtud registri rikked"
+        constraints = [
+            models.UniqueConstraint(
+                fields=["user", "matter", "source", "failing_since"],
+                name="register_note_seen_once",
+            )
+        ]
+
+
 class CandidateNotice(BaseModel):
     """«Monitooring» in the bell: one unread notice per reader (ADR 0218 §7, ADR 0219).
 

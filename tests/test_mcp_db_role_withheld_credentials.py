@@ -254,7 +254,9 @@ def test_this_code_refuses_to_start_on_the_grants_r103_made():
         # And each person's own statistics board (docs/adr/0281).
         assert any(" reporting_boardtile," in p for p in problems), problems
         assert any(" reporting_boardsettings," in p for p in problems), problems
-        assert len(problems) == len(SEC08_TABLES) + 7
+        # And who has seen which register warning (docs/adr/0278).
+        assert any(" register_watch_registernoteseen," in p for p in problems), problems
+        assert len(problems) == len(SEC08_TABLES) + 8
     finally:
         _drop(role)
 
