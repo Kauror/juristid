@@ -44,3 +44,26 @@ full ranked list; `query_data` (0248) is for counts and groupings.
 
 Tool count 19 → 20. The first eight tools' digest does not move. The release kit's read-count gates go from 19 to
 20 when this ships.
+
+## Amendment 27.12.2026: one subject under its several names
+
+`search_everything` says two things beside its rows, for ChatGPT as for «Küsi», which had them of its own
+(`mcp_server.subjects`):
+
+- **`search_also`**: the subject's other names, from a short fixed list.
+- **`sent_opinions`**: koda's own sent opinions on the subject, ten newest and how many in all. They are found by the
+  title, the Teema's title and the summary, and by the subject words an AI gave the opinion (ADR 0255, amendment of the
+  same day). When those words name more than 60, only the opinion's own words count. The answer says that being listed
+  is no evidence of what an opinion says.
+
+### 28.12.2026: the ordinary search box too
+
+Owner, 28.12.2026: the box «should also find [opinions] by meaning if it doesn't use AI, meaning that it's indexed».
+
+- The words are in the opinion's own row of the search index, in a column of their own (`subject_text`), and in its three
+  word vectors at the lowest weight. The box, the search in Teemad and `search_everything` therefore find the opinion
+  through the index they already use. No search asks a model: the words were stored beforehand.
+- They come after the opinion's title, addressees and names. No excerpt quotes them.
+- Words of a letter since replaced or made «Piiratud» are not indexed, and leave the index when that happens.
+- `INDEX_VERSION` does not move and no rebuild is owed: no opinion had such words before, so the rows already written
+  hold what a rebuild would give them. Loading the words writes the opinions' own rows again.

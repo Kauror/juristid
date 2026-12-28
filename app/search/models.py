@@ -434,6 +434,18 @@ class SearchDocument(BaseModel):
         verbose_name="inimesed",
         help_text="Kirje autori nimi.",
     )
+    # The subject words an AI gave a sent opinion (docs/adr/0247, amendment 28.12.2026), in a
+    # column of their own so that nothing quotes them as the opinion's text or takes one for an
+    # organisation or a tag. In the vectors only: no tier of its own and no trigram index. A
+    # database default for the reason `people_text` has one. `INDEX_VERSION` did not move with
+    # it: a row written before holds what a rebuild gives it, as no opinion had such words.
+    subject_text = models.TextField(
+        blank=True,
+        default="",
+        db_default="",
+        verbose_name="teemasõnad (AI)",
+        help_text="AI antud teemasõnad, mille järgi saadetud arvamus on leitav.",
+    )
     body_text = models.TextField(
         blank=True,
         verbose_name="sisutekst",

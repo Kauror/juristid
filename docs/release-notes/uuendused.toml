@@ -53,6 +53,8 @@ basis = "deployment"
 changes = [
   # KO 27.12.2026 («Lets fix that, also add to mcp»): ADR 0243 ja 0260 muudatused 27.12, neli loetelu ja küsija nimi. KO 28.12.2026 («Yes, you can go live»): väljalase koos selle reaga.
   "«Küsi» oskab nüüd vastata ka teiste seisukohtade, eelnõu muudatuste, uute eelnõude ja jõustumise tähtaegade kohta ning teab, kes küsib.",
+  # KO 28.12.2026 («the ordinary search box should also find appearance by meaning»; rea tekst: «Number 2, yes»): ADR 0247 ja 0255 muudatused, teemasõnad. Kuupäev = paigalduse päev; tõsta õigesse kirjesse, kui see on hiljem.
+  "Otsing leiab saadetud arvamusi nüüd ka siis, kui arvamuses on kasutatud teist sõna: näiteks «alampalk» leiab ka arvamusi, kus on kirjas «töötasu alammäär».",
   # KO 28.12.2026 («maybe four columns up top, which are smaller ones»; «merge and deploy it on your own all the way through»): ADR 0281 §18. Kuupäev = paigalduse päev; tõsta õigesse kirjesse, kui see on hiljem.
   "Minu asjad → «Minu statistika»: üksikud arvud on nüüd väikeste plokkidena kõige üleval, neli või viis reas. Pliiatsi alt saab valida, mitu neid ühes reas on, ja iga arvu ka suuremaks teha või allapoole tõsta.",
 ]

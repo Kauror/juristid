@@ -16,7 +16,7 @@ import contextvars
 import json
 import logging
 from collections.abc import Callable, Hashable, Iterator
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any, Literal
 
 from django.conf import settings
@@ -109,11 +109,13 @@ class Usage:
 class Failure:
     """No answer to use: the request failed, the model stopped early, or the answer was unreadable.
 
-    ``reason`` is what goes to `Usage.failed`; ``stop_reason`` is set for ``"stop"``."""
+    ``reason`` is what goes to `Usage.failed`; ``stop_reason`` is set for ``"stop"``,
+    and ``text`` is then what the model had written: a caller may use the part it knows is whole."""
 
     kind: Literal["request", "stop", "unreadable"]
     reason: str
     stop_reason: str | None = None
+    text: str = field(default="", repr=False)
 
 
 def make_client(timeout: float, recorder: Any = None) -> Any:
@@ -219,7 +221,8 @@ def call_items(
         if rec is not None:
             rec.finish(response=response, outcome=Outcome.INCOMPLETE)
         tell_failure(service, "stopped early", reason=FailureReason.INCOMPLETE)
-        return Failure("stop", f"stop_reason {stop}", stop_reason=stop)
+        written = next((block.text for block in response.content or [] if block.type == "text"), "")
+        return Failure("stop", f"stop_reason {stop}", stop_reason=stop, text=str(written or ""))
     text = next((block.text for block in response.content if block.type == "text"), "")
     try:
         answers = {key(row): row for row in json.loads(text)["items"]}

@@ -15,8 +15,8 @@ the question, so this module narrows further:
   to its Kaasamine and which is no spreadsheet cannot be told from another one.
 
 `search_everything` returns short extracts of files, so its extracts follow the last two rules.
-It also names the other words a subject goes by (`_SAME_SUBJECT`): the shared search looks for
-the words it is given, and koda's opinions on «alampalk» are called «töötasu alammäär».
+The other words a subject goes by and koda's opinions about it are the reader's own
+(`app.mcp_server.subjects`); what an answer left unread of them is told here.
 """
 
 from __future__ import annotations
@@ -29,6 +29,7 @@ from typing import Any
 from django.db.models import Q
 
 from app.mcp_server import ids
+from app.mcp_server.subjects import NEWEST, asked, opinions_named, other_words, sent_day
 
 FETCH = "fetch"
 DOCUMENTS = "get_matter_documents"
@@ -66,21 +67,6 @@ _SPREADSHEET_ENDINGS = (
     ".tsv",
 )
 _SPREADSHEET_TYPES = ("spreadsheet", "ms-excel", "csv", "tab-separated")
-#: Words for one subject, everyday and official: the beginnings that show a search is about it,
-#: and the searches that find it. Short on purpose, and only what is the same thing.
-_SAME_SUBJECT: tuple[tuple[tuple[str, ...], tuple[str, ...]], ...] = (
-    (
-        ("alampal", "miinimumpal", "töötasu alammäär"),
-        ("töötasu alammäär", "alampalga", "miinimumpalk"),
-    ),
-    (("automaks", "mootorsõidukimaks"), ("mootorsõidukimaks", "automaks")),
-    (("suhkrumaks", "magustatud joo"), ("magustatud joogi maks", "suhkrumaks")),
-    (("kliimaseadus", "kliimakindla"), ("kliimakindla majanduse seadus", "kliimaseadus")),
-    (("palgalõhe", "palkade läbipaist", "palga läbipaist"), ("palkade läbipaistvus", "palgalõhe")),
-    (("haigusraha", "haigushüvit", "töövõimetuse hüvit"), ("töövõimetuse hüvitis", "haigusraha")),
-    (("teine sammas", "teise samba", "kogumispension"), ("kogumispension", "teine sammas")),
-    (("gdpr", "isikuandmete kaits"), ("isikuandmete kaitse", "GDPR")),
-)
 _ON_A_CONSULTATION = ("engagement__isnull", "external_position__engagement__isnull")
 
 
@@ -212,7 +198,7 @@ def narrowed(tool: str, answer: Any, user: Any) -> Any:
     if tool == DOCUMENTS:
         return _narrowed_documents(dict(answer))
     if tool == SEARCH:
-        return _narrowed_search(dict(answer), user)
+        return _narrowed_search(dict(answer))
     return answer
 
 
@@ -249,7 +235,7 @@ def _narrowed_documents(answer: dict[str, Any]) -> dict[str, Any]:
     return {**answer, "documents": rows}
 
 
-def _narrowed_search(answer: dict[str, Any], user: Any) -> dict[str, Any]:
+def _narrowed_search(answer: dict[str, Any]) -> dict[str, Any]:
     rows = [dict(row) for row in answer.get("results") or []]
     versions = _versions(row.get("id") for row in rows)
     closed = closed_versions(versions.values())
@@ -260,89 +246,7 @@ def _narrowed_search(answer: dict[str, Any], user: Any) -> dict[str, Any]:
             row["snippet"] = ""
         elif version in answers:
             row["snippet"] = _without_contacts(row.get("snippet"))
-    found = {**answer, "results": rows}
-    asked = _asked(answer)
-    others = _other_words(asked)
-    if others:
-        found["search_also"] = others
-    named = opinions_named(user, [asked, *others])
-    if named:
-        found["sent_opinions"] = {
-            "about": "Koda's sent opinions with these words in the title, the Teema or the summary",
-            "total": len(named),
-            "newest": [
-                {
-                    "id": ids.format_source_id(ids.SUBMISSION, row.pk),
-                    "title": row.title,
-                    "sent": _day(row).isoformat(),
-                }
-                for row in named[:NEWEST]
-            ],
-        }
-    return found
-
-
-def _asked(answer: Mapping[str, Any]) -> str:
-    return str(answer.get("relaxed_from") or answer.get("query") or "")
-
-
-#: The sent opinions one search names, and how many make its words too common to be a subject.
-NEWEST = 10
-TOO_COMMON = 60
-
-
-def _day(submission: Any) -> Any:
-    from django.utils import timezone
-
-    return timezone.localtime(submission.sent_at).date()
-
-
-def _stems(query: str) -> list[str]:
-    """What of each word an Estonian ending leaves: «alampalk» and «alampalga» are «alampal».
-
-    One letter less of a word that ends in a consonant and two of one that ends in a vowel. Not
-    more: «automa» would find «automaatne» for «automaks» (real titles, 27.12.2026).
-    """
-    words = [word.strip(".,;:!?()«»\"'") for word in query.split()]
-    return [
-        w if w.isdigit() else w[: max(4, len(w) - (2 if w[-1].lower() in "aeiouõäöü" else 1))]
-        for w in words
-        if len(w) > 2
-    ]
-
-
-def opinions_named(user: Any, queries: Iterable[str]) -> list[Any]:
-    """Koda's sent opinions that are about one of these by name, newest first.
-
-    By the words of the title, the Teema's title and the summary, every word of a query: an
-    opinion whose text only mentions them is not «about» them. The person's own access, without
-    «Piiratud».
-    """
-    from app.submissions.models import Submission
-
-    wanted = Q()
-    for query in queries:
-        stems = _stems(query)
-        if not any(len(stem) > 3 or stem.isdigit() for stem in stems):
-            continue
-        every = Q()
-        for stem in stems:
-            every &= (
-                Q(title__icontains=stem)
-                | Q(matter__title__icontains=stem)
-                | Q(summary__icontains=stem)
-            )
-        wanted |= every
-    if not wanted:
-        return []
-    with scope():
-        rows = list(
-            Submission.objects.visible_to(user)
-            .historically_sent()
-            .filter(wanted, matter__deleted_at__isnull=True)
-            .order_by("-sent_at", "pk")[: TOO_COMMON + 1]
-        )
-    return rows if len(rows) <= TOO_COMMON else []
+    return {**answer, "results": rows}
 
 
 def unread_opinions(
@@ -355,8 +259,8 @@ def unread_opinions(
     from app.submissions.models import Submission
 
     named: set[Any] = set()
-    for asked in {_asked(result) for result in searches if result.get("sent_opinions")}:
-        named.update(row.pk for row in opinions_named(user, [asked, *_other_words(asked)]))
+    for query in {asked(result) for result in searches if result.get("sent_opinions")}:
+        named.update(row.pk for row in opinions_named(user, [query, *other_words(query)]))
     if not named:
         return []
     documents, submissions = set(), set()
@@ -401,19 +305,10 @@ def opinions_shown(user: Any, stored: Any) -> dict[str, Any] | None:
         "total": len(rows),
         "more": max(len(rows) - NEWEST, 0),
         "rows": [
-            {"title": row.title, "url": opinions_url(row.matter), "day": _day(row)}
+            {"title": row.title, "url": opinions_url(row.matter), "day": sent_day(row)}
             for row in rows[:NEWEST]
         ],
     }
-
-
-def _other_words(query: str) -> list[str]:
-    """The searches that find the same subject under its other names."""
-    asked = " ".join(query.lower().split())
-    for beginnings, searches in _SAME_SUBJECT:
-        if any(beginning in asked for beginning in beginnings):
-            return [words for words in searches if words.lower() != asked]
-    return []
 
 
 #: Which of a file's pages or sheets one reading gave, as the reader says it (`covered`).

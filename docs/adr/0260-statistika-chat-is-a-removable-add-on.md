@@ -295,6 +295,9 @@ A question whose answer failed stands in the box again, as one refused by a limi
 - **An old answer.** Such a source is asked for again each time: one set aside since, replaced by a newer comparison, or
   whose helper is off is no longer shown.
 - **Cost.** Every request carries five more tool descriptions, kept in the cache with the rest.
+- **«Uued eelnõud» (owner, 28.12.2026).** It keeps the page's audience. Someone it is not open to is told so by «Küsi», where
+  ADR 0243 §4 answers «not found»: «none was found» would be untrue. How many drafts there are, and about what, is not
+  said; asked for one draft by its id, the tool still answers as for an unknown one.
 
 ## Amendment 27.12.2026: who asks
 
