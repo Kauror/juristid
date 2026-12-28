@@ -47,6 +47,7 @@ from __future__ import annotations
 import datetime as dt
 import hashlib
 import logging
+import uuid as uuid_module
 from collections.abc import Collection
 from dataclasses import dataclass, replace
 from typing import Any
@@ -520,6 +521,14 @@ def _decisions(matter: Any) -> dict[str, FindingDecision]:
     }
 
 
+def _file_url(document: str) -> str:
+    """Where the opinion a position was read from is, or "" when it is not a Riigikogu file."""
+    try:
+        return client.file_url(uuid_module.UUID(document))
+    except ValueError:
+        return ""
+
+
 def teema_bills(matter: Any) -> list[dict[str, Any]]:
     """Per bill this Teema follows: its latest analysis and the positions not set aside,
     grouped by issue, each with its fingerprint and decision."""
@@ -537,6 +546,7 @@ def teema_bills(matter: Any) -> list[dict[str, Any]]:
             issues[-1]["positions"].append(
                 {
                     "position": position,
+                    "url": _file_url(str(position.get("document") or "")),
                     "fingerprint": fingerprint,
                     "confirmed": decision is not None,
                 }

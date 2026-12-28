@@ -171,6 +171,11 @@ def human_size(size: int) -> str:
         return f"{size} B"
     if size < 1024 * 1024:
         return f"{round(size / 1024)} KB"
+    return megabytes(size)
+
+
+def megabytes(size: int) -> str:
+    """A size in MB whatever it is, for figures read beside each other: «2616,7 MB»."""
     return f"{size / (1024 * 1024):.1f}".replace(".", ",") + " MB"
 
 

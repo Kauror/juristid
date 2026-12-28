@@ -62,3 +62,11 @@ def test_an_area_row_is_a_disclosure_with_its_figures_named(client, department_h
     )
     for name in ("Avatud", "Üle tähtaja", "Tegevuseta"):
         assert f'<span class="visually-hidden">{name} </span>' in row
+
+
+def test_sizes_read_beside_each_other_are_all_in_megabytes():
+    from app.documents.pending import megabytes
+
+    assert megabytes(2743848368) == "2616,7 MB"
+    assert megabytes(3233792) == "3,1 MB"
+    assert megabytes(0) == "0,0 MB"

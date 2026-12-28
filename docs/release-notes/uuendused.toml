@@ -59,6 +59,12 @@ changes = [
   "Minu asjad → «Minu statistika»: üksikud arvud on nüüd väikeste plokkidena kõige üleval, neli või viis reas. Pliiatsi alt saab valida, mitu neid ühes reas on, ja iga arvu ka suuremaks teha või allapoole tõsta.",
   # KO 28.12.2026 («Yes to number 1. Yes to number 2.»): ADR 0281 §19 ja §20. Kuupäev = paigalduse päev; tõsta õigesse kirjesse, kui see on hiljem.
   "«Minu statistika» üksikul arvul võib nüüd olla oma periood, näiteks «Eelmine nädal». Väikesi arve mahub töölauale 12 ja nende kõrvale veel 12 suuremat plokki.",
+  # KO 28.12.2026 (tagasiside rakenduses): väikesed muudatused. Ridade tekst ootab KO kinnitust. Kuupäev = paigalduse päev; tõsta õigesse kirjesse, kui see on hiljem.
+  "Teema «AI» vahekaart: «Teiste seisukohad» all avab organisatsiooni nimi kogu dokumendi ja «Varasemad seisukohad» on kogu laiuses. Rida selle kohta, kes valdkonna ettepaneku kinnitas, on ära.",
+  "Teade, et ministeeriumi dokumendiregistrit ei saa automaatselt lugeda, on nüüd ainult vahekaardil «Registritest».",
+  "Dokumentide loetelus ei ole kuupäeva all enam märget «lisatud OneNote'i».",
+  "Osakond → «Valdkonniti»: vastutajate veerg on ära ja «Vastutajata valdkonnad» on näha ainult siis, kui mõnel valdkonnal vastutajat ei ole.",
+  "Ajalooliste materjalide maht on megabaitides.",
 ]
 
 [[day]]

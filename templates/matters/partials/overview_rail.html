@@ -12,6 +12,7 @@ end (docs/adr/0049 §8).
 {% endcomment %}
 
 {% if page.is_areas %}
+  {% if page.unowned_areas %}
   <section class="railblock" id="vastutajata-valdkonnad" tabindex="-1" aria-label="Vastutajata valdkonnad">
     <h2 class="railblock__label railblock__label--warning">Vastutajata valdkonnad</h2>
     {% for row in page.unowned_areas %}
@@ -19,18 +20,15 @@ end (docs/adr/0049 §8).
         <span class="railrow__key">{{ row.name }}</span>
         <span class="railrow__value">{{ row.open_count }}</span>
       </a>
-    {% empty %}
-      <p class="railblock__empty">Igal avatud teemasid kandval valdkonnal on vastutaja.</p>
     {% endfor %}
-    {% if page.unowned_areas %}
       {% comment %}
         There is no Valdkond-owner field in this product, so this cannot mean
         "assign an owner to the area". It means what it can honestly mean: open
         the Matters in these areas that have nobody's name on them (§20).
       {% endcomment %}
       <a class="railblock__more" href="{% url 'matters:matter_list' %}?olek=avatud&amp;liik=FULL&amp;vastutaja=puudub#tulemused">Määra vastutajad →</a>
-    {% endif %}
   </section>
+  {% endif %}
 
   <section class="railblock" aria-label="Kõige aktiivsemad asutused">
     <h2 class="railblock__label">Kõige aktiivsemad asutused</h2>

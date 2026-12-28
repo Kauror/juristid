@@ -13,12 +13,16 @@ from typing import Any
 from django import template
 from django.urls import reverse
 
+from app.documents import pending
 from app.reporting import board, board_blocks
 from app.reporting.models import BoardTileKind
 
 register = template.Library()
 
 _CACHE_ATTRIBUTE = "_board_tiles"
+
+#: «2616,7 MB»: a number the catalogue counts in bytes, as a card and a tile print it.
+register.filter("megabytes", pending.megabytes)
 
 
 def _standing(request: Any) -> dict[Any, Any]:

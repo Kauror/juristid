@@ -106,10 +106,7 @@ MY_OPINIONS_DUE_HELP = FigureHelp(
 MY_OPINIONS_DRAFTING_HELP = FigureHelp(
     slug="minu-arvamus-koostamisel",
     title="Arvamus koostamisel",
-    paragraphs=(
-        "Menetluses olevad teemad, mille arvamus on koostamisel: arvamust pole saadetud "
-        "ega otsustatud mitte saata.",
-    ),
+    paragraphs=("Menetluses olevad teemad, mille arvamus on koostamisel.",),
 )
 
 
@@ -187,8 +184,5 @@ DEPT_SENT_HELP = FigureHelp(
 DEPT_DRAFTING_HELP = FigureHelp(
     slug="osakond-arvamus-koostamisel",
     title="Arvamus koostamisel",
-    paragraphs=(
-        "Menetluses olevad teemad, mille arvamus on koostamisel: arvamust pole saadetud "
-        "ega otsustatud mitte saata.",
-    ),
+    paragraphs=("Menetluses olevad teemad, mille arvamus on koostamisel.",),
 )

@@ -65,8 +65,8 @@ def _teema(owner, ministry: str, title: str = "Jäätmeseaduse muutmise eelnõu"
     return matter
 
 
-def _page(client, matter) -> str:
-    return client.get(reverse("matters:matter_detail", kwargs={"pk": matter.pk})).content.decode()
+def _page(client, matter, tab: str = "matter_detail") -> str:
+    return client.get(reverse(f"matters:{tab}", kwargs={"pk": matter.pk})).content.decode()
 
 
 # -- counting the nights -----------------------------------------------------------
@@ -249,8 +249,12 @@ def test_a_teema_of_a_never_read_ministry_says_so(client, specialist, ministry, 
     # No word to look for its draft by in Riigi Teataja either (ADR 0277).
     matter = _teema(specialist, ministry, "Määruse eelnõu")
     client.force_login(specialist)
-    body = _page(client, matter)
-    assert 'data-register-note="unread"' in body
+    # On «Registritest» only (28.12.2026).
+    for elsewhere in ("matter_detail", "matter_documents"):
+        assert "dokumendiregistrit ei saa automaatselt lugeda" not in _page(
+            client, matter, elsewhere
+        )
+    body = _page(client, matter, "matter_registers")
     assert "<strong>Seda teemat registrist automaatselt ei uuendata.</strong>" in body
     assert f"{whose} dokumendiregistrit ei saa automaatselt lugeda." in body
     assert f'href="{coverage.UNREAD_REGISTERS[ministry]}"' in body
@@ -286,6 +290,7 @@ def test_a_failing_register_is_said_on_its_ministrys_teemad_only(client, special
     assert 'data-register-note="failing"' in body
     assert "<strong>Registri kontroll ebaõnnestus.</strong>" in body
     assert f"{KLIM_SENTENCE}" in body
+    assert "data-register-note" not in _page(client, ours, "matter_documents")
     assert "data-register-note" not in _page(client, other)
 
     tab = client.get(reverse("matters:matter_registers", kwargs={"pk": ours.pk})).content.decode()

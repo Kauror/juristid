@@ -488,8 +488,8 @@ finds again (§23.5).
                           The row's own date, and which one it is (docs/adr/0206).
                           A file the OneNote import brought prints the day it was
                           added to OneNote — not the import, the copy or the
-                          block's later modification — and says so; one whose
-                          source has no such time says that instead, and no day
+                          block's later modification; one whose source has no
+                          such time says that instead, and no day
                           is put in its place (owner decision D8). Every other
                           file prints its upload day, as it always did. The list
                           is ordered by exactly what this cell prints.
@@ -499,7 +499,6 @@ finds again (§23.5).
                             <time datetime="{{ document.onenote_added_at|date:'c' }}">
                               {{ document.onenote_added_at|date:"j.n.Y" }}
                             </time>
-                            <span class="datebasis">lisatud OneNote'i</span>
                           {% else %}
                             <span class="datebasis">Lisamise kuupäev teadmata{% if document.onenote_date_conflict %} (allikad on vastuolus){% endif %}</span>
                           {% endif %}

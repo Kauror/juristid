@@ -1356,8 +1356,7 @@ p.formnote {
   margin-right: var(--spacing-1);
 }
 
-/* Which date a Dokumendid row prints (docs/adr/0206): «lisatud OneNote'i» under
- * a OneNote file's day, «Lisamise kuupäev teadmata» in place of one. */
+/* A Dokumendid row whose day is not known (docs/adr/0206): «Lisamise kuupäev teadmata». */
 .table__date .datebasis {
   display: block;
   color: var(--text-muted);
@@ -9877,7 +9876,7 @@ button.opinionmenu__item {
 
 .areatable__head {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 84px 84px 108px 128px;
+  grid-template-columns: minmax(0, 1fr) 84px 84px 108px;
   gap: var(--spacing-25);
   padding: 6px var(--spacing-3);
   border-bottom: 1px solid var(--border-default);
@@ -9921,7 +9920,7 @@ button.opinionmenu__item {
   list-style: none;
   cursor: pointer;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 84px 84px 108px 128px;
+  grid-template-columns: minmax(0, 1fr) 84px 84px 108px;
   gap: var(--spacing-25);
   align-items: center;
   padding: 8px var(--spacing-3);
@@ -9956,18 +9955,6 @@ button.opinionmenu__item {
 
 .arearow[open] .arearow__caret::before {
   content: "\25BE";
-}
-
-.arearow__owners {
-  display: flex;
-  align-items: center;
-  gap: 3px;
-}
-
-.arearow__unowned {
-  font-size: var(--typography-size-meta);
-  color: var(--status-warning);
-  text-decoration: none;
 }
 
 .arearow__body {
@@ -10133,7 +10120,7 @@ button.opinionmenu__item {
 
   .areatable__head,
   .arearow__summary {
-    min-width: 640px;
+    min-width: 512px;
   }
 
   /* The rows are grids of fixed cells; below this width they become two lines
@@ -18720,6 +18707,11 @@ a.statpanel__note {
   border-bottom: 1px solid var(--border-subtle);
 }
 
+/* A row that holds text and at most two buttons (the Teema's «AI» tab): the text takes the width. */
+.classify__row--text {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
 .classify__topic {
   display: flex;
   flex-direction: column;
@@ -18776,6 +18768,7 @@ a.statpanel__note {
 
 @media (max-width: 900px) {
   .classify__row,
+  .classify__row--text,
   .classify__form {
     grid-template-columns: minmax(0, 1fr);
   }

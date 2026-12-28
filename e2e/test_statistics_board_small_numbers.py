@@ -30,7 +30,7 @@ ROWS = """() => {
 
 
 def _in_a_row(page, count: str) -> None:
-    button = page.get_by_role("group", name="Arve reas").get_by_role("button", name=count)
+    button = page.get_by_role("group", name="Plokke reas").get_by_role("button", name=count)
     button.click()
     expect(button).to_have_attribute("aria-pressed", "true")
 
