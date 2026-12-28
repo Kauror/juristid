@@ -98,7 +98,8 @@ not opened.
 when the head switched it so (`candidate_notices.may_see`, ADR 0218 §6). MCP grants go to specialists and readers
 too, and the `mcp` role can already read these tables, so the reader applies the page's own rule first and answers
 anyone it does not admit exactly as it answers an unknown record (`NotFound`), as the page answers «Lehte ei
-leitud.». It is evaluated on every call, so closing the page closes the tools at once.
+leitud.». It is evaluated on every call, so closing the page closes the tools at once. («Küsi» says since 28.12.2026 that
+the list is not open to the person: ADR 0260, amendment 27.12.2026. ChatGPT is answered as before.)
 
 **Population.** Default `candidates.waiting()` (the page's list, newest first); optionally the decided ones
 (`added`, `attached`, `dismissed`, `all`), narrowed before counting and slicing by the model's strength, source

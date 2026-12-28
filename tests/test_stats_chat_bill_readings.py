@@ -4,6 +4,7 @@ commencements (docs/adr/0260, amendment 27.12.2026): what it may quote and what 
 from __future__ import annotations
 
 import datetime as dt
+import uuid
 from typing import Any
 
 import pytest
@@ -125,3 +126,15 @@ def test_kysi_reads_new_drafts_and_dates_without_those_of_a_restricted_teema(set
         assert run.outcome == "ok", run.error
         seen.append(run.for_model())
     assert all("Avalik teema" in text and "Salajane" not in text for text in seen)
+
+
+def test_a_closed_list_of_new_drafts_is_not_told_as_an_empty_one(settings, specialist):
+    settings.MCP_OPEN_READ = False
+    row = TopicCandidate.objects.create(title="Pakendiseaduse muutmine", match_key="x")
+    closed = tools.run(specialist, "list_draft_candidates", {})
+    assert "not open to this person" in closed.for_model() and "Pakendi" not in closed.for_model()
+    one = tools.run(specialist, "get_draft_candidate", {"candidate": str(row.pk)})
+    gone = tools.run(specialist, "get_draft_candidate", {"candidate": str(uuid.uuid4())})
+    assert one.for_model() == gone.for_model() and one.error == tools.NOT_FOUND
+    head = tools.run(factories.DepartmentHeadFactory(), "list_draft_candidates", {})
+    assert head.outcome == "ok" and "Pakendi" in head.for_model()
