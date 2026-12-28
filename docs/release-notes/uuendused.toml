@@ -76,6 +76,12 @@ changes = [
   # KO 28.12.2026 (tagasiside rakenduses): ADR 0214 muudatus 28.12; ridade tekst kinnitatud («yes to both»). Kuupäev = paigalduse päev; tõsta õigesse kirjesse, kui see on hiljem.
   "Teemad → «Täpsem otsing»: valikute esimene rida on «Kõik», mis võtab selle rühma valikud maha. «Määramata» on loetelu lõpus.",
   "Statistika → «Välja saadetud arvamused»: vanade arvamuste juures ei ole enam märget, millisest arhiivist need pärit on.",
+  # KO 28.12.2026 («this does not have to say anything about sent stuff only future»): ADR 0135 muudatus 28.12; rea tekst kinnitatud («Yes, merge and deploy»). Kuupäev = paigalduse päev; tõsta õigesse kirjesse, kui see on hiljem.
+  "Teema paremas veerus näitab «Arvamuse tähtajad» ainult seda, mis on veel ees. Vastatud ja muul viisil lõppenud tähtaegu seal enam ei ole.",
+  # KO 28.12.2026 («could we add this additional information into an information icon … to make the timeline slightly more tidy»): ADR 0100 muudatus 28.12; rea tekst kinnitatud (KO 28.12.2026). Kuupäev = paigalduse päev; tõsta õigesse kirjesse, kui see on hiljem.
+  "Teema ajajoonel on kuupäeva all olnud lisatekst nüüd ⓘ all.",
+  # KO 28.12.2026 («make so that the arvamus file link is in the closed version as well»): ADR 0074 muudatus 28.12. rea tekst kinnitatud («yes one go noy 3 seperate»). Kuupäev = paigalduse päev; tõsta õigesse kirjesse, kui see on hiljem.
+  "Teema «Tegevused»: saadetud arvamuse faili saab avada otse «Arvamus välja» realt, ilma rida enne lahti tegemata.",
 ]
 
 [[day]]

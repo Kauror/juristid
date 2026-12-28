@@ -12762,9 +12762,8 @@ section:has(.pw-more[open]) tbody.uxextra {
   grid-auto-flow: column;
   /* No column narrower than the longest word of its name (a name never breaks
      inside a word), and otherwise equal shares: nine items fit at 768px, more
-     than fit scroll the strip itself. The one-line date and fact lines do not
-     widen a column (`contain: inline-size` below); they take what it has and
-     are cut with an ellipsis. */
+     than fit scroll the strip itself. A popover's trigger, the date and its ⓘ,
+     counts too, so neither is cut. */
   grid-auto-columns: minmax(min-content, 1fr);
   overflow-x: auto;
   list-style: none;
@@ -13121,10 +13120,9 @@ section:has(.pw-more[open]) tbody.uxextra {
   vertical-align: middle;
 }
 
-/* One line per fact under the name (a commencement under Jõustumine, a note
- * under an estimate) cut with an ellipsis rather than wrapped. The whole text
- * is the popover's (UX-001); a wrap here is what pushed the neighbours' dates
- * out of line. */
+/* A date under Jõustumine, one line per commencement. What it is about is the
+ * popover's (UX-001); a wrap here is what pushed the neighbours' dates out of
+ * line. */
 #teema-vaade-wrap .tl-step__note {
   display: block;
   max-width: 100%;
@@ -13142,7 +13140,6 @@ section:has(.pw-more[open]) tbody.uxextra {
   align-self: stretch;
   max-width: 100%;
   min-width: 0;
-  contain: inline-size;
 }
 
 /* A line outside a popover takes its column's width and no more. */
@@ -13155,7 +13152,6 @@ section:has(.pw-more[open]) tbody.uxextra {
 /* The last item's column is as wide as its lines (`fit-content(320px)` on the
  * strip, legal_process.html), so its lines count towards that width and are
  * cut only past it. */
-#teema-vaade-wrap .tl-step:last-child > .tl-step__more,
 #teema-vaade-wrap .tl-step:last-child > .tl-step__date,
 #teema-vaade-wrap .tl-step:last-child > .tl-step__note {
   contain: none;
@@ -13164,7 +13160,10 @@ section:has(.pw-more[open]) tbody.uxextra {
 /* As wide as its words, not as its column, so the popover anchors at the text
  * that opened it (`data-uxfloat="fit-start"`). */
 #teema-vaade-wrap .tl-step__sum {
-  display: inline-block;
+  display: inline-grid;
+  align-items: center;
+  column-gap: var(--spacing-1);
+  min-width: 24px;
   max-width: 100%;
   vertical-align: top;
   list-style: none;
@@ -13173,6 +13172,17 @@ section:has(.pw-more[open]) tbody.uxextra {
   /* A full-size target; the step line keeps its height. */
   padding-block: 5px;
   margin-block: -5px;
+}
+
+/* The dates one under another, the ⓘ after the first. */
+#teema-vaade-wrap .tl-step__sum > .uxicon {
+  grid-area: 1 / 2;
+  color: var(--text-muted);
+}
+
+#teema-vaade-wrap .tl-step__sum:hover > .uxicon,
+#teema-vaade-wrap .tl-step__more[open] > .tl-step__sum > .uxicon {
+  color: var(--text-primary);
 }
 
 #teema-vaade-wrap .tl-step__sum::-webkit-details-marker {
@@ -13536,6 +13546,45 @@ section:has(.pw-more[open]) tbody.uxextra {
   #teema-vaade-wrap .uxtl__item:not(.uxtl__item--open) .uxtl__ms-body > :not(.uxtl__head, .uxtl__editform),
   #teema-vaade-wrap .uxtl__item:not(.uxtl__item--open) .uxtl__ms-body > .uxtl__editform > :not(.uxtl__ms),
   #teema-vaade-wrap .uxtl__item:not(.uxtl__item--open) .uxtl__head > .uxtl__editactions {
+    display: none;
+  }
+
+  /* **«Arvamus välja» alone keeps its file** (owner, 28.12.2026): the letter
+   * that went out opens from the closed line, after the date, without opening
+   * the row first. The open row's own links, laid on the line and lifted above
+   * the toggle; the ⓘ, the group's label and the working documents stay behind
+   * it. */
+  #teema-vaade-wrap .uxtl__item--opinion:not(.uxtl__item--open) .uxtl__body {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    column-gap: 10px;
+  }
+
+  #teema-vaade-wrap .uxtl__item--opinion:not(.uxtl__item--open) .uxtl__body > .uxtl__fileline {
+    display: inline-flex;
+  }
+
+  #teema-vaade-wrap .uxtl__item--opinion:not(.uxtl__item--open) .uxtl__body > .uxtl__filegroup--sent {
+    display: contents;
+  }
+
+  #teema-vaade-wrap .uxtl__item--opinion:not(.uxtl__item--open) .uxtl__body .uxtl__fileline {
+    position: relative;
+    z-index: 1;
+    align-items: baseline;
+    margin-right: 0;
+  }
+
+  /* On the filename's baseline rather than the glyph's, so the name stands
+   * level with the date and the line keeps every closed row's height. */
+  #teema-vaade-wrap .uxtl__item--opinion:not(.uxtl__item--open) .uxtl__body .uxtl__file {
+    align-items: baseline;
+    margin-top: 0;
+  }
+
+  #teema-vaade-wrap .uxtl__item--opinion:not(.uxtl__item--open) .uxtl__body .uxtl__fileinfo,
+  #teema-vaade-wrap .uxtl__item--opinion:not(.uxtl__item--open) .uxtl__body .uxtl__filegrouplabel {
     display: none;
   }
 }

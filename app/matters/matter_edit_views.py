@@ -100,6 +100,7 @@ from app.matters.matter_page_support import (
     _expose_closure_digest,
     _header_context,
     _mark_closure_refused,
+    _opinion_cards_out_of_band,
     _posted_once_token,
     _render_overview,
     _without_column,
@@ -1047,8 +1048,11 @@ def response_deadline_view(request: HttpRequest, pk: Any) -> HttpResponse:
     if _without_column(request):
         # The header is shared by every tab, and neither `Dokumendid` nor
         # `Registritest` has the Teema column to answer into: there the header
-        # alone is the answer.
-        return render(request, "matters/partials/header.html", _header_context(request, matter))
+        # is the answer, with the two rail cards that state the same deadline.
+        context = _header_context(request, matter)
+        response = render(request, "matters/partials/header.html", context)
+        response.content += _opinion_cards_out_of_band(request, context).encode()
+        return response
     response = _render_overview(request, matter, header_out_of_band=True)
     response["HX-Retarget"] = "#teema-vaade"
     response["HX-Reswap"] = "outerHTML"

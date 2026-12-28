@@ -96,11 +96,10 @@ nothing at all.
     {% comment %}
       **One component per item, on one track** (UX-001, 2026-11-25). Every item
       is the same three things in the same places: the year above, the dot on
-      the track, and under it the name, the date at its recorded precision and
-      at most one line per fact — cut with an ellipsis by the stylesheet, never
-      in the text. Everything else — the whole description, the notes, whose
-      fact it is and where it is published («Allikas», always last) — is in the
-      item's popover (`app/matters/rail_tips.py`), which escapes the strip's
+      the track, and under it the name and the date at its recorded precision.
+      Everything else — the description, the notes, whose fact it is and where
+      it is published («Allikas», always last) — is behind the ⓘ after the date
+      (KO, 2026-12-28; the icon of `reporting/_info.html`), in the item's popover (`app/matters/rail_tips.py`), which escapes the strip's
       scroll box (`data-uxfloat`) and opens on hover, on keyboard focus and on a
       tap, closing on Escape or a click elsewhere (`data-uxpopover`).
 
@@ -189,7 +188,7 @@ nothing at all.
           {% if tip.has_popover %}
             <details class="tl-step__more" data-uxpopover data-railtip>
               <summary class="tl-step__sum">
-                {% for line in tip.lines %}<span class="{% if line == step.display_date and not step.notes %}tl-step__date{% else %}tl-step__note{% endif %}">{{ line }}</span>{% empty %}<span class="tl-step__note">Üksikasjad</span>{% endfor %}<span class="visually-hidden"> — üksikasjad</span>
+                {% for line in tip.lines %}<span class="{% if line == step.display_date and not step.notes %}tl-step__date{% else %}tl-step__note{% endif %}">{{ line }}</span>{% empty %}{% if not tip.has_more_text %}<span class="tl-step__note">Üksikasjad</span>{% endif %}{% endfor %}{% if tip.has_more_text %}{% include "matters/partials/action_icon.html" with name="info" %}{% endif %}<span class="visually-hidden"> — üksikasjad</span>
               </summary>
               <span class="tl-tip" data-uxfloat="fit-start">
                 {% for fact in tip.facts %}
