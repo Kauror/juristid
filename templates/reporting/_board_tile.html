@@ -6,7 +6,7 @@ blank name returns to). The grip, the pencil and the menu show while the board i
 without a script; a tile just added opens with it.
 {% endcomment %}
 {% url 'reporting:board_rename' tile.pk as rename_url %}{% url 'reporting:board_resize' tile.pk as resize_url %}{% url 'reporting:board_move' tile.pk as move_url %}
-<section class="board__tile" id="plokk-{{ tile.pk }}" data-board-tile data-width="{{ tile.width }}" data-key="{% if not tile.recipe and not tile.source %}{{ tile.key }}{% endif %}" aria-labelledby="plokk-{{ tile.pk }}-nimi">
+<section class="board__tile" id="plokk-{{ tile.pk }}" data-board-tile data-width="{{ tile.width }}"{% if item.is_number %} data-number{% endif %} data-key="{% if not tile.recipe and not tile.source %}{{ tile.key }}{% endif %}" aria-labelledby="plokk-{{ tile.pk }}-nimi">
   <div class="board__card">
     <div class="board__head">
       <span class="board__grip board__setting" data-board-grip aria-hidden="true"><svg viewBox="0 0 16 16" width="14" height="14" focusable="false"><path d="M6 3.5h.01M10 3.5h.01M6 8h.01M10 8h.01M6 12.5h.01M10 12.5h.01" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></span>
@@ -23,6 +23,7 @@ without a script; a tile just added opens with it.
         <summary class="opinionmenu__trigger board__tool" title="Muuda"><span aria-hidden="true">⋯</span><span class="visually-hidden">Muuda: <span data-board-name>{{ item.title }}</span></span></summary>
         <div class="opinionmenu__body board__menubody" data-uxfloat="fit">
           <div class="statview__switch board__widths" role="group" aria-label="Laius">
+            {% if item.is_number %}<button type="submit" class="statview__button" form="board-form" formaction="{{ resize_url }}" name="laius" value="0" data-board-act="laius" aria-pressed="{% if tile.width == 0 %}true{% else %}false{% endif %}">1/<span data-board-row>{{ row_size }}</span></button>{% endif %}
             <button type="submit" class="statview__button" form="board-form" formaction="{{ resize_url }}" name="laius" value="1" data-board-act="laius" aria-pressed="{% if tile.width == 1 %}true{% else %}false{% endif %}">1/3</button>
             <button type="submit" class="statview__button" form="board-form" formaction="{{ resize_url }}" name="laius" value="2" data-board-act="laius" aria-pressed="{% if tile.width == 2 %}true{% else %}false{% endif %}">2/3</button>
             <button type="submit" class="statview__button" form="board-form" formaction="{{ resize_url }}" name="laius" value="3" data-board-act="laius" aria-pressed="{% if tile.width == 3 %}true{% else %}false{% endif %}">3/3</button>

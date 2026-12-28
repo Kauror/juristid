@@ -58,13 +58,14 @@ def test_the_board_starts_with_ones_own_figures_and_a_number_opens_its_records(p
     expect(page.locator("[data-board-tile]")).to_have_count(8)
     expect(page.locator(".board__foot")).to_have_count(8)
     expect(page.locator(".board__setting:visible")).to_have_count(0)
-    # Read from the left: a panel a line shorter does not draw the next one to its column.
+    # Small ones, four in a row and as high as each other.
     page.set_viewport_size({"width": 1440, "height": 1000})
     page.wait_for_load_state("networkidle")
-    columns = page.locator("[data-board-tile]").evaluate_all(
-        "tiles => tiles.map(e => getComputedStyle(e).gridColumnStart)"
+    places = page.locator("[data-board-tile]").evaluate_all(
+        "tiles => tiles.map(e => [getComputedStyle(e).gridColumnStart, e.offsetTop])"
     )
-    assert columns == ["1", "2", "3", "1", "2", "3", "1", "2"]
+    assert [column for column, _top in places] == ["1", "16", "31", "46"] * 2
+    assert len({top for _column, top in places}) == 2
     heading = page.get_by_role("heading", name="Minu uued teemad", exact=True)
     number = page.locator("[data-board-tile]").filter(has=heading).locator(".metric__value")
     value = number.inner_text()

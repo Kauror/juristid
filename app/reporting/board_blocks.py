@@ -33,6 +33,10 @@ COMPOSITION = "composition"
 MATRIX = "matrix"
 OWN_FIGURE = "own"
 
+#: The width of a tile in the row of small ones over the rest of the board; the others are
+#: thirds of it. Only a single number may have it.
+SMALL = 0
+
 ULEVAADE_PREFIX = "ulevaade-"
 SUCCESS_KEY = f"{ULEVAADE_PREFIX}arvestamine"
 PROPOSALS_KEY = f"{ULEVAADE_PREFIX}ettepanekud"
@@ -74,7 +78,7 @@ class Block:
     #: The Statistika tab the block stands on (`views.TABS`), or `OWN_TAB`.
     tab: str
     kind: str
-    #: Thirds of the board a new tile takes.
+    #: The width a new tile takes: thirds of the board, or `SMALL`.
     width: int = 1
 
     @property
@@ -86,6 +90,11 @@ class Block:
     def is_own(self) -> bool:
         """The signed-in person's own figure: no filter, and nobody else's to ask for."""
         return self.kind == OWN_FIGURE
+
+    @property
+    def is_number(self) -> bool:
+        """One number and nothing else."""
+        return self.kind in (OWN_FIGURE, CARD)
 
     @property
     def department_only(self) -> bool:
@@ -124,6 +133,7 @@ def _own_blocks() -> list[Block]:
             _OWN_LABELS.get(figure.key, figure.label),
             OWN_TAB,
             OWN_FIGURE,
+            width=SMALL,
         )
         for figure in OWN
     ]
@@ -131,13 +141,13 @@ def _own_blocks() -> list[Block]:
 
 def _metric_blocks() -> list[Block]:
     groups: tuple[tuple[str, str, int, list[str]], ...] = (
-        ("teemad", CARD, 1, services.MATTERS_CARDS),
+        ("teemad", CARD, SMALL, services.MATTERS_CARDS),
         ("teemad", TREND, 1, services.MATTERS_TRENDS),
         ("teemad", MATRIX, 3, services.MATTERS_MATRICES),
         ("teemad", MATRIX, 3, services.MATTERS_COMPOSITION_MATRICES),
         ("teemad", COMPOSITION, 1, services.MATTERS_CHARTS),
         ("teemad", COMPOSITION, 1, services.MATTERS_TABLES),
-        ("tegevus", CARD, 1, services.ACTIVITY_CARDS),
+        ("tegevus", CARD, SMALL, services.ACTIVITY_CARDS),
         ("tegevus", TREND, 1, services.ACTIVITY_TRENDS),
         ("tegevus", COMPARISON, 1, services.ACTIVITY_COMPARISONS),
         ("tegevus", MATRIX, 3, services.ACTIVITY_VOLUME_MATRICES),

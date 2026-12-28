@@ -21354,45 +21354,102 @@ button.rangepicker__item.is-active {
 }
 
 .board {
-  --board-columns: 3; /* stat-board.js reads it */
+  --board-columns: 3; /* stat-board.js reads both */
+  --board-row: 4; /* the small tiles in one row */
+  --board-gutter: var(--spacing-4);
   position: relative;
   display: grid;
-  grid-template-columns: repeat(var(--board-columns), minmax(0, 1fr));
-  gap: var(--spacing-4);
+  /* Thirds, quarters and fifths are all whole columns of these; the room between two tiles is
+     the tile's own margin, and the last one's falls outside the board. */
+  grid-template-columns: repeat(60, minmax(0, 1fr));
   align-items: start;
+  margin-right: calc(var(--board-gutter) * -1);
+}
+
+@media (min-width: 1101px) {
+  .board[data-row="5"] {
+    --board-row: 5;
+  }
 }
 
 .board__tile {
+  grid-column-end: span calc(60 / var(--board-columns));
   min-width: 0;
+  margin: 0 var(--board-gutter) var(--board-gutter) 0;
   background: var(--surface-raised);
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-card);
   scroll-margin: var(--spacing-8) 0;
 }
 
+.board__tile[data-width="0"] {
+  grid-column-end: span calc(60 / var(--board-row));
+  align-self: stretch;
+}
+
+.board__tile[data-width="0"] + .board__tile:not([data-width="0"]) {
+  grid-column-start: 1;
+}
+
 .board__tile[data-width="2"] {
-  grid-column: span 2;
+  grid-column-end: span 40;
 }
 
 .board__tile[data-width="3"] {
-  grid-column: span 3;
+  grid-column-end: span 60;
 }
 
 /* With the script each tile spans as many 8px rows as it needs (stat-board.js); the tile's
    own background fills what a stretched one is given. */
 .board--placed {
   grid-auto-rows: 8px;
-  row-gap: 0;
 }
 
 .board--placed .board__tile {
   align-self: stretch;
-  margin-bottom: var(--spacing-4);
 }
 
 .board__card {
   container-type: inline-size;
   padding: var(--spacing-4);
+}
+
+.board__tile[data-width="0"] .board__card {
+  padding: var(--spacing-3);
+}
+
+.board__tile[data-width="0"] .board__head {
+  margin-bottom: 0;
+}
+
+/* Two in a row on a phone: the name under its tools, not beside them. */
+@container (max-width: 200px) {
+  #board-page[data-editing] .board__tile[data-width="0"] .board__head {
+    flex-wrap: wrap;
+  }
+
+  #board-page[data-editing] .board__tile[data-width="0"] .board__title {
+    order: 1;
+    flex: 1 0 100%;
+  }
+}
+
+.board__tile[data-width="0"] .board__foot {
+  margin-top: var(--spacing-1);
+}
+
+.board__rowsize {
+  align-items: center;
+}
+
+.board__rowlabel {
+  padding: 0 var(--spacing-2);
+  font-size: var(--typography-size-meta);
+  color: var(--text-secondary);
+}
+
+#board-page:not(:has(.board__tile[data-width="0"])) .board__rowsize {
+  display: none;
 }
 
 .board__head {
@@ -21523,6 +21580,10 @@ button.rangepicker__item.is-active {
   min-height: 160px;
 }
 
+.board__tile[data-width="0"] .board__body:empty {
+  min-height: 72px;
+}
+
 .board__drawing > .metric__value,
 .board__drawing > .metric__unavailable {
   display: inline-block;
@@ -21576,24 +21637,27 @@ button.rangepicker__item.is-active {
 @media (max-width: 1100px) {
   .board {
     --board-columns: 2;
+    --board-row: 3;
   }
 
-  .board__tile[data-width="3"] {
-    grid-column: span 2;
+  .board__tile[data-width="2"] {
+    grid-column-end: span 60;
   }
 }
 
-/* One column in the saved order; the widths mean nothing here. */
+/* One column in the saved order, under the small ones two by two. Of the widths only small or
+   not small means something here. */
 @media (max-width: 720px) {
   .board {
     --board-columns: 1;
+    --board-row: 2;
+    --board-gutter: var(--spacing-3); /* the page has no more beside it */
   }
 
-  .board__tile[data-width] {
-    grid-column: auto;
-  }
-
-  .board__widths {
+  #board-page .board__rowsize,
+  .board__tile:not([data-number]) .board__widths,
+  .board__widths [value="2"],
+  .board__widths [value="3"] {
     display: none;
   }
 }

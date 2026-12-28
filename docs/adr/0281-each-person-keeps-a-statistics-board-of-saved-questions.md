@@ -137,3 +137,27 @@ under minu asjad … will become the new minu statistika töölaud». **Additive
       of ADR 0223 takes (0.5 s). If that answer fails, each of the others asks for itself.
     - That page can be reached whatever is on the board: on Minu asjad «SEL KUUL» and «SEL AASTAL» open its month and
       its year.
+
+## Amendment, 2026-12-28: small numbers on top
+
+Owner's word of 28.12.2026: «allow to put, I don't know, maybe four columns up top, which are smaller ones … the simple,
+very simple things that only show one number … the first row could be 4 or 5 columns, and the next one could be up to 3».
+**Migration** `reporting.0010`.
+
+18. **A single number may be small** (`width` 0, `board_blocks.SMALL`): the person's own figures and the number cards of
+    Teemad and Tegevus. The small tiles stand on top in rows, everything else under them in thirds as before. A chart, a
+    table and the comparison with last year cannot be small; asked for, it is refused.
+    - **How many stand in a row** is the person's choice for the whole board, 4 or 5 (`BoardSettings.row_size`, 4 until
+      chosen). A window under 1100 pixels has three, a phone two. The tiles of one row are as high as the highest.
+    - A number is added small. Its width menu and dragging make it 1/3 and small again; dragged onto the small ones or to
+      the free end of their row it becomes small, dragged below them 1/3. Made small from the menu it is the last of the
+      small ones, made larger the first below them. «Liiguta üles» and «Liiguta alla» stay among tiles of its own kind.
+    - The saved order stays one list, read with the small tiles first, so the order of the markup, of reading and of Tab
+      is still the order seen.
+    - The grid has 60 columns, of which a third, a quarter and a fifth are all whole numbers, so one placing serves
+      both parts. The room between tiles is the tile's own margin.
+    - **Boards saved before**: a number one third wide becomes small, in its order; one made wider stays. Names, periods,
+      views and the order of the rest do not change. The migration also widens the check on `width`.
+    - **The version before this one** reads width 0 as one third and `row_size` has a database default, so going back
+      needs the earlier code only.
+    - The small tiles still count among the twelve.
