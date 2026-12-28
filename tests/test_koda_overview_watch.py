@@ -230,3 +230,11 @@ def test_koda_ee_not_answering_is_named(site, monkeypatch, settings, down):
     site.down |= {SITE + PATH + "vana"} if down == "pages" else {down}
     counts = nightly_maintenance.run(now=NOW)
     assert (counts["unread"], counts["failed"]) == (["koda_overviews"], [])
+
+
+def test_a_solution_is_not_a_subject():
+    """The trial of 28.12.2026 tied the two titles by «lahendused» and the lawyer."""
+    of_page = overview_watch._subject("Mida arvad digiidentiteedikukru lahendusest?")
+    of_teema = overview_watch._subject("Tööga seotud tervisekahju hüvitamise lahendused")
+    assert of_page and of_teema
+    assert not [t for t in (*of_page, *of_teema) if t.key.startswith("lahend")]

@@ -72,7 +72,7 @@ _SAID_OF_ANY = tuple(
         "plaanitav plaanitakse kavandatav kavandatakse puudutab seoses teada vasta uuendamine "
         "ajakohastamine ettepaneku muudatustest nõuded nõuete euroopa komisjoni direktiiv "
         "tagasiside tähtaeg pakett kuidas eestis programm raamistik hindamise kasutamise "
-        "vastavuse volituste arvestuse esitatavate tingimused"
+        "vastavuse volituste arvestuse esitatavate tingimused lahendused"
     ).split()
 )
 
