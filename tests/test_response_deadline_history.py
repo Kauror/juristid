@@ -525,7 +525,7 @@ def test_the_answering_opinion_is_named_only_to_a_reader_who_may_see_it(
 # ---------------------------------------------------------------------------
 
 
-def test_the_header_and_rail_show_the_ended_deadline(signed_in, specialist, send):
+def test_the_header_shows_the_ended_deadline_and_the_history_keeps_it(signed_in, specialist, send):
     matter = _requested(specialist, _days(-3))
     opinion = send(matter)
     response = signed_in.post(
@@ -544,7 +544,11 @@ def test_the_header_and_rail_show_the_ended_deadline(signed_in, specialist, send
     body = page.content.decode()
     day = _days(-3)
     assert f"{day.day}.{day.month}.{day.year} · vastatud" in body
-    assert 'id="arvamuse-tahtajad"' in body
+    # The rail's card is for what is ahead (tests/test_deadline_rail.py).
+    assert "Arvamuse tähtajad" not in body
+    (ended,) = ended_deadlines(matter, specialist)
+    assert (ended.deadline, ended.outcome) == (day, ResponseDeadlineOutcome.ANSWERED)
+    assert ended.submission == opinion
 
 
 def test_the_header_refuses_a_changed_date_with_no_meaning(signed_in, specialist):

@@ -324,10 +324,16 @@ def test_d1_through_the_actual_pages(signed_in, specialist, organisation):
     body = page.content.decode()
     # The header: the new request, late, in the deadline colour.
     assert f"{_et(_day(SECOND_DUE))} · {-SECOND_DUE} p üle" in body
-    # The rail's history: the first request, answered.
-    assert 'id="arvamuse-tahtajad"' in body
-    assert f"{_et(_day(SECOND_DUE))}</time> · praegune" in body
-    assert f"{_et(_day(FIRST_DUE))}</time> · vastatud" in body
+    # The rail's card: the request still owed, and nothing about the answered
+    # one (owner, 28.12.2026) — whose history stands, and is read just below.
+    card = body.split('id="arvamuse-tahtajad"')[1].split("Isiklikud märkmed")[0]
+    assert f"{_et(_day(SECOND_DUE))}</time>" in card
+    assert _et(_day(FIRST_DUE)) not in card
+    assert "vastatud" not in card
+    (answered,) = ended_deadlines(matter, specialist)
+    assert answered.deadline == _day(FIRST_DUE)
+    assert answered.outcome == ResponseDeadlineOutcome.ANSWERED
+    assert answered.submission == first_opinion
     # Teema käik: the first opinion's row names the request it answered.
     rows, _more = matter_timeline(matter=matter, user=specialist)
     (sent_row,) = [row for row in rows if isinstance(row.record, Submission)]
