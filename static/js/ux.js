@@ -59,7 +59,8 @@
    *
    * Those write surfaces render only for a writer on an open Matter
    * (matters/partials/overview.html), so `#lisa-jargmine` can legitimately be
-   * absent. Falling back to `#praegune-tegevus` — which every branch renders —
+   * absent. Falling back to `#praegune-tegevus` — which every open Matter has; a
+   * closed one has neither, and the page then stays at its top, at the banner —
    * is what stops a link from stranding the browser at `scrollY = 0` the way the
    * broken fragment did. This never opens a panel on an ordinary page load: it
    * runs once, on a hash somebody followed deliberately.

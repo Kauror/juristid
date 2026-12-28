@@ -14025,6 +14025,20 @@ section:has(.pw-more[open]) tbody.uxextra {
     flex-direction: column;
   }
 
+  /* An item with several dots is tall enough for them: at most 8 a phase, and
+     the last phase's join the ones before it (rail_events.py). */
+  #teema-vaade-wrap .tl-step__act {
+    flex: none;
+  }
+
+  #teema-vaade-wrap .tl-step:has(.tl-step__act:nth-child(4)) {
+    min-height: 120px;
+  }
+
+  #teema-vaade-wrap .tl-step:has(.tl-step__act:nth-child(9)) {
+    min-height: 200px;
+  }
+
   }
 
 /* -- PRAEGUNE TEGEVUS ------------------------------------------------------

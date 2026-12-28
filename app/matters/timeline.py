@@ -262,13 +262,17 @@ _MILESTONE_LABELS: dict[str, str] = {
     ChangeEventType.MATTER_CREATED.value: "Teema loodud",
 }
 
-#: QA-03 / F-04: the creation row of a record brought over from the register or
-#: from OneNote. Its day is the import's — true, and audit — so it says
-#: «imported», never «loodud»: «Teema loodud 10.11.2026» beside «Saabus
-#: 21.1.2011» read as if the 2011 file were opened last month. The words are
-#: `MatterOrigin`'s own; the origin is the one the creation event recorded.
+#: The origin whose creation row is not drawn at all (owner, 2026-12-28: «we do
+#: not need to show the import from registry»): the day of the register import
+#: says nothing about the file. The event itself stays, on «Muudatused» too.
+_REGISTER_IMPORT_ORIGIN = "LEGACY_IMPORT"
+
+#: QA-03 / F-04: the creation row of a record brought over from OneNote. Its day
+#: is the import's — true, and audit — so it says «imported», never «loodud»:
+#: «Teema loodud 10.11.2026» beside «Saabus 21.1.2011» read as if the 2011 file
+#: were opened last month. The words are `MatterOrigin`'s own; the origin is the
+#: one the creation event recorded.
 _IMPORTED_ORIGIN_LABELS: dict[str, str] = {
-    "LEGACY_IMPORT": "Imporditud registrist",
     "LEGACY_ONENOTE": "Imporditud OneNote'ist",
 }
 
@@ -2854,6 +2858,15 @@ def matter_timeline(
         models.Q(event_type__in=TIMELINE_EVENT_TYPES)
         | models.Q(event_type__in=SUPPRESSED_WHEN_ENTRY_SHOWN)
         | models.Q(event_type__in=RECORD_OPERATION_EVENT_TYPES)
+    )
+    # Named by id rather than excluded on the payload directly: an event with no
+    # `origin` compares as NULL, and would leave with the register's.
+    scoped_events = scoped_events.exclude(
+        pk__in=ChangeEvent.objects.filter(
+            matter=matter,
+            event_type=ChangeEventType.MATTER_CREATED,
+            payload__origin=_REGISTER_IMPORT_ORIGIN,
+        ).values("pk")
     )
     # The «Kontrolli, kas adressaat on … vastanud» check a deleted opinion had
     # scheduled goes with it (owner, 22.12.2026). One somebody carried out stays:

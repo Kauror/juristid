@@ -7,7 +7,8 @@ what the page already has:
 1. **Event dots.** Each phase carries the dated acts of `Tegevused` done while
    the file was in a `Hetkeseis` of that phase — a `Menetluse areng`, a sent
    opinion, a `Kaasamine`, a `Märge` — drawn as small dots on the connector
-   after the phase, each with its date and what it was in a tooltip.
+   after the phase (before it, for the last phase and one dated ahead), each
+   with its date and what it was in a tooltip.
 2. **Year markers.** The year is written above the first item of each year
    on the strip, so a long strip says where 2026 begins without every date
    repeating it.
@@ -126,7 +127,7 @@ def with_acts_and_years(steps: list[RailStep], acts: dict[str, PhaseActs]) -> li
     today = timezone.localdate()
     drawn: list[RailStep] = []
     year = None
-    for step in steps:
+    for position, step in enumerate(steps, start=1):
         changes: dict[str, Any] = {}
         if step.sort_on is not None and step.sort_on.year != year:
             year = step.sort_on.year
@@ -137,13 +138,18 @@ def with_acts_and_years(steps: list[RailStep], acts: dict[str, PhaseActs]) -> li
             changes["acts_count"] = phase.count
             changes["acts_partial"] = phase.partial
             changes["acts"] = phase.dots
-            if drawn and step.sort_on is not None and step.sort_on > today:
+            is_last = position == len(steps)
+            if is_last or (step.sort_on is not None and step.sort_on > today):
                 # A phase dated ahead (`Jõustumine 1.1.2027`) whose acts already
                 # happened: the dots go on the segment leading *to* it, not after
-                # it, where the strip ends and they read as still to come (KO
-                # 17.12.2026, 2026_262). «N tegevust» stays under the phase.
-                before = drawn[-1]
-                drawn[-1] = dataclasses.replace(before, acts=(*before.acts, *phase.dots))
+                # it, where they read as still to come (KO 17.12.2026, 2026_262).
+                # The last item has no segment after it at all, whatever its date:
+                # its dots stood in a row past the end of the line (KO 28.12.2026,
+                # 2026_4). «N tegevust» stays under the phase, and is all there is
+                # when the strip has no segment.
+                if drawn:
+                    before = drawn[-1]
+                    drawn[-1] = dataclasses.replace(before, acts=(*before.acts, *phase.dots))
                 changes["acts"] = ()
         drawn.append(dataclasses.replace(step, **changes) if changes else step)
     return drawn

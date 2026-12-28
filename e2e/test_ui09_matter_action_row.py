@@ -135,9 +135,10 @@ def test_lisa_tegevus_works_with_no_current_action(page, base_url):
 def test_a_closed_matter_has_no_row(page, base_url):
     sign_in(page, base_url, SANDRA)
     _open_seeded(page, base_url, CLOSED_TITLE)
-    expect(page.locator("#praegune-tegevus")).to_contain_text("Puudub")
+    expect(page.locator(".banner--closed")).to_be_visible()
+    expect(page.locator("#praegune-tegevus")).to_have_count(0)
     expect(page.locator("#lisa-teemale")).to_have_count(0)
-    expect(page.locator("#praegune-tegevus [data-curact-toggle]")).to_have_count(0)
+    expect(page.locator("[data-curact-toggle]")).to_have_count(0)
 
 
 def test_a_reader_has_no_row_and_no_toolbar(page, base_url):
