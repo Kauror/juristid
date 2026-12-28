@@ -82,6 +82,8 @@ changes = [
   "Teema ajajoonel on kuupäeva all olnud lisatekst nüüd ⓘ all.",
   # KO 28.12.2026 («make so that the arvamus file link is in the closed version as well»): ADR 0074 muudatus 28.12. rea tekst kinnitatud («yes one go noy 3 seperate»). Kuupäev = paigalduse päev; tõsta õigesse kirjesse, kui see on hiljem.
   "Teema «Tegevused»: saadetud arvamuse faili saab avada otse «Arvamus välja» realt, ilma rida enne lahti tegemata.",
+  # KO 28.12.2026 («if topic closed, we do not need the pragune tegevus section at all»; «the dots seem to be broken»; «we do not need to show the import from registry»): ADR 0100 ja 0075 muudatused 28.12. Selle rea tekst ootab KO kinnitust. Kuupäev = paigalduse päev; tõsta õigesse kirjesse, kui see on hiljem.
+  "Suletud teemal ei ole enam plokki «Praegune tegevus», «Tegevused» ei näita rida «Imporditud registrist» ja ajajoone viimase etapi tegevuste täpid on nüüd joone peal.",
   # KO 28.12.2026 («yes this is good»): ADR 0283 punkt 13, koda.ee ülevaated; rida kinnitatud 28.12.2026 («yes do it, texts fie»). Kuupäev = paigalduse päev; tõsta õigesse kirjesse, kui see on hiljem.
   "Haldus → «Ootab otsust»: Juristid pakub nüüd ise, millise teema juurde kuulub koda.ee uus «Hetkel käsil» ülevaade.",
 ]

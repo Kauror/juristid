@@ -388,15 +388,14 @@ def test_a_reader_gets_the_step_and_no_toolbar(client, reader, specialist, norma
         assert absent not in zone
 
 
-def test_a_closed_matter_has_no_toolbar(signed_in, specialist, normal_matter):
+def test_a_closed_matter_has_no_zone_and_no_toolbar(signed_in, specialist, normal_matter):
     _wait(normal_matter, specialist)
     close_matter(
         matter=normal_matter, disposition="COMPLETED", actor=specialist, follow_ups_confirmed=True
     )
-    zone = _zone(_detail(signed_in, normal_matter))
-    assert "Puudub" in zone
-    for absent in ("curact__tools", "data-curact-toggle", "<form", "<button"):
-        assert absent not in zone
+    body = _detail(signed_in, normal_matter)
+    for absent in ('id="praegune-tegevus"', "curact__tools", "data-curact-toggle"):
+        assert absent not in body
 
 
 # ---------------------------------------------------------------------------

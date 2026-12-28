@@ -40,8 +40,12 @@ this zone (`add_to_matter.html`, UI-09) opens on `+ Lisa tegevus` — the same
 in two states: `Muuda` while a step is open, `+ Lisa tegevus` while none is, and
 never both. Beside an open step the row's `+ Lisa tegevus` adds a dated planned
 action instead, which never replaces the current one (docs/adr/0126 §1,
-docs/adr/0143). `curact--withrow` joins this zone to that row for a writer on
-an open Matter; a closed Matter and a reader get neither.
+docs/adr/0143). `curact--withrow` joins this zone to that row for a writer; a
+reader gets neither.
+
+**A closed Matter has no such zone** (owner, 2026-12-28: «if topic closed, we do
+not need the praegune tegevus section at all»): `overview.html` includes this
+only while the Matter is open. The banner says it is closed.
 
 **Since docs/adr/0133 the zone is the work centre**, and three things changed in
 it. `Mida tegid?` is behind an explicit `✓ Tehtud`, because the act is
@@ -59,21 +63,11 @@ suggestion while nothing is current — `Järgmisena?`, from the Matter's
 background sequence — which can be started (`Alusta`) or dismissed (`×`);
 `+ Lisa tegevus` is always the manual alternative.
 {% endcomment %}
-<section class="curact{% if matter.is_open and current_action.is_overdue %} curact--overdue{% endif %}{% if matter.is_open and can_write %} curact--withrow{% endif %}"
+<section class="curact{% if current_action.is_overdue %} curact--overdue{% endif %}{% if can_write %} curact--withrow{% endif %}"
          id="praegune-tegevus" tabindex="-1" aria-labelledby="praegune-pealkiri">
   <h2 class="rowlabel" id="praegune-pealkiri">Praegune tegevus</h2>
 
-  {% if not matter.is_open %}
-    {% comment %}
-      A closed Matter is read-only. No completion box, and — in overview.html —
-      no `LISA TEEMALE` either; the chronology and the files stay readable
-      according to authorization, which is what an archived file is for
-      (brief §31).
-    {% endcomment %}
-    <p class="curact__empty">
-      Puudub
-    </p>
-  {% elif current_action %}
+  {% if current_action %}
     {% comment %}
       **The zone's work in one list, earliest day first** (#525). The current
       step, the rounds waiting for feedback and the planned actions used to be
