@@ -86,6 +86,8 @@ changes = [
   "Suletud teemal ei ole enam plokki «Praegune tegevus», «Tegevused» ei näita rida «Imporditud registrist» ja ajajoone viimase etapi tegevuste täpid on nüüd joone peal.",
   # KO 28.12.2026 («yes this is good»): ADR 0283 punkt 13, koda.ee ülevaated; rida kinnitatud 28.12.2026 («yes do it, texts fie»). Kuupäev = paigalduse päev; tõsta õigesse kirjesse, kui see on hiljem.
   "Haldus → «Ootab otsust»: Juristid pakub nüüd ise, millise teema juurde kuulub koda.ee uus «Hetkel käsil» ülevaade.",
+  # KO 28.12.2026 («when same topics come from lovable lets remove them from here»): ADR 0218 muudatus 28.12. Rida kinnitatud 28.12.2026 («Go for both»). Kuupäev = paigalduse päev; tõsta õigesse kirjesse, kui see on hiljem.
+  "Monitooring → «Uued eelnõud»: eelnõu, mille kohta on teema juba olemas, läheb loetelust ise ära. Need on lehe lõpus «Juba teemana olemas» all, kust saab eelnõu nupuga «Too tagasi» loetellu tagasi tuua.",
 ]
 
 [[day]]

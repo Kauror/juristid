@@ -385,6 +385,20 @@ class TopicCandidate(BaseModel):
         related_name="+",
         verbose_name="uuesti hindamiseks saatis",
     )
+    #: Set while the draft is off the list because a Teema certainly covers it
+    #: (`app.register_watch.already_teema`): why, and the ids of the links and bill
+    #: ties written on the Teema, so «Too tagasi» takes exactly those off again.
+    auto_match = models.JSONField(null=True, blank=True, verbose_name="automaatne vaste")
+    #: «Too tagasi»: a person said the match was wrong; never matched by itself again.
+    kept_apart_at = models.DateTimeField(null=True, blank=True, verbose_name="toodi tagasi")
+    kept_apart_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="+",
+        verbose_name="tõi tagasi",
+    )
 
     class Meta:
         verbose_name = "uue teema kandidaat"
