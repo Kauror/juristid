@@ -121,7 +121,10 @@ def test_the_weekly_digest_says_the_week_in_one_message(watched: dict, tmp_path:
     for day in range(2, 9):
         (nightly / "state" / f"2026-12-0{day}.completed").write_text(good, encoding="utf-8")
     (nightly / "state" / "2026-12-05.completed").write_text(
-        "lovable            PARTIAL             rc=1 300s -\nverdict x\n", encoding="utf-8"
+        "lovable            PARTIAL             rc=1 300s -\n"
+        "riigikogu          SUCCEEDED           rc=0 41s -\n"
+        "government-agenda  FAILED              rc=1 9s -\nverdict x\n",
+        encoding="utf-8",
     )
     (nightly / "state" / "2026-12-03.completed").unlink()
     watched["state"].mkdir(parents=True, exist_ok=True)
@@ -139,7 +142,10 @@ def test_the_weekly_digest_says_the_week_in_one_message(watched: dict, tmp_path:
     )
     assert result.returncode == 0, result.stderr
     (digest,) = [line for line in _sent(watched) if " INFO digest | " in line]
-    assert "nights 5/7 clean, 12-05 problem, 12-03 never started" in digest
+    assert (
+        "nightly jobs (not the backup) 5/7 nights clean, "
+        "12-05 problem (lovable + government-agenda), 12-03 never started;"
+    ) in digest
     assert "newest backup set 1h old, 1 backup sets" in digest
     assert "still failing: errors WARN, verify_newest WARN;" in digest  # a fake set fails level 2
     assert "updates: 0 security, 4 available (2026-12-07): django 5.2.19->5.2.20;" in digest

@@ -1082,11 +1082,14 @@ announce_updates() {
   [ "$DRY_RUN" = 1 ] || printf '%s\n' "$fingerprint" > "$state"
 }
 
-#: The week's nights in one phrase: how many completed clean, and the others by
-#: night and verdict (the daily check already warned about each one).
+#: The week's nightly jobs in one phrase: how many nights completed clean, and the
+#: others by night and verdict, a problem with the steps that had it (the daily
+#: check already warned about each one). It says «nightly jobs», because the backup
+#: is not one of them: «nights 2/7 clean» next to the backup's age was read as
+#: failed backups (28.12.2026).
 nightly_week() {
   [ -n "$MONITOR_NIGHTLY_DIR" ] || return 0
-  local now i night state clean=0 others="" verdict file
+  local now i night state clean=0 others="" verdict file steps
   now="${JURISTID_MONITOR_NOW:-$(date -u +%s)}"
   state="$MONITOR_NIGHTLY_DIR/state"
   for i in 0 1 2 3 4 5 6; do
@@ -1095,8 +1098,9 @@ nightly_week() {
     if [ -f "$state/$night.recovered" ] || [ -f "$state/$night.completed" ]; then
       file="$state/$night.recovered"
       [ -f "$file" ] || file="$state/$night.completed"
-      if awk '$2 ~ /^(PARTIAL|FAILED|INTERRUPTED|SKIPPED_UNEXPECTED)$/ { bad = 1 } END { exit !bad }' "$file"; then
-        verdict="problem"
+      steps="$(awk '$2 ~ /^(PARTIAL|FAILED|INTERRUPTED|SKIPPED_UNEXPECTED)$/ { printf "%s%s", sep, $1; sep = " + " }' "$file")"
+      if [ -n "$steps" ]; then
+        verdict="problem ($steps)"
       elif [ -f "$state/$night.recovered" ]; then
         verdict="recovered"
       fi
@@ -1113,7 +1117,7 @@ nightly_week() {
       others="$others, ${night#*-} $verdict"
     fi
   done
-  printf 'nights %s/7 clean%s' "$clean" "$others"
+  printf 'nightly jobs (not the backup) %s/7 nights clean%s' "$clean" "$others"
 }
 
 #: The checks whose last verdict is still WARN or CRIT (their state files).
