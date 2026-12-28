@@ -1,45 +1,39 @@
 {% comment %}
-`Arvamuse tähtajad` — every `Arvamuse tähtaeg` this file has had that is no
-longer the current one, newest first, with what happened to it.
+`Arvamuse tähtajad` — what is still ahead: the current `Arvamuse tähtaeg` while
+somebody owes it, and an answer that needs looking at again.
 
-**On the ordinary page, not only on `Kõik muudatused`.** A replaced request used
-to vanish from every surface the moment a new date was typed over it; the only
-trace was an audit row or a `Märge` somebody remembered to write. Each row here
-is a fact the person stated — answered (by which opinion, or how), declined,
-replaced, moved, withdrawn, or left behind by a closed file — and nothing is
-inferred from dates or filenames (`app/matters/response_deadlines.py`).
+**Nothing about what was sent or how a deadline ended** (owner, 28.12.2026:
+«this does not have to say anything about sent stuff only future», docs/adr/0135
+amendment of that day). An answered deadline is read on the opinion's own row in
+`Teema käik` and its letter in `Koja arvamus` above; every other ending is in
+`Kõik muudatused`. The record keeps them all (`MatterResponseDeadline`).
 
-The answering opinion is named only to a reader who may see it. One withdrawn
-since, with no words of the person's own beside it, reads as needing review.
+An overdue deadline nobody answered is still ahead and stays; a settled one (a
+closed file, «lõpetatud») is not — the header's own reading,
+`selectors.response_deadline_of`. The one ended deadline that stays is one whose
+answering opinion was withdrawn with nothing in its place («vajab
+ülevaatamist»): unfinished work, told only to a reader who may see that opinion.
 
-Absent while there is no history: most files have had one deadline or none, and
-an empty card would be noise.
+With nothing to say the card is not drawn, but its place is: a hidden, empty
+element with the same id. A save that redraws only a part of the page swaps this
+card by that id, and without the place a card could neither leave nor arrive.
 {% endcomment %}
-{% with history=ended_deadlines %}
-  {% if history %}
-    <div class="railcard" id="arvamuse-tahtajad"{% if rail_out_of_band %} hx-swap-oob="true"{% endif %}>
-      <span class="railcard__label">Arvamuse tähtajad</span>
-      {% if matter.response_deadline %}
-        <div class="railcard__row">
-          <span class="railcard__opinion"><time datetime="{{ matter.response_deadline|date:'Y-m-d' }}">{{ matter.response_deadline|date:"j.n.Y" }}</time> · praegune</span>
-        </div>
-      {% endif %}
-      {% for ended in history %}
-        {% comment %}Stacked: three cells side by side squeezed into narrow columns (L-165).{% endcomment %}
-        <div class="railcard__row railcard__row--stacked">
-          <span class="railcard__opinion"><time datetime="{{ ended.deadline|date:'Y-m-d' }}">{{ ended.display }}</time> · {% if ended.needs_review %}vajab ülevaatamist{% else %}{{ ended.outcome_label|lower }}{% if ended.late_by %} · {{ ended.late_by }} p hiljem{% endif %}{% endif %}{% if ended.next_display %} → {{ ended.next_display }}{% endif %}</span>
-          {% if ended.submission %}
-            {% comment %}A withdrawn answer is not «vastatud arvamusega» (L-257).{% endcomment %}
-            <span class="railcard__file{% if ended.answer_withdrawn %} muted{% endif %}">{% if ended.answer_withdrawn %}tagasi võetud arvamus{% else %}arvamusega{% endif %} {{ ended.submission.sent_at|date:"j.n.Y" }}{% if ended.submission.title %} · {{ ended.submission.title|truncatechars:60 }}{% endif %}</span>
-          {% endif %}
-          {% if ended.needs_review %}
-            <span class="railcard__file muted">Seotud arvamus võeti tagasi.</span>
-          {% endif %}
-          {% if ended.note %}
-            <span class="railcard__file muted">{{ ended.note }}</span>
-          {% endif %}
-        </div>
-      {% endfor %}
-    </div>
+<div id="arvamuse-tahtajad"{% if response_deadline and not response_deadline.settled or deadlines_to_review %} class="railcard"{% else %} hidden{% endif %}{% if rail_out_of_band %} hx-swap-oob="true"{% endif %}>
+  {% if response_deadline and not response_deadline.settled or deadlines_to_review %}
+    <span class="railcard__label">Arvamuse tähtajad</span>
+    {% if response_deadline and not response_deadline.settled %}
+      <div class="railcard__row">
+        <span class="railcard__opinion"><time datetime="{{ response_deadline.value|date:'Y-m-d' }}">{{ response_deadline.display }}</time></span>
+      </div>
+    {% endif %}
+    {% for ended in deadlines_to_review %}
+      {% comment %}Stacked: three cells side by side squeezed into narrow columns (L-165).{% endcomment %}
+      <div class="railcard__row railcard__row--stacked">
+        <span class="railcard__opinion"><time datetime="{{ ended.deadline|date:'Y-m-d' }}">{{ ended.display }}</time> · vajab ülevaatamist{% if ended.next_display %} → {{ ended.next_display }}{% endif %}</span>
+        {% comment %}A withdrawn answer is not «vastatud arvamusega» (L-257).{% endcomment %}
+        <span class="railcard__file muted">tagasi võetud arvamus {{ ended.submission.sent_at|date:"j.n.Y" }}{% if ended.submission.title %} · {{ ended.submission.title|truncatechars:60 }}{% endif %}</span>
+        <span class="railcard__file muted">Seotud arvamus võeti tagasi.</span>
+      </div>
+    {% endfor %}
   {% endif %}
-{% endwith %}
+</div>

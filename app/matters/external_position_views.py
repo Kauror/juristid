@@ -59,6 +59,7 @@ from app.matters.matter_page_support import (
     _header_context,
     _named_action_id,
     _named_rounds_to_finish,
+    _opinion_cards_out_of_band,
     _overview_context,
     _posted_once_token,
     _posted_uuid,
@@ -784,12 +785,10 @@ def _with_opinion_facts(
         "matter": matter,
         "tab": "teema",
         "header_out_of_band": True,
-        "rail_out_of_band": True,
     }
-    for template in ("opinion_rail", "response_deadline_rail", "header"):
-        response.content += render_to_string(
-            f"matters/partials/{template}.html", context, request=request
-        ).encode(response.charset or "utf-8")
+    facts = _opinion_cards_out_of_band(request, context)
+    facts += render_to_string("matters/partials/header.html", context, request=request)
+    response.content += facts.encode(response.charset or "utf-8")
     return response
 
 

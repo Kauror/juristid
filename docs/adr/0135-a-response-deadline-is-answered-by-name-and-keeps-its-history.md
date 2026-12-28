@@ -174,3 +174,32 @@ file was in no work list and raised no notice, and the default `Ava uuesti` then
 No migration, no data change. Whether the other header corrections on a closed Teema
 should be refused too (MCP refuses all of them; the page allows them) is left to the
 owner.
+
+## Amendment of 2026-12-28 — the rail's card says what is ahead, not what ended
+
+KO, on a Teema whose card read «11.12.2026 · vastatud · 12 p hiljem» with the opinion and
+the Lovable note under it: «this does not have to say anything about sent stuff only
+future». This replaces §4's «every ended one is listed in the rail's `Arvamuse tähtajad`».
+
+- **The card shows the current deadline while it is still owed**, also when the Teema has
+  had no other. An overdue deadline nobody answered is still owed and stays. A settled one
+  (closed Teema, or «lõpetatud» under §3) does not: the card reads the header's own
+  `selectors.response_deadline_of`. «· praegune» is gone, with nothing left to tell it
+  apart from.
+- **No ended deadline is listed**, nor the opinion or note under it. The one exception is an
+  answer that needs review (§4, «vajab ülevaatamist»): that is unfinished work.
+- **With nothing to say there is no card.** A hidden, empty element keeps its id, so a save
+  that redraws only a part of the page can take the card away or bring it back.
+- **Ending or changing the deadline from the header on `Dokumendid`, `Registritest` or
+  «AI»** now redraws `KOJA ARVAMUS` and this card too; it redrew the header alone, which
+  would have left an ended deadline standing as open beside it.
+
+The history is untouched: `MatterResponseDeadline`, `ended_deadlines`, the header's line for
+the last ended deadline, work lists and statistics read what they did. An answered deadline
+is read on its opinion's row in `Teema käik`; every ending, with its day and outcome, in
+`Kõik muudatused`. **No longer readable on any page:** the person's own words on an ending
+(`MatterResponseDeadline.note`), and, once a later deadline has taken the header's place,
+how many days late an answer went and whether an answer without a document was written or
+oral. They stay stored and in the data export.
+
+No migration, no data change.

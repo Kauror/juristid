@@ -837,6 +837,7 @@ def _header_context(request: HttpRequest, matter: Matter) -> dict[str, Any]:
     # readers below (a no-op where the overview has prefetched it already).
     stages = list(stages_including(matter.stage))
     prefetch_related_objects([matter], "legal_instruments")
+    ended = functools.cache(lambda: ended_deadlines(matter, request.user))
     return {
         "matter": matter,
         # A closure from Lovable held for Juristid-only work (TL-02): asked only
@@ -972,11 +973,14 @@ def _header_context(request: HttpRequest, matter: Matter) -> dict[str, Any]:
         "response_deadline": selectors.response_deadline_of(matter, request.user),
         # The deadline's history and the form's choices. Callables, cached, so
         # only a surface that draws them pays: the header asks for the last
-        # ended one when no deadline is current, the rail lists them all, and
-        # the editor offers the sent opinions to a writer
+        # ended one when no deadline is current, the rail for those whose answer
+        # was withdrawn, and the editor offers the sent opinions to a writer
         # (`app/matters/response_deadlines.py`).
         "deadline_revision": deadline_revision(matter),
-        "ended_deadlines": functools.cache(lambda: ended_deadlines(matter, request.user)),
+        "ended_deadlines": ended,
+        "deadlines_to_review": functools.cache(
+            lambda: [row for row in ended() if row.needs_review]
+        ),
         "answerable_submissions": functools.cache(
             lambda: answerable_submissions(matter, request.user) if can_write else []
         ),
@@ -1019,6 +1023,19 @@ def _header_context(request: HttpRequest, matter: Matter) -> dict[str, Any]:
         "opinion_rail_deadline": _opinion_rail_deadline(matter, request.user),
         "today": timezone.localdate(),
     }
+
+
+def _opinion_cards_out_of_band(request: HttpRequest, context: dict[str, Any]) -> str:
+    """`KOJA ARVAMUS` and `ARVAMUSE TÄHTAJAD`, for a save that does not redraw the rail.
+
+    ``context`` is `_header_context`'s. Both cards are always on the page, the
+    second as a hidden place when it has nothing to say, so each swap lands.
+    """
+    context = {**context, "rail_out_of_band": True}
+    return "".join(
+        render_to_string(f"matters/partials/{card}.html", context, request=request)
+        for card in ("opinion_rail", "response_deadline_rail")
+    )
 
 
 def _reopen_context(
