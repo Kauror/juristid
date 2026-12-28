@@ -1383,7 +1383,10 @@ def open_kaik_row(row) -> None:
     if toggle.is_hidden():
         return
     if toggle.get_attribute("aria-expanded") != "true":
-        toggle.click()
+        # At the start of the line, not its middle: a sent opinion's file is
+        # linked on its closed line, above the toggle (docs/adr/0074,
+        # amendment of 2026-12-28).
+        toggle.click(position={"x": 14, "y": 14})
     assert toggle.get_attribute("aria-expanded") == "true"
 
 

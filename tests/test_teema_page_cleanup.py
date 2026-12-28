@@ -571,7 +571,7 @@ def test_the_rows_carry_their_level_and_keep_their_controls(signed_in, busy_file
     body = signed_in.get(_teema(busy_file)).content.decode()
     history = body[body.index('id="ajalugu-loend"') :]
 
-    articles = re.findall(r'<article class="uxtl__item (uxtl__item--\w+)"', history)
+    articles = re.findall(r'<article class="uxtl__item (uxtl__item--\w+)[ "]', history)
     assert articles.count("uxtl__item--primary") == 1
     assert articles.count("uxtl__item--secondary") == len(articles) - 1
     primary = history[history.index("uxtl__item--primary") :]
