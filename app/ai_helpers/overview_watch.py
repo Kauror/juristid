@@ -45,13 +45,16 @@ BEGAN_AFTER = dt.timedelta(days=30)
 NEAR_BEFORE = dt.timedelta(days=14)
 NEAR_AFTER = dt.timedelta(days=60)
 
-#: What each likeness is worth. A likeness of words is always needed, and never enough.
+#: What each likeness is worth. A likeness of words is always needed, and never enough. Words
+#: found only in the overview's text need every sign beside them. Set by the trial of 28.12.2026.
 SAME_WORD, LIKE_WORD, ONE_MORE, TEXT_WORD = 3, 2, 1, 1
 OWNER, COLLABORATOR, MINISTRY, DATES = 2, 1, 1, 1
-NEEDED_WORDS, NEEDED = 2, 5
+NEEDED_WORDS, NEEDED, NEEDED_BY_TEXT = 2, 5, 6
 #: Two compounds beginning alike: «tarbijakaitsepakett», «tarbijakaitsealane».
 LIKE_LETTERS = 9
 MOST_TEEMAD = 3
+#: A Teema this much less like than the likeliest is left out.
+FAR_BEHIND = 2
 
 _LINK = re.compile(r'href="(/et/meie-moju/hetkel-kasil/[^"?#]+)"')
 _LAWYER = re.compile(r'people--sideblock--name">\s*([^<]+)')
@@ -68,7 +71,8 @@ _SAID_OF_ANY = tuple(
         "avalda jaga mõtteid arvad mõjutab mõjutavad ettevõtet ettevõtjate ettevõtlus "
         "plaanitav plaanitakse kavandatav kavandatakse puudutab seoses teada vasta uuendamine "
         "ajakohastamine ettepaneku muudatustest nõuded nõuete euroopa komisjoni direktiiv "
-        "tagasiside tähtaeg pakett kuidas eestis programm raamistik hindamise"
+        "tagasiside tähtaeg pakett kuidas eestis programm raamistik hindamise kasutamise "
+        "vastavuse volituste arvestuse esitatavate tingimused"
     ).split()
 )
 
@@ -162,22 +166,25 @@ def _alike(one: str, other: str) -> bool:
     return len(one) >= LIKE_LETTERS and one[:LIKE_LETTERS] == other[:LIKE_LETTERS]
 
 
-def _words(matter: Matter, titled: list[text.Term], page: Page) -> tuple[int, tuple[str, ...]]:
-    """How much the Teema's title and the overview say the same, and in which words."""
+def _words(matter: Matter, titled: list[text.Term], page: Page) -> tuple[int, int, tuple[str, ...]]:
+    """How much the Teema's title and the overview say the same: the score, what is enough,
+    and the words."""
     terms = _subject(matter.title, *(matter.alternate_titles or []))
     same = [t for t in terms if any(text.same_word(t.key, p.key) for p in titled)]
     like = [t for t in terms if t not in same and any(_alike(t.key, p.key) for p in titled)]
     if same or like:
         best = SAME_WORD if same else LIKE_WORD
         score = best + ONE_MORE * (len(same) + len(like) - 1)
-        return score, tuple(t.display for t in (*same, *like))
+        return score, NEEDED, tuple(t.display for t in (*same, *like))
     found = text.matching_terms(terms, page.words)[:NEEDED_WORDS]
-    return TEXT_WORD * len(found), tuple(t.display for t in found)
+    return TEXT_WORD * len(found), NEEDED_BY_TEXT, tuple(t.display for t in found)
 
 
 def _people(matter: Matter, page: Page) -> int:
     def named(user: Any) -> bool:
-        return user is not None and normalize_for_matching(user.display_name) in page.lawyers
+        # koda.ee gives the full name; Juristid shows most lawyers by the first name alone.
+        name = normalize_for_matching(user.display_name) if user is not None else ""
+        return bool(name) and any(name in (full, full.split(" ")[0]) for full in page.lawyers)
 
     if named(matter.owner):
         return OWNER
@@ -199,7 +206,7 @@ def likeness(page: Page, matters: Iterable[Matter]) -> list[Likeness]:
         near = _near(matter, page.day)
         if not _of_its_time(matter, page.day, near):
             continue
-        score, words = _words(matter, titled, page)
+        score, needed, words = _words(matter, titled, page)
         if score < NEEDED_WORDS:
             continue
         people, ministry = _people(matter, page), _ministry(matter, folded)
@@ -209,13 +216,15 @@ def likeness(page: Page, matters: Iterable[Matter]) -> list[Likeness]:
             *(("sama ministeerium",) if ministry else ()),
             *(("lähedased kuupäevad",) if near else ()),
         )
-        if score >= NEEDED:
+        if score >= needed:
             found.append(Likeness(matter, score, words, signs))
     return sorted(found, key=lambda one: -one.score)
 
 
 def best(found: list[Likeness]) -> list[Likeness]:
-    """At most `MOST_TEEMAD`. Teemad equally like that do not all fit say nothing."""
+    """At most `MOST_TEEMAD`, all near the likeliest. Teemad equally like that do not all fit
+    say nothing."""
+    found = [one for one in found if found[0].score - one.score < FAR_BEHIND]
     if len(found) <= MOST_TEEMAD:
         return found
     beyond = found[MOST_TEEMAD].score

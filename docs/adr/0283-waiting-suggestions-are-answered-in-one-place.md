@@ -61,8 +61,9 @@ or wording is wrong.
     titles (or, weaker, the overview's text) must share a word that says what it is about, and the lawyer named on the
     page, the ministry and a deadline, round or sent opinion near the day must bear it out. **Words alone never
     suggest, and neither does the lawyer.** At most three Teemad; when more are equally like, none. No model is asked,
-    and the row says what was alike, not «AI:». The weights are constants, to be set by a trial on the overviews
-    lawyers have filed themselves.
+    and the row says what was alike, not «AI:». The weights are constants, set by a read-only trial on 44 overviews
+    of autumn 2026. No overview had been filed by hand, so right and wrong were read from the titles, not measured.
+    koda.ee names the lawyer in full and Juristid mostly by the first name: the first name counts as the same person.
 
 ## Consequences
 

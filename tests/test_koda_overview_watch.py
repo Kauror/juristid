@@ -118,6 +118,31 @@ def test_an_overview_is_suggested_once_and_yes_files_it_as_one(site, teema, sign
     assert not MatterWebsiteOverview.objects.live().filter(matter=matter).exists()
 
 
+def test_a_lawyer_shown_by_the_first_name_is_the_one_on_the_page(teema, lawyer):
+    matter = teema()
+    page = overview_watch.read("u", html())
+    for shown, points in (("Marija", 2), ("Marija Näidis", 2), ("Mari", 0), ("Näidis", 0), ("", 0)):
+        matter.owner.display_name = shown
+        assert overview_watch._people(matter, page) == points, shown
+
+
+@pytest.mark.parametrize(("deadline", "suggested"), [(dt.date(2026, 12, 23), 1), (None, 0)])
+def test_words_only_in_the_text_need_every_sign(site, teema, deadline, suggested):
+    ministry = factories.OrganisationFactory(name=MINISTRY)
+    teema("Tootevastutus ja võlaõigus", addressee_organisation=ministry, response_deadline=deadline)
+    text = f"Tootevastutus muutub, võlaõigus samuti. {MINISTRY}"
+    site.add("vastutus", html("Kes hakkavad vastutama puudusega toote eest?", body=text))
+    assert overview_watch.run(now=NOW) == suggested
+
+
+def test_a_teema_far_behind_the_likeliest_is_left_out(site, teema):
+    right = teema("Reisibüroode ja reisijateveo käibemaks", response_deadline=dt.date(2026, 12, 23))
+    teema("Reisijate pakett")
+    site.add("reis", html("Jaga mõtteid reisibüroode ja reisijateveo käibemaksu kohta"))
+    assert overview_watch.run(now=NOW) == 1
+    assert list(NewsMatch.objects.get().matters.all()) == [right]
+
+
 @pytest.mark.parametrize("archived", [True, False])
 def test_the_list_and_the_archive_are_both_read(site, teema, archived):
     teema(response_deadline=dt.date(2026, 12, 23))
