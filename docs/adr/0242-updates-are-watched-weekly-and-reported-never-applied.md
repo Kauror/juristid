@@ -144,5 +144,5 @@ so nothing looked at it.
   its author could not have seen there.
 * An advisory without a fix that was read and does not apply here is written down in `tools/update_policy.toml`
   (`[[assessed]]`, with the reason): named in the report, not counted, and only until a fixed release exists.
-  Today: anyio GHSA-g36m-r6gw-cj73.
+  Today: anyio GHSA-g36m-r6gw-cj73 and, since 28.12.2026, pillow GHSA-rr9w-vmjp-9cg9.
 * html2canvas-pro is recorded in `tools/vendored.toml`, and a test holds every file in `static/vendor/` to a record.
