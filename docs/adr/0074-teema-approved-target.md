@@ -943,3 +943,16 @@ says, and every button on the page is the same outlined one (`static/css/sizes.c
 «Consequences» kept the `#teema-faktid` routes because they were then the only path to a correction. Corrections have
 had their own places since: the chronology's rows, the rail and «Minu asjad» link to the edit and cancel pages. The
 two add routes and the block are deleted (docs/adr/0065, the amendment of the same day).
+
+## Amendment, 2026-12-28 — a closed «Arvamus välja» links the letter that went out
+
+- Status: accepted (owner, 28.12.2026: «make so that the arvamus file link is in the closed version as well, so I could
+  open it without additional click»), amending the accordion amendment of 2026-09-27.
+- Scope: the closed state of a sent `Koja arvamus`'s row (`uxtl__item--opinion`). No other row changes.
+
+**The sent files are linked on the closed line, after the date.** They are the open row's own links, kept on screen by
+the stylesheet and lifted above the toggle, not a second copy: pressing one opens the file and leaves the row closed,
+and pressing anywhere else on the line opens the row as before. A long name wraps; it is not cut short.
+
+**The rest stays behind the toggle**: the ⓘ to the document's page, the label «Saadetud», and the working documents,
+which are not what was sent (docs/adr/0129 §8). The open row is unchanged.

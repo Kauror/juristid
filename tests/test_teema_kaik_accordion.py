@@ -8,6 +8,8 @@ decides — the markup and the stylesheet's contract with it:
 * the line a closed row shows is the headline and the date (a milestone) or the
   author, the act and the time (a work entry) — and **nothing else**: no body,
   no file, no `Juristi märkus`, no `Muuda` / `+ Lisa fail` / `Kustuta`;
+* with one exception, «Arvamus välja»: the letter that went out is linked on
+  the closed line (amended 2026-12-28), and its working documents are not;
 * the two levels of #340 are untouched, and only a primary row carries a
   primary hook;
 * a row with nothing behind its line has nothing for the toggle to open.
@@ -127,6 +129,9 @@ def _rows_in(html: str) -> list[_Node]:
 BODY_KEEPS = ("uxtl__toggle", "uxtl__head", "uxtl__meta", "uxtl__ms-body")
 #: Children of a correction element's `.uxtl__ms-body` that stay.
 MS_BODY_KEEPS = ("uxtl__head", "uxtl__editform")
+#: The one row whose closed line keeps a file, and what it leaves out of it.
+OPINION = "uxtl__item--opinion"
+SENT_GROUP = "uxtl__filegroup--sent"
 
 
 def _shown_while_closed(row: _Node) -> list[_Node]:
@@ -135,11 +140,23 @@ def _shown_while_closed(row: _Node) -> list[_Node]:
     `@media screen and (scripting: enabled)` in `static/css/app.css`: a body
     child that is not the toggle, the line or a correction element is hidden;
     inside a correction element only its line (and an open editor's headline)
-    stays; and the line's own controls are hidden.
+    stays; and the line's own controls are hidden. An opinion's row also keeps
+    the files that were sent, without their ⓘ and without the group's label.
     """
+    opinion = OPINION in row.classes
     (body,) = [node for node in row.elements() if "uxtl__body" in node.classes]
     shown: list[_Node] = []
     for child in body.elements():
+        if opinion and "uxtl__fileline" in child.classes:
+            shown.append(_without(child, "uxtl__fileinfo"))
+            continue
+        if opinion and SENT_GROUP in child.classes:
+            shown.extend(
+                _without(part, "uxtl__fileinfo")
+                for part in child.elements()
+                if "uxtl__filegrouplabel" not in part.classes
+            )
+            continue
         if not child.classes & set(BODY_KEEPS):
             continue
         if "uxtl__ms-body" in child.classes:
@@ -155,12 +172,16 @@ def _shown_while_closed(row: _Node) -> list[_Node]:
     return shown
 
 
-def _without_controls(head: _Node) -> _Node:
+def _without(node: _Node, cls: str) -> _Node:
     return _Node(
-        head.tag,
-        head.attrs,
-        [c for c in head.children if isinstance(c, str) or "uxtl__editactions" not in c.classes],
+        node.tag,
+        node.attrs,
+        [c for c in node.children if isinstance(c, str) or cls not in c.classes],
     )
+
+
+def _without_controls(head: _Node) -> _Node:
+    return _without(head, "uxtl__editactions")
 
 
 def _closed_text(row: _Node) -> str:
@@ -309,7 +330,6 @@ def test_a_closed_row_shows_its_line_and_none_of_its_detail(signed_in, kaik_file
     detail = {
         "Rääkisin MKM-iga": "Nad ootavad liikmete arvamust.",
         "Liige toetab eelnõu": "Liige toetab eelnõu",
-        "Arvamus välja": "arvamus-3.pdf",
     }
     # A note's closed line says how it begins (owner, 22.12.2026, P7-018).
     assert "Helistasin ministeeriumisse." in _closed_text(row_with("Helistasin"))
@@ -325,10 +345,13 @@ def test_a_closed_row_shows_its_line_and_none_of_its_detail(signed_in, kaik_file
         for control in ("Muuda", "Kustuta", "+ Lisa fail", "Lõpeta kaasamine", "Ootan tagasisidet"):
             assert control not in closed, (control, closed)
         # Nothing behind the line reaches a closed row: no file link, no link
-        # out, no pill.
+        # out, no pill. An opinion's sent file is the one exception, and its
+        # own test below says exactly what of it is there.
         for shown in _shown_while_closed(row):
             for cls in (
-                "uxtl__file",
+                *(() if OPINION in row.classes else ("uxtl__file",)),
+                "uxtl__fileinfo",
+                "uxtl__filegrouplabel",
                 "uxtl__link",
                 "uxtl__next",
                 "uxtl__msnote",
@@ -336,6 +359,49 @@ def test_a_closed_row_shows_its_line_and_none_of_its_detail(signed_in, kaik_file
                 "richtext",
             ):
                 assert not shown.find(cls), (cls, closed)
+
+
+def _closed_files(row: _Node) -> list[_Node]:
+    return [link for shown in _shown_while_closed(row) for link in shown.find("uxtl__file")]
+
+
+def test_only_a_sent_opinions_row_links_its_file_while_closed(signed_in, kaik_file):
+    """Owner, 28.12.2026: the letter opens without opening the row first."""
+    rows = _rows_in(signed_in.get(_teema(kaik_file)).content.decode())
+    (opinion,) = [row for row in rows if "Arvamus välja" in row.text()]
+    assert [row for row in rows if OPINION in row.classes] == [opinion]
+
+    (link,) = _closed_files(opinion)
+    assert link.tag == "a" and link.attrs["href"]
+    assert "arvamus-3.pdf" in link.text()
+    # The same link the open row has, not a second copy of it.
+    assert len(opinion.find("uxtl__file")) == 1
+    for row in rows:
+        if row is not opinion:
+            assert not _closed_files(row), row.attrs
+
+
+def test_a_closed_opinion_never_shows_its_working_documents(
+    signed_in, normal_matter, specialist, capture_evidence
+):
+    from django.core.files.uploadedfile import SimpleUploadedFile
+
+    from app.matters.workspace import add_opinion_working_documents
+
+    submission = _sent_opinion(normal_matter, capture_evidence, days_ago=3)
+    add_opinion_working_documents(
+        submission=submission,
+        author=specialist,
+        uploads=[SimpleUploadedFile("mustand.docx", b"PK\x03\x04 synthetic draft")],
+    )
+    rows = _rows_in(signed_in.get(_teema(normal_matter)).content.decode())
+    (opinion,) = [row for row in rows if OPINION in row.classes]
+
+    assert "mustand.docx" in opinion.text()
+    closed = _closed_text(opinion)
+    assert "arvamus-3.pdf" in closed
+    for hidden in ("mustand.docx", "Töödokumendid", "Saadetud"):
+        assert hidden not in closed, closed
 
 
 def test_the_controls_are_still_there_behind_the_line(signed_in, kaik_file):
@@ -435,6 +501,14 @@ def test_the_mirror_is_the_stylesheets_own_closed_state():
     assert f"{base} .uxtl__ms-body > .uxtl__editform > :not(.uxtl__ms)" in closed
     assert f"{base} .uxtl__head > .uxtl__editactions" in closed
     assert "display: none;" in closed
+
+    # The one exception, spelled for the opinion's row alone.
+    opinion = f"#teema-vaade-wrap .{OPINION}:not(.uxtl__item--open) .uxtl__body"
+    assert f"{opinion} > .uxtl__fileline {{ display: inline-flex; }}" in closed
+    assert f"{opinion} > .{SENT_GROUP} {{ display: contents; }}" in closed
+    assert (
+        f"{opinion} .uxtl__fileinfo, {opinion} .uxtl__filegrouplabel {{ display: none; }}"
+    ) in closed
 
 
 def test_a_closed_row_has_no_box():

@@ -13538,6 +13538,41 @@ section:has(.pw-more[open]) tbody.uxextra {
   #teema-vaade-wrap .uxtl__item:not(.uxtl__item--open) .uxtl__head > .uxtl__editactions {
     display: none;
   }
+
+  /* **«Arvamus välja» alone keeps its file** (owner, 28.12.2026): the letter
+   * that went out opens from the closed line, after the date, without opening
+   * the row first. The open row's own links, laid on the line and lifted above
+   * the toggle; the ⓘ, the group's label and the working documents stay behind
+   * it. */
+  #teema-vaade-wrap .uxtl__item--opinion:not(.uxtl__item--open) .uxtl__body {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    column-gap: 10px;
+  }
+
+  #teema-vaade-wrap .uxtl__item--opinion:not(.uxtl__item--open) .uxtl__body > .uxtl__fileline {
+    display: inline-flex;
+  }
+
+  #teema-vaade-wrap .uxtl__item--opinion:not(.uxtl__item--open) .uxtl__body > .uxtl__filegroup--sent {
+    display: contents;
+  }
+
+  #teema-vaade-wrap .uxtl__item--opinion:not(.uxtl__item--open) .uxtl__body .uxtl__fileline {
+    position: relative;
+    z-index: 1;
+    margin-right: 0;
+  }
+
+  #teema-vaade-wrap .uxtl__item--opinion:not(.uxtl__item--open) .uxtl__body .uxtl__file {
+    margin-top: 0;
+  }
+
+  #teema-vaade-wrap .uxtl__item--opinion:not(.uxtl__item--open) .uxtl__body .uxtl__fileinfo,
+  #teema-vaade-wrap .uxtl__item--opinion:not(.uxtl__item--open) .uxtl__body .uxtl__filegrouplabel {
+    display: none;
+  }
 }
 
 @media not screen, (scripting: none) {
