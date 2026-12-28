@@ -210,7 +210,7 @@ def tile_body(request: HttpRequest, pk: uuid.UUID) -> HttpResponse:
             bounded_statement_timeout(board_reading.STATEMENT_TIMEOUT_MS),
         ):
             person, today = viewer_for(request), timezone.localdate()
-            own: board_reading.OwnCards = {}
+            own = board_reading.own_figures([tile, *brought], person, period, today)
             drawn = [
                 _draw(
                     request,
@@ -327,14 +327,19 @@ def added(request: HttpRequest, make: Callable[[], tuple[BoardTile, bool]]) -> H
     """The answer to a press of «Lisa statistika töölauale», wherever the button stands."""
     try:
         tile, _new = make()
-    except board.BoardFull:
-        if _scripted(request):
-            return HttpResponse(board.FULL_TEXT, status=409, content_type="text/plain")
-        messages.error(request, board.FULL_TEXT)
-        return redirect(_editing_url())
+    except board.BoardFull as full:
+        return _no_room(request, full)
     if _scripted(request):
         return HttpResponse(status=204)
     return redirect(_editing_url(tile.pk, new=True))
+
+
+def _no_room(request: HttpRequest, full: board.BoardFull) -> HttpResponse:
+    """The sentence of the full part; without a script on top of the page, where it is seen."""
+    if _scripted(request):
+        return HttpResponse(str(full), status=409, content_type="text/plain")
+    messages.error(request, str(full))
+    return redirect(_editing_url())
 
 
 def _change(request: HttpRequest, pk: uuid.UUID, apply: Callable[[], bool]) -> HttpResponse:
@@ -342,6 +347,8 @@ def _change(request: HttpRequest, pk: uuid.UUID, apply: Callable[[], bool]) -> H
         found = apply()
     except board.Refused:
         return HttpResponseBadRequest("Tundmatu valik.")
+    except board.BoardFull as full:
+        return _no_room(request, full)
     if not found:
         raise Http404("Tundmatu plokk.")
     if _scripted(request):

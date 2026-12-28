@@ -4,13 +4,13 @@ The rules of `view_choices` and `accounts.disclosures`, on the same grounds:
 
 * **Whose board.** The person the request is signed in as. Every function takes that
   person and finds a tile among theirs, so an id of somebody else's tile is not found.
-* **Bounded.** At most :data:`MAX_TILES` tiles, a key and filters from
-  `app.reporting.board_blocks`, a view from `charts.VIEW_LABELS`, a width in thirds or
-  :data:`SMALL`. Anything else is refused before a write.
+* **Bounded.** At most :data:`MAX_SMALL` small tiles and :data:`MAX_TILES` others, a key and
+  filters from `app.reporting.board_blocks`, a view from `charts.VIEW_LABELS`, a width in
+  thirds or :data:`SMALL`. Anything else is refused before a write.
 * **Saved when it is changed.** There is no save button.
 
 A change locks the person's settings row first, so two presses at once cannot make a
-thirteenth tile or two tiles with one place.
+tile too many or two tiles with one place.
 
 A board nobody has changed yet shows the person's own figures (:func:`first_tiles`). They are
 not stored: opening the board writes nothing. The first change stores them, then itself.
@@ -32,17 +32,20 @@ from app.reporting.board_blocks import BLOCKS, SMALL, SUGGESTIONS
 from app.reporting.charts import VIEW_LABELS
 from app.reporting.models import BoardSettings, BoardTile, BoardTileKind
 
+#: The small tiles have a limit of their own: a number more costs the page next to nothing.
+MAX_SMALL = 12
 MAX_TILES = 12
 WIDTHS = (SMALL, 1, 2, 3)
 #: How many small tiles a person may choose to have in one row.
 ROW_SIZES = (4, 5)
 TITLE_LENGTH = 120
 
-FULL_TEXT = "Töölauale mahub 12 plokki. Eemalda mõni, et lisada uus."
+FULL_OF_SMALL = f"Väikesi arve mahub töölauale {MAX_SMALL}. Eemalda mõni, et teha ruumi."
+FULL_OF_LARGE = f"Suuremaid plokke mahub töölauale {MAX_TILES}. Eemalda mõni, et teha ruumi."
 
 
 class BoardFull(Exception):
-    """The board already holds :data:`MAX_TILES` tiles."""
+    """No room for one more of that size; its text says of which. Nothing was written."""
 
 
 @dataclass(frozen=True)
@@ -66,6 +69,13 @@ def _stored(person: Any) -> list[BoardTile]:
     """The person's tiles as they stand: the small ones first, each part in its saved order."""
     mine = BoardTile.objects.filter(person=person).order_by("position", "created_at")
     return sorted(mine, key=lambda each: not _is_small(each))
+
+
+def _make_room(others: list[BoardTile], width: int) -> None:
+    """Refuse one more tile of this width beside ``others`` when its part of the board is full."""
+    small = width == SMALL
+    if sum(_is_small(each) == small for each in others) >= (MAX_SMALL if small else MAX_TILES):
+        raise BoardFull(FULL_OF_SMALL if small else FULL_OF_LARGE)
 
 
 def is_number(tile: BoardTile) -> bool:
@@ -152,8 +162,7 @@ def add(
             same = (each.kind, each.key, each.recipe) == (kind, key, dict(recipe))
             if each.source == source and (source or same):
                 return each, False
-        if len(mine) >= MAX_TILES:
-            raise BoardFull
+        _make_room(mine, width)
         if key in SUGGESTIONS and not recipe:
             # Added once, by whichever way: removed later, it is not suggested again.
             _put_away(kept, key)
@@ -239,6 +248,7 @@ def resize(person: Any, pk: uuid.UUID, width: str) -> bool:
             return False
         if _is_small(held) != (wide == SMALL):
             rest = [each for each in mine if each.pk != pk]
+            _make_room(rest, wide)
             rest.insert(sum(map(_is_small, rest)), held)
             _reorder(person, rest)
         return _save(person, pk, width=wide)
@@ -316,6 +326,8 @@ def move_before(person: Any, pk: uuid.UUID, other: str, width: str = "") -> bool
         places = {each.pk: index for index, each in enumerate(rest)}
         if held is None or (following and following not in places):
             return False
+        if wide is not None and _is_small(held) != (wide == SMALL):
+            _make_room(rest, wide)
         rest.insert(places[following] if following else len(rest), held)
         _reorder(person, rest)
         if wide is not None:

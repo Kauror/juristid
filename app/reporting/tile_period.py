@@ -1,8 +1,9 @@
-"""A tile's own period: which it may have, and what the tile's menu offers (docs/adr/0281 §14).
+"""A tile's own period: which it may have, and what the tile's menu offers (docs/adr/0281 §14, §19).
 
-Only a tile made from a «Küsi» answer has the choice. One that is a block of Statistika takes
-every period its page does; one that repeats a read takes those the read can be made for
-exactly, and only those are offered.
+A tile made from a «Küsi» answer has the choice, and so does a single number that is counted
+over a period; one that says how things stand now has none. A block of Statistika takes every
+period its page does; a tile that repeats a read takes those the read can be made for exactly,
+and only those are offered.
 """
 
 from __future__ import annotations
@@ -11,6 +12,7 @@ from collections.abc import Mapping
 from datetime import date
 from typing import Any
 
+from app.matters import my_statistics
 from app.reporting import board_blocks as blocks
 from app.reporting import context as ctx
 from app.reporting import saved_query
@@ -24,7 +26,7 @@ PARAM_YEAR = "aasta"
 
 
 class _BlockPeriods:
-    """The periods of a saved answer that is a block of Statistika: every one its page takes."""
+    """The periods of a block of Statistika or an own figure: every one its page takes."""
 
     def __init__(self, tile: BoardTile, person: Any) -> None:
         self._tile, self._person = tile, person
@@ -32,8 +34,11 @@ class _BlockPeriods:
 
     def chooses(self) -> bool:
         block = self._block
-        if block is None or block.is_own:
+        if block is None:
             return False
+        if block.is_own:
+            figure = my_statistics.FIGURES[block.key.removeprefix(blocks.OWN_PREFIX)]
+            return figure.mode != my_statistics.PRESENT
         if block.is_opinion:
             return block.kind != blocks.TREND_PANEL  # a trend is drawn over all its years
         return CATALOGUE[block.key].respects_period
@@ -41,8 +46,10 @@ class _BlockPeriods:
     def takes(self, key: str, today: date) -> bool:
         if ctx.parse_period(key, today).key != key:
             return False
-        if self._block is None or not self._block.is_opinion:
-            return self._block is not None
+        if self._block is None:
+            return False
+        if not (self._block.is_opinion or self._block.is_number):
+            return True
         context = ctx.from_params(self._person, {ctx.PARAM_PERIOD: key}, today=today)
         return period_params(context) is not None
 
@@ -50,9 +57,20 @@ class _BlockPeriods:
         return self._tile.period, ctx.parse_period(self._tile.period, today).label
 
 
+def _is_number(tile: BoardTile) -> bool:
+    block = blocks.BLOCKS.get(tile.key) if tile.kind != BoardTileKind.QUERY else None
+    return block is not None and block.is_number
+
+
+def _quick(tile: BoardTile, today: date) -> list[ctx.Period]:
+    """The bar's choices; a number has the last week before them."""
+    week = [ctx.last_week(today)] if _is_number(tile) else []
+    return [*week, *ctx.period_options(today)]
+
+
 def of(tile: BoardTile, person: Any) -> saved_query.Periods | None:
     """The tile's periods, or None where it has none to choose. A read is checked once, here."""
-    if not tile.source:
+    if not tile.source and not _is_number(tile):
         return None
     periods: saved_query.Periods
     if tile.kind == BoardTileKind.QUERY:
@@ -85,7 +103,7 @@ def menu(tile: BoardTile, person: Any, today: date) -> dict[str, Any] | None:
         return None
     quick = [
         {"key": option.key, "label": option.label}
-        for option in ctx.period_options(today)
+        for option in _quick(tile, today)
         if periods.takes(option.key, today)
     ]
     years = [

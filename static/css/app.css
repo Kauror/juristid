@@ -21434,6 +21434,15 @@ button.rangepicker__item.is-active {
   }
 }
 
+/* The period a number has of its own, over the number. */
+.board__ownspan {
+  margin: 0;
+  font-size: var(--typography-size-meta);
+  font-weight: var(--typography-weight-semibold);
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
 .board__tile[data-width="0"] .board__foot {
   margin-top: var(--spacing-1);
 }

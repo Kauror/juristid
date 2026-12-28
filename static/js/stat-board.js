@@ -489,7 +489,7 @@
     );
   });
 
-  /* A saved answer's period: saved, then its figures are read again for the new span. */
+  /* A tile's own period: saved, then its figures are read again for the new span. */
   board.addEventListener("submit", function (event) {
     var form = event.target.closest("form[data-board-period]");
     if (!form) return;
@@ -761,14 +761,32 @@
     var body = new FormData(document.getElementById("board-form"));
     body.append("enne", next ? next.id.replace("plokk-", "") : "");
     if (width !== was.width) body.append("laius", width);
+    var address = was.tile.querySelector('[data-board-act="suund"]').formAction;
     send(
-      was.tile.querySelector('[data-board-act="suund"]').formAction,
+      address,
       body,
       function () {},
       function () {
-        window.location.reload();
+        submit(address, body); // its answer says why, such as that there is no room
       }
     );
+  }
+
+  /* The same change as an ordinary submit. */
+  function submit(address, body) {
+    var form = document.createElement("form");
+    form.method = "post";
+    form.action = address;
+    form.hidden = true;
+    body.forEach(function (value, name) {
+      var field = document.createElement("input");
+      field.type = "hidden";
+      field.name = name;
+      field.value = value;
+      form.appendChild(field);
+    });
+    document.body.appendChild(form);
+    form.submit();
   }
 
   // With text selected the browser would drag that instead, and take the pointer away.

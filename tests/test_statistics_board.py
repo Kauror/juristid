@@ -357,12 +357,13 @@ def test_an_unknown_block_is_refused(client, specialist, data):
     assert not BoardTile.objects.exists()
 
 
-def test_the_board_holds_twelve(client, specialist):
+def test_the_board_holds_twelve_that_are_not_small(client, specialist):
     client.force_login(specialist)
-    keys = _METRIC[: board.MAX_TILES + 1]
+    large = [key for key in _METRIC if not board_blocks.BLOCKS[key].is_number]
+    keys = large[: board.MAX_TILES + 1]
     for key in keys[:-1]:
         _put(specialist, key)
-    text = "Töölauale mahub 12 plokki. Eemalda mõni, et lisada uus."
+    text = "Suuremaid plokke mahub töölauale 12. Eemalda mõni, et teha ruumi."
     refused = client.post(reverse("reporting:board_add"), {"plokk": keys[-1]}, **SCRIPT)
     assert (refused.status_code, refused.content.decode()) == (409, text)
     page = client.post(reverse("reporting:board_add"), {"plokk": keys[-1]}, follow=True)

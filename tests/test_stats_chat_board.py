@@ -618,7 +618,7 @@ def test_only_ones_own_saved_answer_has_a_period(client, specialist, other_speci
     theirs = _pinned(client, _count(other_specialist))
     client.force_login(specialist)
     assert _choose(client, theirs, periood="koik") == 404
-    plain, _new = board.add(specialist, "BLOCK", "MATTERS_TOTAL", {})
+    plain, _new = board.add(specialist, "BLOCK", "MATTERS_BY_TRACK", {})
     assert _choose(client, plain, periood="koik") == 400
     assert "Järgi töölaua perioodi" not in client.get(reverse("matters:my_board")).content.decode()
 
