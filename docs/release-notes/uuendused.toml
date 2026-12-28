@@ -76,7 +76,7 @@ changes = [
   # KO 28.12.2026 (tagasiside rakenduses): ADR 0214 muudatus 28.12; ridade tekst kinnitatud («yes to both»). Kuupäev = paigalduse päev; tõsta õigesse kirjesse, kui see on hiljem.
   "Teemad → «Täpsem otsing»: valikute esimene rida on «Kõik», mis võtab selle rühma valikud maha. «Määramata» on loetelu lõpus.",
   "Statistika → «Välja saadetud arvamused»: vanade arvamuste juures ei ole enam märget, millisest arhiivist need pärit on.",
-  # KO 28.12.2026 («this does not have to say anything about sent stuff only future»): ADR 0135 muudatus 28.12. Selle rea tekst ootab KO kinnitust. Kuupäev = paigalduse päev; tõsta õigesse kirjesse, kui see on hiljem.
+  # KO 28.12.2026 («this does not have to say anything about sent stuff only future»): ADR 0135 muudatus 28.12; rea tekst kinnitatud («Yes, merge and deploy»). Kuupäev = paigalduse päev; tõsta õigesse kirjesse, kui see on hiljem.
   "Teema paremas veerus näitab «Arvamuse tähtajad» ainult seda, mis on veel ees. Vastatud ja muul viisil lõppenud tähtaegu seal enam ei ole.",
 ]
 
