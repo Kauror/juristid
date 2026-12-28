@@ -346,3 +346,71 @@ def test_a_bad_file_loads_nothing(tmp_path, bad):
     with pytest.raises(CommandError):
         call_command("load_opinion_subjects", _file(tmp_path, [good], model=""))
     assert not OpinionSubjects.objects.exists()
+
+
+@pytest.mark.parametrize(
+    ("subject", "said", "kept"),
+    [
+        (WORD, ["miinimumpalga"], ["miinimumpalga"]),
+        ("luba", ["loa"], ["loa"]),
+        ("sookvoodid", ["sookvoot", "sookvoodi", "sookvoote"], ["sookvoot", "sookvoodi"]),
+        ("töötasu alammäär", ["töötasu alammäära"], ["töötasu alammäära"]),
+        (WORD, [WORD, "Miinimumpalk", ""], []),
+        (WORD, ["alampalga", "miinimumpalga tõus", "miinimum\x00palga"], []),  # another word
+        (WORD, "miinimumpalga", []),
+        (WORD, [None, 5], []),
+        (WORD, None, []),
+    ],
+)
+def test_a_form_is_the_same_words_in_another_case(subject, said, kept):
+    assert subjects.forms_of(subject, said) == kept
+
+
+def test_the_nightly_answer_gives_the_forms_and_a_search_finds_them(specialist):
+    submission = _sent(LETTER)
+    _run(submission, {**_said(), "forms": ["miinimumpalga", "leiutis"]}, _said("elatustase"))
+    held = OpinionSubjects.objects.get()
+    assert held.words == "miinimumpalk\nmiinimumpalga\nelatustase"
+    assert held.passages == [{**_said(), "forms": ["miinimumpalga"]}, _said("elatustase")]
+    assert _box(specialist, "miinimumpalga") == [submission.pk]
+    assert _box(specialist, "miinimumpalgad") == [submission.pk]
+
+
+def _forms(tmp_path: Any, forms: Any) -> Any:
+    path = tmp_path / "vormid.json"
+    path.write_text(json.dumps({"forms": forms}), "utf-8")
+    return path
+
+
+def test_the_forms_are_added_to_stored_words_and_taken_out_again(specialist, tmp_path, capsys):
+    submission, other = _with_words("Miinimumpalk", "elatustase"), _with_words("muu asi")
+    before = OpinionSubjects.objects.get(submission=submission).passages
+    rebuild_all()  # the integrity check below wants every row, not only these two
+    assert _box(specialist, "miinimumpalga") == []
+    path = _forms(tmp_path, {WORD: ["miinimumpalga", "leiutis"], "elatustase": []})
+    call_command("add_subject_forms", path, "--dry-run")
+    assert _box(specialist, "miinimumpalga") == []
+    call_command("add_subject_forms", path)
+    said = capsys.readouterr().out
+    line = "arvamusi=2 muudetud=1 sonu=3 vormidega=1 vorme=1 valja_jaetud_vormid=1"
+    assert said.count(line) == 2 and "miinimum" not in said
+    assert _box(specialist, "miinimumpalga") == [submission.pk]
+    assert _box(specialist, "Miinimumpalk") == [submission.pk]
+    call_command("check_search_integrity")
+    call_command("add_subject_forms", path)  # a second time changes nothing
+    assert "muudetud=0" in capsys.readouterr().out
+    call_command("add_subject_forms", "--remove")
+    assert _box(specialist, "miinimumpalga") == []
+    held = OpinionSubjects.objects.get(submission=submission)
+    assert held.words == "Miinimumpalk\nelatustase" and held.passages == before
+    assert OpinionSubjects.objects.get(submission=other).words == "muu asi"
+
+
+@pytest.mark.parametrize("bad", [None, [], {"sõna": "vorm"}, {"sõna": [1]}])
+def test_a_bad_list_of_forms_changes_nothing(tmp_path, bad):
+    _with_words(WORD)
+    with pytest.raises(CommandError):
+        call_command("add_subject_forms", _forms(tmp_path, bad))
+    with pytest.raises(CommandError):
+        call_command("add_subject_forms")
+    assert OpinionSubjects.objects.get().words == WORD
