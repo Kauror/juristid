@@ -152,7 +152,7 @@ def test_the_list_and_the_archive_are_both_read(site, teema, archived):
 
 def test_the_same_file_is_enough(site, teema, capture_evidence, pdf_bytes):
     matter = teema("Hoopis muu pealkiri", owner=None)
-    name = "Määruse ettepanek ja seletuskiri (111 lk).pdf"
+    name = "Pakendimääruse ettepanek ja seletuskiri (111 lk).pdf"
     got = NOW - dt.timedelta(days=20)
     capture_evidence(matter, pdf_bytes, name, "application/pdf", acquired_at=got)
     site.add("tarbijakaitse", html(files=[name]))

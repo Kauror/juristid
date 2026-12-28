@@ -46,6 +46,8 @@ or wording is wrong.
     received within 60 days of it, on at most three Teemad. No model is asked. A document marked «Piiratud» is never
     the reason. An article without such a file is looked at again until its 14 days are over, because the lawyer may
     add the document later. koda.ee not answering is noted, and fails the step only on the third night in a row.
+    A name that only says what kind of document it is («Seletuskiri (18 lk).pdf») is no evidence: the trial for §13
+    found such names tying five of 44 overviews to unrelated Teemad.
 
 11. **Nothing is passed over while paging.** An answered row leaves the list, so the rest moves up. The page counts the
     rows answered on it and the links to the other pages carry that number (`nihe`); each page then starts so much

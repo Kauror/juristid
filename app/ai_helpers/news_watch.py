@@ -59,6 +59,22 @@ _FILE = re.compile(
 )
 
 
+#: A page count is not a name: «Seletuskiri (18 lk).pdf».
+_PAGES = re.compile(r"\d+\s*(?:lk|p|pp)(?![a-z])")
+#: A bill's or a proposal's own number: «eelnõu 1082 SE», «COM(2026) 599». A year is not one.
+_OWN_NUMBER = re.compile(r"(?<!\d)(?!(?:19|20)\d\d(?!\d))\d{3,4}(?!\d)")
+#: Words, without their accents, that say what kind of document it is and not what it is about.
+_KIND_OF_DOCUMENT = re.compile(
+    r"(?:seaduse?|maaruse?|direktiivi?|otsuse?)?(?:eelnou|ettepanek|muudatus|muutmi)[a-z]*"
+    r"|(?:seletuskir|kaaskir|arvamus|vastavustabel|valjatootamiskavatsus|teatis|dokument)[a-z]*"
+    r"|(?:seadus|maarus|direktiiv|lisa|tabel|kiri|tekst|ministr|konsultatsioon)[a-z]{0,3}"
+    r"|poliitili[a-z]*|euroopa|liidu|komisjoni?|vabariigi|valitsuse|koja|koda|kaubanduskoja"
+    r"|loplik|allkirjastatud|proposal|regulation|directive|annex(?:es)?|explanatory|memorandum"
+)
+#: A shorter leftover («EN», «VTK», «ja») names no subject.
+_SHORTEST_SUBJECT = 4
+
+
 class KodaUnreadable(OutsideUnavailable):
     """koda.ee could not be read: the night's check did not happen."""
 
@@ -68,6 +84,18 @@ def file_key(name: str) -> str:
     stem = unicodedata.normalize("NFC", name).rsplit(".", 1)[0]
     stem = re.sub(r"(?:_\d{1,2}|\s*\(\d{1,2}\))$", "", stem.strip())
     return re.sub(r"[\W_]+", "", stem.casefold())
+
+
+def says_its_subject(name: str) -> bool:
+    """Whether the name is of one document and not of a kind of them. Unrelated Teemad each have
+    a «Seletuskiri (18 lk).pdf» of their own."""
+    plain = unicodedata.normalize("NFKD", name.rsplit(".", 1)[0].casefold())
+    plain = "".join(letter for letter in plain if not unicodedata.combining(letter))
+    plain = _PAGES.sub(" ", plain)
+    return bool(_OWN_NUMBER.search(plain)) or any(
+        len(word) >= _SHORTEST_SUBJECT and not _KIND_OF_DOCUMENT.fullmatch(word)
+        for word in re.findall(r"[a-z]+", plain)
+    )
 
 
 def _entries(text: str) -> list[tuple[str, dt.datetime | None]]:
@@ -114,12 +142,12 @@ def changed_since(since: dt.datetime) -> list[str]:
 
 
 def files_on(page: str) -> dict[str, str]:
-    """The files the page links to, by their comparable name."""
+    """The files the page links to whose name can be evidence, by their comparable name."""
     named: dict[str, str] = {}
     for link in _FILE.findall(page):
         name = unquote(urlsplit(unescape(link)).path).rsplit("/", 1)[-1]
         key = file_key(name)
-        if len(key) >= SHORTEST_NAME:
+        if len(key) >= SHORTEST_NAME and says_its_subject(name):
             named.setdefault(key, name)
     return named
 
