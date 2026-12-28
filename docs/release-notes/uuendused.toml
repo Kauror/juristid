@@ -73,6 +73,9 @@ changes = [
   "Osakond → «Valdkonniti»: valdkonna all on viis viimati saabunud teemat ja link kõigi teemade juurde.",
   "Statistika ploki või «Küsi» tabeli saab väikese pliiatsi alt lisada enda statistika lauale.",
   "«Minu statistika» plokkide selgitused on nüüd ⓘ all.",
+  # KO 28.12.2026 (tagasiside rakenduses): ADR 0214 muudatus 28.12; ridade tekst ootab KO kinnitust. Kuupäev = paigalduse päev; tõsta õigesse kirjesse, kui see on hiljem.
+  "Teemad → «Täpsem otsing»: valikute esimene rida on «Kõik», mis võtab selle rühma valikud maha. «Määramata» on loetelu lõpus.",
+  "Statistika → «Välja saadetud arvamused»: vanade arvamuste juures ei ole enam märget, millisest arhiivist need pärit on.",
 ]
 
 [[day]]

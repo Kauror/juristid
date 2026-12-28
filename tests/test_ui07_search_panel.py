@@ -236,3 +236,16 @@ def test_the_groups_name_only_real_parameters():
     }
     for names in PANEL_GROUPS.values():
         assert set(names) <= every
+
+
+def test_all_comes_first_and_the_missing_value_last(signed_in):
+    """«Kõik» sends nothing and is on while the group has no tick (owner, 28.12.2026)."""
+    for query, everything in (({}, True), ({"hetkeseis": "puudub"}, False)):
+        panel = panel_of(signed_in.get(REGISTER, query))
+        assert "(vastutaja või kaasatud)" not in panel
+        group = panel.split(">Hetkeseis</legend>", 1)[1].split("</fieldset>", 1)[0]
+        boxes = re.findall(r"<input type=\"checkbox\"([^>]*)>\s*([^<]+?)\s*</label>", group)
+        assert boxes[0][1] == "Kõik" and "name=" not in boxes[0][0]
+        assert ("checked" in boxes[0][0]) is everything
+        assert boxes[-1][1] == "Määramata" and 'value="puudub"' in boxes[-1][0]
+        assert ("checked" in boxes[-1][0]) is not everything

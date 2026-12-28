@@ -245,6 +245,8 @@ correction and no re-import: each rule governs what is recorded from r104 on.
 5. **Labels (FUNB-02 remainder).** A registered opinion that is a Postipoiss letter
    (`channel = "Postipoiss"`) reads «Postipoissi ajalooline kiri», and a registered row in
    «Välja saadetud arvamused» links to its opinion on the Teema. Counts unchanged.
+   **Amended 2026-12-28 (owner):** the list no longer writes «Postipoissi ajalooline kiri» or
+   «Registri ajalugu (imporditud)» on a row; the CSV still names the record.
 6. **§4 — attribution labelled (J-04 option A).** Unchanged rules; Osakond's Meeskond says under
    the table that ARVAMUSI VÄLJA counts by the Teema's current owner, the Minu asjad foldout says
    the same, and Minu statistika's ⓘ says a later hand-over does not move its figure.
