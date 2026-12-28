@@ -1,0 +1,17 @@
+<li class="regwatch__row regwatch__row--plain" id="kandidaat-{{ candidate.pk }}">
+  <div class="regwatch__body">
+    <span class="regwatch__title">{{ candidate.title }}</span>
+    <span class="regwatch__meta"><a href="{% url 'matters:matter_detail' pk=candidate.matter.pk %}">{{ candidate.matter.display_reference }} {{ candidate.matter.title }}</a></span>
+    <ul class="regwatch__items">
+      {% for item in candidate.items.all %}
+        <li><span class="regwatch__date">{{ item.occurred_on|date:"j.n.Y"|default:"—" }}</span> {% if item.url %}<a href="{{ item.url }}" target="_blank" rel="noopener noreferrer">{{ item.get_source_display }}</a>{% else %}{{ item.get_source_display }}{% endif %}{% if item.detail %} <span class="regwatch__meta">· {{ item.detail }}</span>{% endif %}</li>
+      {% endfor %}
+    </ul>
+  </div>
+  {% if may_decide %}
+    <form class="regwatch__actions regwatch__actions--stack" method="post" action="{% url 'register_watch:candidate_decide' pk=candidate.pk %}">
+      {% csrf_token %}
+      <button type="submit" name="otsus" value="tagasi" class="button button--secondary button--tiny">Too tagasi</button>
+    </form>
+  {% endif %}
+</li>
