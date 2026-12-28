@@ -464,3 +464,18 @@ terminal `Hetkeseis` for closure (0131 §10–11). The primitives it called —
 `audit.operations.composer_operation`, which every current workspace operation
 uses to group one act's audit rows: the name is the composer's, the mechanism is
 current (naming debt, not dead code). No stored record changes.
+
+## Amendment, 2026-12-28 — a closed Teema has no «Praegune tegevus»
+
+*Asked for by the owner on 28.12.2026: «if topic closed, we do not need the pragune
+tegevus section at all … we do not need to show the import from registry».*
+
+- A closed Matter draws no «Praegune tegevus» zone. It said only «Puudub», under a
+  banner that already says the Teema is closed. A link from another page to
+  `#praegune-tegevus` then leaves the reader at the top of the page, at that banner.
+- «Tegevused» draws no «Imporditud registrist» row, on an open Teema or a closed one.
+  The creation event is kept in the record; only the row is gone. A Teema brought over
+  from OneNote keeps its «Imporditud OneNote'ist» row, and a Teema created here its
+  «Teema loodud».
+
+No migration.
