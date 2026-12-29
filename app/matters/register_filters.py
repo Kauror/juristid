@@ -169,6 +169,27 @@ VICTORY_PARAM = "toovoit"
 #: dressed as a filter.
 COMMENCEMENT_PARAM = "joustumine"
 
+#: How each `?arvamus=` value reads in a chip and in the control.
+OPINION_LABELS = {
+    OPINION_DRAFTING: "Koostamisel",
+    OPINION_SENT: "Saadetud",
+}
+
+#: How each `?toovoit=` value reads in the control and in a chip. A year is not
+#: in here: it is offered as its own option list, and read back as itself.
+VICTORY_LABELS = {
+    FACT_PRESENT: "Töövõiduga",
+    FACT_ABSENT: "Ilma töövõiduta",
+}
+
+#: The same for `?joustumine=`. Two words rather than a checkbox, because the
+#: absence is a question people genuinely ask of this register — «millised aktid
+#: ei ole veel jõustumas».
+COMMENCEMENT_LABELS = {
+    FACT_PRESENT: "Jõustumisega",
+    FACT_ABSENT: "Ilma jõustumiseta",
+}
+
 #: The commencement window, both ends inclusive, over the same records.
 #:
 #: **Containment, not overlap**, and that is the whole of the period question.

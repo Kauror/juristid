@@ -28,7 +28,7 @@ from app.core.decorators import viewer_for
 from app.core.extensions import statistika_tabs
 from app.matters.continuation_lines import continuation_lines
 from app.matters.models import Matter
-from app.matters.register_views import COMMENCEMENT_LABELS, OPINION_LABELS, VICTORY_LABELS
+from app.matters.register_filters import COMMENCEMENT_LABELS, OPINION_LABELS, VICTORY_LABELS
 from app.matters.selectors import current_action_of, open_action_prefetch
 from app.search import destinations
 from app.search.filters import (
