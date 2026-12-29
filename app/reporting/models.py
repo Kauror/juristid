@@ -277,6 +277,15 @@ class ClassificationSuggestion(BaseModel):
         related_name="+",
         verbose_name="saatja",
     )
+    #: The AI helper's areas where they differ from the ones above; the person picks one of the
+    #: two (docs/adr/0283 §14). Empty when there is nothing to choose between.
+    other_area_keys = models.JSONField(
+        default=list, db_default=[], blank=True, verbose_name="AI pakutud valdkonnad"
+    )
+    #: The AI helper's one sentence for its areas, wherever they stand.
+    ai_reason = models.CharField(
+        max_length=500, default="", db_default="", blank=True, verbose_name="AI põhjendus"
+    )
     #: h / m / l, as the review stated it.
     confidence = models.CharField(max_length=1, verbose_name="kindlus")
     source = models.CharField(max_length=64, verbose_name="allikas")

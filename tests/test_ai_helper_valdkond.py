@@ -273,3 +273,13 @@ def test_the_teemas_tab_shows_and_counts_only_what_still_asks(specialist):
     assert section["pending"] == []
     # Nothing waits and nothing was decided: no tab for it.
     assert ai_teema.tab_badge(specialist, matter) is None
+
+
+@pytest.mark.django_db
+def test_the_helpers_areas_are_asked_under_valdkond_in_ootab_otsust():
+    matter = factories.MatterFactory()
+    valdkond.run(_on(), 20, False, _answer([matter]))
+    proposal = ValdkondProposal.objects.get()
+    question = matter.classification_suggestion
+    assert question.policy_area_keys == proposal.policy_area_keys != []
+    assert question.ai_reason == proposal.reason

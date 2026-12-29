@@ -13,6 +13,8 @@ NEW_COLUMNS = {
     ("ai_helpers_kodaproposal", "second_reading"),
     ("ai_helpers_proposaloutcome", "explanation_edited"),
     ("ai_helpers_proposaloutcome", "proposed_explanation"),
+    ("reporting_classificationsuggestion", "ai_reason"),
+    ("reporting_classificationsuggestion", "other_area_keys"),
 }
 
 
@@ -22,7 +24,8 @@ def test_each_new_column_is_filled_by_the_database() -> None:
         cursor.execute(
             "SELECT table_name, column_name FROM information_schema.columns "
             "WHERE table_schema = 'public' AND column_default IS NOT NULL "
-            "AND table_name IN ('ai_helpers_kodaproposal', 'ai_helpers_proposaloutcome')"
+            "AND table_name IN ('ai_helpers_kodaproposal', 'ai_helpers_proposaloutcome', "
+            "'reporting_classificationsuggestion')"
         )
         filled = {tuple(row) for row in cursor.fetchall()}
     assert filled >= NEW_COLUMNS

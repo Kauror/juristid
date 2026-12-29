@@ -60,6 +60,8 @@ changes = [
   # KO 29.12.2026 (tagasiside rakenduses): kalendri nädalad ja lugemata registrid. Ridade tekst ootab KO kinnitust. Kuupäev = paigalduse päev; tõsta õigesse kirjesse, kui see on hiljem.
   "«Minu tähtajad» kalender näitab nüüd eelmist nädalat, seda nädalat ja kahte järgmist. Kaugemate nädalate nägemiseks keri kalendrit alla.",
   "Monitooring → «Uued eelnõud»: kui mõni register jäi lugemata, on nüüd kirjas, milline.",
+  # KO 29.12.2026 («valdkond has to be separate»): ADR 0283 §14. Rea tekst ootab KO kinnitust. Kuupäev = paigalduse päev; tõsta õigesse kirjesse, kui see on hiljem.
+  "Haldus → «Ootab otsust»: kõik valdkonna ettepanekud on nüüd ühes loetelus «Valdkond», iga teema üks kord. Menetlusliigi ja saatja ettepanekud on eraldi.",
 ]
 
 [[day]]

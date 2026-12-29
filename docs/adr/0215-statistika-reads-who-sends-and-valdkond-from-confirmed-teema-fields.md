@@ -42,6 +42,7 @@ never held either fact, and only 23 imported opinions name an addressee.
    it from the Teema each time and stores nothing, so the proposal itself is kept
    and asks again if the Valdkond is emptied. A Teema filed under another Valdkond
    than the proposed one keeps its own and is not asked about either.
+7. **The AI helper's areas are asked in the same row** (29.12.2026, ADR 0283 §14).
 
 ## Consequences
 
@@ -49,5 +50,6 @@ never held either fact, and only 23 imported opinions name an addressee.
   confirmed; the panel head links to the open proposals while any remain.
 - Ministry names follow the 2023 and 2025 reforms; a Teema up to 2024 from the
   justice ministry is proposed as «Justiitsministeerium».
-- New Teemad get no proposal; their sender and Valdkond are set on the Teema
+- New Teemad get no proposal from the title review (the AI helper of ADR 0255 may
+  make one, §7); their sender and Valdkond are set on the Teema
   page as before.
