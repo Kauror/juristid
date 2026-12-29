@@ -20275,8 +20275,7 @@ a.statpanel__note {
 .searchgroup {
   display: flex;
   flex-direction: column;
-  gap: var(--spacing-1);
-  padding: var(--spacing-3);
+  padding: var(--spacing-05) var(--spacing-3);
   border-block-end: 1px solid var(--border-subtle);
 }
 
@@ -20307,6 +20306,8 @@ details[open] > .searchgroup__summary .searchgroup__head::before {
 }
 
 .searchgroup__count {
+  min-width: 1.5em;
+  text-align: end;
   font-size: var(--typography-size-meta);
   color: var(--text-secondary);
 }
@@ -20318,6 +20319,83 @@ details[open] > .searchgroup__summary .searchgroup__head::before {
   gap: var(--spacing-2);
   color: inherit;
   text-decoration: none;
+}
+
+/* One line per Teema (KO 28.12.2026: «the sections take huge amount of room»):
+   the title, who and what next, then the state, each in its own column so the
+   rows read down the page. Narrower, who and what next takes a second line. */
+.searchgroup__badges {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--spacing-1) var(--spacing-2);
+}
+
+.searchgroup__head > .result__why {
+  order: 1;
+  flex: 1 0 100%;
+}
+
+@media (min-width: 75rem) {
+  .searchgroup__head {
+    flex-wrap: nowrap;
+  }
+
+  .searchgroup__head > .result__why {
+    order: 0;
+    flex: 0 0 24rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .searchgroup__badges {
+    flex: 0 0 19rem;
+  }
+}
+
+/* «Täpsem otsing» on the search page: a button at the end of the bar; once
+   open it takes a line of its own, the filters beside the button. */
+.searchadvanced {
+  min-width: 0;
+}
+
+.searchadvanced[open] {
+  display: flex;
+  flex: 1 0 100%;
+  align-items: flex-start;
+  gap: var(--spacing-3);
+}
+
+.searchadvanced > summary {
+  flex: none;
+}
+
+.searchadvanced::details-content {
+  flex: 1;
+  min-width: 0;
+}
+
+.searchadvanced__body {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--spacing-2) var(--spacing-3);
+}
+
+@media (max-width: 40rem) {
+  .searchadvanced[open] {
+    display: block;
+  }
+
+  .searchadvanced__body {
+    margin-block-start: var(--spacing-2);
+  }
+
+  .searchadvanced__body [role="group"] {
+    flex-wrap: wrap;
+  }
 }
 
 .searchgroup__head a.result__title {

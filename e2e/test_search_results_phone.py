@@ -72,3 +72,44 @@ def test_the_full_title_is_offered_where_it_is_cut(page, base_url, width):
 
     title = page.locator(".result__title").first
     assert title.get_attribute("title") == title.inner_text().strip()
+
+
+def test_a_teema_is_one_dense_line_on_a_wide_screen(page, base_url):
+    """KO 28.12.2026, «the sections take huge amount of room»: 78 px a Teema became one line."""
+    page.set_viewport_size({"width": 1640, "height": 900})
+    sign_in(page, base_url, MARTIN)
+    page.goto(base_url + QUERY)
+
+    heights = page.locator(".searchgroup__head").evaluate_all(
+        "all => all.map(e => e.getBoundingClientRect().height)"
+    )
+    assert heights
+    assert max(heights) <= 32, heights
+
+
+@pytest.mark.parametrize("width", (*PHONE, *DESKTOP))
+def test_the_advanced_filters_open_without_a_sideways_scroll(page, base_url, width):
+    page.set_viewport_size({"width": width, "height": 900})
+    sign_in(page, base_url, MARTIN)
+    page.goto(base_url + QUERY)
+    page.locator("[data-search-advanced] > summary").click()
+    page.get_by_label("Valdkond").wait_for(state="visible")
+    assert not _overflows(page), width
+
+
+def test_choosing_an_advanced_filter_applies_it(page, base_url):
+    sign_in(page, base_url, MARTIN)
+    page.goto(base_url + QUERY)
+    page.locator("[data-search-advanced] > summary").click()
+    page.locator("select[name=arvamus]").select_option("saadetud")
+    page.wait_for_url("**arvamus=saadetud**")
+    page.locator("select[name=arvamus]").wait_for(state="visible")
+
+
+def test_a_choice_fetched_with_the_panel_applies_too(page, base_url):
+    sign_in(page, base_url, MARTIN)
+    page.goto(base_url + QUERY)
+    page.locator("[data-search-advanced] > summary").click()
+    page.get_by_label("Hetkeseis").select_option(index=1)
+    page.wait_for_url("**hetkeseis=**")
+    page.get_by_label("Hetkeseis").wait_for(state="visible")
