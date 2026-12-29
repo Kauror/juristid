@@ -57,6 +57,9 @@ changes = [
   "Haldus → «Ootab otsust»: saatja ja valdkonna ettepanek ei oota enam otsust, kui teemal on valdkond juba olemas.",
   # KO 29.12.2026 («you could add a line just saying what it changes. That's fine.»): ADR 0283 §13, PR 1202. Kuupäev = paigalduse päev; tõsta õigesse kirjesse, kui see on hiljem.
   "Haldus → «Ootab otsust» võib koda.ee ülevaateid pakkuda nüüd ka vanadele suletud teemadele, millel ei ole sulgemise kuupäeva.",
+  # KO 29.12.2026 (tagasiside rakenduses): kalendri nädalad ja lugemata registrid. Ridade tekst ootab KO kinnitust. Kuupäev = paigalduse päev; tõsta õigesse kirjesse, kui see on hiljem.
+  "«Minu tähtajad» kalender näitab nüüd eelmist nädalat, seda nädalat ja kahte järgmist. Kaugemate nädalate nägemiseks keri kalendrit alla.",
+  "Monitooring → «Uued eelnõud»: kui mõni register jäi lugemata, on nüüd kirjas, milline.",
 ]
 
 [[day]]

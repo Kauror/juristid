@@ -1161,18 +1161,22 @@ def run_problem(run: SweepRun | None, now: dt.datetime | None = None) -> str:
     if run.finished_at is None:
         return "Otsing käib."
     sources = [e for e in errors if e.get("allikas") and e.get("allikas") != "Claude"]
-    failed = sum(1 for e in sources if not e.get("osaline"))
-    partial = len({e["allikas"] for e in sources if e.get("osaline")})
+    # Named, not only counted (owner, 29.12.2026), each once and in the order it was read.
+    failed = list(dict.fromkeys(str(e["allikas"]) for e in sources if not e.get("osaline")))
+    partial = list(dict.fromkeys(str(e["allikas"]) for e in sources if e.get("osaline")))
     if run.sources_read == 0 and (failed or errors):
         return "Viimane otsing ei saanud lugeda ühtki registrit."
     said = []
     if failed:
-        said.append(f"{failed} {'register' if failed == 1 else 'registrit'} jäi lugemata")
+        said.append(
+            f"{len(failed)} {'register' if len(failed) == 1 else 'registrit'} jäi lugemata "
+            f"({', '.join(failed)})"
+        )
     if partial:
         said.append(
-            f"{partial} registri vastus jäi poolikuks"
-            if partial == 1
-            else f"{partial} registri vastused jäid poolikuks"
+            f"{len(partial)} registri "
+            + ("vastus jäi" if len(partial) == 1 else "vastused jäid")
+            + f" poolikuks ({', '.join(partial)})"
         )
     if any(e.get("ajapiir") for e in errors):
         said.append("otsing peatus ajapiiril")

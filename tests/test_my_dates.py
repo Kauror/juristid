@@ -340,7 +340,9 @@ def test_calendar_places_days_and_lists_periods_beside_the_grid(specialist, toda
     assert cells[dt.date(2026, 10, 20)].is_past
     assert cells[dt.date(2026, 10, 30)].count == 1
     assert not cells[dt.date(2026, 10, 30)].is_past
-    assert cells[dt.date(2026, 10, 1)].count == 0  # no day invented for a month
+    earlier = _page(specialist, today, nadal="2026-09-28").calendar.weeks
+    assert earlier[0][3].day == dt.date(2026, 10, 1)
+    assert earlier[0][3].count == 0  # no day invented for a month
     assert [row.what for row in page.calendar.period_rows] == ["Oktoobri jooksul"]
     assert cells[today].is_today and cells[today].is_selected
     # Monday first.
@@ -351,12 +353,43 @@ def test_the_day_panel_shows_the_chosen_days_rows(specialist, today):
     matter = factories.MatterFactory(owner=specialist)
     _milestone(matter, dt.date(2026, 11, 3), title="Kolmandal")
 
-    page = _page(specialist, today, paev="2026-11-03", kuu="2026-11")
+    page = _page(specialist, today, paev="2026-11-03", nadal="2026-11-02")
     assert page.selected_day == dt.date(2026, 11, 3)
     assert [row.what for row in page.day_rows] == ["Kolmandal"]
     assert page.day_rows[0].relative == "6 päeva pärast"
-    # Another month with no day named opens on its first busy day.
-    assert _page(specialist, today, kuu="2026-11").selected_day == dt.date(2026, 11, 3)
+    # Other weeks with no day named open on their first busy day.
+    assert _page(specialist, today, nadal="2026-11-02").selected_day == dt.date(2026, 11, 3)
+
+
+def test_the_calendar_opens_on_last_week_and_holds_the_weeks_ahead(specialist):
+    """Last week, this week and the two ahead in view; the rest by scrolling (29.12.2026)."""
+    today = dt.date(2026, 12, 29)
+    matter = factories.MatterFactory(owner=specialist)
+    _milestone(matter, dt.date(2027, 2, 18), title="Kaugel")
+
+    page = _page(specialist, today)
+    weeks = page.calendar.weeks
+    assert page.calendar.scrolls and len(weeks) == my_dates.WEEKS_HELD
+    assert weeks[0][0].day == dt.date(2026, 12, 21)
+    assert weeks[1][1].is_today and page.selected_day == today
+    assert page.calendar.label == "Detsember 2026 – märts 2027"
+    cells = {cell.day: cell for week in weeks for cell in week}
+    assert [cells[dt.date(2026, 12, 21)].text, cells[dt.date(2027, 1, 1)].text] == [
+        "21. dets",
+        "1. jaan",
+    ]
+    # A day in view leaves the weeks where they are; one scrolled to moves them.
+    assert "nadal=2026-12-21" in cells[dt.date(2027, 1, 17)].url
+    far = cells[dt.date(2027, 2, 18)]
+    assert far.count == 1 and "nadal=2027-02-08" in far.url
+    moved = _page(specialist, today, paev="2027-02-18", nadal="2027-02-08")
+    assert moved.calendar.weeks[0][0].day == dt.date(2027, 2, 8)
+    assert [row.what for row in moved.day_rows] == ["Kaugel"]
+    # An address with the day alone, and one nobody can read.
+    assert _page(specialist, today, paev="2027-02-18").calendar.weeks[1][3].is_selected
+    assert _page(specialist, today, nadal="eile").calendar.weeks[0][0].day == weeks[0][0].day
+    assert "nadal=2027-01-18" in page.calendar.next_url
+    assert "nadal=2026-11-23" in page.calendar.previous_url
 
 
 def test_the_deadlines_page_renders_for_the_signed_in_person(client, specialist):

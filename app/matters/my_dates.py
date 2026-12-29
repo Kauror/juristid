@@ -32,7 +32,7 @@ from __future__ import annotations
 import calendar as stdlib_calendar
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
-from datetime import date
+from datetime import date, timedelta
 from typing import Any
 
 from django.http import QueryDict
@@ -43,6 +43,7 @@ from app.intelligence.enums import EffectiveDateKind, FactStatus
 from app.intelligence.models import MatterEffectiveDate
 from app.matters import work_items as wi
 from app.matters.models import Matter
+from app.matters.stat_periods import MONTHS_SHORT
 from app.workflow.dates import format_at_precision, is_approximate
 from app.workflow.enums import ESTONIAN_MONTHS, ActionStatus, DatePrecision
 from app.workflow.lateness import period_end_for
@@ -53,6 +54,7 @@ from app.workflow.models import NextAction
 # ---------------------------------------------------------------------------
 
 MONTH_PARAM = "kuu"
+WEEK_PARAM = "nadal"
 DAY_PARAM = "paev"
 SEARCH_PARAM = "q"
 BUCKET_PARAM = "aeg"
@@ -198,6 +200,8 @@ def relative_period(start: date, end: date, precision: str, today: date) -> str:
 @dataclass(frozen=True)
 class CalendarCell:
     day: date
+    #: What the cell writes: «29», and «1. jaan» where a month begins.
+    text: str
     in_month: bool
     is_today: bool
     is_selected: bool
@@ -230,10 +234,28 @@ class MonthCalendar:
     #: Rows recorded to a period overlapping the month — never on a day.
     period_rows: list[Any]
     weekdays: tuple[tuple[str, str], ...] = WEEKDAYS
+    previous_label: str = "Eelmine kuu"
+    next_label: str = "Järgmine kuu"
+    #: The weeks scroll inside the calendar, four of them in view.
+    scrolls: bool = False
 
     @property
     def total(self) -> int:
         return sum(cell.count for week in self.weeks for cell in week if cell.in_month)
+
+
+def _placed(rows: Iterable[Any], first: date, last: date) -> tuple[dict[date, list[Any]], list]:
+    """The rows by their day, and the period rows that overlap ``first`` to ``last``."""
+    by_day: dict[date, list[Any]] = {}
+    periods: list[Any] = []
+    for row in rows:
+        if row.start is None or row.end is None:
+            continue
+        if not is_approximate(row.precision):
+            by_day.setdefault(row.start, []).append(row)
+        elif row.start <= last and row.end >= first:
+            periods.append(row)
+    return by_day, sorted(periods, key=lambda row: (row.start, row.end))
 
 
 def build_month_calendar(
@@ -250,16 +272,7 @@ def build_month_calendar(
     listed beside the grid and placed on no cell.
     """
     first, last = month, month_last_day(month)
-    by_day: dict[date, list[Any]] = {}
-    periods: list[Any] = []
-    for row in rows:
-        if row.start is None or row.end is None:
-            continue
-        if is_approximate(row.precision):
-            if row.start <= last and row.end >= first:
-                periods.append(row)
-            continue
-        by_day.setdefault(row.start, []).append(row)
+    by_day, periods = _placed(rows, first, last)
 
     weeks = []
     for week in stdlib_calendar.Calendar(firstweekday=0).monthdatescalendar(
@@ -271,6 +284,7 @@ def build_month_calendar(
             cells.append(
                 CalendarCell(
                     day=day,
+                    text=str(day.day),
                     in_month=day.month == month.month,
                     is_today=day == today,
                     is_selected=day == selected,
@@ -287,31 +301,121 @@ def build_month_calendar(
         previous_url=query_for({MONTH_PARAM: month_key(shift_month(month, -1)), DAY_PARAM: None}),
         next_url=query_for({MONTH_PARAM: month_key(shift_month(month, 1)), DAY_PARAM: None}),
         today_url=query_for({MONTH_PARAM: None, DAY_PARAM: None}),
-        period_rows=sorted(periods, key=lambda row: (row.start, row.end)),
+        period_rows=periods,
+    )
+
+
+#: Minu tähtajad opens on last week, this week and the two ahead (owner, 29.12.2026).
+WEEKS_IN_VIEW = 4
+#: What the calendar holds: the weeks in view and the ones a person scrolls to.
+WEEKS_HELD = 12
+
+
+def window_start(raw_week: str | None, raw_day: str | None, today: date) -> date:
+    """The Monday the four weeks in view begin on.
+
+    ``?nadal=`` names a day of that week. Without it they begin last week, or the
+    week before the day the address names when that day would not be in view.
+    """
+    named = day_from(raw_week)
+    if named is not None:
+        return wi.start_of_iso_week(named)
+    start = wi.start_of_iso_week(today) - timedelta(weeks=1)
+    day = day_from(raw_day)
+    if day is None or start <= day <= weeks_last_day(start, WEEKS_IN_VIEW):
+        return start
+    return wi.start_of_iso_week(day) - timedelta(weeks=1)
+
+
+def weeks_last_day(start: date, weeks: int) -> date:
+    return start + timedelta(days=7 * weeks - 1)
+
+
+def build_week_calendar(
+    rows: Iterable[Any],
+    *,
+    start: date,
+    today: date,
+    selected: date | None,
+    query_for: QueryFor,
+) -> MonthCalendar:
+    """Whole weeks from ``start``: four in view, the later ones by scrolling.
+
+    A day in view keeps the weeks where they are when it is chosen; a day scrolled
+    to moves them, so the chosen day is in view on the page that opens.
+    """
+    in_view = weeks_last_day(start, WEEKS_IN_VIEW)
+    last = weeks_last_day(start, WEEKS_HELD)
+    by_day, periods = _placed(rows, start, last)
+    weeks = []
+    for number in range(WEEKS_HELD):
+        cells = []
+        for offset in range(7):
+            day = start + timedelta(days=7 * number + offset)
+            on_day = by_day.get(day, [])
+            opens = start if day <= in_view else wi.start_of_iso_week(day) - timedelta(weeks=1)
+            begins = day.day == 1 or day == start
+            cells.append(
+                CalendarCell(
+                    day=day,
+                    text=f"{day.day}. {MONTHS_SHORT[day.month - 1]}" if begins else str(day.day),
+                    in_month=True,
+                    is_today=day == today,
+                    is_selected=day == selected,
+                    count=len(on_day),
+                    is_past=bool(on_day) and day < today,
+                    url=query_for(
+                        {
+                            DAY_PARAM: day.isoformat(),
+                            WEEK_PARAM: opens.isoformat(),
+                            MONTH_PARAM: None,
+                        }
+                    ),
+                )
+            )
+        weeks.append(cells)
+
+    def moved(by: int) -> str:
+        to = start + timedelta(weeks=by)
+        return query_for({WEEK_PARAM: to.isoformat(), DAY_PARAM: None, MONTH_PARAM: None})
+
+    first_label, last_label = month_label(start), month_label(last)
+    if start.year == last.year:
+        first_label = first_label.split()[0]
+    return MonthCalendar(
+        month=start.replace(day=1),
+        label=f"{first_label} – {last_label.lower()}",
+        weeks=weeks,
+        previous_url=moved(-WEEKS_IN_VIEW),
+        next_url=moved(WEEKS_IN_VIEW),
+        today_url=query_for({WEEK_PARAM: None, DAY_PARAM: None, MONTH_PARAM: None}),
+        period_rows=periods,
+        previous_label="Eelmised nädalad",
+        next_label="Järgmised nädalad",
+        scrolls=True,
     )
 
 
 def default_selected_day(
-    raw: str | None, month: date, today: date, rows: Iterable[Any]
+    raw: str | None, first: date, last: date, today: date, rows: Iterable[Any]
 ) -> date | None:
-    """The day the side panel shows.
+    """The day the side panel shows, for a calendar showing ``first`` to ``last``.
 
-    The one the address names; otherwise today when the month shown is the
-    current one; otherwise the month's first day that carries a row — so moving
-    to another month opens on something rather than on an empty panel.
+    The one the address names; otherwise today when it is shown; otherwise the
+    first shown day that carries a row — so moving the calendar opens on something
+    rather than on an empty panel.
     """
     named = day_from(raw)
     if named is not None:
         return named
-    if month.year == today.year and month.month == today.month:
+    if first <= today <= last:
         return today
-    last = month_last_day(month)
     days = sorted(
         row.start
         for row in rows
         if row.start is not None
         and not is_approximate(row.precision)
-        and month <= row.start <= last
+        and first <= row.start <= last
     )
     return days[0] if days else None
 
@@ -625,10 +729,12 @@ def build_my_deadlines(user: Any, params: QueryDict, path: str, today: date) -> 
         shown = [row for row in shown if in_bucket(bucket, row.due, today, row.precision)]
     shown = sorted(shown, key=lambda row: (row.due, row.start), reverse=latest_first)
 
-    month = month_from(params.get(MONTH_PARAM), today)
-    selected = default_selected_day(params.get(DAY_PARAM), month, today, rows)
-    calendar = build_month_calendar(
-        rows, month=month, today=today, selected=selected, query_for=query_for
+    start = window_start(params.get(WEEK_PARAM), params.get(DAY_PARAM), today)
+    selected = default_selected_day(
+        params.get(DAY_PARAM), start, weeks_last_day(start, WEEKS_IN_VIEW), today, rows
+    )
+    calendar = build_week_calendar(
+        rows, start=start, today=today, selected=selected, query_for=query_for
     )
     day_rows = (
         [row for row in rows if row.start == selected and not is_approximate(row.precision)]
@@ -990,7 +1096,9 @@ def build_my_effective_dates(user: Any, params: QueryDict, path: str, today: dat
 
     upcoming = [row for row in rows if row.start is not None and not row.is_past]
     month = month_from(params.get(MONTH_PARAM), today)
-    selected = default_selected_day(params.get(DAY_PARAM), month, today, rows)
+    selected = default_selected_day(
+        params.get(DAY_PARAM), month, month_last_day(month), today, rows
+    )
     calendar = build_month_calendar(
         rows, month=month, today=today, selected=selected, query_for=query_for
     )

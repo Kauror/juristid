@@ -28,9 +28,9 @@ def test_the_tab_row_and_the_calendar_work_without_script(page, base_url):
 
     title = page.locator("#mycal-title")
     before = title.inner_text()
-    page.get_by_role("link", name="Järgmine kuu").click()
+    page.get_by_role("link", name="Järgmised nädalad").click()
     expect(title).not_to_have_text(before)
-    page.get_by_role("link", name="Eelmine kuu").click()
+    page.get_by_role("link", name="Eelmised nädalad").click()
     expect(title).to_have_text(before)
 
     page.locator(".mycal__day").nth(10).click()
@@ -55,3 +55,29 @@ def test_neither_page_scrolls_sideways_at_phone_width(page, base_url, path):
 
     expect(page.locator(".mycal__grid")).to_be_visible()
     assert not document_overflows(page)
+
+
+@pytest.mark.parametrize("width", [1440, 375])
+def test_four_weeks_are_in_view_and_the_rest_scroll(page, base_url, width):
+    page.set_viewport_size({"width": width, "height": 900})
+    sign_in(page, base_url, SANDRA)
+    page.goto(f"{base_url}/minu-asjad/tahtajad/")
+
+    in_view = """box => {
+      const area = box.getBoundingClientRect();
+      const head = box.querySelector('thead th').getBoundingClientRect().bottom;
+      return [...box.querySelectorAll('tbody tr')].filter(row => {
+        const r = row.getBoundingClientRect();
+        return r.top >= head - 1 && r.bottom <= area.bottom + 1;
+      }).length;
+    }"""
+    weeks = page.locator(".mycal__weeks")
+    assert weeks.evaluate(in_view) == 4
+    expect(weeks.locator("tbody tr")).to_have_count(12)
+    last = weeks.locator(".mycal__day").last
+    last.scroll_into_view_if_needed()
+    # The weekdays stay on top while the weeks move under them.
+    expect(weeks.locator("thead th").first).to_be_in_viewport()
+    last.click()
+    page.wait_for_url("**paev=**")
+    expect(page.locator(".mycal__day[aria-current='date']")).to_be_in_viewport()
