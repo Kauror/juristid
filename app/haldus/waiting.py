@@ -592,7 +592,7 @@ class Senders(Kind):
         ).select_related("matter__owner", "sender", "decided_by")
 
     def waiting(self, user: Any) -> QuerySet[Any]:
-        return self.visible(user).filter(status=SuggestionStatus.PENDING)
+        return classification.waiting(self.visible(user))
 
     def _draw(self, user: Any, items: list[Any]) -> list[Row]:
         names = _area_names()
