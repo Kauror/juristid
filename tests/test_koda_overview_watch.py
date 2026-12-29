@@ -150,6 +150,15 @@ def test_the_list_and_the_archive_are_both_read(site, teema, archived):
     assert overview_watch.run(now=NOW) == 1
 
 
+@pytest.mark.parametrize(("received", "suggested"), [("2026-11-20", 1), ("2025-11-20", 0)])
+def test_a_closed_teema_without_a_closing_day_is_compared(site, teema, received, suggested):
+    began = dt.date.fromisoformat(received)
+    due = dt.date(2026, 12, 23)
+    teema(is_open=False, record_mode="ARCHIVE", received_date=began, response_deadline=due)
+    site.add("tarbijakaitse", html())
+    assert overview_watch.run(now=NOW) == suggested
+
+
 def test_the_same_file_is_enough(site, teema, capture_evidence, pdf_bytes):
     matter = teema("Hoopis muu pealkiri", owner=None)
     name = "Pakendimääruse ettepanek ja seletuskiri (111 lk).pdf"

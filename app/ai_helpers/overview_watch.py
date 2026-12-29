@@ -128,7 +128,12 @@ def teemad_since(day: dt.date) -> list[Matter]:
     since = timezone.make_aware(dt.datetime.combine(day - NEAR_BEFORE, dt.time()))
     return list(
         Matter.objects.real_data()
-        .filter(Q(is_open=True) | Q(closed_at__gte=since))
+        .filter(
+            Q(is_open=True)
+            | Q(closed_at__gte=since)
+            # Closed in the old register, which kept no closing day.
+            | Q(closed_at__isnull=True, received_date__gte=day - BEGAN_BEFORE)
+        )
         .select_related("owner", "addressee_organisation")
         .prefetch_related(
             "source_organisations",
