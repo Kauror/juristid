@@ -1,4 +1,6 @@
-"""The Statistika overview's strip and rail: counts, and the lists behind them.
+"""The counts beside Statistika's Ülevaade, and the lists behind them.
+
+They were the right-hand column of «Seis» until 29.12.2026 (docs/adr/0214).
 
 The v2 design replaced the overview's charts with tables and put two columns of
 plain counts beside them (02-EKRAANID §E). Nothing here computes a new
@@ -31,7 +33,7 @@ click away.
 
 from __future__ import annotations
 
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 from datetime import date, timedelta
 from typing import Any
 
@@ -40,51 +42,12 @@ from app.matters import register_filters, selectors, work_items
 from app.matters.department_dashboard import register_url
 from app.matters.enums import RecordMode
 from app.matters.models import Matter
-from app.matters.seis_help import counted
-from app.reporting.context import (
-    PERIOD_ALL,
-    PERIOD_CURRENT,
-    PERIOD_LAST_FIVE,
-    PERIOD_PREVIOUS,
-    PERIOD_TWELVE_MONTHS,
-    ReportingContext,
-)
+from app.reporting.context import ReportingContext
 from app.reporting.selectors.base import REGISTER_DATA_SCOPE, chip_params, merge_chip_params
 
 #: How far «tähtaeg 30 p jooksul» reaches: 30 dates, today included
 #: (`last_of_n_days`, the owner's «N päeva» rule; audit r99 DATA-08/DATA-09).
 DEADLINE_WINDOW_DAYS = 30
-
-#: The quick periods as the strip says them after a number: «8 uut teemat
-#: käesoleval aastal», not «8 teemat Käesolev aasta» (audit r99 UX-05). The
-#: labels stay the filter's own; only the phrase after a count is adverbial.
-PERIOD_PHRASES: dict[str, str] = {
-    PERIOD_CURRENT: "käesoleval aastal",
-    PERIOD_PREVIOUS: "eelmisel aastal",
-    PERIOD_LAST_FIVE: "viimase 5 aasta jooksul",
-    PERIOD_TWELVE_MONTHS: "viimase 12 kuu jooksul",
-    PERIOD_ALL: "kõigil aastatel",
-}
-
-
-def period_phrase(context: ReportingContext | None, period_label: str) -> str:
-    """The page period as an adverbial phrase: «käesoleval aastal», «2025. aastal».
-
-    An explicit year (`?periood=2025`) is «2025. aastal», a range of years
-    «aastatel 2023–2025». Without a context — or for a label this does not know —
-    the label itself, lower-cased, which is what the strip printed before.
-    """
-    if context is not None:
-        period = context.period
-        if period.key in PERIOD_PHRASES:
-            return PERIOD_PHRASES[period.key]
-        if period.is_day_range:
-            return f"ajavahemikus {period.label}"
-        if period.start_year is not None and period.start_year == period.end_year:
-            return f"{period.start_year}. aastal"
-        if period.start_year is not None and period.end_year is not None:
-            return f"aastatel {period.start_year}–{period.end_year}"
-    return period_label[:1].lower() + period_label[1:]
 
 
 @dataclass(frozen=True)
@@ -238,10 +201,7 @@ def _in_force_figure(
 def victory_figure(viewer: Any, today: date, *, context: ReportingContext | None = None) -> Figure:
     """«teemat töövõiduga» this calendar year: Matters carrying a work victory.
 
-    Counted once per page and printed twice — in the strip, captioned with the
-    year, and in the rail's «Aruandlus <year>» — because the two are the same
-    population through the same chips, whatever period the page shows
-    (2026-10-28 audit, D-02: the page sent the identical count twice).
+    Printed in «Aruandlus <year>», whatever period the page shows.
     """
     population = Matter.objects.visible_to(viewer)
     return _figure(
@@ -252,63 +212,12 @@ def victory_figure(viewer: Any, today: date, *, context: ReportingContext | None
     )
 
 
-def strip(
-    results: dict[str, Any],
-    viewer: Any,
-    today: date,
-    period_label: str,
-    *,
-    context: ReportingContext | None = None,
-    victory: Figure | None = None,
-) -> list[Figure]:
-    """The five-figure strip, as far as this product can honestly fill it.
-
-    The first three are catalogued metrics read for their value and their own
-    drill-through, so the number here and the list it opens are the definition's
-    own answer rather than a second one taken beside it. The fourth is the
-    Matters carrying a confirmed work victory this year — a register population
-    like the rail's, since the register is where a Teema is found
-    (docs/adr/0071).
-    """
-    # Each caption agrees with its number — «1 avatud teema», «2 avatud teemat»
-    # — and the period reads as a phrase after it (audit r99 UX-05). Words only:
-    # the metrics, their values and their links are unchanged.
-    phrase = period_phrase(context, period_label)
-    figures: list[Figure] = []
-    for key, one, many in (
-        ("ACTIVE_FULL_MATTERS", "avatud teema", "avatud teemat"),
-        ("NEW_NATIVE_FULL_MATTERS", f"uus teema {phrase}", f"uut teemat {phrase}"),
-        ("SUBMISSIONS_SENT", f"arvamus välja {phrase}", f"arvamust välja {phrase}"),
-    ):
-        result = results.get(key)
-        if result is None or not result.has_value:
-            continue
-        caption = counted(int(result.value), one, many)
-        figures.append(Figure(result.value, caption, result.drillthrough_url))
-    # Counted through the register, in the register's own parameters, because
-    # that is now where the list lives. It counts **Matters** carrying a work
-    # victory this year rather than the victories themselves — the register
-    # pages Matters, so a figure counting rows would have been a number with no
-    # list behind it the first time one file won twice, and this module's whole
-    # first rule is that a number opens the list it counted (docs/adr/0071).
-    #
-    # Narrowed by the page's chips like the three catalogued figures beside it
-    # (`_chipped`, QA-STATS-02); its window is the year its caption names.
-    # ``victory`` is the page's one count of it (`victory_figure`), shared with
-    # the rail.
-    victory = victory or victory_figure(viewer, today, context=context)
-    victory_caption = counted(victory.value, "teema töövõiduga", "teemat töövõiduga")
-    figures.append(replace(victory, caption=f"{victory_caption} {today.year}"))
-    return figures
-
-
 def rail(
     viewer: Any,
     today: date,
     results: dict[str, Any],
     *,
     context: ReportingContext | None = None,
-    victory: Figure | None = None,
 ) -> list[RailBlock]:
     """Praegu, and this year's reporting totals.
 
@@ -379,12 +288,11 @@ def rail(
         answered = _no_objection_answers(context, today)
         if answered is not None:
             reporting_rows.append(answered)
-    # Both counted and both linked through the register, for the reason
-    # `strip` above states: the lists these two used to open are retired, so the
-    # only list either number can open is a list of Matters — and a caption
-    # saying "töövõite" over a count of Matters would be the disagreement this
-    # module exists to prevent (docs/adr/0071).
-    reporting_rows.append(victory or victory_figure(viewer, today, context=context))
+    # Both counted and both linked through the register: the lists these two
+    # used to open are retired, so the only list either number can open
+    # is a list of Matters — and a caption saying "töövõite" over a count of
+    # Matters would be the disagreement this module exists to prevent (docs/adr/0071).
+    reporting_rows.append(victory_figure(viewer, today, context=context))
     reporting_rows.append(_in_force_figure(viewer, today, population, context))
 
     return [

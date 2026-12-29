@@ -49,7 +49,6 @@ STRIPS = [
     ("Osakond", "matters:department", {}),
     ("Minu asjad", "matters:my_work", {}),
     ("Saabunud", "matters:inbox", {}),
-    ("Statistika", "reporting:overview", {}),
 ]
 
 FIGURE = re.compile(r'<(a|span)\s+class="seis__figure"(?:\s+href="([^"]*)")?')

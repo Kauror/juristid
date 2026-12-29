@@ -368,7 +368,6 @@ def builds(monkeypatch):
         ("matters:my_week_records", {"naitaja": "saadetud"}),
         ("reporting:dashboard", {}),
         ("reporting:opinion_rows", {}),
-        ("reporting:overview", {}),
         ("reporting:activity", {}),
     ],
 )

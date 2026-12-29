@@ -50,7 +50,6 @@ from app.matters.register_filters import OPEN_FULL, OPINION_DRAFTING, register_u
 from app.matters.seis_help import (
     IN_PROGRESS_HELP,
     MY_NO_ACTION_HELP,
-    MY_OPINIONS_DRAFTING_HELP,
     MY_OPINIONS_DUE_HELP,
     MY_OVERDUE_HELP,
     FigureHelp,
@@ -973,7 +972,6 @@ def build_my_work(
             opinions.in_preparation,
             _counted(opinions.in_preparation, "arvamus koostamisel", "arvamust koostamisel"),
             opinions.preparation_url,
-            help=MY_OPINIONS_DRAFTING_HELP,
         ),
     ]
 

@@ -48,6 +48,7 @@ The period, the lawyer and the trend range are links: the state is the URL.
     {% include "reporting/_period_bar.html" with bar=period_bar %}
   </div>
 
+  {% if side %}<div class="statside"><div class="statside__main">{% endif %}
   <section class="stattiles" aria-label="Perioodi näitajad">
     <a class="stattile stattile--link" href="{{ rows_url }}">
       <span class="stattile__label">Välja saadetud arvamused</span>
@@ -110,6 +111,7 @@ The period, the lawyer and the trend range are links: the state is the URL.
     </div>
     {% include "reporting/_panel_kuud.html" with pv=panel_views.kuud hid=charts.kuud.anchor %}
   </section>
+  {% if side %}</div>{% include "reporting/_side_column.html" %}</div>{% endif %}
 
   {% comment %}
     A closer look at the same period (phase 2, 2026-11-16): what arrived

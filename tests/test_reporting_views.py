@@ -19,7 +19,6 @@ pytestmark = pytest.mark.django_db
 
 TABS = (
     "/statistika/",
-    "/statistika/seis/",
     "/statistika/teemad/",
     "/statistika/tegevus/",
     "/statistika/ajalooline/",
@@ -59,6 +58,20 @@ def test_the_active_tab_is_marked_for_a_screen_reader(client, world):
     assert 'aria-current="page"' in body
 
 
+def test_the_address_of_seis_opens_ulevaade_with_its_period_and_person(client, world):
+    """«Seis» is no longer a tab (KO 29.12.2026); a kept link still opens what it held."""
+    client.force_login(world.martin)
+    seis = "/statistika/seis/"
+    assert client.get(seis).url == "/statistika/"
+    assert client.get(seis, {"periood": "kaesolev"}).url == "/statistika/?periood=kaesolev"
+    assert client.get(seis, {"periood": "2025"}).url == "/statistika/?periood=aasta&aasta=2025"
+    # A year Ülevaade cannot show is not carried.
+    assert client.get(seis, {"periood": "2008"}).url == "/statistika/"
+    person = client.get(seis, {"vastutaja": str(world.martin.pk)}, follow=True)
+    assert person.context["jurist"] == f"u:{world.martin.pk}"
+    assert person.context["side"]["people"].segments
+
+
 def test_a_signed_out_reader_is_sent_to_sign_in(client, world):
     response = client.get("/statistika/")
     assert response.status_code == 302
@@ -82,25 +95,22 @@ def test_the_shared_gate_asks_for_a_persona_before_statistika(client, world, set
 
     assert client.post(reverse("accounts:shared_gate"), {"password": password}).status_code == 302
 
-    response = client.get("/statistika/seis/", {"periood": "koik"})
+    response = client.get("/statistika/teemad/", {"periood": "koik"})
     assert response.status_code == 302
     assert response.url.startswith(reverse("accounts:choose_persona"))
     body = response.content.decode()
     assert RESTRICTED_ONLY_WORD not in body
     assert world.native_open.title not in body
 
-    htmx = client.get("/statistika/seis/", {"periood": "koik"}, HTTP_HX_REQUEST="true")
+    htmx = client.get("/statistika/teemad/", {"periood": "koik"}, HTTP_HX_REQUEST="true")
     assert htmx.status_code == 401
     assert world.native_open.title not in htmx.content.decode()
 
-    # Read off the strip, which is where the v2 overview puts its figures; the
-    # metric behind the first one is the catalogue's own `ACTIVE_FULL_MATTERS`.
     client.force_login(world.martin)
-    entitled = client.get("/statistika/seis/", {"periood": "koik"})
+    entitled = client.get("/statistika/teemad/", {"periood": "koik"})
     assert entitled.status_code == 200
-    figure = entitled.context["seis"][0]
-    assert figure.caption == "avatud teemat"
-    assert figure.value == 6
+    figures = {card.key: card.value for card in entitled.context["cards"]}
+    assert figures["ACTIVE_FULL_MATTERS"] == 6
 
 
 # ---------------------------------------------------------------------------
@@ -156,7 +166,7 @@ def test_a_chip_shows_a_name_rather_than_a_key(client, world):
 def test_changing_tab_keeps_every_filter(client, world):
     client.force_login(world.martin)
     response = client.get(
-        "/statistika/seis/", {"periood": "koik", "vastutaja": str(world.martin.pk)}
+        "/statistika/tegevus/", {"periood": "koik", "vastutaja": str(world.martin.pk)}
     )
     body = response.content.decode()
     assert f"/statistika/teemad/?periood=koik&amp;vastutaja={world.martin.pk}" in body
@@ -174,10 +184,37 @@ def test_only_the_tabs_that_can_use_a_filter_offer_it(client, world):
     client.force_login(world.martin)
     matters = client.get("/statistika/teemad/")
     historical = client.get("/statistika/ajalooline/")
-    assert matters.context["show_tag"] is True
+    assert matters.context["show_track"] is True
     assert matters.context["show_section"] is False
     assert historical.context["show_section"] is True
-    assert historical.context["show_tag"] is False
+    assert historical.context["show_track"] is False
+
+
+def _panel(response) -> str:
+    return (
+        response.content.decode().split('<details class="filterpanel">')[1].split("</details>")[0]
+    )
+
+
+def test_the_statistika_panel_has_no_record_kind_origin_or_tag(client, world):
+    """KO 29.12.2026; the data pages in Haldus keep the first two."""
+    client.force_login(world.head)
+    panel = _panel(client.get("/statistika/teemad/"))
+    for name in ("liik", "paritolu", "silt"):
+        assert f'name="{name}"' not in panel
+    assert 'name="valdkond"' in panel
+    assert '<select class="field__input" name="liik">' in _panel(
+        client.get("/statistika/ajalooline/")
+    )
+
+
+def test_an_old_link_keeps_the_filters_the_panel_no_longer_offers(client, world):
+    client.force_login(world.head)
+    response = client.get("/statistika/teemad/", {"liik": "FULL", "silt": "halduskoormus"})
+    panel = _panel(response)
+    assert '<input type="hidden" name="liik" value="FULL">' in panel
+    assert '<input type="hidden" name="silt" value="halduskoormus">' in panel
+    assert "Kirje liik" in [chip.label for chip in response.context["chips"]]
 
 
 # ---------------------------------------------------------------------------
@@ -413,7 +450,7 @@ def test_every_register_year_is_offered_newest_first(client, world, reporting_co
     from django.urls import reverse
 
     client.force_login(world.martin)
-    response = client.get(reverse("reporting:overview"))
+    response = client.get(reverse("reporting:matters"))
 
     years = _year_labels(response)
     assert years, "no year picker was rendered"
@@ -425,7 +462,7 @@ def test_a_single_year_can_be_selected_by_url(client, world, year):
     from django.urls import reverse
 
     client.force_login(world.martin)
-    response = client.get(reverse("reporting:overview"), {"periood": year})
+    response = client.get(reverse("reporting:matters"), {"periood": year})
 
     assert response.status_code == 200
     assert response.context["reporting"].period.key == year
@@ -443,7 +480,7 @@ def test_all_years_remains_a_choice_beside_the_individual_ones(client, world):
     from django.urls import reverse
 
     client.force_login(world.martin)
-    response = client.get(reverse("reporting:overview"), {"periood": "koik"})
+    response = client.get(reverse("reporting:matters"), {"periood": "koik"})
 
     period = response.context["reporting"].period
     assert period.is_all
@@ -459,11 +496,11 @@ def test_a_selected_year_is_the_one_marked_selected(client, world):
     from django.urls import reverse
 
     client.force_login(world.martin)
-    years = _year_labels(client.get(reverse("reporting:overview")))
+    years = _year_labels(client.get(reverse("reporting:matters")))
     if not years:
         pytest.skip("this world has no register years")
 
-    bar = client.get(reverse("reporting:overview"), {"periood": years[0]}).context["period_bar"]
+    bar = client.get(reverse("reporting:matters"), {"periood": years[0]}).context["period_bar"]
     assert [year.label for year in bar.years if year.active] == [years[0]]
     assert bar.year_choice.label == years[0]
     assert not any(choice.active for choice in bar.quick)
@@ -473,7 +510,7 @@ def test_the_year_filter_applies_on_every_tab(client, world):
     from django.urls import reverse
 
     client.force_login(world.martin)
-    for name in ("overview", "matters", "activity", "historical", "quality"):
+    for name in ("matters", "activity", "historical", "quality"):
         response = client.get(reverse(f"reporting:{name}"), {"periood": "2024"})
         assert response.status_code == 200, name
         assert response.context["reporting"].period.key == "2024", name
@@ -500,7 +537,7 @@ def test_a_onenote_only_matter_never_contributes_a_selectable_year(client, world
     )
     client.force_login(world.martin)
 
-    assert "1999" not in _year_labels(client.get(reverse("reporting:overview")))
+    assert "1999" not in _year_labels(client.get(reverse("reporting:matters")))
 
 
 def test_a_year_that_exists_only_in_restricted_records_is_not_offered(client, world):
@@ -523,7 +560,7 @@ def test_a_year_that_exists_only_in_restricted_records_is_not_offered(client, wo
     # to both. Asked as an administrator without a business role, for whom the
     # year would still be a disclosure of a record they cannot open.
     client.force_login(world.reader)
-    assert "1998" in _year_labels(client.get(reverse("reporting:overview")))
+    assert "1998" in _year_labels(client.get(reverse("reporting:matters")))
 
     client.force_login(world.admin)
-    assert "1998" not in _year_labels(client.get(reverse("reporting:overview")))
+    assert "1998" not in _year_labels(client.get(reverse("reporting:matters")))

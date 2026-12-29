@@ -108,7 +108,8 @@ def test_every_minu_asjad_figure_carries_its_explanation(specialist) -> None:
         "week": None,
         "no_action": seis_help.MY_NO_ACTION_HELP,
         "opinions_week": seis_help.MY_OPINIONS_DUE_HELP,
-        "opinions_drafting": seis_help.MY_OPINIONS_DRAFTING_HELP,
+        # And this one on 2026-12-29.
+        "opinions_drafting": None,
     }
 
 
@@ -137,7 +138,6 @@ ALL_HELPS = [
     seis_help.MY_ATTENTION_HELP,
     seis_help.MY_NO_ACTION_HELP,
     seis_help.MY_OPINIONS_DUE_HELP,
-    seis_help.MY_OPINIONS_DRAFTING_HELP,
     seis_help.DEPT_OVERDUE_HELP,
     seis_help.DEPT_WEEK_HELP,
     seis_help.DEPT_UNASSIGNED_HELP,
@@ -165,7 +165,6 @@ def test_each_explanation_is_one_short_sentence(help_text) -> None:
         (seis_help.DEPT_OVERDUE_HELP, "teemad"),
         (seis_help.DEPT_WEEK_HELP, "teemad"),
         (seis_help.DEPT_DRAFTING_HELP, "teemad"),
-        (seis_help.MY_OPINIONS_DRAFTING_HELP, "teemad"),
         (seis_help.MY_OPINIONS_DUE_HELP, "Loeb teemasid"),
         # Rows and letters.
         (seis_help.MY_OVERDUE_HELP, "Loeb tähtaegu"),
@@ -367,8 +366,8 @@ def test_minu_asjad_draws_an_explanation_beside_every_figure(client, specialist,
 
     body = client.get(reverse("matters:my_work")).content.decode()
 
-    # «tegevust sel nädalal» is drawn and is the one figure without an `i`.
-    _assert_explained_and_never_nested(body, unexplained=1)
+    # «tegevust sel nädalal» and «arvamust koostamisel» are drawn without an `i`.
+    _assert_explained_and_never_nested(body, unexplained=2)
     assert '<span class="seis__caption">tegevust sel nädalal</span>' in body
     assert "seis-selgitus-minu-sel-nadalal" not in body
     assert '<span class="seis__caption">arvamus tähtajaga sel nädalal</span>' in body

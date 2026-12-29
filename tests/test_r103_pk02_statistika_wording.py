@@ -198,8 +198,8 @@ def _tabs(body: str) -> dict[str, str]:
 
 
 @pytest.mark.django_db
-def test_a_year_chosen_on_ulevaade_is_the_year_on_seis(client, specialist, frozen_today):
-    """Ülevaade → Seis keeps 2024 instead of dropping it (UX-15)."""
+def test_a_year_chosen_on_ulevaade_is_the_year_on_teemad(client, specialist, frozen_today):
+    """Ülevaade → Teemad keeps 2024 instead of dropping it (UX-15)."""
     client.force_login(specialist)
 
     tabs = _tabs(
@@ -208,12 +208,11 @@ def test_a_year_chosen_on_ulevaade_is_the_year_on_seis(client, specialist, froze
         ).content.decode()
     )
 
-    assert tabs["Seis"] == "/statistika/seis/?periood=2024"
     assert tabs["Teemad"] == "/statistika/teemad/?periood=2024"
     assert tabs["Tegevus"] == "/statistika/tegevus/?periood=2024"
     assert tabs["Ülevaade"] == "/statistika/?periood=aasta&aasta=2024"
-    seis = client.get(tabs["Seis"])
-    assert seis.context["reporting"].period.key == "2024"
+    teemad = client.get(tabs["Teemad"])
+    assert teemad.context["reporting"].period.key == "2024"
 
 
 @pytest.mark.django_db
@@ -222,21 +221,21 @@ def test_rolling_months_on_ulevaade_are_not_passed_off_as_a_year(client, special
 
     tabs = _tabs(client.get(reverse("reporting:dashboard"), {"periood": "3"}).content.decode())
 
-    assert tabs["Seis"] == "/statistika/seis/"
+    assert tabs["Teemad"] == "/statistika/teemad/"
     assert tabs["Ülevaade"] == "/statistika/?periood=3"
 
 
 @pytest.mark.django_db
-def test_a_period_chosen_on_seis_is_the_same_span_on_ulevaade(client, specialist, frozen_today):
-    """Seis «Käesolev aasta» used to reach Ülevaade as «periood=kaesolev»: 12 months, silently."""
+def test_a_period_chosen_on_teemad_is_the_same_span_on_ulevaade(client, specialist, frozen_today):
+    """«Käesolev aasta» used to reach Ülevaade as «periood=kaesolev»: 12 months, silently."""
     client.force_login(specialist)
 
-    current = _tabs(client.get(reverse("reporting:overview")).content.decode())
+    current = _tabs(client.get(reverse("reporting:matters")).content.decode())
     previous = _tabs(
-        client.get(reverse("reporting:overview"), {"periood": "eelmine"}).content.decode()
+        client.get(reverse("reporting:matters"), {"periood": "eelmine"}).content.decode()
     )
     years = _tabs(
-        client.get(reverse("reporting:overview"), {"periood": "2023-2024"}).content.decode()
+        client.get(reverse("reporting:matters"), {"periood": "2023-2024"}).content.decode()
     )
 
     # The shared quick period travels by its own name, which Ülevaade reads (ADR 0261).
@@ -257,7 +256,7 @@ def test_a_period_chosen_on_seis_is_the_same_span_on_ulevaade(client, specialist
 def test_a_year_ulevaade_cannot_show_is_not_carried(client, specialist, frozen_today):
     client.force_login(specialist)
 
-    tabs = _tabs(client.get(reverse("reporting:overview"), {"periood": "2008"}).content.decode())
+    tabs = _tabs(client.get(reverse("reporting:matters"), {"periood": "2008"}).content.decode())
 
     assert tabs["Ülevaade"] == "/statistika/"
 

@@ -4395,7 +4395,7 @@ a.barchart__row:hover {
   text-decoration: underline;
 }
 
-/* Seis: the CSV at the foot of the right-hand column. */
+/* Ülevaade: the CSV at the foot of the right-hand column. */
 .statspage__railaction {
   margin: 0;
   border-bottom: 0;
@@ -17808,6 +17808,31 @@ a.jcal__daynum {
   min-width: 13rem;
 }
 
+/* The counts that stood on «Seis» (KO 29.12.2026): beside the first figures only,
+   so the panels below keep the page's width. */
+.statside {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 300px;
+  gap: var(--spacing-5);
+  align-items: start;
+}
+
+.statside__main {
+  min-width: 0;
+}
+
+.statside__rail {
+  background: var(--surface-rail);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-sm);
+}
+
+@media (max-width: 1100px) {
+  .statside {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 .stattiles {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
@@ -18640,6 +18665,16 @@ a.statcol:hover .statcol__value {
 .stattable tbody tr:last-child th,
 .stattable tbody tr:last-child td {
   border-bottom: 0;
+}
+
+/* «Kokku», the last row (KO 29.12.2026). */
+.stattable tfoot th,
+.stattable tfoot td,
+.statview__pane .data-table tfoot th,
+.statview__pane .data-table tfoot td {
+  border-top: 2px solid var(--border-strong);
+  border-bottom: 0;
+  font-weight: var(--typography-weight-semibold);
 }
 
 .stattable .stattable__num {

@@ -22,7 +22,7 @@ from app.reporting.report_builder import views as report_views
 
 urlpatterns = [
     # The first page since 2026-11-16: Koda's opinions, from Juristid's own
-    # records. The counts-and-tables page it replaced there is «Seis».
+    # records. «Seis», the page it replaced there, opens it too since 2026-12-29.
     path("", opinion_views.dashboard, name="dashboard"),
     path("arvamused-valja/", opinion_views.opinion_rows, name="opinion_rows"),
     # The proposals a figure of «Koja ettepanekute arvestamine» counted (ADR 0264).
