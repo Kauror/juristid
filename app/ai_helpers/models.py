@@ -117,8 +117,8 @@ class ValdkondProposal(BaseModel):
     )
     policy_area_keys = models.JSONField(default=list, blank=True, verbose_name="valdkonnad")
     track = models.CharField(max_length=32, blank=True, verbose_name="menetlusliik")
-    #: The sender the title review names (ADR 0215), asked together with the Menetlusliik on
-    #: Haldus → «Ootab otsust» (docs/adr/0283 §14).
+    #: The sender the title review names (ADR 0215): a question of its own on Haldus →
+    #: «Ootab otsust», answered below and never with the Menetlusliik (docs/adr/0283 §15).
     sender = models.ForeignKey(
         "organisations.Organisation",
         on_delete=models.PROTECT,
@@ -149,6 +149,25 @@ class ValdkondProposal(BaseModel):
         verbose_name="otsustaja",
     )
     decided_at = models.DateTimeField(null=True, blank=True, verbose_name="otsustatud")
+    #: The answer about ``sender``, whatever was said about the rest of the proposal.
+    sender_status = models.CharField(
+        max_length=16,
+        choices=ProposalStatus.choices,
+        default=ProposalStatus.PENDING,
+        db_default=ProposalStatus.PENDING.value,
+        verbose_name="saatja olek",
+    )
+    sender_decided_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="+",
+        verbose_name="saatja otsustaja",
+    )
+    sender_decided_at = models.DateTimeField(
+        null=True, blank=True, verbose_name="saatja otsustatud"
+    )
 
     class Meta:
         verbose_name = "valdkonna ettepanek (AI)"
@@ -162,6 +181,10 @@ class ValdkondProposal(BaseModel):
             models.CheckConstraint(
                 condition=models.Q(status__in=ProposalStatus.values),
                 name="ai_helpers_valdkond_status",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(sender_status__in=ProposalStatus.values),
+                name="ai_helpers_valdkond_sender_status",
             ),
             models.UniqueConstraint(
                 fields=["matter"],

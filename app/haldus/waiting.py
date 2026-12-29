@@ -77,6 +77,7 @@ ONE_BY_ONE = "Sellele ettepanekule tuleb vastata eraldi."
 UNKNOWN = "Tundmatu otsus."
 NOT_LISTED = "Vali teema nimekirjast."
 PICK_ONE = "Vali valdkond."
+PICK_SENDER = "Vali saatja."
 
 #: «Olek»: which rows the list shows.
 OPEN, PARKED, DONE = "ootab", "pole-kindel", "otsustatud"
@@ -262,14 +263,19 @@ class Kind:
         accepted = {item for item, action in found if action == SuggestionAction.ACCEPT}
         return changed, accepted
 
+    def _decision(self, item: Any) -> tuple[str, Any, dt.datetime | None]:
+        """What was answered, by whom and when, where this kind keeps it."""
+        return item.status, item.decided_by, item.decided_at
+
     def _said(self, item: Any, accepted: set[Any]) -> dict[str, Any]:
-        if item.status not in (ProposalStatus.ACCEPTED, ProposalStatus.DISMISSED):
+        status, by, at = self._decision(item)
+        if status not in (ProposalStatus.ACCEPTED, ProposalStatus.DISMISSED):
             return {}
-        yes = item.status == ProposalStatus.ACCEPTED
+        yes = status == ProposalStatus.ACCEPTED
         return {
             "answer": "Jah" if yes else "Ei",
-            "who": _name(item.decided_by),
-            "when": item.decided_at,
+            "who": _name(by),
+            "when": at,
             # An acceptance from before the history was kept does not say what it wrote.
             "undoable": not yes or item.pk in accepted,
         }
@@ -604,60 +610,52 @@ def _area_choices(keys: list[str]) -> dict[str, Any]:
 
 
 class Tracks(Kind):
-    """The AI helper's Menetlusliik, with the sender the title review names beside it."""
+    """The AI helper's Menetlusliik, and nothing else (ADR 0283 §15)."""
 
     key = "menetlusliik"
-    label = "Menetlusliik ja saatja"
+    label = "Menetlusliik"
     stored = SuggestionKind.VALDKOND
     helper = Helper.VALDKOND
-    order = ("track", "sender__name", "-matter__reporting_year", "pk")
+    order: tuple[Any, ...] = ("track", "-matter__reporting_year", "pk")
 
     def visible(self, user: Any) -> QuerySet[Any]:
         return ValdkondProposal.objects.filter(
             matter__in=Matter.objects.visible_to(user)
-        ).select_related("matter__owner", "sender", "decided_by")
+        ).select_related("matter__owner", "sender", "decided_by", "sender_decided_by")
 
     def waiting(self, user: Any) -> QuerySet[Any]:
         return valdkond.waiting_track(self.visible(user))
 
+    def _shown(self, item: Any) -> dict[str, Any]:
+        track = Track(item.track).label if item.track in Track.values else ""
+        return {
+            "token": _token(item.track, item.status, item.decided_at),
+            "group": (item.track,),
+            "group_title": track or "—",
+            "values": track,
+            "explanation": item.reason,
+            "may_confirm": item.track in valdkond.OFFERED_TRACKS,
+        }
+
     def _draw(self, user: Any, items: list[Any]) -> list[Row]:
         changed, accepted = self._history(items)
-        has_sender = set(
-            Matter.source_organisations.through.objects.filter(
-                matter_id__in=[item.matter_id for item in items]
-            ).values_list("matter_id", flat=True)
-        )
-        drawn = []
-        for item in items:
-            # A sender the Teema already has is not asked about.
-            asked = item.status != ProposalStatus.PENDING or item.matter_id not in has_sender
-            sender = item.sender if asked else None
-            track = Track(item.track).label if item.track in Track.values else ""
-            named = f"Saatja: {sender.name}" if sender else ""
-            drawn.append(
-                Row(
-                    kind=self.key,
-                    pk=item.pk,
-                    token=_token(
-                        item.track, sender.pk if sender else "", item.status, item.decided_at
-                    ),
-                    group=(item.track,),
-                    group_title=track or "—",
-                    group_url="",
-                    group_meta="",
-                    title=_named(item.matter),
-                    title_url=_teema(item.matter),
-                    meta=_joined(_name(item.matter.owner), item.matter.reporting_year, named),
-                    values=_joined(track, named),
-                    explanation=item.reason,
-                    places=_summary(item.matter),
-                    suggest=YES,
-                    changed=item.pk in changed,
-                    may_confirm=item.track in valdkond.OFFERED_TRACKS,
-                    **self._said(item, accepted),
-                )
+        return [
+            Row(
+                kind=self.key,
+                pk=item.pk,
+                group_url="",
+                group_meta="",
+                title=_named(item.matter),
+                title_url=_teema(item.matter),
+                meta=_joined(_name(item.matter.owner), item.matter.reporting_year),
+                places=_summary(item.matter),
+                suggest=YES,
+                changed=item.pk in changed,
+                **self._shown(item),
+                **self._said(item, accepted),
             )
-        return drawn
+            for item in items
+        ]
 
     def lock(self, pk: Any) -> None:
         ValdkondProposal.objects.select_for_update().filter(pk=pk).first()
@@ -669,14 +667,57 @@ class Tracks(Kind):
         valdkond.take_back(item, actor=user)
 
     def save(self, user: Any, item: Any, row: Row, post: Any) -> None:
-        sender = item.sender
-        if not item.matter.source_organisations.exists():
-            wanted = uuid_or_none(str(post.get("saatja", "") or ""))
-            sender = next((o for o in self._senders(item) if o.pk == wanted), None)
-        track = str(post.get("menetlusliik", "") or "")
-        valdkond.edit(item, actor=user, track=track, sender=sender)
+        valdkond.edit(item, actor=user, track=str(post.get("menetlusliik", "") or ""))
 
-    def _senders(self, item: Any) -> list[Organisation]:
+    def form(self, user: Any, item: Any, row: Row) -> dict[str, Any]:
+        return {
+            "tracks": [(str(t), Track(t).label, t == item.track) for t in valdkond.OFFERED_TRACKS]
+        }
+
+
+class Senders(Tracks):
+    """The sender the title review names, on a Teema that has none (ADR 0283 §15).
+
+    It stands on the same proposal as the Menetlusliik and is answered apart from it."""
+
+    key = "saatja"
+    label = "Saatja"
+    stored = SuggestionKind.SOURCE
+    order = ("sender__name", "-matter__reporting_year", "pk")
+    decided_order = ("-sender_decided_at", "pk")
+
+    def waiting(self, user: Any) -> QuerySet[Any]:
+        return valdkond.waiting_sender(self.visible(user))
+
+    def decided(self, user: Any) -> QuerySet[Any]:
+        return self.visible(user).filter(sender_decided_by__isnull=False)
+
+    def _decision(self, item: Any) -> tuple[str, Any, dt.datetime | None]:
+        return item.sender_status, item.sender_decided_by, item.sender_decided_at
+
+    def _shown(self, item: Any) -> dict[str, Any]:
+        name = item.sender.name if item.sender else ""
+        return {
+            "token": _token(item.sender_id, item.sender_status, item.sender_decided_at),
+            "group": (str(item.sender_id),),
+            "group_title": name or "—",
+            "values": name,
+        }
+
+    def answer(self, user: Any, item: Any, row: Row, value: str, post: Any) -> None:
+        (valdkond.accept_sender if value == YES else valdkond.dismiss_sender)(item, actor=user)
+
+    def undo(self, user: Any, item: Any) -> None:
+        valdkond.take_back_sender(item, actor=user)
+
+    def save(self, user: Any, item: Any, row: Row, post: Any) -> None:
+        wanted = uuid_or_none(str(post.get("saatja", "") or ""))
+        sender = next((o for o in self._offered(item) if o.pk == wanted), None)
+        if sender is None:
+            raise DomainError(PICK_SENDER)
+        valdkond.edit_sender(item, actor=user, sender=sender)
+
+    def _offered(self, item: Any) -> list[Organisation]:
         offered = classification.offered_senders()
         if item.sender is not None and item.sender not in offered:
             offered.insert(0, item.sender)
@@ -684,10 +725,7 @@ class Tracks(Kind):
 
     def form(self, user: Any, item: Any, row: Row) -> dict[str, Any]:
         return {
-            "tracks": [(str(t), Track(t).label, t == item.track) for t in valdkond.OFFERED_TRACKS],
-            "senders": None
-            if item.matter.source_organisations.exists()
-            else [(str(o.pk), o.name, o.pk == item.sender_id) for o in self._senders(item)],
+            "senders": [(str(o.pk), o.name, o.pk == item.sender_id) for o in self._offered(item)]
         }
 
 
@@ -893,7 +931,14 @@ def _teema_named(user: Any, said: str) -> Matter:
     raise DomainError(NOT_LISTED)
 
 
-KINDS: tuple[Kind, ...] = (Outcomes(), Areas(), Tracks(), Surveys(), News())
+KINDS: tuple[Kind, ...] = (
+    Outcomes(),
+    Areas(),
+    Tracks(),
+    Senders(),
+    Surveys(),
+    News(),
+)
 
 
 def kinds_on() -> list[Kind]:

@@ -140,6 +140,12 @@ def waiting_track(rows: QuerySet[ValdkondProposal]) -> QuerySet[ValdkondProposal
     return rows.filter(status=ProposalStatus.PENDING, matter__track="").exclude(track="")
 
 
+def waiting_sender(rows: QuerySet[ValdkondProposal]) -> QuerySet[ValdkondProposal]:
+    """The proposals whose sender waits: on a Teema that has none, whatever became of the rest."""
+    senders = Matter.source_organisations.through.objects.filter(matter_id=OuterRef("matter_id"))
+    return rows.filter(~Exists(senders), sender__isnull=False, sender_status=ProposalStatus.PENDING)
+
+
 def missing(
     proposal: ValdkondProposal, matter: Matter, *, has_areas: bool
 ) -> tuple[list[str], str]:
@@ -280,8 +286,8 @@ def run(switch: HelperSwitch, limit: int, dry_run: bool, client: Any = None) -> 
 def accept(proposal: ValdkondProposal, *, actor: Any, track_only: bool = False) -> ValdkondProposal:
     """Add the proposed areas and set the Menetlusliik, each where none is set, as ``actor``.
 
-    ``track_only`` is «Menetlusliik ja saatja» on Haldus → «Ootab otsust»: the Menetlusliik and
-    the sender shown with it; the areas keep waiting under «Valdkond» (docs/adr/0283 §14)."""
+    ``track_only`` is «Menetlusliik» on Haldus → «Ootab otsust»: the areas keep waiting under
+    «Valdkond» and the sender under «Saatja» (docs/adr/0283 §14, §15)."""
     locked = ValdkondProposal.objects.select_for_update().get(pk=proposal.pk)
     if locked.status != ProposalStatus.PENDING:
         raise DomainError(ALREADY)
@@ -300,9 +306,6 @@ def accept(proposal: ValdkondProposal, *, actor: Any, track_only: bool = False) 
         set_policy_areas(matter=matter, policy_areas=chosen, actor=actor)
     if track:
         change_track(matter=matter, track=track, actor=actor)
-    sender = locked.sender if track_only and not matter.source_organisations.exists() else None
-    if sender is not None:
-        set_organisations(matter=matter, source_organisations=[sender], actor=actor)
     locked.status = ProposalStatus.ACCEPTED
     locked.decided_by = actor
     locked.decided_at = timezone.now()
@@ -313,34 +316,26 @@ def accept(proposal: ValdkondProposal, *, actor: Any, track_only: bool = False) 
         matter.pk,
         SuggestionAction.ACCEPT,
         actor,
-        after={
-            "areas": sorted(str(area.pk) for area in chosen),
-            "track": track,
-            "sender": str(sender.pk) if sender else "",
-        },
+        after={"areas": sorted(str(area.pk) for area in chosen), "track": track},
     )
     return locked
 
 
 @transaction.atomic
-def edit(
-    proposal: ValdkondProposal, *, actor: Any, track: str, sender: Organisation | None
-) -> ValdkondProposal:
-    """«Muuda»: another Menetlusliik or sender in the proposal, which keeps waiting.
+def edit(proposal: ValdkondProposal, *, actor: Any, track: str) -> ValdkondProposal:
+    """«Muuda»: another Menetlusliik in the proposal, which keeps waiting.
 
-    Only what the offered lists hold; the model's own values stay in the history."""
+    Only what the offered list holds; the model's own value stays in the history."""
     locked = ValdkondProposal.objects.select_for_update().get(pk=proposal.pk)
     if locked.status != ProposalStatus.PENDING:
         raise DomainError(ALREADY)
     if track not in OFFERED_TRACKS:
         raise DomainError(NOTHING)
-    before = {"track": locked.track, "sender": str(locked.sender_id or "")}
-    after = {"track": track, "sender": str(sender.pk) if sender else ""}
-    if before == after:
+    if track == locked.track:
         return locked
+    before, after = {"track": locked.track}, {"track": track}
     locked.track = track
-    locked.sender = sender
-    locked.save(update_fields=["track", "sender", "updated_at"])
+    locked.save(update_fields=["track", "updated_at"])
     suggestions.log(
         SuggestionKind.VALDKOND,
         locked.pk,
@@ -369,6 +364,7 @@ def take_back(proposal: ValdkondProposal, *, actor: Any) -> ValdkondProposal:
         areas = list(wrote.after.get("areas") or [])
         track = str(wrote.after.get("track") or "")
         held = sorted(str(pk) for pk in matter.policy_areas.values_list("pk", flat=True))
+        # Until 29.12.2026 one answer here could write the sender too.
         sender = str(wrote.after.get("sender") or "")
         senders = [str(pk) for pk in matter.source_organisations.values_list("pk", flat=True)]
         if (
@@ -417,6 +413,85 @@ def dismiss(
     if not track_only:
         _question().refuse(locked.matter_id, locked.policy_area_keys, actor=actor)
     return locked
+
+
+def _sender_locked(proposal: ValdkondProposal, *states: str) -> ValdkondProposal:
+    locked = ValdkondProposal.objects.select_for_update().get(pk=proposal.pk)
+    if locked.sender_status not in states:
+        waits = locked.sender_status == ProposalStatus.PENDING
+        raise DomainError(suggestions.NOT_DECIDED if waits else ALREADY)
+    return locked
+
+
+def _sender_answered(
+    locked: ValdkondProposal, status: str, action: str, *, actor: Any, **said: Any
+) -> ValdkondProposal:
+    waits = status == ProposalStatus.PENDING
+    locked.sender_status = status
+    locked.sender_decided_by = None if waits else actor
+    locked.sender_decided_at = None if waits else timezone.now()
+    locked.save(
+        update_fields=["sender_status", "sender_decided_by", "sender_decided_at", "updated_at"]
+    )
+    suggestions.log(SuggestionKind.SOURCE, locked.pk, locked.matter_id, action, actor, **said)
+    return locked
+
+
+@transaction.atomic
+def accept_sender(proposal: ValdkondProposal, *, actor: Any) -> ValdkondProposal:
+    """Write the proposed sender, and nothing else, on a Teema that has none (0283 §15)."""
+    locked = _sender_locked(proposal, ProposalStatus.PENDING)
+    matter = Matter.objects.select_for_update().get(pk=locked.matter_id)
+    if locked.sender is None or matter.source_organisations.exists():
+        raise DomainError(NOTHING)
+    set_organisations(matter=matter, source_organisations=[locked.sender], actor=actor)
+    after = {"sender": str(locked.sender_id)}
+    return _sender_answered(
+        locked, ProposalStatus.ACCEPTED, SuggestionAction.ACCEPT, actor=actor, after=after
+    )
+
+
+@transaction.atomic
+def dismiss_sender(proposal: ValdkondProposal, *, actor: Any) -> ValdkondProposal:
+    locked = _sender_locked(proposal, ProposalStatus.PENDING)
+    return _sender_answered(locked, ProposalStatus.DISMISSED, SuggestionAction.DISMISS, actor=actor)
+
+
+@transaction.atomic
+def edit_sender(proposal: ValdkondProposal, *, actor: Any, sender: Organisation) -> None:
+    """«Muuda»: another sender in the proposal, which keeps waiting."""
+    locked = _sender_locked(proposal, ProposalStatus.PENDING)
+    if sender.pk == locked.sender_id:
+        return
+    before, after = {"sender": str(locked.sender_id or "")}, {"sender": str(sender.pk)}
+    locked.sender = sender
+    locked.save(update_fields=["sender", "updated_at"])
+    suggestions.log(
+        SuggestionKind.SOURCE,
+        locked.pk,
+        locked.matter_id,
+        SuggestionAction.EDIT,
+        actor,
+        before,
+        after,
+    )
+
+
+@transaction.atomic
+def take_back_sender(proposal: ValdkondProposal, *, actor: Any) -> ValdkondProposal:
+    """«Võta tagasi»: the sender waits again, and leaves a Teema that still has only it."""
+    locked = _sender_locked(proposal, ProposalStatus.ACCEPTED, ProposalStatus.DISMISSED)
+    was = locked.sender_status
+    if was == ProposalStatus.ACCEPTED:
+        wrote = suggestions.last_acceptance(SuggestionKind.SOURCE, locked.pk)
+        matter = Matter.objects.select_for_update().get(pk=locked.matter_id)
+        held = [str(pk) for pk in matter.source_organisations.values_list("pk", flat=True)]
+        if wrote is None or held != [wrote.after["sender"]]:
+            raise DomainError(suggestions.CHANGED_SINCE)
+        set_organisations(matter=matter, source_organisations=[], actor=actor)
+    return _sender_answered(
+        locked, ProposalStatus.PENDING, SuggestionAction.UNDO, actor=actor, before={"status": was}
+    )
 
 
 @runner.panel(Helper.VALDKOND)

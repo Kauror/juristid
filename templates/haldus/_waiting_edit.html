@@ -24,7 +24,7 @@ was typed (`Kind.typed`), also under a row somebody else has answered meanwhile.
   <label class="dec__field">Menetlusliik<select class="field__input" name="menetlusliik"><option value="">—</option>{% for value, label, on in form.tracks %}<option value="{{ value }}"{% if on %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
   {% endif %}
   {% if form.senders %}
-  <label class="dec__field">Saatja<select class="field__input" name="saatja"><option value="">Saatja teadmata</option>{% for value, label, on in form.senders %}<option value="{{ value }}"{% if on %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
+  <label class="dec__field">Saatja<select class="field__input" name="saatja">{% for value, label, on in form.senders %}<option value="{{ value }}"{% if on %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
   {% endif %}
   {% if form.rounds %}
   <label class="dec__field">Kaasamine<select class="field__input" name="kaasamine">{% for value, label, on in form.rounds %}<option value="{{ value }}"{% if on %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>

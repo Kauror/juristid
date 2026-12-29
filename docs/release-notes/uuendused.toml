@@ -67,6 +67,8 @@ changes = [
   "Statistika tabelite lõpus on rida «Kokku».",
   "Statistika filtrites ei ole enam valikuid «Kirje liik», «Silt» ja «Päritolu».",
   "Teavitused: ka «Uus asi» saab linnukesega loetuks märkida ilma teemat avamata.",
+  # KO 29.12.2026 («There are two different fields … There should be separate fields»): ADR 0283 §15. Rea tekst ootab KO kinnitust. Kuupäev = paigalduse päev; tõsta õigesse kirjesse, kui see on hiljem.
+  "Haldus → «Ootab otsust»: «Menetlusliik» ja «Saatja» on nüüd eraldi nimekirjad ning kummalegi saab vastata eraldi.",
 ]
 
 [[day]]
