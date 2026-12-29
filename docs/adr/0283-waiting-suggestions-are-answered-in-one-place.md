@@ -1,7 +1,8 @@
 # 0283 — Waiting suggestions are answered in one place
 
 Date: 2026-12-27 · Status: **Accepted** (owner, 27.12.2026: «Yes it needs to be accessible to all but just in haldus»).
-**Additive migrations** `ai_helpers/0014` and, for §9 and §10, `0015` and `0016`.
+**Additive migrations** `ai_helpers/0014`, for §9 and §10 `0015` and `0016`, and for §14 `reporting/0011`,
+`ai_helpers/0017` and `0018`.
 
 ## Context
 
@@ -16,10 +17,10 @@ or wording is wrong.
    answer goes through the service the Teema itself uses, so Statistika, history and the Teema say the same.
 2. **Open to every business reader, linked from Haldus only.** Only who may write answers; a technical administrator
    without business content gets 404.
-3. **One class per kind** (`KINDS`): Koja ettepanekud, Valdkond ja menetlusliik, Saatja ja valdkond, Küsimustikud, Uudised ja
+3. **One class per kind** (`KINDS`): Koja ettepanekud, Valdkond, Menetlusliik ja saatja (§14), Küsimustikud, Uudised ja
    ülevaated. A further kind is one more class. A kind whose helper is switched off is left out. What needs its own page (register
    documents, letters, invitations) is a count with a link.
-4. **«Kinnita valitud» takes one page at most, each row answered as suggested and with its own history entry.** The
+4. **«Kinnita valitud» takes one page at most (25 rows, under Valdkond 100), each row answered as suggested and with its own history entry.** The
    server refuses, not only the page: a row marked «Vaata üle» (`KodaProposal.look_again`, set by `flag_proposals`), one
    whose sources disagree, and one somebody was unsure of are answered one at a time.
 5. **An answer is bound to what the person saw.** Each row carries a digest of its content and state; if anything has
@@ -68,6 +69,17 @@ or wording is wrong.
     koda.ee names the lawyer in full and Juristid mostly by the first name: the first name counts as the same person.
     A Teema closed in the old register has no closing day: it is compared by the day it began, within the same year
     (29.12.2026: without this about 340 Teemad of the last year were never compared).
+14. **Valdkond is one list of its own** (owner, 29.12.2026: «valdkond has to be separate»; asked before that «why is it
+    doubled?»: the AI helper and the title review each had a list that named a Valdkond). `ClassificationSuggestion`,
+    one row a Teema, is the question for both: `classification.propose` puts the helper's areas there, as the only
+    suggestion, as the same one, or as a second choice (`other_area_keys`), and then the person picks one and the row
+    is answered alone. A Teema somebody has already answered about is asked again only when the helper names other
+    areas; the earlier answer is kept in the history. «Jah» writes the Valdkond and nothing else.
+    **Menetlusliik ja saatja** is the rest of `ValdkondProposal`: its Menetlusliik, and beside it the sender the title
+    review names, written only when the Teema has none. Each list is answered without closing the other. On the
+    Teema «AI» tab the proposal is still one: refusing it there refuses its areas here, and areas answered here are not
+    asked there. A sender whose Teema has no waiting Menetlusliik is not asked here, only on the Statistika page.
+    Migration `0018` moves what already waited; an earlier version reads the rows as they are.
 
 ## Consequences
 

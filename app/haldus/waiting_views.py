@@ -34,7 +34,6 @@ from app.core.request_params import digits_or_none, uuid_or_none
 from app.haldus import waiting
 from app.haldus.views import _context, _require
 
-PAGE_SIZE = 25
 NOT_FOUND = "Ettepanekut ei leitud."
 STATES = (
     (waiting.OPEN, "Ootab otsust"),
@@ -53,20 +52,20 @@ class _Pages(Paginator):
     each page starts so much earlier, so none is passed over (docs/adr/0283).
     """
 
-    def __init__(self, rows: Any, left: int) -> None:
-        super().__init__(rows, PAGE_SIZE)
+    def __init__(self, rows: Any, per_page: int, left: int) -> None:
+        super().__init__(rows, per_page)
         self.left = left
 
     @cached_property
     def num_pages(self) -> int:
         if not self.count:
             return 1
-        return -(-(self.count + self.left) // PAGE_SIZE)
+        return -(-(self.count + self.left) // self.per_page)
 
     def page(self, number: Any) -> Page:
         number = self.validate_number(number)
-        start = max((number - 1) * PAGE_SIZE - self.left, 0)
-        return Page(self.object_list[start : start + PAGE_SIZE], number, self)
+        start = max((number - 1) * self.per_page - self.left, 0)
+        return Page(self.object_list[start : start + self.per_page], number, self)
 
 
 def _kind(key: str) -> waiting.Kind:
@@ -159,7 +158,7 @@ def waiting_list(request: HttpRequest) -> HttpResponse:
         rows = kind.suggesting(rows, chosen["pakub"])
     else:
         chosen["pakub"] = ""
-    page = _Pages(rows, int(chosen["nihe"] or 0)).get_page(chosen["leht"] or 1)
+    page = _Pages(rows, kind.page_size, int(chosen["nihe"] or 0)).get_page(chosen["leht"] or 1)
     drawn = kind.rows(request.user, list(page.object_list))
     query = _query({**chosen, "leht": ""})
     return render(
@@ -269,7 +268,7 @@ def confirm(request: HttpRequest, kind: str) -> HttpResponse:
         pk = uuid_or_none(key)
         if pk is not None:
             picked[pk] = token
-    if not picked or len(picked) > PAGE_SIZE:
+    if not picked or len(picked) > chosen.page_size:
         raise Http404(NOT_FOUND)
     left: dict[Any, str] = {}
     for pk, token in picked.items():

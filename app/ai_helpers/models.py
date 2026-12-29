@@ -117,6 +117,16 @@ class ValdkondProposal(BaseModel):
     )
     policy_area_keys = models.JSONField(default=list, blank=True, verbose_name="valdkonnad")
     track = models.CharField(max_length=32, blank=True, verbose_name="menetlusliik")
+    #: The sender the title review names (ADR 0215), asked together with the Menetlusliik on
+    #: Haldus → «Ootab otsust» (docs/adr/0283 §14).
+    sender = models.ForeignKey(
+        "organisations.Organisation",
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="+",
+        verbose_name="saatja",
+    )
     #: h / m / l: kindel, tõenäoline, oletus.
     confidence = models.CharField(max_length=1, verbose_name="kindlus")
     reason = models.CharField(max_length=500, blank=True, verbose_name="põhjendus")

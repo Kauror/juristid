@@ -41,6 +41,9 @@ MARKER = "historical_migration"
 
 #: Tests that migrate and still run on every change, each with its reason.
 PER_CHANGE: dict[str, str] = {
+    "tests/test_haldus_waiting.py::test_the_move_is_made_by_the_migration_itself": (
+        "ai_helpers 0018 is not in production yet; mark it `historical_migration` once it is."
+    ),
     "tests/test_index_operations.py::test_inside_a_transaction_the_indexes_are_built_plainly": (
         "Guards live code: `app.core.index_operations`, which every new index migration "
         "uses. The search migrations are only its vehicle."

@@ -434,7 +434,7 @@ def _candidates(route: str, params: list[str], objects: dict[str, Any]) -> list[
     if "kind" in params:
         expansions = [{"kind": kind} for kind in REMOVABLE]
     if route == "haldus:waiting_row":
-        expansions = [{"kind": "saatja"}]
+        expansions = [{"kind": "valdkond"}]
     if "field" in params:
         expansions = [{"field": field} for field in _field_names()]
     if "key" in params and route == "matters:rail_step_date":

@@ -1170,7 +1170,7 @@ WRITE_ROUTES: tuple[WriteRoute, ...] = (
         name="haldus:waiting_row",
         label="Ootab otsust: vastus",
         request=lambda w: (
-            {"kind": "saatja", "pk": w["suggestion"].pk},
+            {"kind": "valdkond", "pk": w["suggestion"].pk},
             {"otsus": "jah", "nahtud": _waiting_token(w)},
         ),
         probe=lambda w: _suggestion_state(w),
@@ -1180,7 +1180,7 @@ WRITE_ROUTES: tuple[WriteRoute, ...] = (
         name="haldus:waiting_confirm",
         label="Ootab otsust: Kinnita valitud",
         request=lambda w: (
-            {"kind": "saatja"},
+            {"kind": "valdkond"},
             {"rida": f"{w['suggestion'].pk}:{_waiting_token(w)}"},
         ),
         probe=lambda w: _suggestion_state(w),
@@ -1217,7 +1217,7 @@ def _waiting_token(world):
     """What the row showed: an answer to anything else is refused as changed meanwhile."""
     from app.haldus.waiting import KINDS
 
-    kind = next(kind for kind in KINDS if kind.key == "saatja")
+    kind = next(kind for kind in KINDS if kind.key == "valdkond")
     row = kind.find(world["matter"].owner, world["suggestion"].pk)
     return row.token if row else ""
 
