@@ -37,6 +37,12 @@ never held either fact, and only 23 imported opinions name an addressee.
    correction rule of ADR 0075 §12 / 0076 §2); without it the history from
    2011, almost all closed, could never be classified.
 
+6. **A proposal waits only while the Teema has no Valdkond** (owner, 29.12.2026:
+   the Valdkond is what matters, the sender hardly). `classification.waiting` reads
+   it from the Teema each time and stores nothing, so the proposal itself is kept
+   and asks again if the Valdkond is emptied. A Teema filed under another Valdkond
+   than the proposed one keeps its own and is not asked about either.
+
 ## Consequences
 
 - The panels start at «Märkimata» for everything and fill as proposals are

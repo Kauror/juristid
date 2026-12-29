@@ -15,7 +15,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from django.db import transaction
-from django.db.models import QuerySet
+from django.db.models import Exists, OuterRef, QuerySet
 from django.utils import timezone
 
 from app.ai_helpers import suggestions
@@ -115,13 +115,20 @@ def load(data: dict[str, Any], *, dry_run: bool = False) -> LoadReport:
     )
 
 
+def waiting(rows: QuerySet[ClassificationSuggestion]) -> QuerySet[ClassificationSuggestion]:
+    """The proposals a person has yet to decide: undecided, on a Teema with no Valdkond.
+
+    Read from the Teema each time and never stored (owner, 29.12.2026: the Valdkond is what
+    matters): a Valdkond filled in anywhere ends the question, the sender's part with it,
+    and one emptied later asks it again."""
+    areas = Matter.policy_areas.through.objects.filter(matter_id=OuterRef("matter_id"))
+    return rows.filter(~Exists(areas), status=SuggestionStatus.PENDING)
+
+
 def pending_for(user: Any) -> QuerySet[ClassificationSuggestion]:
     """Open proposals on Teemad the reader may see, newest Teema year first."""
     return (
-        ClassificationSuggestion.objects.filter(
-            status=SuggestionStatus.PENDING,
-            matter__in=Matter.objects.visible_to(user),
-        )
+        waiting(ClassificationSuggestion.objects.filter(matter__in=Matter.objects.visible_to(user)))
         .select_related("matter", "sender")
         .order_by("-matter__reporting_year", "matter__title", "pk")
     )

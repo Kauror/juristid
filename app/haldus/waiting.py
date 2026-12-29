@@ -58,7 +58,7 @@ from app.matters.locks import lock_matter_for_write
 from app.matters.models import Matter, MatterEngagement
 from app.organisations.models import Organisation
 from app.reporting import classification
-from app.reporting.models import ClassificationSuggestion, SuggestionStatus
+from app.reporting.models import ClassificationSuggestion
 from app.search.services import search_matters
 from app.taxonomy.models import PolicyArea
 from app.taxonomy.vocabulary import selectable_policy_areas
@@ -592,7 +592,7 @@ class Senders(Kind):
         ).select_related("matter__owner", "sender", "decided_by")
 
     def waiting(self, user: Any) -> QuerySet[Any]:
-        return self.visible(user).filter(status=SuggestionStatus.PENDING)
+        return classification.waiting(self.visible(user))
 
     def _draw(self, user: Any, items: list[Any]) -> list[Row]:
         names = _area_names()

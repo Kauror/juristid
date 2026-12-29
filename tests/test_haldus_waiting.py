@@ -586,9 +586,19 @@ def test_a_row_the_teema_no_longer_needs_says_so(signed_in, specialist, areas):
     assert "See ettepanek ei oota enam otsust." in said
 
 
+def test_a_teema_with_a_valdkond_is_not_asked_for_its_sender(signed_in, specialist, sender):
+    seen = _token(specialist, "saatja", sender)
+    kind = _kind("saatja")
+    assert list(kind.waiting(specialist)) == [sender]
+    sender.matter.policy_areas.add(PolicyArea.objects.get(key="energeetika"))
+    assert not kind.waiting(specialist).exists()
+    said = _press(signed_in, specialist, "saatja", sender, "jah", nahtud=seen).content.decode()
+    assert "See ettepanek ei oota enam otsust." in said
+    assert not sender.matter.source_organisations.exists()
+
+
 def test_sender_is_edited_confirmed_and_taken_back(signed_in, specialist, sender):
     matter = sender.matter
-    matter.policy_areas.add(PolicyArea.objects.get(key="energeetika"))
     _press(signed_in, specialist, "saatja", sender, "salvesta", valdkond="maksud-ja-toll")
     sender.refresh_from_db()
     assert (sender.sender, sender.status) == (None, SuggestionStatus.PENDING)
@@ -602,10 +612,10 @@ def test_sender_is_edited_confirmed_and_taken_back(signed_in, specialist, sender
         saatja=str(factories.OrganisationFactory(organisation_type="MINISTRY").pk),
     )
     _press(signed_in, specialist, "saatja", sender, "jah")
-    assert _filed(matter)[0] == ["energeetika", "maksud-ja-toll"]
+    assert _filed(matter)[0] == ["maksud-ja-toll"]
     assert matter.source_organisations.count() == 1
     _press(signed_in, specialist, "saatja", sender, "tagasi")
-    assert _filed(matter)[0] == ["energeetika"] and not matter.source_organisations.exists()
+    assert _filed(matter)[0] == [] and not matter.source_organisations.exists()
 
 
 def test_survey_link_is_filled_moved_and_taken_back(signed_in, specialist, survey):
