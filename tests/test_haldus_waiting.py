@@ -736,6 +736,23 @@ def test_what_waited_before_the_two_lists_is_moved(specialist, areas, sender):
         assert _kind("valdkond").waiting(specialist).count() == 3
 
 
+def test_the_move_is_made_by_the_migration_itself(specialist, areas, sender):
+    """`ai_helpers/0018` through the executor: back takes nothing away, forward asks once."""
+    from tests.test_ai_helpers_switches import _migrate_switches_to
+
+    ValdkondProposal.objects.create(
+        matter=sender.matter, policy_area_keys=["energeetika"], confidence="m", reason="AI"
+    )
+    try:
+        _migrate_switches_to(("ai_helpers", "0017_sender_beside_the_track"))
+        assert ClassificationSuggestion.objects.count() == 1
+    finally:
+        _migrate_switches_to(("ai_helpers", "0018_areas_asked_once"))
+    sender.refresh_from_db()
+    assert sender.other_area_keys == ["energeetika"]
+    assert areas.matter.classification_suggestion.policy_area_keys == ["maksud-ja-toll"]
+
+
 def test_survey_link_is_filled_moved_and_taken_back(signed_in, specialist, survey):
     other = MatterEngagement.objects.create(
         matter=survey.engagement.matter,
