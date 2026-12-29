@@ -230,3 +230,9 @@ The buckets of Minu tähtajad classified a period by its last day, the reading �
 «IV kvartal 2026» was «Selle nädala jooksul» on 28 December and «Täna» on the 31st, while Minu
 asjad called it *Hiljem*. A period is now «Hiljem» there until it has ended, and then «Möödunud»,
 in the count cards too (KO).
+
+## Amendment, 2026-12-29: the calendar of Minu tähtajad shows weeks
+
+It opens on last week, this week and the next two, and later weeks are reached by scrolling inside
+it (KO). `?nadal=` names its first week in place of `?kuu=`, which this page no longer reads. A
+period is still listed beside the days and placed on none of them. Minu jõustumised keeps its month.

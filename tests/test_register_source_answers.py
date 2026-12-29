@@ -679,8 +679,8 @@ def _page(user) -> str:
                 {"allikas": "HTM", "viga": "loeti 50 dokumenti 90-st", "osaline": True},
             ],
             8,
-            "Viimane otsing jäi poolikuks: 1 register jäi lugemata, "
-            "1 registri vastus jäi poolikuks.",
+            "Viimane otsing jäi poolikuks: 1 register jäi lugemata (Riigikogu), "
+            "1 registri vastus jäi poolikuks (HTM).",
             "Loetud registritest uusi kandidaate ei leitud.",
         ),
     ],
