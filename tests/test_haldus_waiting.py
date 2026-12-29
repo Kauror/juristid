@@ -165,7 +165,7 @@ def test_a_kind_whose_helper_is_off_is_left_out(signed_in, opinion):
         Helper.OUTCOMES, enabled=False, matters=[], owners=[], batch_size=20, actor=None
     )
     page = _list(signed_in, liik="tulemus")
-    assert "Koja ettepanekud" not in page and "Menetlusliik ja saatja" in page
+    assert "Koja ettepanekud" not in page and ">Saatja" in page
 
 
 def test_a_simulated_row_is_never_shown_in_production(signed_in, opinion, settings):
@@ -621,17 +621,15 @@ def test_an_answered_teema_is_asked_again_only_about_other_areas(signed_in, spec
 def test_menetlusliik_leaves_the_valdkond_question_waiting(signed_in, specialist, areas):
     classification.propose(areas.matter, keys=areas.policy_area_keys, reason="", confidence="h")
     question = areas.matter.classification_suggestion
-    ministry = factories.OrganisationFactory(name="Ministeerium", organisation_type="MINISTRY")
-    form = {"menetlusliik": Track.STRATEGY, "saatja": str(ministry.pk)}
+    form = {"menetlusliik": Track.STRATEGY}
     _press(signed_in, specialist, "menetlusliik", areas, "salvesta", **form)
     page = _list(signed_in, liik="menetlusliik")
-    assert "Saatja: Ministeerium" in page and "Maksud" not in page
+    assert "Maksud" not in page
     _press(signed_in, specialist, "menetlusliik", areas, "jah")
     assert _filed(areas.matter) == ([], Track.STRATEGY)
-    assert list(areas.matter.source_organisations.all()) == [ministry]
     assert list(_kind("valdkond").waiting(specialist)) == [question]
     _press(signed_in, specialist, "menetlusliik", areas, "tagasi")
-    assert _filed(areas.matter) == ([], "") and not areas.matter.source_organisations.exists()
+    assert _filed(areas.matter) == ([], "")
     _press(signed_in, specialist, "menetlusliik", areas, "ei")
     assert list(_kind("valdkond").waiting(specialist)) == [question]
 
@@ -659,16 +657,103 @@ def test_refusing_the_proposal_on_the_teema_refuses_its_areas_here(specialist, a
     assert _kind("valdkond").find(specialist, sender.pk).tickable
 
 
-def test_a_sender_the_teema_has_is_neither_shown_nor_replaced(signed_in, specialist, areas):
-    ours = factories.OrganisationFactory(name="Oma saatja")
+@pytest.fixture
+def named(areas):
+    """A proposal that names a sender beside its Menetlusliik."""
     areas.sender = factories.OrganisationFactory(name="Pakutud saatja")
     areas.save()
-    areas.matter.source_organisations.add(ours)
+    return areas
+
+
+def _senders(item: Any) -> list[str]:
+    return [org.name for org in item.matter.source_organisations.all()]
+
+
+@pytest.mark.parametrize("first", ["jah", "ei"])
+def test_menetlusliik_and_saatja_are_answered_apart(signed_in, specialist, named, first):
+    """Either answer about one leaves the other as it was, and is taken back alone."""
     assert "Pakutud saatja" not in _list(signed_in, liik="menetlusliik")
-    url = reverse("haldus:waiting_row", kwargs={"kind": "menetlusliik", "pk": areas.pk})
-    assert 'name="saatja"' not in signed_in.get(url, {"muuda": "1"}).content.decode()
-    _press(signed_in, specialist, "menetlusliik", areas, "jah")
-    assert list(areas.matter.source_organisations.all()) == [ours]
+    _press(signed_in, specialist, "menetlusliik", named, first)
+    track = Track.DOMESTIC if first == "jah" else ""
+    assert _filed(named.matter) == ([], track) and _senders(named) == []
+    assert list(_kind("saatja").waiting(specialist)) == [named]
+    _press(signed_in, specialist, "saatja", named, "jah")
+    assert _filed(named.matter) == ([], track) and _senders(named) == ["Pakutud saatja"]
+    _press(signed_in, specialist, "menetlusliik", named, "tagasi")
+    assert _filed(named.matter) == ([], "") and _senders(named) == ["Pakutud saatja"]
+    assert list(_kind("menetlusliik").waiting(specialist)) == [named]
+    _press(signed_in, specialist, "saatja", named, "tagasi")
+    assert _senders(named) == [] and list(_kind("saatja").waiting(specialist)) == [named]
+
+
+def test_a_refused_saatja_leaves_the_menetlusliik_waiting(signed_in, specialist, named):
+    _press(signed_in, specialist, "saatja", named, "ei")
+    assert not _kind("saatja").waiting(specialist).exists() and _senders(named) == []
+    assert list(_kind("menetlusliik").waiting(specialist)) == [named]
+    page = _list(signed_in, liik="saatja", olek="otsustatud")
+    assert "Käibemaks" in page and 'value="tagasi"' in page
+    assert "Käibemaks" not in _list(signed_in, liik="menetlusliik", olek="otsustatud")
+
+
+def test_a_wrong_saatja_is_changed_before_the_answer(signed_in, specialist, named):
+    ministry = factories.OrganisationFactory(name="Ministeerium", organisation_type="MINISTRY")
+    said = _press(signed_in, specialist, "saatja", named, "salvesta", saatja="")
+    assert "Vali saatja." in said.content.decode()
+    _press(signed_in, specialist, "saatja", named, "salvesta", saatja=str(ministry.pk))
+    page = _list(signed_in, liik="saatja")
+    assert "Ministeerium" in page and "Muudetud, ootab otsust" in page
+    _press(signed_in, specialist, "saatja", named, "jah")
+    assert _senders(named) == ["Ministeerium"]
+
+
+def test_one_saatja_is_confirmed_on_many_teemad(signed_in, specialist, named):
+    other = ValdkondProposal.objects.create(
+        matter=factories.MatterFactory(owner=specialist, track=""),
+        track=Track.STRATEGY,
+        sender=named.sender,
+        confidence="m",
+    )
+    picked = [f"{row.pk}:{_token(specialist, 'saatja', row)}" for row in (named, other)]
+    url = reverse("haldus:waiting_confirm", kwargs={"kind": "saatja"})
+    assert "Kinnitatud: 2." in signed_in.post(url, {"rida": picked}, **HTMX).content.decode()
+    assert _senders(named) == _senders(other) == ["Pakutud saatja"]
+    assert _kind("menetlusliik").waiting(specialist).count() == 2
+
+
+def test_not_sure_about_the_saatja_says_nothing_about_the_menetlusliik(
+    signed_in, specialist, named
+):
+    _press(signed_in, specialist, "saatja", named, "pole-kindel")
+    assert not _kind("saatja").listed(specialist, waiting.OPEN).exists()
+    assert list(_kind("menetlusliik").listed(specialist, waiting.OPEN)) == [named]
+
+
+def test_a_sender_the_teema_has_is_neither_asked_nor_replaced(signed_in, specialist, named):
+    seen = _token(specialist, "saatja", named)
+    ours = factories.OrganisationFactory(name="Oma saatja")
+    named.matter.source_organisations.add(ours)
+    assert not _kind("saatja").waiting(specialist).exists()
+    said = _press(signed_in, specialist, "saatja", named, "jah", nahtud=seen).content.decode()
+    assert "See ettepanek ei oota enam otsust." in said
+    assert _senders(named) == ["Oma saatja"]
+
+
+def test_take_back_leaves_a_saatja_chosen_since(signed_in, specialist, named):
+    _press(signed_in, specialist, "saatja", named, "jah")
+    named.matter.source_organisations.add(factories.OrganisationFactory(name="Lisatud"))
+    said = _press(signed_in, specialist, "saatja", named, "tagasi").content.decode()
+    assert "Teemat on vahepeal muudetud" in said and len(_senders(named)) == 2
+
+
+def test_a_joined_answer_from_before_is_taken_back_whole(signed_in, specialist, named):
+    """Until 29.12.2026 «Jah» about the Menetlusliik wrote the sender with it."""
+    _press(signed_in, specialist, "menetlusliik", named, "jah")
+    named.matter.source_organisations.add(named.sender)
+    change = SuggestionChange.objects.get(item=named.pk)
+    change.after = {**change.after, "sender": str(named.sender_id)}
+    change.save()
+    _press(signed_in, specialist, "menetlusliik", named, "tagasi")
+    assert _filed(named.matter) == ([], "") and _senders(named) == []
 
 
 @pytest.mark.parametrize(("key", "name"), [("valdkond", "sender"), ("menetlusliik", "areas")])
@@ -838,12 +923,13 @@ def test_unknown_kinds_rows_and_answers_are_refused(signed_in, specialist, opini
 
 
 def test_every_kind_offers_its_edit_form_and_every_answer_names_a_real_row(
-    signed_in, specialist, opinion, areas, sender, survey
+    signed_in, specialist, opinion, named, sender, survey
 ):
     items = {
         "tulemus": _yes(opinion),
         "valdkond": sender,
-        "menetlusliik": areas,
+        "menetlusliik": named,
+        "saatja": named,
         "kysimustik": survey,
     }
     for key, item in items.items():
