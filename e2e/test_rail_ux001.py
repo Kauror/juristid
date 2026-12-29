@@ -5,7 +5,7 @@ only a rendered page shows:
 
 * every dot sits on one line, and each item's segment ends exactly at the next
   dot's centre — at 1440, 1920 and 3440 px, with long and short text side by side;
-* a long description never moves a dot or a neighbour;
+* a description is not printed on the rail: an ⓘ after the date stands for it;
 * the popover opens on hover and stays open while the pointer is inside it, opens
   on keyboard focus, opens on a tap, closes on Escape and a click elsewhere,
   stays inside the window, and ends with «Allikas»;
@@ -152,16 +152,19 @@ def test_one_track_every_dot_on_it_every_segment_meeting_the_next_dot(
     assert page.evaluate("document.documentElement.scrollWidth") <= width
 
 
-def test_a_long_description_is_one_line_and_moves_nothing(page, base_url, teema_url):
+def test_a_description_is_an_icon_after_the_date_and_no_date_is_cut(page, base_url, teema_url):
     _open_teema(page, base_url, teema_url, 1440)
-    note = page.locator(".tl-step__sum .tl-step__note").first
-    clipped = note.evaluate("node => node.scrollWidth > node.clientWidth")
-    assert clipped
-    heights = page.evaluate(
-        "() => Array.from(document.querySelectorAll('.tl-step__sum .tl-step__note'))"
-        ".map((n) => n.getBoundingClientRect().height)"
+    summaries = page.locator(".tl-step__sum")
+    # Three estimates with a note, and Jõustumine with its two described facts.
+    expect(summaries).to_have_count(4)
+    expect(summaries.locator(".uxicon")).to_have_count(4)
+    for text in summaries.all_inner_texts():
+        assert "Ministeeriumi" not in text and "põhiosa" not in text
+    cut = page.evaluate(
+        "() => Array.from(document.querySelectorAll('.tl-step__sum > span:not(.visually-hidden)'))"
+        ".filter((n) => n.scrollWidth > n.clientWidth).length"
     )
-    assert max(heights) < 20
+    assert cut == 0
 
 
 def test_hover_opens_the_popover_and_it_stays_while_the_pointer_is_inside(

@@ -268,7 +268,11 @@ def test_scenario_b_a_new_request_is_not_answered_by_the_old_opinion(signed_in, 
     )
     assert outcomes == [ResponseDeadlineOutcome.ANSWERED, ResponseDeadlineOutcome.NOT_ANSWERING]
     page = _page(signed_in, matter)
-    assert 'id="arvamuse-tahtajad"' in page
+    # The header says how the last one ended; the rail's card says nothing once
+    # nothing is ahead (owner, 28.12.2026).
+    declined = ResponseDeadlineOutcome.NOT_ANSWERING.label.lower()
+    assert f"{_et(START + dt.timedelta(days=30))} · {declined}" in page
+    assert "Arvamuse tähtajad" not in page
     # Statistics count only what was sent.
     assert Submission.objects.filter(matter=matter, status=SubmissionStatus.SENT).count() == 1
 

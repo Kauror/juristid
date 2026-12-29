@@ -8,7 +8,8 @@ Drafts the nightly sweep found in the registers that are not a Teema yet
 (docs/adr/0218). A row changes nothing until a person presses «Uus teema»
 (Uus teema, filled from the row), «Seo» (the row's register links on an
 existing Teema) or «Märgi loetuks». The model's strength and reason are shown,
-never acted on; weak and unrelated rows are folded at the foot.
+never acted on; weak and unrelated rows are folded at the foot, and so are the
+drafts a Teema already covers, which «Too tagasi» puts back on the list.
 {% endcomment %}
 
 {% block content %}
@@ -38,6 +39,15 @@ never acted on; weak and unrelated rows are folded at the foot.
       <summary>Pealkiri ei ütle, millise eelnõuga on tegu ({{ nameless|length }})</summary>
       <ul class="regwatch__list">
         {% for candidate in nameless %}{% include "register_watch/_candidate.html" %}{% endfor %}
+      </ul>
+    </details>
+  {% endif %}
+
+  {% if matched %}
+    <details class="regwatch__unrelated">
+      <summary>Juba teemana olemas ({{ matched|length }})</summary>
+      <ul class="regwatch__list">
+        {% for candidate in matched %}{% include "register_watch/_matched_candidate.html" %}{% endfor %}
       </ul>
     </details>
   {% endif %}

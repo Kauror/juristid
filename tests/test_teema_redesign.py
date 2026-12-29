@@ -502,7 +502,9 @@ def test_a_closed_matter_refuses_a_new_next_step(signed_in, specialist):
     body = _detail(signed_in, matter)
 
     assert "Teema on suletud." in body
-    # The heading says «Puudub»; the banner above has already said why.
+    # No «Praegune tegevus» at all (owner, 28.12.2026); the banner says why.
+    assert "Praegune tegevus" not in body
+    assert 'id="praegune-tegevus"' not in body
     assert "Järgmine tegevus on määramata" not in body
     # And the composer is not rendered at all.
     assert 'id="teema-koostaja"' not in body

@@ -48,6 +48,14 @@
 # KO 22.12.2026 («There could be edit and there's delete. Or why do we need the third one?»; ADR 0120): kustutatud arvamus kaob; «Registreeriti ekslikult» on kõikjalt ära. Kuupäev = paigalduse päev.
 # KO 22.12.2026 («Yes, fix the small ones»): väikesed vead kasutajaliidese testist. Kuupäev = paigalduse päev; tõsta õigesse kirjesse, kui see on hiljem.
 [[day]]
+date = 2026-12-29
+basis = "deployment"
+changes = [
+  # KO 28.12.2026 («the sections take huge amount of room. also add advanced filter»): otsingu read ühel real, «Täpsem otsing». Rida kinnitatud 29.12.2026 («go live»). Kuupäev = paigalduse päev; tõsta õigesse kirjesse, kui see on hiljem.
+  "Otsingu tulemused mahuvad nüüd ühele reale teema kohta ja «Täpsem otsing» lubab valida näiteks ainult teemad, millel on arvamus saadetud.",
+]
+
+[[day]]
 date = 2026-12-28
 basis = "deployment"
 changes = [
@@ -73,8 +81,21 @@ changes = [
   "Osakond → «Valdkonniti»: valdkonna all on viis viimati saabunud teemat ja link kõigi teemade juurde.",
   "Statistika ploki või «Küsi» tabeli saab väikese pliiatsi alt lisada enda statistika lauale.",
   "«Minu statistika» plokkide selgitused on nüüd ⓘ all.",
-  # KO 28.12.2026 («the sections take huge amount of room. also add advanced filter»): otsingu read ühel real, «Täpsem otsing». Rea tekst ootab KO kinnitust. Kuupäev = paigalduse päev; tõsta õigesse kirjesse, kui see on hiljem.
-  "Otsingu tulemused mahuvad nüüd ühele reale teema kohta ja «Täpsem otsing» lubab valida näiteks ainult teemad, millel on arvamus saadetud.",
+  # KO 28.12.2026 (tagasiside rakenduses): ADR 0214 muudatus 28.12; ridade tekst kinnitatud («yes to both»). Kuupäev = paigalduse päev; tõsta õigesse kirjesse, kui see on hiljem.
+  "Teemad → «Täpsem otsing»: valikute esimene rida on «Kõik», mis võtab selle rühma valikud maha. «Määramata» on loetelu lõpus.",
+  "Statistika → «Välja saadetud arvamused»: vanade arvamuste juures ei ole enam märget, millisest arhiivist need pärit on.",
+  # KO 28.12.2026 («this does not have to say anything about sent stuff only future»): ADR 0135 muudatus 28.12; rea tekst kinnitatud («Yes, merge and deploy»). Kuupäev = paigalduse päev; tõsta õigesse kirjesse, kui see on hiljem.
+  "Teema paremas veerus näitab «Arvamuse tähtajad» ainult seda, mis on veel ees. Vastatud ja muul viisil lõppenud tähtaegu seal enam ei ole.",
+  # KO 28.12.2026 («could we add this additional information into an information icon … to make the timeline slightly more tidy»): ADR 0100 muudatus 28.12; rea tekst kinnitatud (KO 28.12.2026). Kuupäev = paigalduse päev; tõsta õigesse kirjesse, kui see on hiljem.
+  "Teema ajajoonel on kuupäeva all olnud lisatekst nüüd ⓘ all.",
+  # KO 28.12.2026 («make so that the arvamus file link is in the closed version as well»): ADR 0074 muudatus 28.12. rea tekst kinnitatud («yes one go noy 3 seperate»). Kuupäev = paigalduse päev; tõsta õigesse kirjesse, kui see on hiljem.
+  "Teema «Tegevused»: saadetud arvamuse faili saab avada otse «Arvamus välja» realt, ilma rida enne lahti tegemata.",
+  # KO 28.12.2026 («if topic closed, we do not need the pragune tegevus section at all»; «the dots seem to be broken»; «we do not need to show the import from registry»): ADR 0100 ja 0075 muudatused 28.12. Selle rea tekst ootab KO kinnitust. Kuupäev = paigalduse päev; tõsta õigesse kirjesse, kui see on hiljem.
+  "Suletud teemal ei ole enam plokki «Praegune tegevus», «Tegevused» ei näita rida «Imporditud registrist» ja ajajoone viimase etapi tegevuste täpid on nüüd joone peal.",
+  # KO 28.12.2026 («yes this is good»): ADR 0283 punkt 13, koda.ee ülevaated; rida kinnitatud 28.12.2026 («yes do it, texts fie»). Kuupäev = paigalduse päev; tõsta õigesse kirjesse, kui see on hiljem.
+  "Haldus → «Ootab otsust»: Juristid pakub nüüd ise, millise teema juurde kuulub koda.ee uus «Hetkel käsil» ülevaade.",
+  # KO 28.12.2026 («when same topics come from lovable lets remove them from here»): ADR 0218 muudatus 28.12. Rida kinnitatud 28.12.2026 («Go for both»). Kuupäev = paigalduse päev; tõsta õigesse kirjesse, kui see on hiljem.
+  "Monitooring → «Uued eelnõud»: eelnõu, mille kohta on teema juba olemas, läheb loetelust ise ära. Need on lehe lõpus «Juba teemana olemas» all, kust saab eelnõu nupuga «Too tagasi» loetellu tagasi tuua.",
 ]
 
 [[day]]

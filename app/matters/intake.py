@@ -554,6 +554,7 @@ def create_from_form(
     # Imported here: `intake_staging` builds on this module, and the others
     # build on the services this module is part of.
     from app.matters import duplicate_intake, intake_staging, workspace
+    from app.register_watch import already_teema
     from app.register_watch import candidates as topic_candidates
 
     claim = intake_staging.claim_for_create(owner=actor, session_id=form_token)
@@ -690,6 +691,9 @@ def create_from_form(
         # transaction; decided by someone else meanwhile, it is left as it is
         # and the Teema still stands.
         topic_candidates.adopt_if_new(from_candidate, matter, actor=actor)
+    # And the other waiting drafts this Teema certainly covers leave the list with it
+    # (ADR 0218, amendment 2026-12-28).
+    already_teema.match_new_teema(matter, actor=actor)
     return CreatedFromForm(matter=matter, files=len(uploads) + len(promoted))
 
 

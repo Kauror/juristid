@@ -5,8 +5,8 @@ arrives with a new `Arvamuse tähtaeg` — already two days late when recorded �
 through `+ Lisa → Arvamuse tähtaeg`. What a lawyer sees:
 
 * the header states the new deadline as late, never «vastatud»;
-* the rail's `Arvamuse tähtajad` keeps the first request, answered, beside the
-  current one;
+* the rail's `Arvamuse tähtajad` states the request still owed, and nothing
+  once both are answered (owner, 28.12.2026);
 * `Teema käik` keeps the first opinion's «Vastatud · Arvamuse tähtaeg …» line;
 * Minu asjad lists the Teema under «Üle tähtaja»;
 * the second opinion, naming the new request, ends it everywhere, and the first
@@ -102,8 +102,9 @@ def test_a_second_request_after_an_answered_first_is_late_and_the_first_stays_an
     expect(deadline).to_contain_text(f"{_et(-2)} · 2 p üle")
     expect(deadline).not_to_contain_text(re.compile("vastatud", re.IGNORECASE))
     rail = page.locator("#arvamuse-tahtajad")
-    expect(rail).to_contain_text(f"{_et(-2)} · praegune")
-    expect(rail).to_contain_text(f"{_et(5)} · vastatud")
+    expect(rail).to_contain_text(_et(-2))
+    expect(rail).not_to_contain_text(_et(5))
+    expect(rail).not_to_contain_text("vastatud")
     first = chronology(page).locator(".uxtl__item", has_text="Vastatud")
     expect(first).to_have_count(1)
     expect(first).to_contain_text(f"Arvamuse tähtaeg {_et(5)}")
@@ -116,9 +117,8 @@ def test_a_second_request_after_an_answered_first_is_late_and_the_first_stays_an
     _send_opinion_answering_the_deadline(page, "arvamus-eelnou.pdf")
     page.goto(url)
     expect(page.locator("#teema-pais")).not_to_contain_text("p üle")
-    rail = page.locator("#arvamuse-tahtajad")
-    expect(rail).to_contain_text(f"{_et(-2)} · vastatud")
-    expect(rail).to_contain_text(f"{_et(5)} · vastatud")
+    expect(page.locator("#arvamuse-tahtajad")).to_be_hidden()
+    expect(_settled_deadline(page)).to_contain_text(f"{_et(-2)} · vastatud")
     answered = chronology(page).locator(".uxtl__item", has_text="Vastatud")
     expect(answered).to_have_count(2)
     expect(answered.filter(has_text=f"Arvamuse tähtaeg {_et(5)}")).to_have_count(1)

@@ -731,6 +731,7 @@ def sweep(*, use_ai: bool = True, ai_client: Any = None, today: dt.date | None =
             coverage.record_night(outcomes, today=today)
             owing = [source for source, error in outcomes.items() if error in ("", coverage.SILENT)]
             _catch_up(record, owing, today, marks)
+            _take_off_what_a_teema_covers(record)
             if use_ai:
                 try:
                     candidates_ai.judge_unjudged(usage, client=ai_client)
@@ -752,6 +753,20 @@ def sweep(*, use_ai: bool = True, ai_client: Any = None, today: dt.date | None =
             raise
         _close(record, usage)
     return record
+
+
+def _take_off_what_a_teema_covers(record: SweepRun) -> None:
+    """Before the model and the bell: neither is asked about a draft a Teema already covers."""
+    from app.register_watch import already_teema
+
+    try:
+        _done, failed = already_teema.reconcile()
+    except Exception as error:
+        logger.exception("register sweep: matching the list with the Teemad")
+        record.errors.append({"viga": f"Teemadega võrdlemine: {_error_text(error)}"})
+        return
+    if failed:
+        record.errors.append({"viga": f"Teemadega võrdlemine: {failed} eelnõu jäi sidumata"})
 
 
 def _close(record: SweepRun, usage: Any) -> None:
@@ -1004,39 +1019,59 @@ def _teema_title(candidate: TopicCandidate) -> str:
 
 
 def create_initial(candidate: TopicCandidate) -> dict[str, Any]:
-    """Uus teema's starting values: title, sender ministry, the day it appeared."""
+    """Uus teema's starting values: title, sender, the day it appeared."""
     from app.organisations.models import Organisation
 
     initial: dict[str, Any] = {"title": _teema_title(candidate)}
-    name = ministry_name(candidate)
+    name = sender_name(candidate)
     if name:
-        ministry = Organisation.objects.filter(name=name).first()
-        if ministry is not None:
-            initial["source_organisations"] = [ministry.pk]
+        sender = Organisation.objects.filter(name=name).first()
+        if sender is not None:
+            initial["source_organisations"] = [sender.pk]
     first = candidate.items.exclude(occurred_on=None).order_by("occurred_on").first()
     if first is not None:
         initial["received_date"] = first.occurred_on
     return initial
 
 
-#: The register -> its ministry's `Organisation` name (the reverse of `phrases`).
-SOURCE_MINISTRY = {
-    WatchSource.ADR_JDM: "Justiits- ja Digiministeerium",
-    WatchSource.ADR_MKM: "Majandus- ja Kommunikatsiooniministeerium",
-    WatchSource.ADR_RAM: "Rahandusministeerium",
-    WatchSource.ADR_SOM: "Sotsiaalministeerium",
-    WatchSource.ADR_KUM: "Kultuuriministeerium",
-    WatchSource.ADR_KAM: "Kaitseministeerium",
-    WatchSource.HTM_REGISTER: "Haridus- ja Teadusministeerium",
-    WatchSource.KLIM_REGISTER: "Kliimaministeerium",
-}
+#: Who sends a draft round, as the registers write the name.
+_SENDS_DRAFTS = re.compile(r"ministeerium$|^Riigikantselei$")
+#: A paper about somebody else's draft: its sender is not the draft's.
+_ABOUT_A_DRAFT = re.compile(
+    r"arvamus(?!e avald)|tagasiside|seisuko|ettepanek|tähelepanek|märkus|vastus|resolutsioon",
+    re.IGNORECASE,
+)
 
 
-def ministry_name(candidate: TopicCandidate) -> str:
-    """The ministry whose register first showed the draft, or ``""`` (a Riigikogu bill)."""
-    first = candidate.items.exclude(source=WatchSource.RIIGIKOGU).order_by("occurred_on", "pk")
-    item = first.first()
-    return SOURCE_MINISTRY.get(WatchSource(item.source), "") if item is not None else ""
+def sender_name(candidate: TopicCandidate) -> str:
+    """Who sent the draft round, when its papers say so, else ``""``.
+
+    A bill comes from the Riigikogu. A ministry's draft reaches several registers as an
+    incoming letter («… · Sissetulev kiri · Kaitseministeerium»): the first day's incoming
+    letters must all name one sender. The register a paper stands in is its receiver, which
+    is why it is never the answer (owner, 2026-12-28).
+    """
+    items = list(candidate.items.all())
+    if any(item.source == WatchSource.RIIGIKOGU for item in items):
+        return "Riigikogu"
+    letters = []
+    for item in items:
+        parts = [part.strip() for part in item.detail.split(" · ")]
+        if (
+            item.occurred_on is not None
+            and len(parts) > 2
+            and parts[1] == "Sissetulev kiri"
+            and not _ABOUT_A_DRAFT.search(item.title)
+        ):
+            letters.append((item.occurred_on, parts[-1]))
+    if not letters:
+        return ""
+    first = min(day for day, _name in letters)
+    senders = {name for day, name in letters if day == first}
+    if len(senders) != 1:
+        return ""
+    sender = senders.pop()
+    return sender if _SENDS_DRAFTS.search(sender) else ""
 
 
 # -- is it working ------------------------------------------------------------------

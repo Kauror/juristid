@@ -76,8 +76,10 @@ record, not professional chronology (master specification 16.5).
     — cannot be rendered (`TimelineItem.is_primary`). On the article rather
     than the headline, because a correction swaps the row's inside and the
     article stays.
+    `--opinion` is the sent `Koja arvamus`, the one row whose closed line
+    links its file (docs/adr/0074, amendment of 2026-12-28).
   {% endcomment %}
-  <article class="uxtl__item {% if item.is_primary %}uxtl__item--primary{% else %}uxtl__item--secondary{% endif %}{% if item.completion_text %} uxtl__item--done{% endif %}"
+  <article class="uxtl__item {% if item.is_primary %}uxtl__item--primary{% else %}uxtl__item--secondary{% endif %}{% if item.submission %} uxtl__item--opinion{% endif %}{% if item.completion_text %} uxtl__item--done{% endif %}"
            data-kaik-rida="{{ item.row_key }}"{% if item|saved_in:timeline_saved_keys %} data-salvestatud{% endif %}
            {% if item.is_entry %}id="sissekanne-{{ item.entry.pk }}"{% endif %}>
     <span class="uxtl__rail" aria-hidden="true">
@@ -414,7 +416,7 @@ record, not professional chronology (master specification 16.5).
         {% endcomment %}
         {% if item.opinion_working_files %}
           {% if item.opinion_sent_files %}
-            <span class="uxtl__filegroup">
+            <span class="uxtl__filegroup uxtl__filegroup--sent">
               <span class="uxtl__filegrouplabel">Saadetud</span>
               {% for file in item.opinion_sent_files %}
                 {% include "matters/partials/timeline_file.html" %}

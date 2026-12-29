@@ -197,15 +197,14 @@ def test_the_current_action_zone_is_a_focusable_landing_target(client, specialis
 
 
 @pytest.mark.parametrize("closed", [False, True])
-def test_the_zone_is_rendered_whether_or_not_its_write_controls_are(
-    client, specialist, today, closed
-):
+def test_the_zone_is_on_every_open_matter_and_on_no_closed_one(client, specialist, today, closed):
     """The fallback's premise, asserted rather than assumed.
 
     `overview.html` renders the write surfaces only for a writer on an open
-    Matter, so `#lisa-jargmine` can legitimately be absent — on a closed Matter,
-    or for a reader. Arrival falls back to `#praegune-tegevus`, and that is only
-    safe because the zone is on every one of those pages (docs/adr/0075 §5).
+    Matter, so `#lisa-jargmine` can legitimately be absent. For a reader arrival
+    falls back to `#praegune-tegevus`, which every open Matter has (docs/adr/0075
+    §5). A closed Matter has neither (owner, 28.12.2026), and arrival stays at the
+    top of the page, where the banner says it is closed.
     """
     matter = _with_action(specialist, today)
     if closed:
@@ -216,7 +215,7 @@ def test_the_zone_is_rendered_whether_or_not_its_write_controls_are(
 
     detail = _body(client, reverse("matters:matter_detail", kwargs={"pk": matter.pk}))
 
-    assert 'id="praegune-tegevus"' in detail
+    assert ('id="praegune-tegevus"' in detail) is not closed
     if closed:
         assert 'id="lisa-jargmine"' not in detail
 

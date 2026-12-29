@@ -5,10 +5,10 @@
 The opinions a figure on Statistika counted (owner, 2026-11-16): sent in the
 period, by the lawyer the URL names, newest first. The same reader and the
 same period arithmetic as the page it came from, so the number that was
-clicked is the number of rows here (app/reporting/opinion_views.py). Each row
-says which record it is read from (`OpinionFact.source_label`: registered in
-Juristid, answered without a document, the register's imported history), so a
-reader can tell a letter on file from a historical statement (r101, FUNB-02).
+clicked is the number of rows here (app/reporting/opinion_views.py). A row says
+that it was registered in Juristid or answered without a document; one from the
+archive (`OpinionFact.from_archive`) says nothing of its source here (owner,
+28.12.2026), and the CSV still names it (r101, FUNB-02).
 {% endcomment %}
 
 {% block content %}
@@ -50,7 +50,7 @@ reader can tell a letter on file from a historical statement (r101, FUNB-02).
             <td>
               <a href="{% url 'matters:matter_detail' pk=fact.matter.matter_id %}">{{ fact.matter.title }}</a>
               {% if fact.matter.reference %}<span class="statrows__ref">{{ fact.matter.reference }}</span>{% endif %}
-              <span class="statrows__ref">{{ fact.source_label }}{% if fact.submission_id %} · <a href="{% url 'matters:matter_detail' pk=fact.matter.matter_id %}#koja-arvamus-{{ fact.submission_id }}-sisu">arvamus</a>{% endif %}</span>
+              {% if fact.submission_id or not fact.from_archive %}<span class="statrows__ref">{% if not fact.from_archive %}{{ fact.source_label }}{% if fact.submission_id %} · {% endif %}{% endif %}{% if fact.submission_id %}<a href="{% url 'matters:matter_detail' pk=fact.matter.matter_id %}#koja-arvamus-{{ fact.submission_id }}-sisu">arvamus</a>{% endif %}</span>{% endif %}
             </td>
             <td>{{ fact.matter.instrument }}</td>
             <td class="statrows__date">

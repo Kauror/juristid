@@ -164,3 +164,24 @@ def sign_in_without_js(page, base_url: str) -> None:
     page.get_by_label(HEAD.display_name, exact=False).check()
     page.get_by_role("button", name="Logi sisse").click()
     page.wait_for_url(f"{base_url}/minu-asjad/")
+
+
+def test_all_clears_its_group_and_follows_the_others(page, base_url):
+    sign_in(page, base_url, HEAD)
+    open_panel(page, base_url, "?olek=koik")
+    group = page.locator("#tapsem-otsing .choicegroup", has_text="Hetkeseis").first
+    everything = group.get_by_label("Kõik", exact=True)
+    missing = group.get_by_label("Määramata", exact=True)
+    expect(everything).to_be_checked()
+
+    missing.check()
+    expect(everything).not_to_be_checked()
+    everything.check()
+    expect(missing).not_to_be_checked()
+    # Unticking it leaves nothing ticked, which is what it says.
+    everything.click()
+    expect(everything).to_be_checked()
+
+    missing.check()
+    page.locator("#tapsem-otsing").get_by_role("button", name="Filtreeri").click()
+    page.wait_for_url(re.compile(r"hetkeseis=puudub"))

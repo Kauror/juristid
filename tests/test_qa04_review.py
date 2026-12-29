@@ -129,7 +129,7 @@ def test_1_a_restricted_record_never_hides_a_visible_estimate(people):
     for who in (people.owner, people.reader):
         assert commencements(who, None) == [(matter.pk, RECORDED)]
         assert estimates(who, None) == []  # the fact wins, for whoever sees it
-        assert node(matter, who) == ("1.1.2027", ("1.1.2027 · §2 jõustub", "eeldatav 15.9.2027"))
+        assert node(matter, who) == ("1.1.2027", ("1.1.2027", "eeldatav 15.9.2027"))
     assert minu(people.owner) == []
 
     # The colleague who cannot see the record sees the estimate exactly as if
@@ -165,7 +165,7 @@ def test_3_a_visible_record_and_a_visible_estimate(people):
     for who in (people.owner, people.reader, people.narrowed):
         assert commencements(who, None) == [(matter.pk, RECORDED)]
         assert estimates(who, None) == []
-        assert node(matter, who) == ("1.1.2027", ("1.1.2027 · §2 jõustub", "eeldatav 15.9.2027"))
+        assert node(matter, who) == ("1.1.2027", ("1.1.2027", "eeldatav 15.9.2027"))
     assert minu(people.owner) == []
 
 
