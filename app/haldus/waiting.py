@@ -58,7 +58,7 @@ from app.matters.locks import lock_matter_for_write
 from app.matters.models import Matter, MatterEngagement
 from app.organisations.models import Organisation
 from app.reporting import classification
-from app.reporting.models import ClassificationSuggestion, SuggestionStatus
+from app.reporting.models import ClassificationSuggestion
 from app.search.services import search_matters
 from app.taxonomy.models import PolicyArea
 from app.taxonomy.vocabulary import selectable_policy_areas
