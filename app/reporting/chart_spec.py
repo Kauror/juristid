@@ -40,8 +40,8 @@ UNKNOWN = "andmed puuduvad"
 PANEL_TITLES = {
     "kuud": "Välja saadetud arvamused kuude lõikes",
     "voog": "Sisse tulnud ja välja saadetud kuude lõikes",
-    "aeg": "Kui palju aega vastamiseks anti",
-    "otsus": "Saadetud ja saatmata jäetud",
+    "aeg": "Aega vastamiseks",
+    "otsus": "Saadetud ja saatmata",
 }
 
 
@@ -234,7 +234,7 @@ def group(
 
 
 def pressure(found: stats.Pressure, period: stats.Period, jurist: str) -> ChartSpec:
-    """«Kui palju aega vastamiseks anti»: `opinion_stats.pressure`."""
+    """«Aega vastamiseks»: `opinion_stats.pressure`."""
     counts = tuple(band.count for band in found.bands)
     shares = tuple(band.share for band in found.bands)
     notes = [f"{found.total} perioodil saabunud tähtajaga teemat."]
@@ -261,7 +261,7 @@ def pressure(found: stats.Pressure, period: stats.Period, jurist: str) -> ChartS
 
 
 def decisions(found: stats.Decisions, period: stats.Period, jurist: str) -> ChartSpec:
-    """«Saadetud ja saatmata jäetud»: `opinion_stats.decisions`."""
+    """«Saadetud ja saatmata»: `opinion_stats.decisions`."""
     counts = (found.sent, found.declined)
     shares: tuple[Value, Value] = (found.sent_share, None)
     return ChartSpec(

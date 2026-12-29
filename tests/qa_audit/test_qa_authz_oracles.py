@@ -175,10 +175,10 @@ def newer_surfaces(world) -> list[str]:  # noqa: F811
         # Statistika windows and lists (ADR 0160).
         reverse("reporting:submissions") + f"?aasta={today.year}",
         reverse("reporting:submissions") + f"?aasta={today.year}&kuu={today.month}",
-        reverse("reporting:overview") + f"?periood=aasta&aasta={today.year}",
+        reverse("reporting:dashboard") + f"?periood=aasta&aasta={today.year}",
         reverse("reporting:activity") + f"?aasta={today.year}",
         reverse("reporting:matters") + f"?aasta={today.year}",
-        reverse("reporting:overview") + "?andmed=paris",
+        reverse("reporting:dashboard") + "?andmed=paris",
     ]
     return urls
 
@@ -196,6 +196,8 @@ def harvest(client: Client, seeds: list[str]) -> list[str]:
                 continue
             if not href.startswith(HARVEST_PREFIXES) or href in seen:
                 continue
+            if urlsplit(href).path.endswith(".xlsx"):
+                continue  # not text; it holds the table of the page it stands on
             seen.add(href)
             found.append(href)
             if len(found) >= HARVEST_LIMIT:
@@ -229,7 +231,7 @@ def collaborating_reader(world):  # noqa: F811
 def _all_urls(world, client_for_harvest: Client) -> list[str]:  # noqa: F811
     base = surfaces(world) + newer_surfaces(world)
     seeds = [
-        reverse("reporting:overview"),
+        reverse("reporting:dashboard"),
         reverse("reporting:matters"),
         reverse("reporting:activity"),
         reverse("reporting:submissions"),

@@ -194,3 +194,10 @@ made *while the Teema was closed*, which its recipient has never been shown. A n
 desk until the Teema was closed, so «Ava uuesti» retires it (`superseded_at`) instead of dating it now. The same decision
 adds two notices of another kind, «Arvamus registreeritud» and «Teema suletud», for what a colleague does on the owner's
 Teema (`app/notifications/colleague_acts.py`).
+
+## Amendment 2026-12-29 — a tick reads it without opening
+
+Owner, 29.12.2026 (feedback given in the application): every item of «Teavitused» has the tick «Märgi loetuks», and
+«Uus asi» had none. The tick is the recipient's own POST (`notifications:assignment_read`, which already existed) and
+leaves the same receipt as opening, on `/teavitused/` and in the Minu asjad block. A GET still acknowledges nothing, and
+nobody else can acknowledge it.

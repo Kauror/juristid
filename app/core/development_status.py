@@ -477,8 +477,7 @@ ITEMS: tuple[StatusItem, ...] = (
         sources=(
             "prototüüp #tuhjad",
             "templates/matters/my_work.html",
-            "templates/reporting/_segment_table.html",
-            "templates/reporting/overview.html",
+            "templates/reporting/_side_column.html",
         ),
     ),
     StatusItem(

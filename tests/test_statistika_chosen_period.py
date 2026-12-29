@@ -138,7 +138,7 @@ def test_whole_years_still_count_by_register_year(world, reporting_context):
 
 
 @pytest.mark.django_db
-@pytest.mark.parametrize("tab", ["overview", "matters", "activity"])
+@pytest.mark.parametrize("tab", ["matters", "activity"])
 def test_every_tab_offers_vali_periood_and_keeps_the_span(client, world, pinned_today, tab):
     client.force_login(world.head)
     response = client.get(

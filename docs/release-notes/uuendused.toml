@@ -60,6 +60,11 @@ changes = [
   # KO 29.12.2026 (tagasiside rakenduses): kalendri nädalad ja lugemata registrid. Ridade tekst ootab KO kinnitust. Kuupäev = paigalduse päev; tõsta õigesse kirjesse, kui see on hiljem.
   "«Minu tähtajad» kalender näitab nüüd eelmist nädalat, seda nädalat ja kahte järgmist. Kaugemate nädalate nägemiseks keri kalendrit alla.",
   "Monitooring → «Uued eelnõud»: kui mõni register jäi lugemata, on nüüd kirjas, milline.",
+  # KO 29.12.2026 (tagasiside rakenduses): ADR 0214 ja 0051 muudatused 29.12. Ridade tekst ootab KO kinnitust. Kuupäev = paigalduse päev; tõsta õigesse kirjesse, kui see on hiljem.
+  "Statistika: vahekaarti «Seis» enam ei ole. Selle parem veerg (praegused arvud, aruandlus ja inimesed) on nüüd Ülevaate lehel.",
+  "Statistika tabelite lõpus on rida «Kokku».",
+  "Statistika filtrites ei ole enam valikuid «Kirje liik», «Silt» ja «Päritolu».",
+  "Teavitused: ka «Uus asi» saab linnukesega loetuks märkida ilma teemat avamata.",
 ]
 
 [[day]]

@@ -121,7 +121,7 @@ def test_the_head_creates_a_test_record_that_stays_out_of_statistika(
 
     for path, name in (
         ("/statistika/", "r103-11-statistika"),
-        ("/statistika/seis/", "r103-12-seis"),
+        ("/statistika/teemad/", "r103-12-statistika-teemad"),
     ):
         page.goto(f"{base_url}{path}")
         page.wait_for_load_state("networkidle")

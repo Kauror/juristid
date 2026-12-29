@@ -212,6 +212,15 @@
   display: inline;
 }
 
+/* An invitation to several Teemad: the choice is exactly as wide as the buttons
+   under it. Its long titles used to stretch the column to half the row (KO 29.12.2026). */
+.rkinv .regwatch__actions select.field__input {
+  display: block;
+  width: 0;
+  min-width: 100%;
+  margin-bottom: var(--spacing-1);
+}
+
 /* «Lisa tähtajana»: the date beside the button, not a full-width field. */
 .rkinv__date {
   width: auto;

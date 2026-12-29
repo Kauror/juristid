@@ -48,7 +48,6 @@ REAL_TITLE = "Päris arvamusteema"
 REPORTING_URLS = [
     ("reporting:dashboard", {}),
     ("reporting:opinion_rows", {}),
-    ("reporting:overview", {}),
     ("reporting:matters", {}),
     ("reporting:activity", {}),
     ("reporting:submissions", {}),

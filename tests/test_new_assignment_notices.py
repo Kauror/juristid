@@ -702,7 +702,9 @@ def test_one_unread_renders_the_block_above_markmed(client, specialist, other_sp
     block = _rail(html)
 
     assert block
-    assert block.count("Saabunud üksik teema") == 1
+    # Once to read; the second is the tick's own name.
+    assert block.count("</span>Saabunud üksik teema") == 1
+    assert block.count("Saabunud üksik teema") == 2
     assert html.index('aria-label="Teavitused"') < html.index('aria-label="Märkmed"')
     # The mark, and the title still readable beside it.
     assert MARK in block
@@ -985,3 +987,43 @@ def test_the_stamps_are_wall_clock_and_ordered(specialist, other_specialist):
 
     retired = MatterAssignmentNotice.objects.get(recipient=other_specialist)
     assert before <= retired.created_at <= retired.superseded_at <= timezone.now()
+
+
+# ---------------------------------------------------------------------------
+# The tick (KO, 29.12.2026): read without opening
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("page", "tagasi"),
+    [("notifications:list", "teavitused"), ("matters:my_work", "minu_asjad")],
+)
+def test_the_tick_reads_a_hand_over_without_opening_it(
+    client, specialist, other_specialist, page, tagasi
+):
+    matter = factories.MatterFactory(owner=specialist)
+    assign_matter(matter=matter, owner=other_specialist, actor=specialist)
+    notice = _active(other_specialist).get()
+    url = reverse("notifications:assignment_read", kwargs={"notice_id": notice.pk})
+    client.force_login(other_specialist)
+
+    body = client.get(reverse(page)).content.decode()
+    assert f'action="{url}"' in body
+    assert "Märgi loetuks: " in body
+
+    response = client.post(url, {"tagasi": tagasi})
+
+    assert response.status_code == 302
+    assert not _active(other_specialist).exists()
+    assert f'action="{url}"' not in client.get(reverse(page)).content.decode()
+
+
+def test_nobody_else_can_tick_a_hand_over(client, specialist, other_specialist):
+    matter = factories.MatterFactory(owner=specialist)
+    assign_matter(matter=matter, owner=other_specialist, actor=specialist)
+    notice = _active(other_specialist).get()
+    client.force_login(specialist)
+
+    client.post(reverse("notifications:assignment_read", kwargs={"notice_id": notice.pk}))
+
+    assert _active(other_specialist).exists()

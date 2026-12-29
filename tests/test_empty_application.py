@@ -488,7 +488,7 @@ def test_the_overview_does_not_print_a_figure_its_own_catalogue_declined(client,
     """
     client.force_login(empty_world.specialist)
 
-    body = client.get(reverse("reporting:overview")).content.decode()
+    body = client.get(reverse("reporting:dashboard")).content.decode()
 
     assert "arvamusi välja" not in body
 
@@ -497,7 +497,7 @@ def test_the_declined_figure_comes_back_once_there_is_something_to_count(client,
     _one_sent_submission(empty_world.specialist)
     client.force_login(empty_world.specialist)
 
-    body = client.get(reverse("reporting:overview")).content.decode()
+    body = client.get(reverse("reporting:dashboard")).content.decode()
 
     assert "arvamusi välja" in body
 

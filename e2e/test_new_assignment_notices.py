@@ -108,7 +108,10 @@ def test_an_assigned_matter_appears_opens_and_disappears(page, base_url):
     # -- it is there, and it is above Märkmed ----------------------------
     expect(page.locator(TEAVITUSED)).to_have_count(1)
     expect(page.locator(TEAVITUSED).get_by_role("heading", name="Teavitused")).to_be_visible()
-    expect(_block(page).get_by_role("button", name=title)).to_be_visible()
+    # The title opens it; the tick beside it only reads it, so the title is asked for by class.
+    row = _block(page).filter(has_text=title)
+    opens = row.locator("button.newasjarow__title")
+    expect(opens).to_be_visible()
 
     # -- and it is marked, in red, on the screen -------------------------
     #
@@ -122,9 +125,9 @@ def test_an_assigned_matter_appears_opens_and_disappears(page, base_url):
 
     red, green, blue = _rgb(mark.evaluate("el => getComputedStyle(el).color"))
     assert red > green + 40 and red > blue + 40, f"the unread mark is not red: {red},{green},{blue}"
-    assert mark.evaluate("el => getComputedStyle(el).color") != _block(page).get_by_role(
-        "button", name=title
-    ).evaluate("el => getComputedStyle(el).color"), "the mark is the same colour as the title"
+    assert mark.evaluate("el => getComputedStyle(el).color") != opens.evaluate(
+        "el => getComputedStyle(el).color"
+    ), "the mark is the same colour as the title"
     assert mark.get_attribute("aria-hidden") == "true"
 
     notices = page.locator(TEAVITUSED).bounding_box()
@@ -135,7 +138,7 @@ def test_an_assigned_matter_appears_opens_and_disappears(page, base_url):
     )
 
     # -- opening it from the block is what acknowledges it ---------------
-    _block(page).get_by_role("button", name=title).click()
+    opens.click()
     page.wait_for_url(re.compile(r"/teemad/[0-9a-f-]{36}/$"))
     assert page.url == matter_url
     expect(page.locator(".matterhead__title")).to_contain_text(title)
@@ -182,3 +185,18 @@ def test_assigning_a_matter_to_yourself_notifies_nobody(page, base_url):
     # the save itself happened is settled by `_assign_new_matter`, which does
     # not return until the browser is standing on the new Teema.
     expect(page.locator(MARKMED)).to_have_count(1)
+
+
+def test_the_tick_takes_a_hand_over_out_of_the_block_in_place(page, base_url):
+    """KO 29.12.2026: every notice has the tick; «Uus asi» had none. Read, and not opened."""
+    title = unique_title("Brauserikatse: uus asi loetuks")
+    sign_in(page, base_url, SANDRA)
+    _assign_new_matter(page, base_url, title, MARTIN.short_name)
+
+    sign_in(page, base_url, MARTIN)
+    page.goto(f"{base_url}{MY_WORK}")
+    row = page.locator(UUS_ASI).filter(has_text=title)
+    row.get_by_role("button", name=f"Märgi loetuks: {title}").click()
+
+    expect(row).to_have_count(0)
+    assert page.url.split("#")[0].endswith(MY_WORK)

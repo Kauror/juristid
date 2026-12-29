@@ -40,7 +40,7 @@ def _tab_labels(body: str) -> list[str]:
 
 @pytest.mark.parametrize(
     "route",
-    ["reporting:dashboard", "reporting:overview", "reporting:matters", "reporting:activity"],
+    ["reporting:dashboard", "reporting:matters", "reporting:activity"],
 )
 def test_statistika_has_its_tabs_right_under_the_heading(client, specialist, route):
     client.force_login(specialist)
@@ -49,7 +49,6 @@ def test_statistika_has_its_tabs_right_under_the_heading(client, specialist, rou
 
     assert _tab_labels(body) == [
         "Ülevaade",
-        "Seis",
         "Teemad",
         "Tegevus",
     ]

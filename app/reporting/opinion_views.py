@@ -27,6 +27,7 @@ from django.views.decorators.http import require_GET
 
 from app.ai_helpers import results
 from app.audit.access import record_export
+from app.core.decorators import viewer_for
 from app.core.http import content_disposition
 from app.core.xlsx_safety import workbook_response
 from app.reporting import (
@@ -404,6 +405,50 @@ def proposal_block(user: Any, found: Figures, readings: Any = None) -> Any:
     )
 
 
+#: Ülevaade's own keys for the periods the other tabs name differently.
+_SIDE_PERIODS = {"3": "3kuud", "6": "6kuud"}
+
+
+def side_column(viewer: Any, found: Figures) -> dict[str, Any] | None:
+    """The column beside the first figures: «Praegu», «Aruandlus», «Inimesed» and the CSV.
+
+    It stood on «Seis» until 29.12.2026 and reads the same catalogued metrics and register
+    populations, for this page's period and person. None for a name that is no person of
+    the register (somebody who left before Juristid): those lists cannot be asked for them.
+    """
+    from app.reporting import context as reporting_context
+    from app.reporting import exports, overview_strip, services
+    from app.reporting import metric_catalogue as metric_keys
+
+    if found.jurist and not found.jurist.startswith("u:"):
+        return None
+    period = _SIDE_PERIODS.get(found.period.key) or reporting_period(found.period, found.today)
+    context = reporting_context.from_params(
+        viewer,
+        {
+            reporting_context.PARAM_PERIOD: period,
+            reporting_context.PARAM_OWNER: found.jurist.removeprefix("u:"),
+        },
+        today=found.today,
+    )
+    year = str(found.today.year)
+    # «Aruandlus <this year>» counts this year whatever the page's period is (QA-STATS-01).
+    this_year = context.with_period(
+        reporting_context.Period(year, year, found.today.year, found.today.year)
+    )
+    # The page has already read this person's opinions: the count is taken from those.
+    this_year.shared("sent_opinions.facts", lambda: found.facts)
+    sent = services.compute(metric_keys.SUBMISSIONS_SENT, this_year)
+    return {
+        "blocks": overview_strip.rail(
+            viewer, found.today, {metric_keys.SUBMISSIONS_SENT: sent}, context=context
+        ),
+        "people": services.compute(metric_keys.MATTERS_BY_OWNER, context),
+        "people_period": "kõik aastad" if context.period.is_all else context.period.label,
+        "export_url": exports.export_url(context, "teemad"),
+    }
+
+
 def record_links(found: Figures) -> list[dict[str, Any]]:
     """Each record with a link to every period that holds it (UX-008).
 
@@ -484,6 +529,7 @@ def dashboard(request: HttpRequest) -> HttpResponse:
             "rows_url": rows_url(),
             "owner_rows": [{"row": row, "url": rows_url(jurist=row.key)} for row in summary.owners],
             **panel_data(found),
+            "side": side_column(viewer_for(request), found),
             "pending_classification": classification.pending_for(request.user).count(),
             "trends": found.trends,
             "trend_items": [

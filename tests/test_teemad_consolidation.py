@@ -70,7 +70,7 @@ def navigation_of(response) -> str:
 
 @pytest.mark.parametrize(
     "route",
-    ["matters:department", "matters:my_work", "matters:matter_list", "reporting:overview"],
+    ["matters:department", "matters:my_work", "matters:matter_list", "reporting:dashboard"],
 )
 def test_tahtajad_is_not_on_the_bar(signed_in, route):
     """Asserted on four surfaces, because the bar is one template on all of them.

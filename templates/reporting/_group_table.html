@@ -1,6 +1,8 @@
 {% comment %}
 One grouping of the period's opinions: act type, Valdkond or sender
 (templates/reporting/dashboard.html). `items` are {row, url}; `first` names the column.
+«Kokku» is the period's own figures (`summary`, the tiles above), never the rows added up:
+a Teema in two groups stands in both rows and once in the total.
 {% endcomment %}
 {% if items %}
   <div class="stattable__wrap">
@@ -27,6 +29,18 @@ One grouping of the period's opinions: act type, Valdkond or sender
         </tr>
       {% endfor %}
     </tbody>
+    {% if items|length > 1 %}
+      <tfoot>
+        <tr>
+          <th scope="row">Kokku</th>
+          <td class="stattable__num">{{ summary.sent }} <span class="stattable__share"></span></td>
+          <td class="stattable__bar"></td>
+          <td class="stattable__num">{% if summary.on_time_share is not None %}{{ summary.on_time_share }}%{% else %}—{% endif %}</td>
+          <td class="stattable__num">{% if summary.days_given is not None %}{{ summary.days_given|floatformat:0 }} p{% else %}—{% endif %}</td>
+          <td class="stattable__num">{{ summary.received }}</td>
+        </tr>
+      </tfoot>
+    {% endif %}
   </table>
   </div>
 {% else %}
