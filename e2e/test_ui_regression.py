@@ -819,22 +819,6 @@ def _held_still(
     )
 
 
-#: Statistika's «Uued teemad kuude kaupa»: which months it lists, and how many
-#: arrived in each, follow the calendar — the seeded Matters are received
-#: *N days ago*, so on the first of every month the first row changes name and
-#: its count moves to the next one (ENG-037). The table's shape is what this
-#: capture is for, and the rows it shows are held at a fixed label and a fixed
-#: count; the figures themselves are asserted by the reporting tests, which can
-#: check them against a clock. «Näita veel N» grows by one each month too.
-#: Still annual: on 1 January the period is a new year and the table restarts,
-#: like every other «Käesolev aasta» figure on this page.
-STATISTIKA_MONTHS = 'section[aria-labelledby="stat-new_native_full_matters_by_month-heading"]'
-STATISTIKA_MONTH_TABLE: tuple[tuple[str, str], ...] = (
-    (f"{STATISTIKA_MONTHS} tbody:not(.uxextra) td:first-child", "Kuu"),
-    (f"{STATISTIKA_MONTHS} tbody:not(.uxextra) td.table__date", "0"),
-    (f"{STATISTIKA_MONTHS} details.pw-more > summary", "Näita veel 3 ▾"),
-)
-
 #: The register's one overdue row (`Tähtaja ületanud sünteetiline teema`): its date is written
 #: `j.n.Y`
 #: and the seeded deadline is «the Friday before this week», so it moves with the calendar
@@ -889,7 +873,6 @@ SCENARIO_NORMALISED_TEXT: dict[str, tuple[tuple[str, str], ...]] = {
     ),
     # The `PRAEGUNE TEGEVUS` clip of the same Matter: only its date is in it.
     "teema-praegune": _CURRENT_ACTION_HELD,
-    "statistika-3440": STATISTIKA_MONTH_TABLE,
     # The archive letter's «Esinemised arhiivis» date is the letter's own, not
     # the run's, but every `time` is masked and this one sizes a column of an
     # auto-layout table — so it is held at the value it always has.
@@ -933,9 +916,6 @@ def normalisations_for(name: str) -> tuple[tuple[str, str], ...]:
 #: normalisation a scenario depends on is declared», and a rule with two
 #: exceptions is a rule nobody applies to the fifth entry.
 REQUIRED_NORMALISATIONS: dict[str, tuple[str, ...]] = {
-    # The seeded world always receives work this year, so the month table and
-    # its «Näita veel» are on this page on every run (`STATISTIKA_MONTH_TABLE`).
-    "statistika-3440": tuple(selector for selector, _ in STATISTIKA_MONTH_TABLE),
     "arhiivikiri": tuple(selector for selector, _ in ARCHIVE_OCCURRENCE_DATE),
     "arhiivikiri-1024": tuple(selector for selector, _ in ARCHIVE_OCCURRENCE_DATE),
     "minu-too": HORIZON_LABEL,
@@ -1983,7 +1963,8 @@ ULTRAWIDE = {"width": 3440, "height": 900}
         ("osakond-3440", OSAKOND_PINNED),
         ("minu-too-3440", MY_WORK_PINNED),
         ("teemad-3440", "/teemad/"),
-        ("statistika-3440", "/statistika/seis/"),
+        # Ajalugu: the one Statistika page whose rows do not follow the calendar.
+        ("statistika-3440", "/statistika/ajalooline/?periood=koik"),
     ],
 )
 def test_the_bounded_workspace_at_3440(page, base_url, name, path):

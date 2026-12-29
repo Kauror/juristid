@@ -469,7 +469,7 @@ def surfaces(world) -> list[str]:
         reverse("matters:matter_position", kwargs={"pk": host.pk}),
         reverse("related_materials:section", kwargs={"pk": host.pk}),
         # Statistika and its exports.
-        reverse("reporting:overview"),
+        reverse("reporting:dashboard"),
         reverse("reporting:matters"),
         reverse("reporting:activity"),
         reverse("reporting:historical"),

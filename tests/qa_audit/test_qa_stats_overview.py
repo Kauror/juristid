@@ -1,4 +1,6 @@
-"""QA audit 2026-10-14 (area `stats`): the Statistika Ülevaade strip and rail.
+"""QA audit 2026-10-14 (area `stats`): the column beside Statistika's Ülevaade.
+
+It stood on «Seis», beside a strip of figures, until 29.12.2026.
 
 The #440 suite proves the rail and the strip's victory figure count and open
 real data only, for the page *without* filters. These probes read the page the
@@ -39,11 +41,6 @@ _RAIL_ROW = re.compile(
     r'<span class="railrow__key">(?P<caption>[^<]+)</span>\s*'
     r'<span class="railrow__value[^"]*">(?P<value>\d+)</span>'
 )
-_STRIP_FIGURE = re.compile(
-    r'<a class="seis__figure" href="(?P<href>[^"]+)">\s*'
-    r'<span class="seis__number[^"]*">(?P<value>\d+)</span>\s*'
-    r'<span class="seis__caption">(?P<caption>[^<]+)</span>'
-)
 _RAIL_BLOCK = re.compile(
     r'<section class="railblock" aria-label="(?P<label>[^"]+)">(?P<body>.*?)</section>', re.S
 )
@@ -64,7 +61,7 @@ def _shown(pattern: re.Pattern[str], body: str) -> dict[str, tuple[int, str]]:
 
 def _page(client, viewer, **params: str) -> str:
     client.force_login(viewer)
-    response = client.get(reverse("reporting:overview"), params)
+    response = client.get(reverse("reporting:dashboard"), params)
     assert response.status_code == 200
     return response.content.decode()
 
@@ -102,7 +99,7 @@ def test_rail_reporting_block_counts_this_year_by_default(client, sends_in_two_y
     assert block["arvamusi välja"][0] == this_year["arvamusi välja"][0]
 
 
-@pytest.mark.parametrize("period", ["koik", "eelmine", "viimased5"])
+@pytest.mark.parametrize("period", ["koik", "3", "viimased5"])
 def test_rail_reporting_block_sends_are_the_headings_year_whatever_the_period(
     period, client, sends_in_two_years
 ):
@@ -120,17 +117,10 @@ def test_rail_reporting_block_sends_are_the_headings_year_whatever_the_period(
 # ---------------------------------------------------------------------------
 
 
-def test_both_avatud_teemat_figures_agree_under_an_owner_chip(client, world, pinned_today):
-    body = _page(client, world.head, vastutaja=str(world.sandra.pk))
-    strip = _shown(_STRIP_FIGURE, body)
-    rail = _rail_block(body, "Praegu")
-    assert strip["avatud teemat"][0] == rail["avatud teemat"][0], (strip, rail)
-
-
-def test_strip_avatud_teemat_obeys_the_owner_chip(client, world, pinned_today):
-    """Probe (passes): the catalogued strip figure is narrowed by the chip and opens its list."""
-    body = _page(client, world.head, vastutaja=str(world.sandra.pk))
-    value, href = _shown(_STRIP_FIGURE, body)["avatud teemat"]
+def test_avatud_teemat_obeys_the_owner_chip(client, world, pinned_today):
+    """Probe (passes): the figure is narrowed by the chip and opens its list."""
+    body = _page(client, world.head, jurist=f"u:{world.sandra.pk}")
+    value, href = _rail_block(body, "Praegu")["avatud teemat"]
     expected = (
         Matter.objects.visible_to(world.head)
         .real_data()
@@ -141,7 +131,7 @@ def test_strip_avatud_teemat_obeys_the_owner_chip(client, world, pinned_today):
     assert register_total(client, href) == value
 
 
-def test_strip_victory_figure_obeys_the_owner_chip(client, world, pinned_today):
+def test_the_victory_figure_obeys_the_owner_chip(client, world, pinned_today):
     from app.intelligence.services import add_work_victory_candidate, confirm_work_victory
     from app.workflow.enums import DatePrecision
 
@@ -159,10 +149,8 @@ def test_strip_victory_figure_obeys_the_owner_chip(client, world, pinned_today):
             ),
             actor=world.head,
         )
-    body = _page(client, world.head, vastutaja=str(world.sandra.pk))
-    # One Teema: the caption agrees with its number, «1 teema töövõiduga»
-    # (audit r99 UX-05); the figure, its count and its link are unchanged.
-    value, href = _shown(_STRIP_FIGURE, body)[f"teema töövõiduga {world.today.year}"]
+    body = _page(client, world.head, jurist=f"u:{world.sandra.pk}")
+    value, href = _rail_block(body, f"Aruandlus {world.today.year}")["teemat töövõiduga"]
     assert value == 1, value
     assert "vastutaja=" in href, href
 
@@ -183,7 +171,7 @@ def test_inimesed_rows_count_closed_matters_too(client, world, pinned_today):
     state no longer says «avatud»; tests/test_statistika_filter_scope.py), so
     this stays as the guard that the definition was not silently changed.
     """
-    before = _rail_block(_page(client, world.head), "Inimesed")
+    before = _rail_block(_page(client, world.head, periood="kaesolev"), "Inimesed")
     Matter.objects.create(
         title="QA suletud teema",
         record_mode=RecordMode.FULL,
@@ -197,7 +185,7 @@ def test_inimesed_rows_count_closed_matters_too(client, world, pinned_today):
         closed_at=timezone.now() - timedelta(days=1),
         closed_by=world.sandra,
     )
-    after = _rail_block(_page(client, world.head), "Inimesed")
+    after = _rail_block(_page(client, world.head, periood="kaesolev"), "Inimesed")
     name = world.sandra.get_short_name()  # first-name display (QA naming decision)
     assert after[name][0] == before[name][0] + 1
 

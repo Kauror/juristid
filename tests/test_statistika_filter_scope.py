@@ -22,7 +22,6 @@ from __future__ import annotations
 
 import html
 import re
-import uuid
 from datetime import date
 from urllib.parse import parse_qs, urlparse
 
@@ -148,28 +147,6 @@ def test_rail_rows_under_a_chip_open_exactly_the_real_records_they_count(
             ), caption
 
 
-def test_the_chip_moves_the_rail_and_the_strip_together(client, twins_and_facts):
-    """The page: with the owner chip, the rail and the strip agree on the same rows."""
-    world = twins_and_facts
-    client.force_login(world.head)
-    body = client.get(reverse("reporting:overview"), {"vastutaja": str(world.martin.pk)})
-    page = body.content.decode()
-    rail_href = re.search(
-        r'<section class="railblock" aria-label="Praegu">.*?<a class="railrow" href="([^"]+)">',
-        page,
-        re.S,
-    )
-    strip_href = re.search(r'<a class="seis__figure" href="([^"]+)">', page)
-    assert rail_href and strip_href
-    rail_ids = _register_ids(client, html.unescape(rail_href[1]))
-    strip_ids = _register_ids(client, html.unescape(strip_href[1]))
-    assert (
-        rail_ids
-        == strip_ids
-        == set(_open_full(world.head).filter(owner=world.martin).values_list("pk", flat=True))
-    )
-
-
 def test_a_row_the_chip_contradicts_is_zero_and_opens_nothing(twins_and_facts, reporting_context):
     """«vastutajata» under an owner chip, every FULL row under «Kirje liik: Arhiiv»."""
     world = twins_and_facts
@@ -196,15 +173,13 @@ def test_an_unreadable_owner_empties_the_rail_rather_than_widening_it(
     context = reporting_context(world.head, owner_unreadable=True)
     for caption, figure in _rail(world, world.head, context).items():
         assert (figure.value, figure.url) == (0, ""), caption
-    [victory] = overview_strip.strip({}, world.head, world.today, "x", context=context)
-    assert (victory.value, victory.url) == (0, "")
 
 
 def test_contradicting_rows_render_as_text_not_links(client, twins_and_facts):
     world = twins_and_facts
     client.force_login(world.head)
     page = client.get(
-        reverse("reporting:overview"), {"vastutaja": str(world.sandra.pk)}
+        reverse("reporting:dashboard"), {"jurist": f"u:{world.sandra.pk}"}
     ).content.decode()
     praegu = re.search(r'aria-label="Praegu">(.*?)</section>', page, re.S)[1]
     assert re.search(
@@ -213,13 +188,12 @@ def test_contradicting_rows_render_as_text_not_links(client, twins_and_facts):
 
 
 @pytest.mark.parametrize("viewer_name", ["head", "reader"])
-def test_strip_and_rail_victory_rows_list_the_chips_matters(
+def test_the_victory_row_lists_the_chips_matters(
     viewer_name, client, twins_and_facts, reporting_context
 ):
     world = twins_and_facts
     viewer = getattr(world, viewer_name)
     context = reporting_context(viewer, owner_id=world.sandra.pk)
-    [strip] = overview_strip.strip({}, viewer, world.today, "x", context=context)
     rail = _rail(world, viewer, context)["teemat töövõiduga"]
     client.force_login(viewer)
     expected = {
@@ -228,9 +202,9 @@ def test_strip_and_rail_victory_rows_list_the_chips_matters(
         if m.owner_id == world.sandra.pk
         and Matter.objects.visible_to(viewer).filter(pk=m.pk).exists()
     }
-    assert _register_ids(client, strip.url) == _register_ids(client, rail.url) == expected
-    assert strip.value == rail.value == len(expected)
-    assert f"vastutaja={world.sandra.pk}" in strip.url
+    assert _register_ids(client, rail.url) == expected
+    assert rail.value == len(expected)
+    assert f"vastutaja={world.sandra.pk}" in rail.url
 
 
 # ---------------------------------------------------------------------------
@@ -250,7 +224,7 @@ def _reporting_block(page: str, year: int) -> dict[str, tuple[int, str]]:
     }
 
 
-@pytest.mark.parametrize("period", ["kaesolev", "eelmine", "koik", "2020-2021"])
+@pytest.mark.parametrize("period", ["kaesolev", "3", "koik", "viimased5"])
 def test_reporting_year_sends_open_that_years_records_with_the_owner_chip(
     period, client, world, pinned_today
 ):
@@ -262,7 +236,7 @@ def test_reporting_year_sends_open_that_years_records_with_the_owner_chip(
 
     client.force_login(world.head)
     page = client.get(
-        reverse("reporting:overview"), {"periood": period, "vastutaja": str(world.sandra.pk)}
+        reverse("reporting:dashboard"), {"periood": period, "jurist": f"u:{world.sandra.pk}"}
     ).content.decode()
     value, url = _reporting_block(page, year)["arvamusi välja"]
 
@@ -394,23 +368,6 @@ def test_quality_queue_opens_exactly_the_matters_it_counted(
 # ---------------------------------------------------------------------------
 
 
-def test_policy_area_table_prints_its_population_and_says_rows_overlap(client, world):
-    world.native_open.policy_areas.add(world.area_tax, world.area_env)
-    client.force_login(world.head)
-    page = html.unescape(
-        client.get(reverse("reporting:overview"), {"periood": "koik"}).content.decode()
-    )
-    section = re.search(
-        r'aria-labelledby="stat-matters_by_policy_area-heading">(.*?)</section>', page, re.S
-    )[1]
-    kokku = int(re.search(r"kokku (\d+)", section)[1])
-    population = Matter.objects.visible_to(world.head).real_data().values("pk").distinct().count()
-    assert kokku == population
-    rows = [int(v) for v in re.findall(r'<td class="table__date">(\d+)</td>', section)]
-    assert sum(rows) > kokku
-    assert "Teema võib olla mitmes reas" in section
-
-
 def test_inimesed_names_its_period_and_never_claims_open_matters(client, world, pinned_today):
     """`MATTERS_BY_OWNER` is approved as every visible Matter of the period.
 
@@ -420,15 +377,18 @@ def test_inimesed_names_its_period_and_never_claims_open_matters(client, world, 
     """
     client.force_login(world.head)
     page = html.unescape(
-        client.get(reverse("reporting:overview"), {"periood": "eelmine"}).content.decode()
+        client.get(
+            reverse("reporting:dashboard"), {"periood": "aasta", "aasta": str(world.today.year - 1)}
+        ).content.decode()
     )
     block = re.search(r'aria-label="Inimesed">(.*?)</section>', page, re.S)[1]
-    assert f"Inimesed · {world.today.year - 1}" in block or "Inimesed · Eelmine aasta" in block
+    assert f"Inimesed · {world.today.year - 1}" in block
     assert "avatud teemasid" not in block
 
     empty = html.unescape(
         client.get(
-            reverse("reporting:overview"), {"periood": "1990", "vastutaja": str(uuid.uuid4())}
+            reverse("reporting:dashboard"),
+            {"periood": "vali", "alates": "2011-01-01", "kuni": "2011-01-02"},
         ).content.decode()
     )
     block = re.search(r'aria-label="Inimesed">(.*?)</section>', empty, re.S)[1]
@@ -493,7 +453,7 @@ def test_statistika_names_colleagues_by_first_name_and_keeps_filtering_by_id(
     still carries the account id.
     """
     client.force_login(world.head)
-    response = client.get(reverse("reporting:overview"), {"vastutaja": str(world.sandra.pk)})
+    response = client.get(reverse("reporting:matters"), {"vastutaja": str(world.sandra.pk)})
     page = html.unescape(response.content.decode())
     bar = response.context["period_bar"]
     assert bar.person_label == "Sandra"
@@ -501,6 +461,7 @@ def test_statistika_names_colleagues_by_first_name_and_keeps_filtering_by_id(
     chosen = [person for person in bar.people if person.active]
     assert [person.label for person in chosen] == ["Sandra"]
     assert f"vastutaja={world.sandra.pk}" in chosen[0].url
+    page = html.unescape(client.get(reverse("reporting:dashboard")).content.decode())
     assert (
         world.sandra.display_name
         not in re.search(r'aria-label="Inimesed">(.*?)</section>', page, re.S)[1]

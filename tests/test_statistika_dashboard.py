@@ -560,8 +560,8 @@ def test_the_tab_strip_opens_on_ulevaade_and_offers_seis(client, specialist, see
     assert active == [("/statistika/", "Ülevaade")]
     assert re.search(
         # The default «Viimased 12 kuud» travels with the tab (ADR 0261, decision 6).
-        rf'<a class="tabs__tab "\s+href="{re.escape(reverse("reporting:overview"))}'
-        r'\?periood=12kuud">Seis</a>',
+        rf'<a class="tabs__tab "\s+href="{re.escape(reverse("reporting:matters"))}'
+        r'\?periood=12kuud">Teemad</a>',
         body,
     )
 
@@ -823,22 +823,6 @@ def test_an_administrator_lists_nothing(client, administrator, seeded):
     assert response.context["rows"] == []
 
 
-# ---------------------------------------------------------------------------
-# The page that used to be first
-# ---------------------------------------------------------------------------
-
-
-def test_the_counts_page_kept_its_name_and_moved_to_seis(client, specialist, seeded):
-    assert reverse("reporting:overview") == "/statistika/seis/"
-    client.force_login(specialist)
-
-    response = client.get(reverse("reporting:overview"))
-
-    assert response.status_code == 200
-    assert response.context["active_tab"] == "ulevaade"
-    assert "Statistika" in response.content.decode()
-
-
 def test_an_imported_statement_and_a_native_record_of_the_same_day_are_one_opinion(specialist):
     """A person answering the opinion the register says went out that day is one act."""
     matter = factories.MatterFactory(owner=specialist)
@@ -941,8 +925,8 @@ def test_the_page_draws_the_four_closer_look_panels(client, specialist):
     for heading in (
         "Sisse tulnud ja välja saadetud kuude lõikes",
         "Õigusakti liigi järgi",
-        "Kui palju aega vastamiseks anti",
-        "Saadetud ja saatmata jäetud",
+        "Aega vastamiseks",
+        "Saadetud ja saatmata",
     ):
         assert heading in body
     decisions = response.context["decisions"]
@@ -970,3 +954,146 @@ def test_the_list_narrows_to_one_act_type(client, specialist):
     # An unknown type narrows nothing.
     unknown = client.get(reverse("reporting:opinion_rows"), {"liik": "olematu"})
     assert len(unknown.context["rows"]) == 2
+
+
+# ---------------------------------------------------------------------------
+# «Kokku» and the column at the right (KO, 29.12.2026)
+# ---------------------------------------------------------------------------
+
+
+def _totals(body: str) -> list[list[str]]:
+    """Every table's last row, as the words of its cells."""
+    feet = re.findall(r"<tfoot>(.*?)</tfoot>", body, re.S)
+    return [
+        [
+            " ".join(re.sub(r"<[^>]+>", " ", cell).split())
+            for cell in re.findall(r"<t[hd][^>]*>(.*?)</t[hd]>", foot, re.S)
+        ]
+        for foot in feet
+    ]
+
+
+def test_a_teema_in_two_groups_is_once_in_the_total(client, specialist):
+    """The rows add up to three opinions; the period sent two, and «Kokku» says two."""
+    tax, work = factories.PolicyAreaFactory(), factories.PolicyAreaFactory()
+    both = factories.MatterFactory(owner=specialist, received_date=dt.date(2026, 6, 1))
+    both.policy_areas.add(tax, work)
+    _imported(
+        both, OpinionOutcome.SENT, dt.date(2026, 6, 10), request_deadline=dt.date(2026, 6, 12)
+    )
+    late = factories.MatterFactory(owner=specialist, received_date=dt.date(2026, 6, 1))
+    late.policy_areas.add(tax)
+    _imported(
+        late, OpinionOutcome.SENT, dt.date(2026, 6, 20), request_deadline=dt.date(2026, 6, 16)
+    )
+    client.force_login(specialist)
+
+    response = client.get(reverse("reporting:dashboard"))
+
+    rows = [item["row"] for item in response.context["areas"]]
+    assert sum(row.sent for row in rows) == 3
+    summary = response.context["summary"]
+    assert (summary.sent, summary.on_time_share, summary.received) == (2, 50, 2)
+    days = f"{summary.days_given:.0f} p"
+    assert ["Kokku", "2", "", "50%", days, "2"] in _totals(response.content.decode())
+
+
+def test_one_group_needs_no_total(client, specialist):
+    law = factories.MatterFactory(owner=specialist, received_date=dt.date(2026, 6, 1))
+    law.legal_instruments.add(_instrument("seadus"))
+    _imported(law, OpinionOutcome.SENT, dt.date(2026, 6, 10))
+    client.force_login(specialist)
+
+    response = client.get(reverse("reporting:dashboard"))
+
+    assert len(response.context["instruments"]) == 1
+    # Only the two month tables have more than one row.
+    assert len(_totals(response.content.decode())) == 2
+
+
+def test_the_month_tables_end_with_their_sums(client, specialist, seeded):
+    client.force_login(specialist)
+
+    body = client.get(reverse("reporting:dashboard")).content.decode()
+
+    # Three opinions in the period, by person and together; then arrived and sent.
+    by_month, flow = (row for row in _totals(body) if "%" not in " ".join(row))
+    assert by_month[0] == flow[0] == "Kokku"
+    assert by_month[-1] == "3"
+    assert sum(int(value) for value in by_month[1:-1]) == 3
+    assert "3" in flow[1:]
+
+
+@pytest.mark.parametrize(
+    "params",
+    [
+        {},
+        {"periood": "kaesolev"},
+        {"periood": "3"},
+        {"periood": "6"},
+        {"periood": "viimased5"},
+        {"periood": "koik"},
+        {"periood": "aasta", "aasta": "2024"},
+        {"periood": "vali", "alates": "2026-02-01", "kuni": "2026-03-31"},
+    ],
+)
+def test_the_right_column_stands_on_ulevaade_for_every_period(client, specialist, seeded, params):
+    client.force_login(specialist)
+
+    response = client.get(reverse("reporting:dashboard"), params)
+
+    body = response.content.decode()
+    for block in ("Praegu", f"Aruandlus {TODAY.year}", "Inimesed"):
+        assert f'<section class="railblock" aria-label="{block}">' in body
+    assert "Laadi CSV</a>" in body
+    # «Praegu» is now, whatever the period: the five open Teemad of the fixture.
+    now = {row.caption: row.value for row in response.context["side"]["blocks"][0].rows}
+    assert now["avatud teemat"] == 5
+
+
+def test_the_right_column_follows_the_person(client, specialist, seeded, jaan):
+    client.force_login(specialist)
+
+    response = client.get(reverse("reporting:dashboard"), {"jurist": f"u:{jaan.pk}"})
+
+    now = response.context["side"]["blocks"][0].rows[0]
+    assert (now.caption, now.value) == ("avatud teemat", 3)
+    assert f"vastutaja={jaan.pk}" in now.url
+    assert f"vastutaja={jaan.pk}" in response.context["side"]["export_url"]
+
+
+def test_a_former_lawyer_has_no_right_column(client, specialist):
+    """The register's lists cannot be asked for a name that is no person of it."""
+    matter = factories.MatterFactory(owner=None, former_owner_name="Peeter Endine")
+    _imported(matter, OpinionOutcome.SENT, INSIDE)
+    client.force_login(specialist)
+    keys = [
+        key
+        for key, _ in opinions.owner_choices(opinions.matter_facts(specialist).values())
+        if not key.startswith("u:")
+    ]
+    assert keys
+
+    response = client.get(reverse("reporting:dashboard"), {"jurist": keys[0]})
+
+    assert response.context["side"] is None
+    assert "statside__rail" not in response.content.decode()
+
+
+def test_the_right_columns_sends_are_the_metrics_own_count(client, specialist, seeded, jaan):
+    """The page hands over the opinions it has read; the count is what the metric reads itself."""
+    from app.reporting import context as reporting_context
+    from app.reporting import metric_catalogue, services
+
+    client.force_login(specialist)
+    for jurist, owner in (("", ""), (f"u:{jaan.pk}", str(jaan.pk))):
+        response = client.get(reverse("reporting:dashboard"), {"jurist": jurist})
+        rows = {row.caption: row for row in response.context["side"]["blocks"][1].rows}
+        alone = services.compute(
+            metric_catalogue.SUBMISSIONS_SENT,
+            reporting_context.from_params(
+                specialist, {"periood": str(TODAY.year), "vastutaja": owner}, today=TODAY
+            ),
+        )
+        assert rows["arvamusi välja"].value == alone.value > 0
+        assert rows["arvamusi välja"].url == alone.drillthrough_url

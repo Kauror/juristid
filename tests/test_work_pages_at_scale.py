@@ -280,8 +280,8 @@ PAGES = [
     ("specialist", "matters:my_statistics", None),
     ("other_specialist", "matters:my_statistics", {"periood": "aasta", "naitaja": "saadetud"}),
     ("department_head", "matters:my_statistics", {"periood": "kuu"}),
-    ("specialist", "reporting:overview", None),
-    ("department_head", "reporting:overview", {"periood": "koik"}),
+    ("specialist", "reporting:dashboard", None),
+    ("department_head", "reporting:dashboard", {"periood": "koik"}),
 ]
 
 
@@ -557,7 +557,7 @@ def test_an_eesolev_window_renders_its_head_and_still_counts_every_deadline(
     [
         ("department_head", "matters:department", OSAKOND_BUDGET),
         ("specialist", "matters:my_work", MINU_ASJAD_BUDGET),
-        ("specialist", "reporting:overview", STATISTIKA_BUDGET),
+        ("specialist", "reporting:dashboard", STATISTIKA_BUDGET),
         ("specialist", "matters:matter_list", TEEMAD_BUDGET),
     ],
 )
@@ -704,7 +704,7 @@ def test_statistika_counts_the_work_victories_once(
 ):
     """D-02: the strip's and the rail's «teemat töövõiduga» are one count."""
     _world(specialist, other_specialist, organisation)
-    statements = _statements(client, specialist, reverse("reporting:overview"))
+    statements = _statements(client, specialist, reverse("reporting:dashboard"))
 
     victory_counts = [
         sql

@@ -342,12 +342,17 @@ def test_the_explanation_is_the_owners_one_sentence():
 
 
 def _figures_with_help(body: str) -> int:
-    """Figures drawn, less the week figure, whose `i` the owner removed (2026-10-30)."""
-    week_drawn = any(
+    """Figures drawn, less the two whose `i` the owner removed (2026-10-30, 2026-12-29)."""
+    unexplained = sum(
         f'<span class="seis__caption">{caption}</span>' in body
-        for caption in ("tegevus sel nädalal", "tegevust sel nädalal")
+        for caption in (
+            "tegevus sel nädalal",
+            "tegevust sel nädalal",
+            "arvamus koostamisel",
+            "arvamust koostamisel",
+        )
     )
-    return body.count('class="seis__figure"') - int(week_drawn)
+    return body.count('class="seis__figure"') - unexplained
 
 
 def test_the_explanation_is_a_neighbour_of_the_link_never_inside_it(client, specialist):
@@ -356,7 +361,8 @@ def test_the_explanation_is_a_neighbour_of_the_link_never_inside_it(client, spec
 
     body = client.get(reverse("matters:my_work")).content.decode()
 
-    # Every figure drawn but «tegevust sel nädalal» is explained; the first is this one.
+    # Every figure drawn but «tegevust sel nädalal» and «arvamust koostamisel» is
+    # explained; the first is this one.
     assert body.count("data-seishelp") == _figures_with_help(body) >= 1
     # r97 put «vajab tähelepanu» ahead of this figure, so pick the item that holds
     # «teema menetluses» rather than the first one drawn.
@@ -401,11 +407,10 @@ def test_a_colleagues_desk_carries_the_same_figure(client, department_head, spec
     ("route", "who"),
     [
         ("matters:inbox", "specialist"),
-        ("reporting:overview", "department_head"),
     ],
 )
 def test_no_other_strip_grows_the_explanation(client, request, route, who):
-    """The Seis component is shared; Saabunud's and Statistika's strips explain nothing.
+    """The Seis component is shared; Saabunud's strip explains nothing.
 
     Osakond left this list in the UX package of 2026-10-28: every figure there
     carries its own explanation now (tests/test_seis_figure_help.py).

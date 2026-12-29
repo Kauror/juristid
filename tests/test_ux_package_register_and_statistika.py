@@ -263,7 +263,7 @@ def test_the_overview_definitions_are_an_info_popover_after_praegu(client, depar
     """«Mida need arvud tähendavad» is an ⓘ after «Praegu» (owner, 2026-12-16)."""
     client.force_login(department_head)
 
-    body = client.get(reverse("reporting:overview")).content.decode()
+    body = client.get(reverse("reporting:dashboard")).content.decode()
 
     assert '<details class="foldout"' not in body
     row = re.search(r'<div class="statinfo__row">(.*?)</details>', body, re.S)

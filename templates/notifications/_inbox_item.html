@@ -4,7 +4,7 @@ carries `data-inbox-item`, which is what the tests count against the bell.
 
 * **Uus asi** (ADR 0051): the Teema title is a POST button — opening it from
   here is the read receipt, and a GET never is. The red «!» is the unread
-  state; no «Peida», no «Märgi loetuks».
+  state. «Märgi loetuks» leaves the same receipt without opening (29.12.2026).
 * **Kontrolli jõustumist** (ADR 0188): `_reminder_row.html` — «Märgi loetuks»
   (the reader's own receipt) and «Lükka edasi».
 * **A deadline notice**: the Teema link (a GET that changes nothing) and the
@@ -28,6 +28,7 @@ reloading the page; without scripting they are the same plain forms.
         <span class="newasjarow__mark" aria-hidden="true">!</span>{{ item.title }}
       </button>
     </form>
+    {% if item.can_read %}<div class="notifrow__actions">{% include "notifications/_read_tick.html" %}</div>{% endif %}
   </li>
 {% else %}
   <li class="notifrow{% if item.is_unread %} notifrow--unread{% endif %}{% if item.kind == 'INFO' %} notifrow--info{% endif %}"
@@ -43,14 +44,7 @@ reloading the page; without scripting they are the same plain forms.
     </div>
     {% if item.can_read or item.own_reminder %}
       <div class="notifrow__actions">
-        {% if item.can_read %}
-        <form method="post" action="{{ item.read_url }}"{% if tagasi == "minu_asjad" %} hx-post="{{ item.read_url }}" hx-target="#notif-sidebar" hx-swap="innerHTML"{% endif %}>
-          {% csrf_token %}
-          <input type="hidden" name="tagasi" value="{{ tagasi }}">
-          <button type="submit" class="notificon" title="Märgi loetuks"
-                  aria-label="Märgi loetuks: {{ item.title }}"><svg class="notificon__svg" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg></button>
-        </form>
-        {% endif %}
+        {% if item.can_read %}{% include "notifications/_read_tick.html" %}{% endif %}
         {% if item.own_reminder %}{% include "notifications/_personal_actions.html" with reminder=item.own_reminder matter_title=item.title %}{% endif %}
       </div>
     {% endif %}

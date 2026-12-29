@@ -20,9 +20,9 @@ Then, for two readers, one of whom may not see the restricted Matter:
 * and, so the above can fail at all, every row meets a TEST twin: the same
   link without `andmed=` opens a longer list.
 
-The strip's «teemat töövõiduga <aasta>» is the same register population as the
-rail's and is held to the same rules, and the rendered page is read as well:
-the number printed, the href behind it, and the list that href opens.
+The rendered page is read as well: the number printed, the href behind it, and
+the list that href opens. The rail stood on «Seis», beside a strip of figures
+with the same captions, until 29.12.2026; it is Ülevaade's right column now.
 
 Against origin/main 70f102e9's `overview_strip.py` ten of these thirteen tests
 fail — no `andmed` on any link, the twins moving every figure, no link meeting
@@ -220,47 +220,6 @@ def test_every_rail_row_meets_a_test_twin(client, test_matters_present):
 
 
 # ---------------------------------------------------------------------------
-# The strip's «teemat töövõiduga <aasta>» — the same register population
-# ---------------------------------------------------------------------------
-
-
-def _strip_victory(viewer, today: date):
-    """The strip's only register-counted figure; the other three are catalogued."""
-    [figure] = overview_strip.strip({}, viewer, today, "kõik aastad")
-    assert figure.caption == f"teemat töövõiduga {today.year}"
-    return figure
-
-
-@pytest.mark.parametrize("viewer_name", ["head", "reader"])
-def test_the_strip_victory_figure_counts_and_opens_real_data_only(
-    viewer_name, client, test_matters_present
-):
-    world = test_matters_present
-    viewer = getattr(world, viewer_name)
-    figure = _strip_victory(viewer, world.today)
-    assert _query(figure.url).get("andmed") == [REGISTER_DATA_SCOPE]
-    assert figure.url.count("andmed=") == 1
-    assert figure.url.endswith(RESULTS_ANCHOR)
-
-    client.force_login(viewer)
-    assert register_total(client, figure.url) == figure.value
-    # One real victory Matter and the restricted one besides — for the head and,
-    # since docs/adr/0181, for a READER alike; their TEST twins are in the list
-    # only when the scope is taken off.
-    assert figure.value == 2
-    assert register_total(client, figure.url, andmed="") == 2 * figure.value
-
-
-def test_the_strip_victory_figure_ignores_test_matters(world, pinned_today):
-    originals = [world.native_open, world.restricted]
-    _plant_year_facts(world, originals)
-    before = _strip_victory(world.head, world.today).value
-    add_test_twins(world)
-    _plant_year_facts(world, [_twin_of(m) for m in originals])
-    assert _strip_victory(world.head, world.today).value == before
-
-
-# ---------------------------------------------------------------------------
 # The rendered page: the number a reader sees, and where its link goes
 # ---------------------------------------------------------------------------
 
@@ -269,15 +228,10 @@ _RAIL_ROW = re.compile(
     r'<span class="railrow__key">(?P<caption>[^<]+)</span>\s*'
     r'<span class="railrow__value[^"]*">(?P<value>\d+)</span>'
 )
-_STRIP_FIGURE = re.compile(
-    r'<a class="seis__figure" href="(?P<href>[^"]+)">\s*'
-    r'<span class="seis__number[^"]*">(?P<value>\d+)</span>\s*'
-    r'<span class="seis__caption">(?P<caption>[^<]+)</span>'
-)
 
 
 def _displayed(pattern: re.Pattern[str], body: str) -> dict[str, tuple[int, str]]:
-    """Caption -> (printed number, href), for one of the two bands."""
+    """Caption -> (printed number, href)."""
     return {
         html.unescape(match["caption"]).strip(): (int(match["value"]), html.unescape(match["href"]))
         for match in pattern.finditer(body)
@@ -288,26 +242,19 @@ def test_the_statistika_page_shows_real_figures_that_open_their_lists(client, te
     """Read off the rendered page, then followed through the register view."""
     world = test_matters_present
     client.force_login(world.head)
-    response = client.get(reverse("reporting:overview"))
+    response = client.get(reverse("reporting:dashboard"))
     assert response.status_code == 200
     body = response.content.decode()
     rail = _displayed(_RAIL_ROW, body)
-    strip = _displayed(_STRIP_FIGURE, body)
 
-    expected = [(rail, figure) for figure in _rail(world.head, world.today)]
-    expected.append((strip, _strip_victory(world.head, world.today)))
-    for shown, figure in expected:
+    for figure in _rail(world.head, world.today):
         assert figure.value > 0, figure.caption
-        value, href = shown[figure.caption]
+        value, href = rail[figure.caption]
         assert value == figure.value, figure.caption
         assert href == figure.url, figure.caption
         assert href.count("andmed=") == 1 and href.endswith(RESULTS_ANCHOR), href
         assert register_total(client, href) == value, (figure.caption, href)
         assert register_total(client, href, andmed="") > value, figure.caption
-
-    # «avatud teemat» is printed twice: by the catalogue in the strip and by the
-    # rail. Both count real data now, so the page says one thing about it.
-    assert strip["avatud teemat"][0] == rail["avatud teemat"][0]
 
 
 # ---------------------------------------------------------------------------
@@ -354,12 +301,19 @@ def _plant_commencements(world) -> None:
         )
 
 
+def _day(value: str) -> date:
+    """A day as a link writes it: 2026-12-31, or 31.12.2026 in a chosen span."""
+    if "." in value:
+        return dt.datetime.strptime(value, "%d.%m.%Y").date()
+    return date.fromisoformat(value)
+
+
 def _assert_no_inverted_window(url: str) -> None:
     """Every `<name>_alates`/`<name>_kuni` pair a link carries is in order."""
     edges: dict[str, dict[str, date]] = {}
     for key, values in parse_qs(urlparse(url).query).items():
         if match := _WINDOW_EDGE.match(key):
-            edges.setdefault(match["name"], {})[match["edge"]] = date.fromisoformat(values[0])
+            edges.setdefault(match["name"], {})[match["edge"]] = _day(values[0])
     for name, edge in edges.items():
         if {"alates", "kuni"} <= edge.keys():
             assert edge["alates"] <= edge["kuni"], (name, url)
@@ -404,7 +358,7 @@ def test_the_statistika_page_at_the_year_boundary(client, world, monkeypatch, in
     pin_clock(monkeypatch, instant, day)
     client.force_login(world.head)
 
-    response = client.get(reverse("reporting:overview"))
+    response = client.get(reverse("reporting:dashboard"))
     assert response.status_code == 200
     body = response.content.decode()
     assert f"Aruandlus {day.year}</h2>" in body

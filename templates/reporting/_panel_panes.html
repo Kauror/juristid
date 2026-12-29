@@ -96,6 +96,14 @@ Statistika tabs use for the same views (_composition, _trend, _matrix).
               </tr>
             {% endfor %}
           </tbody>
+          {% if pv.sums %}
+            <tfoot>
+              <tr>
+                <th scope="row">Kokku</th>
+                {% for text in pv.sums %}<td class="numeric">{{ text }}</td>{% endfor %}
+              </tr>
+            </tfoot>
+          {% endif %}
         </table>
       </div>
     </div>

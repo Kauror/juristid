@@ -50,7 +50,6 @@ class PeriodOption:
 #: Which contextual dimensions each tab offers, beyond the shared bar. The
 #: shared bar is period, record mode, origin, owner and policy area everywhere.
 TAB_FILTERS: dict[str, tuple[str, ...]] = {
-    "ulevaade": (),
     "teemad": (ctx.PARAM_STAGE, ctx.PARAM_TRACK, ctx.PARAM_TAG),
     "tegevus": (ctx.PARAM_STAGE,),
     "ajalooline": (ctx.PARAM_SECTION,),
@@ -221,7 +220,6 @@ def options(context: ReportingContext, tab: str) -> dict[str, object]:
         "policy_areas": selectable_policy_areas(),
         "show_stage": ctx.PARAM_STAGE in contextual,
         "show_track": ctx.PARAM_TRACK in contextual,
-        "show_tag": ctx.PARAM_TAG in contextual,
         "show_section": ctx.PARAM_SECTION in contextual,
     }
 
@@ -229,8 +227,6 @@ def options(context: ReportingContext, tab: str) -> dict[str, object]:
         payload["stages"] = StageVocabulary.objects.filter(is_active=True).order_by("sort_order")
     if ctx.PARAM_TRACK in contextual:
         payload["tracks"] = Track.choices
-    if ctx.PARAM_TAG in contextual:
-        payload["tags"] = Tag.objects.filter(is_active=True).order_by("name_et")
     if ctx.PARAM_SECTION in contextual:
         payload["sections"] = source_sections(context)
 
