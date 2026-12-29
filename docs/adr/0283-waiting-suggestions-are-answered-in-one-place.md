@@ -66,6 +66,8 @@ or wording is wrong.
     and the row says what was alike, not «AI:». The weights are constants, set by a read-only trial on 44 overviews
     of autumn 2026. No overview had been filed by hand, so right and wrong were read from the titles, not measured.
     koda.ee names the lawyer in full and Juristid mostly by the first name: the first name counts as the same person.
+    A Teema closed in the old register has no closing day: it is compared by the day it began, within the same year
+    (29.12.2026: without this about 340 Teemad of the last year were never compared).
 
 ## Consequences
 
