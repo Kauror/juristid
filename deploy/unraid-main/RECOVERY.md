@@ -147,7 +147,7 @@ available, or every staged file will be refused:
 docker compose -p juristid-main -f deploy/unraid-main/compose.yml exec -T web df -h /app/pending-uploads
 ```
 
-**The sweep.** The `intake-sweeper` service runs `prune_intake_staging --loop`:
+**The sweep.** The `intake-sweeper` helper of the `worker` service (ADR 0284) runs `prune_intake_staging --loop`:
 one bounded sweep every 15 minutes of forms past their expiry and forms a Teema
 has consumed, and of held uploads older than `PENDING_UPLOAD_GRACE_HOURS`. A form that is still open and not expired is never touched. The
 container mounts the staging volume read-write and nothing else, so the evidence
@@ -160,37 +160,37 @@ is installed outside Compose.
 
 Installing it is part of the first release that carries it. After the release's
 usual dry run (README, "Deploying a release" — `db` and `tunnel` must not move),
-the named form now lists four services:
+the named form lists every application service:
 
 ```bash
-docker compose -p juristid-main -f deploy/unraid-main/compose.yml up -d --no-build --no-deps web intake-parser batch-parser intake-reader searchindex intake-sweeper notifications
+docker compose -p juristid-main -f deploy/unraid-main/compose.yml up -d --no-build --no-deps web intake-parser batch-parser intake-reader worker
 ```
 
 That starts no extractor — this stack has none — and does not touch `db` or
 `tunnel`. To see it working:
 
 ```bash
-docker compose -p juristid-main -f deploy/unraid-main/compose.yml logs --tail 20 intake-sweeper
-docker compose -p juristid-main -f deploy/unraid-main/compose.yml exec -T intake-sweeper python manage.py check_intake_staging
+docker compose -p juristid-main -f deploy/unraid-main/compose.yml logs --tail 20 worker
+docker compose -p juristid-main -f deploy/unraid-main/compose.yml exec -T worker python manage.py check_intake_staging
 ```
 
-`check_intake_staging` is also the container's healthcheck. It is red when a
+`check_intake_staging` is also part of the container's healthcheck (`check_worker`). It is red when a
 stale session has waited longer than `INTAKE_STAGING_SWEEP_STALE_SECONDS` — the
 sweeper is stopped, failing, or refusing an unsafe session — or when staging is
 full or the volume is short of its headroom. A one-off sweep by hand prints one
 summary line and exits 1 if it refused a session:
 
 ```bash
-docker compose -p juristid-main -f deploy/unraid-main/compose.yml exec -T intake-sweeper python manage.py prune_intake_staging --dry-run
-docker compose -p juristid-main -f deploy/unraid-main/compose.yml exec -T intake-sweeper python manage.py prune_intake_staging
+docker compose -p juristid-main -f deploy/unraid-main/compose.yml exec -T worker python manage.py prune_intake_staging --dry-run
+docker compose -p juristid-main -f deploy/unraid-main/compose.yml exec -T worker python manage.py prune_intake_staging
 ```
 
 A refused session is a staging tree somebody changed by hand. Look at it
 (`ls -la` inside the container, under `/app/pending-uploads/intake/<id>`),
 remove what does not belong there yourself, and the next sweep takes the rest.
-Stopping the service (`stop intake-sweeper`) is safe at any time: nothing is
-half-deleted, and expired forms simply wait for the next run. Every runbook that
-holds the writers (`stop web intake-reader searchindex …`) holds it too, because
+Stopping the service (`stop worker`) is safe at any time: nothing is
+half-deleted, and expired forms, search rebuilds and reminders wait for the next run. Every runbook that
+holds the writers (`stop web intake-reader worker …`) holds it too, because
 it connects to the database.
 
 The MCP server (`mcp`, docs/adr/0185) is not a writer and need not be held: its
@@ -1187,15 +1187,15 @@ helps against a database dump forged to match.
 ### Then verify, before anything is published
 
 ```bash
-docker compose -p juristid-main -f deploy/unraid-main/compose.yml up -d --no-build web intake-parser batch-parser intake-reader searchindex intake-sweeper notifications
+docker compose -p juristid-main -f deploy/unraid-main/compose.yml up -d --no-build web intake-parser batch-parser intake-reader worker
 ```
 
 Named rather than unqualified, unlike a redeploy: the tunnel is not behind a
 profile on this stack, and nothing is published until the checks below have
 passed. `--no-build` for the same reason as a deployment: the image was loaded
 in step 1, and an `up` that found it missing must say so rather than build one
-here. `searchindex` belongs in the list — a restored database keeps whatever
-rebuild obligations it was carrying when the dump was taken, and the worker is
+here. `worker` belongs in the list — a restored database keeps whatever
+rebuild obligations it was carrying when the dump was taken, and its search helper is
 what discharges them (ADR 0041).
 
 ```bash
@@ -1543,7 +1543,8 @@ on the host. The array has **no parity** (removed 2026-09-10, confirmed
 2026-10-29), so the USB snapshot is also the only thing that survives the data
 disk. The host's 15-minute watchdog (`watchdog.sh`, same directory) watches
 the USB run's age, the containers it was told about (`db`, `intake-reader`,
-`searchindex`, `tunnel`, `web` — not the five added since) and the public
+`searchindex`, `tunnel`, `web` — not the five added since; from ADR 0284 on
+it must be told `worker` in place of `searchindex`) and the public
 hostname, and calls Unraid's `notify`; **no notification agent is configured
 on the host**, so those alerts stop at the WebGUI bell. The ownership
 boundary: the repository owns the set format, the scripts, the monitor and
@@ -1591,7 +1592,8 @@ the repository); re-read them before deciding.
   The seven services added later (`intake-reader`, `intake-sweeper`, `mcp`,
   `mcp-tunnel`, `mcp-writer`, `notifications`, `searchindex`) are set to
   `skip` and in `containerOrder`, and are not touched. The plugin takes
-  neither the host lock nor the nightly-cycle lock.
+  neither the host lock nor the nightly-cycle lock. `juristid-main-worker`
+  (ADR 0284, in place of three of those) needs the same `skip` set by hand.
 * **How long.** The 31.08.2026 run stopped the stack for **41 minutes**
   (`juristid-main-db` 01:01:17Z → 01:42:22Z), mostly tarring the ~7 GB evidence
   tree of that time; that is a historical measurement. The recent runs, from

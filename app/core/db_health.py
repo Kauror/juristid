@@ -3,8 +3,8 @@
 A request/response cycle gets this for free: Django sends `request_started`,
 `close_old_connections` runs, and a connection left broken by the previous
 request is dropped before the next one needs it. A management command that
-loops for ever — the `searchindex`, `intake-sweeper`, `notifications` and
-`intake-reader` services in `deploy/unraid-main/compose.yml` — gets none of
+loops for ever — the three helpers of `worker`, and
+`intake-reader`, in `deploy/unraid-main/compose.yml` — gets none of
 that, so each turn has to do it itself.
 
 Without it a PostgreSQL restart wedges the loop: every turn raises

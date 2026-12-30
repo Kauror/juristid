@@ -28,10 +28,8 @@ DB_ENV = {"POSTGRES_HOST": "db", "POSTGRES_PORT": "5432", "POSTGRES_SSLMODE": "d
 APPLICATION_SERVICES = (
     "web",
     "intake-reader",
-    "searchindex",
-    "intake-sweeper",
+    "worker",
     "file-scanner",
-    "notifications",
     "mcp",
     "mcp-writer",
     "migrate",

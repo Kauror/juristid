@@ -91,9 +91,9 @@ C="docker compose -p juristid-main -f $COMPOSE_FILE"
 SU="docker exec -i juristid-main-db psql -X -q -v ON_ERROR_STOP=1 -U juristid -d juristid"
 SQ() { docker exec -i juristid-main-db psql -X -At -v ON_ERROR_STOP=1 -U juristid -d juristid -c "$1" < /dev/null; }
 ROLESQL="$ROOT/scripts/deploy/juristid-role-sql.sh"
-APP_SERVICES="web searchindex notifications"
-# The two workers with a long start period (and the parser they need): started, waited for as running, asked too.
-WORKERS="intake-reader intake-sweeper"
+APP_SERVICES="web"
+# The two workers with a long start period (and the parser one of them needs): started, waited for as running, asked too.
+WORKERS="intake-reader worker"
 ALL_SERVICES="$APP_SERVICES $WORKERS"
 cleanup() { $C --profile ops down -v --remove-orphans > /dev/null 2>&1 || true; }
 trap cleanup EXIT
@@ -108,7 +108,7 @@ wait_healthy() { # wait_healthy CONTAINER [SECONDS]
   done
   return 1
 }
-up_app() { # the three health-checked services, then the workers (with their parser; db unchanged)
+up_app() { # the health-checked service, then the workers (with their parser; db unchanged)
   # shellcheck disable=SC2086
   $C up -d --no-build --no-deps $APP_SERVICES && $C up -d --no-build $WORKERS && wait_running $WORKERS
 }

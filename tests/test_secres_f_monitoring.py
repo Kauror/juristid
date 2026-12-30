@@ -42,10 +42,8 @@ LOVABLE_CRON = Path(django_settings.BASE_DIR) / "scripts" / "deploy" / "juristid
 #: Since PR #533 (c3260815) each is probed every six hours.
 SIX_HOURLY_WORKERS = (
     "intake-reader",
-    "searchindex",
-    "intake-sweeper",
+    "worker",
     "file-scanner",
-    "notifications",
     "mcp",
     "mcp-writer",
 )

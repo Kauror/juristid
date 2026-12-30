@@ -129,7 +129,7 @@ class Command(BaseCommand):
         parser.add_argument(
             "--loop",
             action="store_true",
-            help="Reconcile, sleep and reconcile again until stopped (the notifications service).",
+            help="Reconcile, sleep and reconcile again until stopped (the notifications helper).",
         )
         parser.add_argument(
             "--interval-seconds",

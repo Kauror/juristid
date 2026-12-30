@@ -90,3 +90,6 @@ This section records what happened after the decision; it does not amend the dec
 - **Merged** in the security remediation integration (merge `9a2e834a, #514 = #506–#513, 2026-10-22`; #512 added the `intake-sweeper` service).
 - **Deployed** to production as `1270ca01` (2026-10-23, the release of #521, which carried the security baseline merged before it).
 - **Activated**: the `intake-sweeper` service is defined in `deploy/unraid-main/compose.yml`; it is recorded among the application services moved by release r24 (`216d71ae`, 2026-10-24) at the latest.
+
+> **Amended by ADR 0284 (2026-12-30).** Where the sweeper runs: a process of its own in the
+> shared `worker` container, no longer a container of its own. What it does is unchanged.

@@ -935,7 +935,7 @@ def clear_expired_intake_text() -> int:
 
     **One ``UPDATE``, and only of text.** Rows, bytes, stamps and states are left
     exactly as they were — deleting is `sweep_stale_sessions`' decision, run by
-    the `intake-sweeper` service (docs/adr/0177). The scope is the sessions `finished()` names
+    the `intake-sweeper` helper (docs/adr/0177). The scope is the sessions `finished()` names
     — expired, or consumed but somehow still holding text because the
     after-commit clear in `consume_session` never ran — and within them only
     rows that still hold something, so a turn with nothing to clear writes
@@ -1136,7 +1136,7 @@ def sweep_stale_sessions(
     session row first, so a sweep and an upload into the same form take turns.
     A second run over the same state finds nothing and deletes nothing. A
     session `_discard_objects` refuses is left whole and reported in
-    ``errors``. The `intake-sweeper` service runs this every
+    ``errors``. The `intake-sweeper` helper runs this every
     ``INTAKE_STAGING_SWEEP_INTERVAL_SECONDS`` (`prune_intake_staging --loop`).
     """
     if limit is None:

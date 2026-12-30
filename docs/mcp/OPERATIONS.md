@@ -323,12 +323,12 @@ scripts/deploy/juristid-deploy-preflight.sh --repo /mnt/user/appdata/juristid-ma
 
 It must say both MCP files are mode 600, that the AI-access services resolve
 and that web's AI-access keys are in place. Then recreate the application services with the new web environment
-— every service that reads `juristid.env` named (`notifications` too, since
-ADR 0188), `--no-deps` so neither `db` nor `tunnel` moves,
+— every service that reads `juristid.env` named (`worker` too, since
+ADR 0284), `--no-deps` so neither `db` nor `tunnel` moves,
 `--no-build` so a missing tag is an error and never a build:
 
 ```bash
-docker compose -p juristid-main -f deploy/unraid-main/compose.yml up -d --no-build --no-deps web intake-reader searchindex intake-sweeper notifications
+docker compose -p juristid-main -f deploy/unraid-main/compose.yml up -d --no-build --no-deps web intake-reader worker
 ```
 
 > **After the database-role cutover** ([`deploy/unraid-main/DATABASE-ROLE-CUTOVER.md`](../../deploy/unraid-main/DATABASE-ROLE-CUTOVER.md)):
@@ -575,7 +575,7 @@ recreate the application services with the running release's exports from
 *First-time enablement* step 4:
 
 ```bash
-docker compose -p juristid-main -f deploy/unraid-main/compose.yml up -d --no-build --no-deps web intake-reader searchindex intake-sweeper notifications
+docker compose -p juristid-main -f deploy/unraid-main/compose.yml up -d --no-build --no-deps web intake-reader worker
 ```
 
 Order of strength: `stop` cuts the path, `revoke-all` voids the credentials,
@@ -1160,7 +1160,7 @@ docker compose -p juristid-main -f deploy/unraid-main/compose.yml up -d --no-bui
 ```
 
 ```bash
-docker compose -p juristid-main -f deploy/unraid-main/compose.yml up -d --no-build --no-deps web intake-reader searchindex intake-sweeper notifications
+docker compose -p juristid-main -f deploy/unraid-main/compose.yml up -d --no-build --no-deps web intake-reader worker
 ```
 
 Recreating `mcp` is followed, as always, by *After recreating `mcp`*:

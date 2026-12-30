@@ -37,9 +37,7 @@ COMPOSE = Path(__file__).resolve().parents[1] / "deploy" / "unraid-main" / "comp
 APPLICATION = (
     "web",
     "intake-reader",
-    "searchindex",
-    "intake-sweeper",
-    "notifications",
+    "worker",
 )
 
 

@@ -21,6 +21,7 @@ import pytest
 import yaml
 from django.conf import settings
 
+from app.core import worker_processes
 from tests.deployment_commands import SERVE_AFTER_CHECKS, served
 
 DOCKERFILE = Path(settings.BASE_DIR) / "Dockerfile"
@@ -345,19 +346,18 @@ def _management_command(name: str) -> Any:
 #: `manage.py` command that checks first — a configuration `juristid.E0xx`
 #: refuses must not answer ChatGPT.
 #:
-#: `notifications` (docs/adr/0188) is the commencement-reminder reconcile loop.
+#: `worker` (docs/adr/0284) is three of them side by side: its own command is the parent that
+#: starts them, and each helper it starts is held to the rule below.
 #:
 #: `mcp-writer` (docs/adr/0189), the MCP write gateway, likewise: it changes
 #: records on a colleague's behalf, so a refused configuration must not serve.
 APPLICATION_WORKERS = {
     "unraid-main": {
         "intake-reader",
-        "searchindex",
-        "intake-sweeper",
         "file-scanner",
         "mcp",
         "mcp-writer",
-        "notifications",
+        "worker",
     },
 }
 
@@ -421,7 +421,13 @@ def test_the_workers_and_their_healthchecks_already_refuse(stack: str) -> None:
         command = [str(part) for part in service["command"]]
         probe = [str(part) for part in service["healthcheck"]["test"]]
         assert probe[0] == "CMD"
-        for words in (command, probe[1:]):
+        commands = [command, probe[1:]]
+        if name == "worker":
+            assert command == ["python", "-m", "app.core.worker_processes"]
+            helpers = worker_processes.HELPERS.values()
+            commands = [["python", "manage.py", *h.run] for h in helpers]
+            commands += [["python", "manage.py", *h.check] for h in helpers] + [probe[1:]]
+        for words in commands:
             assert words[:2] == ["python", "manage.py"], f"{name}: {words}"
             assert _management_command(words[2]).requires_system_checks, (
                 f"{name}: `{words[2]}` skips the system checks"

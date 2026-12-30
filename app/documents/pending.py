@@ -33,7 +33,7 @@ Three properties this deliberately has:
   back unchanged; every evidence rule still runs at save time.
 
 Objects that no save ever claimed are swept by age: on the next hold, and by
-the `intake-sweeper` service on every turn (`sweep_held`, docs/adr/0177).
+the `intake-sweeper` helper on every turn (`sweep_held`, docs/adr/0177).
 Unlike the evidence store, where being unreferenced might mean a transaction is
 still in flight and deciding otherwise needs an operator, an object here that is
 older than the grace period is a form somebody walked away from and the only
@@ -455,7 +455,7 @@ def sweep_held(*, limit: int = SWEEP_LIMIT) -> int:
     Every failure here is swallowed. Sweeping is housekeeping, and a save must
     never be refused because a directory could not be listed.
 
-    Also run by the `intake-sweeper` service on every turn (docs/adr/0177), so
+    Also run by the `intake-sweeper` helper on every turn (docs/adr/0177), so
     held bytes expire whether or not anybody holds again, and bounded by
     ``limit`` per run. Only regular files at the root are considered: staging
     under `intake/` is not this function's, and a symbolic link is neither

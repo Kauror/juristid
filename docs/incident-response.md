@@ -34,8 +34,8 @@ the owner names — GAP: no incident log exists.
   reports it.
 - **Containment.** README "Rotating the password": a **new** password (never a
   previous one) in `juristid.env`, then **recreate** the application services
-  (`up -d --no-build --no-deps web intake-reader searchindex intake-sweeper
-  notifications`; a `restart` keeps the old environment). ADR 0183 ends every
+  (`up -d --no-build --no-deps web intake-reader
+  worker`; a `restart` keeps the old environment). ADR 0183 ends every
   gate session at its next request. MCP tokens and administrator sessions are
   independent and stay valid; decide separately whether `mcp_access
   revoke-all` is warranted (docs/mcp/OPERATIONS.md).

@@ -626,7 +626,7 @@ INTAKE_STAGING_MIN_FREE_BYTES = env_int("INTAKE_STAGING_MIN_FREE_BYTES", 1024**3
 PENDING_UPLOAD_MAX_HELD_BYTES = env_int("PENDING_UPLOAD_MAX_HELD_BYTES", 2 * 1024**3)
 
 # The scheduled sweep of expired and consumed staging (`prune_intake_staging
-# --loop`, the `intake-sweeper` service). Bounded per run by sessions and by
+# --loop`, the `intake-sweeper` helper). Bounded per run by sessions and by
 # staged bytes; the health probe (`check_intake_staging`) goes red when a
 # stale session has waited longer than the last setting.
 INTAKE_STAGING_SWEEP_MAX_SESSIONS = env_int("INTAKE_STAGING_SWEEP_MAX_SESSIONS", 500)

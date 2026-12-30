@@ -224,7 +224,7 @@ read them.
 
 The services that run the release image move together: `web`,
 `intake-parser`, `batch-parser` (the no-network parsers, docs/adr/0230),
-`intake-reader`, `searchindex`, `intake-sweeper` and `notifications`. The replacement command names none of
+`intake-reader` and `worker` (three helpers, docs/adr/0284). The replacement command names none of
 them when it can — it is
 unqualified, so Compose starts what the file defines and a fourth application
 service added later moves with the other three rather than being forgotten.

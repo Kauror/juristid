@@ -17,8 +17,8 @@ and reported rather than followed (`_discard_objects`), and in production the
 container running this mounts the staging volume and nothing else.
 
 **Scheduled, bounded and observable** (csf_3942255b466a4e213b958b16,
-docs/adr/0177). `--loop` is what the `intake-sweeper` service in
-`deploy/unraid-main/compose.yml` runs: one bounded sweep every
+docs/adr/0177). `--loop` is what the `intake-sweeper` helper in
+`app/core/worker_processes.py` runs: one bounded sweep every
 ``INTAKE_STAGING_SWEEP_INTERVAL_SECONDS``, the same shape as the search refresh
 worker — PostgreSQL decides, no broker, safe to run twice, safe to kill. A
 single run prints one summary line and exits 1 if any session was refused, so
@@ -71,7 +71,7 @@ class Command(BaseCommand):
         parser.add_argument(
             "--loop",
             action="store_true",
-            help="Sweep, sleep and sweep again until stopped (the intake-sweeper service).",
+            help="Sweep, sleep and sweep again until stopped (the intake-sweeper helper).",
         )
         parser.add_argument(
             "--interval-seconds",
