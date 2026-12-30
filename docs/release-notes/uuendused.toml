@@ -54,6 +54,8 @@ changes = [
   # KO 30.12.2026 («Let's go for the register watch failing.»): ADR 0217 ja 0218 muudatused 30.12. Ridade tekst ootab KO kinnitust. Kuupäev = paigalduse päev; tõsta õigesse kirjesse, kui see on hiljem.
   "Kui ministeeriumi dokumendiregister öösel korraks ei vasta, proovib Juristid seda samal ööl veel üks kord lugeda.",
   "Haldus → «Registrite jälgimine»: kui öine kontroll jäi poolikuks, on nüüd kirjas, milline register jäi lugemata või kas vastamata jättis AI.",
+  # KO 30.12.2026 («We already know that it's täna … Let's remove this.»). Rea tekst ootab KO kinnitust. Kuupäev = paigalduse päev; tõsta õigesse kirjesse, kui see on hiljem.
+  "Minu tähtajad: kuupäeva juures ei korrata enam «täna», «homme» ega «9 päeva pärast». Möödunud tähtaja juures on tabelis endiselt kirjas, mitu päeva see on möödas.",
 ]
 
 [[day]]
