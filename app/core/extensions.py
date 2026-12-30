@@ -53,7 +53,13 @@ def register_menu_link(link: MenuLink) -> None:
 
 
 def menu_links(request: Any) -> list[MenuLink]:
-    """The registered links this request may see; a link whose check fails is left out."""
+    """The registered links this request may see; a link whose check fails is left out.
+
+    Kept on the request: the search page asks before the menu does, and pays once.
+    """
+    kept: list[MenuLink] | None = getattr(request, "_menu_links", None)
+    if kept is not None:
+        return kept
     shown: list[MenuLink] = []
     for link in _MENU_LINKS.values():
         try:
@@ -62,4 +68,5 @@ def menu_links(request: Any) -> list[MenuLink]:
         except Exception:  # an add-on's failure never breaks the core page
             logger.exception("add-on menu link %s: visibility check failed", link.key)
             continue
+    request._menu_links = shown
     return shown

@@ -89,7 +89,7 @@ def _ask_url(request: HttpRequest, query: str) -> str:
 
     The menu's «Küsi» link's own check, read from the add-on registry
     (`app.core.extensions`, docs/adr/0260 §7: the core never imports the
-    add-on), asked only for a question, so any other search pays nothing.
+    add-on), which the menu asks once a page anyway.
     """
     if not query or not looks_like_question(query):
         return ""
