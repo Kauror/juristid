@@ -314,3 +314,19 @@ of 20.12.2026 (afternoon, point 4).
    than with one that says the opposite.
 3. **A dot says what waits.** On the AI tab a section with something to decide stands open and has a blue dot
    («Ootab otsust»); both go when everything in it is decided. «Eelnõu muudatused» asks for no decision and has none.
+
+## Amendment 30.12.2026: «Teiste seisukohad» goes through its bills in turn
+
+The helper took the bills without an analysis first. A bill with no opinion of koda, or nobody else's, never gets an
+analysis, so it came first every night. On 30.12.2026 there were 26 such bills and a batch of 20: the 13 analysed bills
+had not been read again since they were analysed, and a new opinion on one would have been missed.
+
+1. **The turn is counted from the check, not from the analysis.** Each bill read through is kept in `StageCheck` under
+   `POSITIONS` (`outcomes.mark_checked`), also when there was nothing to compare. The bills never checked come first,
+   then the longest unchecked. A failed read, the spending limit and the end of the step's time leave a bill's place as
+   it is, as in the stages of «Koja ettepanekute arvestamine».
+2. **The first night.** Before any check is kept, the bills never analysed come first, then the longest unanalysed.
+3. **Listing again** (amendment 20.12.2026, point 6) forgets the checks of the proposals' stages only.
+
+Migration `ai_helpers/0020` widens the values `StageCheck.stage` allows. No row changes and nothing else is asked of the
+model.

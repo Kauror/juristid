@@ -42,6 +42,7 @@ from django.utils import timezone
 
 from app.ai_helpers import runner, switches
 from app.ai_helpers.enums import (
+    CHECK_CHOICES,
     STAGE_ORDER,
     EvidenceLevel,
     Helper,
@@ -156,11 +157,12 @@ def bills_of(matter: Any) -> list[Bill]:
 
 
 def mark_checked(bill: Bill, stage: str) -> None:
-    """Remember that ``bill`` was read through for ``stage`` now (`StageCheck`).
+    """Remember that ``bill`` was read through for ``stage`` now (`StageCheck`): a
+    `ProposalStage`, or `POSITIONS_CHECK` for «Teiste seisukohad».
 
     A step calls it once it finished a bill without a failed read and without the night's
     spending limit stopping it, also when it found nothing to ask."""
-    if stage not in ProposalStage.values:
+    if stage not in dict(CHECK_CHOICES):
         raise ValueError(f"unknown stage: {stage!r}")
     StageCheck.objects.update_or_create(
         bill=bill, stage=stage, defaults={"checked_at": timezone.now()}

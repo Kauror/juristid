@@ -48,6 +48,12 @@ STAGE_ORDER = (
 )
 
 
+#: «Teiste seisukohad»: not a stage of a proposal, but its bills take turns the same way.
+POSITIONS_CHECK = "POSITIONS"
+#: What a `StageCheck` can be kept for.
+CHECK_CHOICES = (*ProposalStage.choices, (POSITIONS_CHECK, "Teiste seisukohad"))
+
+
 class Outcome(models.TextChoices):
     """What became of a proposal (ADR 0227 §5; the words of `riigikogu/_outcomes.html`)."""
 
