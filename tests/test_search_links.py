@@ -22,7 +22,7 @@ from app.search.links import (
     target_path,
 )
 from app.search.models import SearchSourceKind
-from app.submissions.opinions import opinions_url
+from app.submissions.opinions import opinion_card_url
 
 
 def _result(kind: str, **ids: object) -> SimpleNamespace:
@@ -54,12 +54,14 @@ def test_an_entry_opens_at_its_anchor() -> None:
     assert entry_path(result.matter.pk, entry) == f"{expected}#sissekanne-{entry}"
 
 
-def test_a_document_and_its_fragment_open_on_the_document_page() -> None:
+def test_a_document_and_its_fragment_open_at_the_files_row_on_the_teema() -> None:
     document = uuid.uuid4()
     for kind in (SearchSourceKind.DOCUMENT.value, SearchSourceKind.DOCUMENT_FRAGMENT.value):
         result = _result(kind, document_id=document)
-        assert target_path(result) == reverse("documents:document_detail", kwargs={"pk": document})
-    assert document_path(document) == reverse("documents:document_detail", kwargs={"pk": document})
+        page = reverse("matters:matter_documents", kwargs={"pk": result.matter.pk})
+        expected = f"{page}?dokument={document}#dokument-{document}"
+        assert target_path(result) == expected
+        assert document_path(result.matter.pk, document) == expected
 
 
 def test_a_historical_page_opens_on_its_own_page() -> None:
@@ -69,9 +71,10 @@ def test_a_historical_page_opens_on_its_own_page() -> None:
     assert source_page_path(link) == target_path(result)
 
 
-def test_an_opinion_opens_on_the_matters_opinions() -> None:
+def test_an_opinion_opens_on_the_teemas_opinion_card() -> None:
     result = _result(SearchSourceKind.SUBMISSION.value, submission_id=uuid.uuid4())
-    assert target_path(result) == opinions_url(result.matter)
+    teema = reverse("matters:matter_detail", kwargs={"pk": result.matter.pk})
+    assert target_path(result) == opinion_card_url(result.matter) == f"{teema}#koja-arvamus"
 
 
 def test_every_other_kind_opens_on_the_matter() -> None:

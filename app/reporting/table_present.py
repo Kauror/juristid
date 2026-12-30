@@ -93,6 +93,9 @@ def link(url: str) -> tuple[str, str] | None:
         href += "#" + parts.fragment
     if not url_has_allowed_host_and_scheme(href, allowed_hosts=None):
         return None
+    # One file's row on Dokumendid is a document, not the list (owner, 2026-12-30).
+    if "dokument=" in parts.query and _LINK_NAMES[0][0].match(path):
+        return href, "dokument"
     for pattern, name in _LINK_NAMES:
         if pattern.match(path):
             return href, name

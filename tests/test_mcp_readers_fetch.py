@@ -148,8 +148,8 @@ def test_a_long_document_is_returned_whole_across_parts(
     assert first["next_id"].startswith(f"doc:{document.pk}@")
     assert answers[-1]["metadata"]["truncated"] is False
     assert answers[-1]["metadata"]["next_id"] is None
-    assert answers[0]["url"] == f"{ORIGIN}/dokumendid/{document.pk}/" or answers[0]["url"].endswith(
-        f"/{document.pk}/"
+    assert answers[0]["url"].endswith(
+        f"/teemad/{document.matter_id}/dokumendid/?dokument={document.pk}#dokument-{document.pk}"
     )
     # Never bytes, never a storage key.
     assert "storage" not in str(answers[0]["metadata"]).lower()
@@ -217,7 +217,7 @@ def test_a_search_hit_on_a_page_fetches_that_page(matter, specialist, capture_ev
     assert rows["total"] == 1
     row = rows["results"][0]
     assert row["locator"] == "lk 2"
-    assert row["url"].endswith(f"/{document.pk}/")
+    assert row["url"].endswith(f"?dokument={document.pk}#dokument-{document.pk}")
     fetched = readers.fetch_source(specialist, row["id"])
     assert "Tagatisraha" in fetched["text"]
 
@@ -305,7 +305,7 @@ def test_a_sent_opinion_and_an_official_no_comments_reply_are_told_apart(
     assert sent["metadata"]["is_opinion"] is True
     assert sent["metadata"]["sent"]["certainty"] == "confirmed"
     assert sent["metadata"]["recipients"] == ["Kliimaministeerium"]
-    assert "?roll=" in sent["url"]
+    assert sent["url"].endswith(f"/teemad/{matter.pk}/#koja-arvamus")
     answer = readers.fetch_source(specialist, f"sub:{reply.pk}")
     assert answer["metadata"]["is_opinion"] is False
     assert answer["metadata"]["is_official_no_comments_reply"] is True

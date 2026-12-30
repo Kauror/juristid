@@ -287,7 +287,7 @@ def unread_opinions(
 def opinions_shown(user: Any, stored: Any) -> dict[str, Any] | None:
     """The unread opinions as this person may see them now: the newest, and how many more."""
     from app.submissions.models import Submission
-    from app.submissions.opinions import opinions_url
+    from app.submissions.opinions import opinion_card_url
 
     if not isinstance(stored, list) or not stored:
         return None
@@ -305,7 +305,7 @@ def opinions_shown(user: Any, stored: Any) -> dict[str, Any] | None:
         "total": len(rows),
         "more": max(len(rows) - NEWEST, 0),
         "rows": [
-            {"title": row.title, "url": opinions_url(row.matter), "day": sent_day(row)}
+            {"title": row.title, "url": opinion_card_url(row.matter), "day": sent_day(row)}
             for row in rows[:NEWEST]
         ],
     }

@@ -7866,6 +7866,35 @@ button.accordion__action:focus-visible {
    secondary metadata about the row above it rather than a second heading. It
    renders only when the title and the filename differ, so a file uploaded
    without a title of its own still shows one line (QA-05). */
+/* **Where a link to an opinion or a file arrives** (owner, 2026-12-30): the
+   «Koja arvamus» card, or the file's own row, marked for a moment. The row a
+   save just wrote reads the same way (`.uxtl__item--saved`); this one is the
+   address's own target, so it needs no script. `steps(1)` holds the mark and
+   then drops it in one step: nothing moves or fades, so it is the same with
+   `prefers-reduced-motion`. */
+@keyframes linkarrival {
+  from {
+    outline-color: var(--accent-border);
+    background-color: var(--surface-selected);
+  }
+}
+
+#koja-arvamus:target,
+.sharepointrow:target,
+.doctable tr[id^="dokument-"]:target {
+  outline: 2px solid transparent;
+  outline-offset: -1px;
+  animation: linkarrival 2.4s steps(1, jump-end);
+}
+
+@media (forced-colors: active) {
+  #koja-arvamus:target,
+  .sharepointrow:target,
+  .doctable tr[id^="dokument-"]:target {
+    outline-color: Highlight;
+  }
+}
+
 /* The ⓘ after a document's title on Dokumendid: its document page (the title
    opens the file, owner 2026-12-16). */
 .doctable__info {

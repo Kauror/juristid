@@ -632,7 +632,7 @@ finds again (§23.5).
           reader the file they had just seen did not exist. The anchor id stays,
           so no saved link moves.
         {% endcomment %}
-        <details class="accordion accordion--working" id="toodokumendid" {% disclosure "matter_documents.working" %}>
+        <details class="accordion accordion--working" id="toodokumendid" {% disclosure "matter_documents.working" force_open=working_linked %}>
           <summary class="accordion__head">
             <span class="accordion__caret" aria-hidden="true"></span>
             <h2 class="accordion__title">SharePointi viited</h2>
@@ -653,7 +653,7 @@ finds again (§23.5).
           </summary>
           <div class="accordion__body">
             {% for document in working_documents %}
-              <p class="sharepointrow">
+              <p class="sharepointrow" id="dokument-{{ document.pk }}">
                 <span class="badge badge--sharepoint">SharePoint</span>
                 <a href="{{ document.sharepoint_web_url }}" target="_blank" rel="noopener noreferrer">
                   {{ document.title }} ↗

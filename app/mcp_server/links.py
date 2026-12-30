@@ -21,7 +21,7 @@ from django.core.exceptions import ImproperlyConfigured
 from django.urls import reverse
 
 from app.search import links as search_links
-from app.submissions.opinions import opinions_url
+from app.submissions.opinions import opinion_card_url
 
 
 def public_origin() -> str:
@@ -78,8 +78,9 @@ def entry_url(matter_id: Any, entry_id: Any) -> str:
     return absolute(search_links.entry_path(matter_id, entry_id))
 
 
-def document_url(document_id: Any) -> str:
-    return absolute(search_links.document_path(document_id))
+def document_url(document: Any) -> str:
+    """A Document's row in its own Teema's Dokumendid."""
+    return absolute(search_links.document_path(document.matter_id, document.pk))
 
 
 def source_page_url(link_id: Any) -> str:
@@ -87,8 +88,8 @@ def source_page_url(link_id: Any) -> str:
 
 
 def submissions_url(matter: Any) -> str:
-    """A Matter's opinions: Dokumendid filtered to `Arvamus` (docs/adr/0061)."""
-    return absolute(opinions_url(matter))
+    """A Matter's opinions: the «Koja arvamus» card on its Teema (docs/adr/0061)."""
+    return absolute(opinion_card_url(matter))
 
 
 def result_url(result: Any) -> str:

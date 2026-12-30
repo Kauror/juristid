@@ -962,7 +962,7 @@ def test_nothing_in_the_product_links_to_the_retired_address(signed_in, speciali
 # ---------------------------------------------------------------------------
 
 
-def test_a_submission_result_targets_the_matters_opinions_and_not_the_retired_page(
+def test_a_submission_result_targets_the_teemas_opinion_card_and_not_the_retired_page(
     specialist,
 ):
     """The routing rule on its own, without depending on how a query ranks."""
@@ -980,17 +980,18 @@ def test_a_submission_result_targets_the_matters_opinions_and_not_the_retired_pa
 
     target = _target_url(result)
 
-    assert target == _documents_url(matter, roll=OPINION_ROLE_FILTER)
+    teema = reverse("matters:matter_detail", kwargs={"pk": matter.pk})
+    assert target == f"{teema}#koja-arvamus"
     assert reverse("matters:matter_position", kwargs={"pk": matter.pk}) not in target
-    # No anchor built from the submission: a Submission a reader may find can
-    # point at a Document restricted below it, and an anchor made from the
+    # No address built from the submission: a Submission a reader may find can
+    # point at a Document restricted below it, and an address made from the
     # submission alone would name a file the page then refuses to render
     # (docs/adr/0061, AUTH-003 §21).
-    assert "#" not in target
+    assert str(result.submission_id) not in target
 
 
-def test_the_other_search_targets_are_unchanged(specialist):
-    """A rule that moved one case must not have moved the other four."""
+def test_the_other_search_targets_stay_on_their_teema(specialist):
+    """A plain hit opens the Teema; a file's hit opens its row on Dokumendid."""
     from app.search.services import SearchResult
     from app.search.views import _target_url
 
@@ -1008,7 +1009,8 @@ def test_the_other_search_targets_are_unchanged(specialist):
         source_kind=SearchSourceKind.DOCUMENT_FRAGMENT,
         document_id=document.pk,
     )
-    assert _target_url(fragment) == reverse("documents:document_detail", kwargs={"pk": document.pk})
+    row = f"{_documents_url(matter)}?dokument={document.pk}#dokument-{document.pk}"
+    assert _target_url(fragment) == row
 
 
 def test_a_submission_search_result_reaches_the_opinions_end_to_end(
@@ -1034,7 +1036,8 @@ def test_a_submission_search_result_reaches_the_opinions_end_to_end(
 
     body = signed_in.get(reverse("search:search"), {"q": "AINULAADNEVIIDE-42"}).content.decode()
 
-    assert _documents_url(matter, roll=OPINION_ROLE_FILTER) in body
+    teema = reverse("matters:matter_detail", kwargs={"pk": matter.pk})
+    assert f"{teema}#koja-arvamus" in body
     assert reverse("matters:matter_position", kwargs={"pk": matter.pk}) not in body
 
 
