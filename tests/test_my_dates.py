@@ -582,6 +582,26 @@ def test_a_past_commencement_is_never_called_commenced(client, specialist):
     assert "jõustunud" not in body.lower()
 
 
+def test_a_commencement_date_is_said_once_and_only_a_passed_one_keeps_its_words(client, specialist):
+    """As on Minu tähtajad: no «täna» or «3 päeva pärast» beside the date (30.12.2026)."""
+    matter = factories.MatterFactory(owner=specialist)
+    today = timezone.localdate()
+    for offset, text in ((-2, "möödas"), (0, "tänane"), (1, "homne"), (3, "kolmas")):
+        _commence(matter, today + dt.timedelta(days=offset), description=text)
+    client.force_login(specialist)
+
+    for offset in (-2, 0, 1, 3):
+        day = (today + dt.timedelta(days=offset)).isoformat()
+        body = client.get(EFFECTIVE, {"paev": day, "periood": "koik"}).content.decode()
+        panel, rest = body.split('id="mydates-day"')[1].split('id="mycal-title"')
+        table = rest.split('id="tabel"')[1]
+        assert "mydates__dayitem" in panel
+        assert ("2 päeva möödas · kirjas olev kuupäev on möödunud" in panel) == (offset == -2)
+        assert panel.count("mydates__rel") == (offset == -2)
+        assert table.count("mydates__rel") == table.count("mydates__passed") == 1
+        assert table.count("mydates__date") == 4
+
+
 def test_the_effective_dates_page_renders_with_edit_links(client, specialist):
     matter = factories.MatterFactory(owner=specialist, title="Jõustuv teema")
     record = _commence(matter, timezone.localdate() + dt.timedelta(days=7), description="osa A")
