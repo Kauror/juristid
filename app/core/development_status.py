@@ -226,7 +226,7 @@ ITEMS: tuple[StatusItem, ...] = (
             "Plokk on eemaldatud ainult sellelt lehelt. Kui eraldatud teksti "
             "on vaja lugeda, tuleb sellele anda oma koht."
         ),
-        sources=("02-EKRAANID §G", "templates/documents/document_detail.html"),
+        sources=("02-EKRAANID §G", "templates/documents/partials/document_panel.html"),
     ),
     StatusItem(
         key="DS-11",

@@ -616,7 +616,7 @@ def matter_documents(request: HttpRequest, pk: Any) -> HttpResponse:
     and `Maht` went the same way as the mechanics above, and the per-version
     prefetch went with them: nothing on this page reads a document's history any
     more, so asking for every version of every row was a query bought for a cell
-    that is not rendered. The history is on the document's own page, which loads
+    that is not rendered. The history is in the document's panel, which loads
     it for the one document a reader is looking at.
     """
     matter = get_visible_matter(request, pk)

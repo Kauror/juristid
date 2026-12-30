@@ -292,7 +292,11 @@ def test_every_teema_url_of_a_deleted_matter_is_a_404(client, head, deleted):
 def test_documents_versions_and_opinions_of_a_deleted_matter_are_404(client, head, deleted):
     client.force_login(head)
     ids = deleted["ids"]
-    urls = [reverse("documents:document_detail", kwargs={"pk": pk}) for pk in ids["documents"]]
+    urls = [
+        reverse(f"documents:{name}", kwargs={"pk": pk})
+        for name in ("document_detail", "document_panel")
+        for pk in ids["documents"]
+    ]
     for pk in ids["versions"]:
         urls += [
             reverse("documents:download", kwargs={"pk": pk}),

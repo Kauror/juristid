@@ -6,8 +6,8 @@
 
   Each correction stays its own form on its own route, refused by its service
   with the sentence printed here instead of the control (docs/adr/0120). None of
-  them touches a stored byte. `tagasi=paneel` brings the answer back to this
-  list: a saved change to the list, a refusal to this panel with its reason.
+  them touches a stored byte. A saved change answers with the list, a
+  refusal with this panel and its reason.
 {% endcomment %}
 <div class="docpanel" data-docpanel-body>
   {% for message in panel_messages %}
@@ -57,7 +57,6 @@
           <form class="stackform" method="post" enctype="multipart/form-data"
                 action="{% url 'documents:add_version' pk=document.pk %}">
             {% csrf_token %}
-            <input type="hidden" name="tagasi" value="paneel">
             {% include "matters/partials/add/save_once.html" with token=version_once_token only %}
             <label class="field">
               <span class="field__label">Lisa uus versioon</span>
@@ -77,7 +76,6 @@
         <form class="stackform" method="post"
               action="{% url 'documents:rename' pk=document.pk %}">
           {% csrf_token %}
-          <input type="hidden" name="tagasi" value="paneel">
           <label class="field">
             <span class="field__label">Pealkiri{% required_mark %}</span>
             <input class="field__input" type="text" name="title" value="{{ document.title }}"
@@ -93,7 +91,6 @@
           <form class="stackform" method="post"
                 action="{% url 'documents:change_role' pk=document.pk %}">
             {% csrf_token %}
-            <input type="hidden" name="tagasi" value="paneel">
             <label class="field">
               <span class="field__label">Liik</span>
               <select class="field__input" name="role">
@@ -119,8 +116,7 @@
             <form class="stackform" method="post"
                   action="{% url 'documents:remove' pk=document.pk %}">
               {% csrf_token %}
-              <input type="hidden" name="tagasi" value="paneel">
-              <p class="cardnote">
+                <p class="cardnote">
                 Dokument eemaldatakse selle teema dokumentide hulgast, jaotisest «Tegevused» ja
                 otsingust. Failid ja kõik versioonid jäävad tõendina alles, baite ei muudeta,
                 ja eemaldamine jääb muudatuste logisse.
@@ -235,14 +231,14 @@
             <h4 class="sectionlabel" id="container-heading">Digiallkirjastatud ümbrikus</h4>
             <p class="cardnote">
               See fail on ümbriku
-              <a href="{% url 'documents:document_detail' pk=parent_email.parent_version.document_id %}" data-docpanel="{% url 'documents:document_panel' pk=parent_email.parent_version.document_id %}?paneel=andmed">{{ parent_email.parent_version.original_filename }}</a>
+              <a href="{% url 'documents:document_detail' pk=parent_email.parent_version.document_id %}?paneel=andmed" data-docpanel="{% url 'documents:document_panel' pk=parent_email.parent_version.document_id %}?paneel=andmed">{{ parent_email.parent_version.original_filename }}</a>
               sisu (fail number {{ parent_email.ordinal }}). Allkirja kehtivust eelnõude töölaud ei kontrolli; allkirjastatud originaal on ümbrikus.
             </p>
           {% else %}
             <h4 class="sectionlabel" id="parent-heading">Saabus e-kirjaga</h4>
             <p class="cardnote">
               See fail oli manus number {{ parent_email.ordinal }} kirjas
-              <a href="{% url 'documents:document_detail' pk=parent_email.parent_version.document_id %}" data-docpanel="{% url 'documents:document_panel' pk=parent_email.parent_version.document_id %}?paneel=andmed">{{ parent_email.parent_version.original_filename }}</a>.
+              <a href="{% url 'documents:document_detail' pk=parent_email.parent_version.document_id %}?paneel=andmed" data-docpanel="{% url 'documents:document_panel' pk=parent_email.parent_version.document_id %}?paneel=andmed">{{ parent_email.parent_version.original_filename }}</a>.
               Kirjas kandis see nime <span class="mono">{{ parent_email.declared_filename }}</span>.
             </p>
           {% endif %}
@@ -258,7 +254,7 @@
           <ul class="filelist">
             {% for link in attachments %}
               <li class="filelist__item">
-                <a href="{% url 'documents:document_detail' pk=link.attachment_version.document_id %}" data-docpanel="{% url 'documents:document_panel' pk=link.attachment_version.document_id %}?paneel=andmed">
+                <a href="{% url 'documents:document_detail' pk=link.attachment_version.document_id %}?paneel=andmed" data-docpanel="{% url 'documents:document_panel' pk=link.attachment_version.document_id %}?paneel=andmed">
                   {{ link.declared_filename }}
                 </a>
                 <span class="filelist__meta">{{ link.attachment_version.size_bytes|filesizeformat }}</span>

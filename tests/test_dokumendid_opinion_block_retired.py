@@ -348,7 +348,7 @@ def test_an_existing_sent_opinion_keeps_its_row_details_and_history(
     assert reverse("submissions:withdraw", kwargs={"pk": submission.pk}) not in body
     # The evidence page and the bytes.
     assert (
-        signed_in.get(reverse("documents:document_detail", kwargs={"pk": document.pk})).status_code
+        signed_in.get(reverse("documents:document_panel", kwargs={"pk": document.pk})).status_code
         == 200
     )
     download = signed_in.get(

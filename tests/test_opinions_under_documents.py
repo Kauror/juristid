@@ -1143,7 +1143,7 @@ def test_the_exact_evidence_and_its_checksum_are_untouched(signed_in, specialist
     assert len(version.sha256) == 64
     # And the checksum is still stated where evidence is stated.
     detail = signed_in.get(
-        reverse("documents:document_detail", kwargs={"pk": document.pk})
+        reverse("documents:document_panel", kwargs={"pk": document.pk})
     ).content.decode()
     assert version.sha256 in detail
 
@@ -1644,9 +1644,9 @@ def test_a_file_whose_title_is_its_filename_still_reads_as_one_line(signed_in, s
 
 
 def test_the_document_page_is_headed_by_the_title_and_still_names_the_file(signed_in, specialist):
-    """Following a row lands on a page named after the same thing the row was.
+    """Following a row opens a panel named after the same thing the row was.
 
-    The filename has not gone anywhere: it is `Failinimi` under `Originaal`,
+    The filename has not gone anywhere: it is `Failinimi` under `Dokumendi andmed`,
     beside the type, the size and the checksum, which is where a file's
     mechanics belong.
     """
@@ -1656,9 +1656,9 @@ def test_the_document_page_is_headed_by_the_title_and_still_names_the_file(signe
     )
 
     body = signed_in.get(
-        reverse("documents:document_detail", kwargs={"pk": document.pk})
+        reverse("documents:document_panel", kwargs={"pk": document.pk})
     ).content.decode()
-    heading = body[body.index("dochead__title") : body.index("dochead__meta")]
+    heading = body[body.index("docpanel-title") : body.index("dochead__meta")]
 
     assert "Ministeeriumi saatekiri" in heading
     assert "kiri.pdf" not in heading

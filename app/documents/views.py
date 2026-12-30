@@ -37,7 +37,6 @@ from django.http import (
     HttpResponseBase,
 )
 from django.shortcuts import get_object_or_404, redirect, render
-from django.urls import reverse
 from django.utils.http import content_disposition_header
 from django.views.decorators.http import require_http_methods, require_safe
 
@@ -66,17 +65,9 @@ from app.documents.services import (
 )
 from app.documents.uploads import UPLOAD_ACCEPT, read_upload
 from app.matters.view_support import get_visible_matter
+from app.search.links import document_path
 
 logger = logging.getLogger(__name__)
-
-
-#: «Muuda dokumenti» on the document's page is a closed disclosure; this query
-#: parameter opens it, on the one form a refusal came from. A refused correction
-#: lands back with the disclosure open and the message above it, so the reader
-#: does not have to find a form the page folded away (Dokumendid round,
-#: 2026-10-26). Values are fixed; anything else opens nothing.
-MANAGE_PARAM = "muuda"
-MANAGE_FORMS = ("versioon", "pealkiri", "liik", "eemalda")
 
 
 #: Owner, 22.12.2026.
@@ -100,31 +91,9 @@ def _document_to_change(request: HttpRequest, pk: Any) -> Any:
     return redirect("matters:matter_documents", pk=removed.matter_id)
 
 
-def _from_panel(request: HttpRequest) -> bool:
-    """Whether the form was drawn in the panel beside Dokumendid."""
-    return request.POST.get("tagasi") == panel.PANEL_PARAM
-
-
-def _done(request: HttpRequest, document: Any) -> HttpResponse:
-    """After a saved correction: the list the panel stood beside, or the page."""
-    if _from_panel(request):
-        return redirect(panel.list_path(document))
-    return redirect("documents:document_detail", pk=document.pk)
-
-
-def _back_to_manage(request: HttpRequest, document: Any, form: str) -> HttpResponse:
-    """«Muuda dokumenti» open on ``form``: in the panel, or on the document's page.
-
-    No `#fragment`: the message saying *why* the save was refused renders above
-    the page heading, and scrolling the disclosure to the top of the window
-    scrolled that message out of sight (review of #554). The disclosure sits
-    right under the heading, so the top of the page shows both.
-    """
-    if _from_panel(request):
-        part = panel.PART_REMOVE if form == panel.PART_REMOVE else panel.PART_EDIT
-        return redirect(panel.list_path(document, part=part))
-    url = reverse("documents:document_detail", kwargs={"pk": document.pk})
-    return redirect(f"{url}?{MANAGE_PARAM}={form}")
+def _back_to_panel(document: Any, part: str = panel.PART_EDIT) -> HttpResponse:
+    """A refused correction: the file's panel on ``part``, the reason inside it."""
+    return redirect(panel.list_path(document, part=part))
 
 
 def _open_evidence(request: HttpRequest, version: DocumentVersion, *, disposition: str) -> Any:
@@ -168,15 +137,15 @@ def _open_evidence(request: HttpRequest, version: DocumentVersion, *, dispositio
         raise Http404("Selle versiooni faili ei leitud hoidlast.") from None
 
 
-#: Said on the document's page in place of the file buttons.
+#: Said in the document's panel in place of the file buttons.
 LOCKED_FILE = file_scan.LOCKED_FILE
 
 
 def _locked(request: HttpRequest, version: DocumentVersion) -> HttpResponse:
     """A file the virus check holds back: no bytes, and the page that says why (docs/adr/0270).
 
-    A redirect to the document's page rather than an error page, because the links to a file
-    are everywhere and the document's page carries the sentence. A refused GET is recorded,
+    A redirect to the document's panel rather than an error page, because the links to a file
+    are everywhere and that panel carries the sentence. A refused GET is recorded,
     like every other attempt on evidence; a HEAD is not (QA-07).
     """
     if not is_head(request):
@@ -196,9 +165,9 @@ def _locked(request: HttpRequest, version: DocumentVersion) -> HttpResponse:
             ),
         )
     if version.document.versions.filter(version_number__gt=version.version_number).exists():
-        # An earlier version: the page it lands on is about the newest one.
+        # An earlier version: the panel it lands on is about the newest one.
         messages.error(request, LOCKED_FILE)
-    return redirect("documents:document_detail", pk=version.document_id)
+    return redirect(panel.list_path(version.document, part=panel.PART_DATA))
 
 
 def _head_of_evidence(version: DocumentVersion, *, content_type: str) -> HttpResponse:
@@ -396,7 +365,7 @@ def add_version(request: HttpRequest, pk: Any) -> HttpResponse:
 
     if not form.is_valid() and "upload" in form.errors:
         messages.error(request, "Vali fail.")
-        return _back_to_manage(request, document, "versioon")
+        return _back_to_panel(document)
 
     try:
         once_token = posted_once_token(request)
@@ -414,9 +383,9 @@ def add_version(request: HttpRequest, pk: Any) -> HttpResponse:
         messages.info(request, str(replay))
     except DomainError as error:
         messages.error(request, str(error))
-        return _back_to_manage(request, document, "versioon")
+        return _back_to_panel(document)
 
-    return _done(request, document)
+    return redirect(panel.list_path(document))
 
 
 @login_required
@@ -438,8 +407,8 @@ def change_role(request: HttpRequest, pk: Any) -> HttpResponse:
         messages.success(request, "Dokumendi liik on muudetud.")
     except DomainError as error:
         messages.error(request, str(error))
-        return _back_to_manage(request, document, "liik")
-    return _done(request, document)
+        return _back_to_panel(document)
+    return redirect(panel.list_path(document))
 
 
 @login_required
@@ -451,7 +420,7 @@ def rename(request: HttpRequest, pk: Any) -> HttpResponse:
     The title rules and every refusal are `rename_document`'s, asked under the
     Matter's and the document's locks. Posted from a Dokumendid row
     (``tagasi=dokumendid``) it lands back on that list; from the document's
-    own page it lands there. Nothing else in the POST chooses a destination.
+    panel, on the list or, refused, in the panel. Nothing else in the POST chooses a destination.
     """
     document = _document_to_change(request, pk)
     if isinstance(document, HttpResponse):
@@ -462,10 +431,10 @@ def rename(request: HttpRequest, pk: Any) -> HttpResponse:
     except DomainError as error:
         messages.error(request, str(error))
         if request.POST.get("tagasi") != "dokumendid":
-            return _back_to_manage(request, document, "pealkiri")
+            return _back_to_panel(document)
     if request.POST.get("tagasi") == "dokumendid":
         return redirect("matters:matter_documents", pk=document.matter_id)
-    return _done(request, document)
+    return redirect(panel.list_path(document))
 
 
 @login_required
@@ -474,9 +443,9 @@ def rename(request: HttpRequest, pk: Any) -> HttpResponse:
 def remove(request: HttpRequest, pk: Any) -> HttpResponse:
     """`Eemalda dokument` — a mistaken upload comes off the Matter.
 
-    POST only, behind the confirmation on the document's page. Refused with the
+    POST only, behind the confirmation in the document's panel. Refused with the
     service's own sentence — an opinion's letter, a legal hold, a closed Matter
-    — back on that page; done, it lands on Dokumendid, which no longer lists the
+    — back in that panel; done, it lands on Dokumendid, which no longer lists the
     file (`remove_document`, docs/adr/0120). A second press from a stale tab
     lands there too, told that the file is gone (`_document_to_change`).
     """
@@ -487,7 +456,7 @@ def remove(request: HttpRequest, pk: Any) -> HttpResponse:
         remove_document(document=document, actor=request.user)
     except DomainError as error:
         messages.error(request, str(error))
-        return _back_to_manage(request, document, "eemalda")
+        return _back_to_panel(document, panel.PART_REMOVE)
     messages.success(request, DOCUMENT_REMOVED_MESSAGE)
     return redirect("matters:matter_documents", pk=document.matter_id)
 
@@ -682,31 +651,22 @@ def thumbnail(request: HttpRequest, pk: Any) -> HttpResponseBase:
 @require_safe
 @login_required
 def document_detail(request: HttpRequest, pk: Any) -> HttpResponse:
-    """One document: its evidence, its derived preview, and the line between.
+    """One document's own address: its row on the Teema's Dokumendid.
 
-    The two are never presented as the same thing. The original is a download
-    with a checksum; everything else on this page is what a parser made of it
-    and says so, because a preview that looks like the source of record is the
-    provenance defect this whole stage exists to avoid
-    (master specification 15.3, Stage-2B brief 35, 76).
+    There is no page for a single document (owner, 2026-12-30): the address
+    stays, for saved links and for pages that know only the document, and leads
+    to the file's row. `?paneel=` is passed on, so a link can ask for the panel
+    (`app/documents/panel.py`). Not a permanent redirect: a document can move.
 
     The queryset is the same ``visible_to`` scope every other document route
     uses, so a restricted document 404s here exactly as it does everywhere else
     — and for the same reason: a 403 would confirm it exists.
     """
-    document = get_object_or_404(
-        Document.objects.visible_to(viewer_for(request)).select_related(
-            "matter", "current_version"
-        ),
-        pk=pk,
-    )
-    manage = request.GET.get(MANAGE_PARAM, "")
-    context = panel.panel_context(request, document, part="")
-    # Which form of «Muuda dokumenti» to open on arrival — a refused
-    # correction's own, or none (`MANAGE_PARAM`).
-    opened = context["can_correct"] and manage in MANAGE_FORMS
-    context.update({"open_manage": manage if opened else "", "nav_active": "teemad"})
-    return render(request, "documents/document_detail.html", context)
+    document = get_object_or_404(Document.objects.visible_to(viewer_for(request)), pk=pk)
+    part = request.GET.get(panel.PANEL_PARAM, "")
+    if part in panel.PARTS:
+        return redirect(panel.list_path(document, part=part))
+    return redirect(document_path(document.matter_id, document.pk))
 
 
 @require_safe

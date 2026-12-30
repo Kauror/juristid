@@ -43,7 +43,7 @@ def _upload(client, matter, filename, mime_type, body, title=""):
 
 def _detail(client, document_id, **params):
     return client.get(
-        reverse("documents:document_detail", kwargs={"pk": document_id}), params
+        reverse("documents:document_panel", kwargs={"pk": document_id}), params
     ).content.decode()
 
 
@@ -151,7 +151,8 @@ def test_a_reader_gets_the_file_actions_and_no_management_menu(client, reader, n
 
 
 # ---------------------------------------------------------------------------
-# The document page
+# The document's panel (`app/documents/panel.py`; its own tests are in
+# tests/test_document_panel.py)
 # ---------------------------------------------------------------------------
 
 
@@ -161,7 +162,7 @@ def test_a_pdf_page_opens_on_its_identity_and_ava_fail(signed_in, pdf):
     download_url = reverse("documents:download", kwargs={"pk": pdf.pk})
 
     head = _between(html, 'class="dochead"', "</header>")
-    assert '<h1 class="dochead__title">Kiri</h1>' in head
+    assert '<h3 class="mpreview__title" id="docpanel-title">Kiri</h3>' in head
     meta = _between(head, 'class="dochead__meta"', "</p>")
     for fact in ("Saabunud", "PDF", "Versioon 1"):
         assert fact in meta, fact
@@ -172,7 +173,7 @@ def test_a_pdf_page_opens_on_its_identity_and_ava_fail(signed_in, pdf):
     assert f'href="{download_url}">Laadi alla</a>' in actions
     assert f'data-copy-href="{open_url}"' in actions
     # The page's order: identity and the way to the file before any form.
-    assert html.index("Faili toimingud") < html.index("Muuda dokumenti") < html.index("Originaal")
+    assert html.index("Faili toimingud") < html.index("Muuda dokumenti") < html.index("Failinimi")
 
 
 def test_a_word_file_is_downloaded_not_promised_an_opening(signed_in, docx):
@@ -200,54 +201,13 @@ def test_a_document_with_no_file_offers_no_broken_action(signed_in, normal_matte
 
 def test_muuda_dokumenti_is_closed_and_keeps_its_four_forms(signed_in, pdf):
     html = _detail(signed_in, pdf.document_id)
-    manage = _between(html, 'id="muuda-dokumenti"', '<section class="card card--evidence"')
+    manage = _between(html, 'id="muuda-dokumenti"', 'id="dokumendi-andmed"')
 
     assert '<details class="card docmanage" id="muuda-dokumenti">' in html
     assert "Paranda dokumenti" not in html
     for route in ("add_version", "rename", "change_role", "remove"):
         assert reverse(f"documents:{route}", kwargs={"pk": pdf.document_id}) in manage, route
     assert manage.count("<form ") == 4
-
-
-@pytest.mark.parametrize("form", ["versioon", "pealkiri", "liik"])
-def test_a_link_naming_a_form_opens_the_disclosure(signed_in, pdf, form):
-    html = _detail(signed_in, pdf.document_id, muuda=form)
-
-    assert '<details class="card docmanage" id="muuda-dokumenti" open>' in html
-    assert '<details class="disclosure" id="eemalda-dokument">' in html
-
-
-def test_eemalda_opens_its_own_confirmation_too(signed_in, pdf):
-    html = _detail(signed_in, pdf.document_id, muuda="eemalda")
-
-    assert '<details class="card docmanage" id="muuda-dokumenti" open>' in html
-    assert '<details class="disclosure" id="eemalda-dokument" open>' in html
-
-
-def test_an_unknown_value_opens_nothing(signed_in, pdf):
-    html = _detail(signed_in, pdf.document_id, muuda="<script>")
-
-    assert '<details class="card docmanage" id="muuda-dokumenti">' in html
-    assert "muuda=" not in html
-
-
-def test_a_refused_rename_comes_back_with_its_form_open(signed_in, pdf):
-    response = signed_in.post(
-        reverse("documents:rename", kwargs={"pk": pdf.document_id}), {"title": "   "}
-    )
-
-    detail = reverse("documents:document_detail", kwargs={"pk": pdf.document_id})
-    assert response.status_code == 302
-    assert response["Location"] == f"{detail}?muuda=pealkiri"
-    page = signed_in.get(response["Location"]).content.decode()
-    assert 'id="muuda-dokumenti" open' in page
-    assert 'class="messages"' in page
-
-
-def test_a_refused_new_version_comes_back_with_its_form_open(signed_in, pdf):
-    response = signed_in.post(reverse("documents:add_version", kwargs={"pk": pdf.document_id}), {})
-
-    assert response["Location"].endswith("?muuda=versioon")
 
 
 def test_a_rename_from_the_list_still_returns_to_the_list(signed_in, normal_matter, pdf):
@@ -261,19 +221,9 @@ def test_a_rename_from_the_list_still_returns_to_the_list(signed_in, normal_matt
     )
 
 
-def test_a_successful_correction_lands_on_the_closed_page(signed_in, pdf):
-    response = signed_in.post(
-        reverse("documents:rename", kwargs={"pk": pdf.document_id}), {"title": "Uus nimi"}
-    )
-
-    assert response["Location"] == reverse(
-        "documents:document_detail", kwargs={"pk": pdf.document_id}
-    )
-
-
 def test_a_reader_sees_the_file_and_no_correction_area(client, reader, pdf):
     client.force_login(reader)
-    html = _detail(client, pdf.document_id, muuda="pealkiri")
+    html = _detail(client, pdf.document_id, paneel="muuda")
 
     assert "Faili toimingud" in html and "Ava fail" in html
     assert "Muuda dokumenti" not in html
@@ -324,12 +274,8 @@ def test_the_technical_facts_are_still_on_the_page(signed_in, pdf):
     assert pdf.sha256 in data
     assert PDF in data
     assert f"{pdf.size_bytes} baiti" in data
-    originaal = _between(html, 'id="originaal-heading"', 'id="dokumendi-andmed"')
-    assert "Failinimi" in originaal and "kaaskiri.pdf" in originaal
-    assert "Saadi" in originaal
-    # The processing state is technical data since the review of #554: inside
-    # «Dokumendi andmed», as the owner's brief lists it.
-    assert "Töötlemine" not in originaal
+    assert "Failinimi" in data and "kaaskiri.pdf" in data
+    assert "Saadi" in data
     assert "Töötlemine" in data
 
 
@@ -350,7 +296,7 @@ def test_a_restricted_document_is_still_hidden_from_an_account_without_business_
     )
     client.force_login(administrator)
 
-    response = client.get(reverse("documents:document_detail", kwargs={"pk": pdf.document_id}))
+    response = client.get(reverse("documents:document_panel", kwargs={"pk": pdf.document_id}))
 
     assert response.status_code == 404
 
@@ -361,7 +307,7 @@ def test_reading_the_page_writes_nothing(signed_in, pdf):
     digest = pdf.sha256
 
     _detail(signed_in, pdf.document_id)
-    _detail(signed_in, pdf.document_id, muuda="eemalda")
+    _detail(signed_in, pdf.document_id, paneel="eemalda")
 
     pdf.refresh_from_db()
     assert (ChangeEvent.objects.count(), DocumentVersion.objects.count()) == before
@@ -372,7 +318,7 @@ def test_the_message_and_its_attachments_are_under_dokumendi_andmed():
     """The parent e-mail and the attachments list are technical data too (review of #554)."""
     from django.template.loader import get_template
 
-    source = get_template("documents/document_detail.html").template.source
+    source = get_template("documents/partials/document_panel.html").template.source
     start = source.index('id="dokumendi-andmed"')
     data = source[start : source.index("</details>", source.index("Selle kirja manused", start))]
     assert "Saabus e-kirjaga" in data

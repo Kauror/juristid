@@ -204,9 +204,9 @@ def test_the_document_row_lists_every_file_and_stands_beside_the_button_rows(pag
     )
     files.locator("summary").click()
     expect(files.locator("li.uxtl__histfile")).to_have_count(3)
-    # The title opens the file; the ⓘ after it is the document page.
+    # The title opens the file; the ⓘ after it opens its details.
     expect(files.get_by_role("link", name="EELNÕU.pdf", exact=True)).to_be_visible()
-    expect(files.get_by_role("link", name="Dokumendi leht — EELNÕU.pdf")).to_be_visible()
+    expect(files.get_by_role("link", name="Dokumendi andmed — EELNÕU.pdf")).to_be_visible()
 
     # A row of the older kind keeps its button; opening it (app.js, one open at
     # a time) leaves the disclosure as the reader left it.

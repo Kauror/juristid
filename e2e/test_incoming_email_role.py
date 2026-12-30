@@ -1,5 +1,5 @@
 """An e-mail filed on Uus teema is filed as «Algne e-kiri» (ENG-066) — read on the
-document's own page since Dokumendid lost its Roll column (2026-10-07).
+document's details since Dokumendid lost its Roll column (2026-10-07).
 
 The role is the one piece of classification the ordinary workflow shows about
 an incoming file: the Dokumendid table prints it beside the filename. It used

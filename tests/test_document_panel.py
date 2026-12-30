@@ -13,6 +13,7 @@ from app.documents.enums import DocumentRole
 from app.documents.models import Document
 from app.documents.panel import list_path
 from app.documents.services import add_evidence_version
+from app.search.links import document_path
 from tests import factories
 
 pytestmark = pytest.mark.django_db
@@ -74,7 +75,6 @@ def test_the_panel_holds_the_four_corrections_and_the_evidence(signed_in, docume
 
     for route in ("add_version", "rename", "change_role", "remove"):
         assert reverse(f"documents:{route}", kwargs={"pk": document.pk}) in html, route
-    assert html.count('name="tagasi" value="paneel"') == 4
     assert document.current_version.sha256 in html
     assert "Muutumatu tõend. Baidid ei muutu kunagi — parandus on uus versioon." in html
     for version in document.versions.all():
@@ -128,9 +128,7 @@ def test_another_teemas_document_opens_nothing_here(signed_in, document, special
 
 
 def _post(client, route, document, **data):
-    return client.post(
-        reverse(f"documents:{route}", kwargs={"pk": document.pk}), {"tagasi": "paneel", **data}
-    )
+    return client.post(reverse(f"documents:{route}", kwargs={"pk": document.pk}), data)
 
 
 @pytest.mark.parametrize(
@@ -162,3 +160,38 @@ def test_a_refusal_returns_to_the_panel_with_its_reason(signed_in, document, rou
     assert reason in panel
     assert _open(panel, "muuda-dokumenti")
     assert REMOVE_CLOSED in panel
+
+
+# -- the document's own address ------------------------------------------------
+
+
+def test_the_old_address_leads_to_the_files_row(signed_in, document):
+    address = reverse("documents:document_detail", kwargs={"pk": document.pk})
+
+    row = signed_in.get(address)
+    assert row.status_code == 302
+    assert row["Location"] == document_path(document.matter_id, document.pk)
+    assert signed_in.get(address, {"paneel": "andmed"})["Location"] == list_path(
+        document, part="andmed"
+    )
+    # An old refusal's own parameter, and anything made up, is the row.
+    for garbled in ({"muuda": "pealkiri"}, {"paneel": "https://example.org/"}):
+        assert signed_in.get(address, garbled)["Location"] == row["Location"]
+
+
+def test_a_sharepoint_reference_has_its_details_too(signed_in, specialist):
+    matter = factories.MatterFactory(owner=specialist)
+    reference = factories.DocumentFactory(
+        matter=matter,
+        title="Tööfail",
+        sharepoint_item_id="naidis-1",
+        sharepoint_web_url="https://example.org/toofail",
+    )
+    address = reverse("matters:matter_documents", kwargs={"pk": matter.pk})
+    html = signed_in.get(address).content.decode()
+    row = html[html.index(f'id="dokument-{reference.pk}"') :]
+    row = row[: row.index("</p>")]
+
+    panel = reverse("documents:document_panel", kwargs={"pk": reference.pk})
+    assert f'data-docpanel="{panel}"' in row
+    assert "Muuda dokumenti" in _panel(signed_in, reference, "muuda").content.decode()

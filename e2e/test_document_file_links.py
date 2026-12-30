@@ -2,7 +2,7 @@
 
 - a previewable file's «Ava» opens a new tab on the inline route, and a Word
   file's «Ava» saves it — decided by `app/documents/inline.py`;
-- «Kopeeri link» on the document's page puts the absolute address of that exact
+- «Kopeeri link» in the document's panel puts the absolute address of that exact
   version on the clipboard;
 - Dokumendid's «Lae dokument» takes one dropped file, keeps its `Roll` and
   `Pealkiri`, and a second drop replaces the first;

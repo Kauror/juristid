@@ -14,8 +14,17 @@ import re
 import pytest
 from playwright.sync_api import expect
 
-from e2e.conftest import MARTIN, READER, create_matter, open_disclosure, sign_in, sign_out
+from e2e.conftest import (
+    MARTIN,
+    READER,
+    create_matter,
+    open_disclosure,
+    open_kaik_row,
+    sign_in,
+    sign_out,
+)
 from e2e.test_document_file_links import PDF, _documents, _upload
+from e2e.test_long_filename_wrapping import LONG_FILE, _file_a_position_with
 from e2e.titles import unique_title
 
 pytestmark = pytest.mark.e2e
@@ -112,6 +121,27 @@ def test_the_panel_opens_after_the_tab_was_swapped_in(page, base_url, filed):
         "a.doctable__info"
     ).click()
     expect(page.locator("[data-docpanel-panel]").get_by_text("SHA-256")).to_be_visible()
+
+
+def test_teema_kaik_opens_a_files_details_in_place(page, base_url):
+    sign_in(page, base_url, MARTIN)
+    url = create_matter(page, base_url, unique_title("Andmed ajajoonelt"))
+    _file_a_position_with(page, LONG_FILE)
+    page.goto(url)
+    row = page.locator(".uxtl__item").filter(has=page.locator(".uxtl__file")).first
+    open_kaik_row(row)
+    info = row.locator("a.uxtl__fileinfo").first
+    info.click()
+    panel = page.locator("[data-docpanel-panel]")
+    expect(panel.get_by_text("SHA-256")).to_be_visible()
+    assert page.url == url
+    page.keyboard.press("Escape")
+    expect(panel).to_be_hidden()
+
+    # The document's own address, which has no page any more: its row, in view.
+    page.goto(base_url + info.get_attribute("href").split("?")[0])
+    page.wait_for_url(re.compile(r"/dokumendid/\?dokument=[0-9a-f-]{36}#dokument-"))
+    expect(page.locator("tr:target")).to_be_in_viewport()
 
 
 def test_a_pdf_page_opens_the_file_in_a_new_tab_and_copies_its_address(page, base_url, filed):

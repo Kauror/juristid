@@ -504,3 +504,11 @@ new page».
   saved one returns to the list.
 - The services, their locks, their refusals and the audit rows are unchanged, and
   so is who may read or correct. The panel is drawn in the same `visible_to` scope.
+- **There is no page for one document.** `/dokumendid/<id>/` stays as the
+  document's permanent address and redirects (302: a document can move) to its
+  row on Dokumendid, with `?paneel=` passed on; a document the reader may not see
+  is still a 404. The ⓘ in «Teema käik» opens the panel in place; the OneNote
+  page and Haldus, which have no drawer, link to the address. A file the virus
+  check holds back leads to its panel, where the reason stands.
+- The remembered choice `document.data` is retired with the page: which part is
+  open follows from what was asked for.

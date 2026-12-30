@@ -255,7 +255,7 @@ def test_the_document_page_names_intake_read_in_words(signed_in, evidence_root, 
         uploaded_by=specialist,
     )
 
-    response = signed_in.get(reverse("documents:document_detail", kwargs={"pk": first.document.pk}))
+    response = signed_in.get(reverse("documents:document_panel", kwargs={"pk": first.document.pk}))
 
     assert response.status_code == 200
     body = response.content.decode()

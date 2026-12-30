@@ -272,7 +272,7 @@ def test_the_shared_gate_without_a_persona_reaches_no_business_route(client, set
         ("reporting:export", {"slug": "teemad"}),
         ("submissions:sent", {}),
         ("documents:download", {"pk": ids["version"]}),
-        ("documents:document_detail", {"pk": ids["document"]}),
+        ("documents:document_panel", {"pk": ids["document"]}),
     ):
         response = client.get(reverse(name, kwargs=kwargs))
         assert response.status_code == 302 and response["Location"].startswith(chooser), name
@@ -305,7 +305,7 @@ def test_the_sweep_reaches_the_records_for_a_reader(client, ids):
     client.force_login(factories.ReaderFactory())
     for name, kwargs in (
         ("matters:matter_detail", {"pk": ids["restricted"]}),
-        ("documents:document_detail", {"pk": ids["document"]}),
+        ("documents:document_panel", {"pk": ids["document"]}),
         ("documents:download", {"pk": ids["version"]}),
     ):
         response = client.get(reverse(name, kwargs=kwargs))

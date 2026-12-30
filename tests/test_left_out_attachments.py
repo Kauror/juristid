@@ -88,7 +88,7 @@ def test_the_good_files_are_kept_and_the_others_named(
 
     client.force_login(specialist)
     page = client.get(
-        reverse("documents:document_detail", kwargs={"pk": version.document_id})
+        reverse("documents:document_panel", kwargs={"pk": version.document_id})
     ).content.decode()
     assert "Kirjast lisamata jäänud failid" in page
     assert "arhiiv.rar" in page
@@ -105,7 +105,7 @@ def test_a_message_with_nothing_left_out_says_nothing(
 
     assert left_out(version) == {}
     client.force_login(specialist)
-    page = client.get(reverse("documents:document_detail", kwargs={"pk": version.document_id}))
+    page = client.get(reverse("documents:document_panel", kwargs={"pk": version.document_id}))
     assert "lisamata jäänud" not in page.content.decode()
 
 
@@ -125,7 +125,7 @@ def test_a_signed_container_names_what_it_left_out(
     assert set(stored(version)) == {"kiri.pdf"}
     assert left_out(version) == {"tööriist.exe": "failitüüp ei ole lubatud"}
     client.force_login(specialist)
-    page = client.get(reverse("documents:document_detail", kwargs={"pk": version.document_id}))
+    page = client.get(reverse("documents:document_panel", kwargs={"pk": version.document_id}))
     assert "Ümbrikust lisamata jäänud failid" in page.content.decode()
 
 

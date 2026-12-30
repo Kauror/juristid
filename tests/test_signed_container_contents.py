@@ -260,13 +260,13 @@ def test_the_pages_show_the_container_and_its_contents(
     extract(version)
     inner = DocumentVersion.objects.get(email_origin__parent_version=version)
 
-    page = signed_in.get(reverse("documents:document_detail", kwargs={"pk": version.document_id}))
+    page = signed_in.get(reverse("documents:document_panel", kwargs={"pk": version.document_id}))
     html = page.content.decode()
     assert "Ümbriku sisu" in html
     assert "Selle kirja manused" not in html
     assert "kiri.txt" in html
 
-    page = signed_in.get(reverse("documents:document_detail", kwargs={"pk": inner.document_id}))
+    page = signed_in.get(reverse("documents:document_panel", kwargs={"pk": inner.document_id}))
     html = page.content.decode()
     assert "Digiallkirjastatud ümbrikus" in html
     assert "Saabus e-kirjaga" not in html

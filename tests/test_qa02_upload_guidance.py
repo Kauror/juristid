@@ -117,7 +117,7 @@ def test_the_single_file_forms_say_the_per_file_limit(signed_in, specialist, red
     document = factories.DocumentFactory(matter=matter)
 
     documents = signed_in.get(reverse("matters:matter_documents", kwargs={"pk": matter.pk}))
-    version = signed_in.get(reverse("documents:document_detail", kwargs={"pk": document.pk}))
+    version = signed_in.get(reverse("documents:document_panel", kwargs={"pk": document.pk}))
 
     assert "Fail kuni 2 MB." in documents.content.decode()
     if "Lisa uus versioon" in version.content.decode():

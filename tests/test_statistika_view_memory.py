@@ -101,7 +101,7 @@ def test_the_reset_forgets_chart_views_with_the_folds(client):
     other = factories.UserFactory()
     view_choices.remember(person, METRIC, "sektor")
     view_choices.remember(other, METRIC, "sektor")
-    disclosures.remember(person, "document.data", opened=True)
+    disclosures.remember(person, "riigikogu.mentions", opened=True)
 
     client.post(reverse(RESET), {"next": "/haldus/"})
 

@@ -245,7 +245,7 @@ def test_a_closed_matter_keeps_every_reading_affordance(signed_in, specialist, o
     assert organisation.name in body
     assert reverse("documents:download", kwargs={"pk": document.current_version.pk}) in body
     assert reverse("documents:open", kwargs={"pk": document.current_version.pk}) in body
-    assert reverse("documents:document_detail", kwargs={"pk": document.pk}) in body
+    assert reverse("documents:document_panel", kwargs={"pk": document.pk}) in body
     # The banner that says why, and the one control that changes it.
     assert "Teema on suletud." in body
     assert reverse("matters:reopen", kwargs={"pk": matter.pk}) in body
