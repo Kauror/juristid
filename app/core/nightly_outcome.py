@@ -118,6 +118,8 @@ class StepOutcome:
                 "counts": self.counts,
             },
             sort_keys=True,
+            # The host's script takes the reason out of this line as it stands.
+            ensure_ascii=False,
         )
 
 
@@ -301,6 +303,62 @@ def _lovable_side_steps(since: dt.datetime) -> str:
     return "; ".join(problems)
 
 
+#: A step's record keeps this much of a reason (`remember`).
+REASON_LENGTH = 200
+
+
+def _what_failed(errors: list[Any], ai_failures: int) -> str:
+    """Which registers were not read, how many searches of each, and whether the model failed.
+
+    Register names and counts only: a line's «allikas» goes on with the Teema's own
+    search words («…dokumendiregister: 973 SE»), which stay in the run's log.
+    """
+    from collections import Counter
+
+    from app.register_watch.models import WatchSource
+
+    unread: Counter[str] = Counter()
+    partly: Counter[str] = Counter()
+    model = other = 0
+    searches = False
+    for error in errors:
+        line = error if isinstance(error, dict) else {}
+        name = str(line.get("allikas") or "")
+        label = next((s.label for s in WatchSource if name.split(": ")[0] == s.label), "")
+        if name == "Claude":
+            model += 1
+        elif label:
+            searches = searches or name != label
+            (partly if line.get("osaline") else unread)[label] += 1
+        else:
+            other += 1
+    end = []
+    # `ai_failures` counts the requests; the run's one «Claude» line stands for all of them.
+    if model := max(model, ai_failures):
+        end.append(f"AI ei vastanud: {model} {'päring' if model == 1 else 'päringut'}")
+    if other:
+        end.append(f"muid vigu: {other}")
+    parts = []
+    room = REASON_LENGTH - len("; ".join(end)) - 2
+    for lead, registers in (("lugemata: ", unread), ("osaliselt loetud: ", partly)):
+        if not registers:
+            continue
+        named = [
+            f"{label} ({n} {'otsing' if n == 1 else 'otsingut'})" if searches else label
+            for label, n in registers.most_common()
+        ]
+        # As many names as fit; the rest are counted.
+        shown = len(named)
+        text = lead + ", ".join(named)
+        while len(text) > room and shown:
+            shown -= 1
+            rest = len(named) - shown
+            text = lead + ", ".join([*named[:shown], f"veel {rest}" if shown else str(rest)])
+        parts.append(text)
+        room -= len(text) + 2
+    return "; ".join([*parts, *end])
+
+
 def _ledger(
     step: str,
     run: Any,
@@ -337,7 +395,7 @@ def _ledger(
         # ADR 0231: what was read is kept; the rest is read next night.
         return StepOutcome(step, PARTIAL, "stopped at its time limit; the rest next night", counts)
     if errors or counts["ai_failures"]:
-        return StepOutcome(step, PARTIAL, "source errors or model failures", counts)
+        return StepOutcome(step, PARTIAL, _what_failed(errors, counts["ai_failures"]), counts)
     if new == 0:
         return StepOutcome(step, SUCCEEDED_NO_NEW, "", counts)
     return StepOutcome(step, SUCCEEDED, "", counts)
