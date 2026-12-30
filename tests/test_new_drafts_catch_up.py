@@ -262,3 +262,93 @@ def test_a_fault_while_catching_up_is_named_on_the_run(monkeypatch, fault):
     [line] = candidates.sweep(use_ai=False).errors
     assert str(fault) in line["viga"] and http.OUT_OF_TIME not in line["viga"]
     assert line["jätkub"]["lehed"]
+
+
+# -- the same night's second try ------------------------------------------------------
+
+
+def _faults(monkeypatch, faults: dict[str, int], items: list[Item], status: int = 500):
+    """Kliima's search fails ``faults[word]`` times before it answers ``items``; the words asked."""
+    asked: list[str] = []
+
+    def search_all(register, word, *, since, **pages):
+        if register is not pdr.KLIM:
+            return []
+        asked.append(word)
+        if faults.get(word, 0) > 0:
+            faults[word] -= 1
+            raise FetchError(f"adr.envir.ee vastas {status}", status=status)
+        return items if word == "eelnõu" else []
+
+    monkeypatch.setattr(pdr, "search_all", search_all)
+    return asked
+
+
+DRAFT = "Näidisseaduse eelnõu"
+
+
+def test_a_register_that_failed_is_read_after_the_others_and_told_once(monkeypatch):
+    told: list[int] = []
+    judged: list[int] = []
+    monkeypatch.setattr(candidate_notices, "notify", told.append)
+    monkeypatch.setattr(
+        "app.register_watch.candidates_ai.judge_unjudged",
+        lambda usage, client=None: judged.append(TopicCandidate.objects.count()),
+    )
+    both = dict.fromkeys(candidates.SWEEP_WORDS, 1)
+    asked = _faults(monkeypatch, both, [Item("doc:1", DRAFT, _days_ago(1))])
+
+    run = candidates.sweep()
+
+    assert asked == [*candidates.SWEEP_WORDS] * 2
+    assert run.errors == [] and run.sources_read == len(candidates._WORDS) + 1
+    assert run.candidates_new == 1
+    # The model and the bell come after the second try, once.
+    assert judged == [1] and told == [1]
+
+
+def test_a_register_that_fails_twice_stays_the_nights_error(monkeypatch):
+    both = dict.fromkeys(candidates.SWEEP_WORDS, 9)
+    asked = _faults(monkeypatch, both, [])
+
+    run = candidates.sweep(use_ai=False)
+
+    assert len(asked) == 4
+    label = WatchSource.KLIM_REGISTER.label
+    assert run.errors == [{"allikas": label, "viga": "adr.envir.ee vastas 500"}]
+    assert run.sources_read == len(candidates._WORDS)
+    assert _back(WatchSource.KLIM_REGISTER) is None  # one night: still inside the next window
+    assert not candidates._was_read(WatchSource.KLIM_REGISTER, run)
+
+
+def test_one_failed_word_is_read_again_and_the_register_counts_once(monkeypatch):
+    papers = [Item("doc:1", DRAFT, _days_ago(1))]
+    _faults(monkeypatch, {"väljatöötamiskavatsus": 1}, papers)
+
+    run = candidates.sweep(use_ai=False)
+
+    assert run.errors == [] and run.sources_read == len(candidates._WORDS) + 1
+    assert (run.items_new, run.candidates_new) == (1, 1)
+
+
+def test_a_worse_second_try_keeps_what_the_first_one_read(monkeypatch):
+    left = iter([False, True, True, True])  # word 1 reads, word 2 fails; then both fail
+
+    def search_all(register, word, *, since, **pages):
+        if register is pdr.KLIM and next(left):
+            raise FetchError("adr.envir.ee vastas 500", status=500)
+        return []
+
+    monkeypatch.setattr(pdr, "search_all", search_all)
+
+    run = candidates.sweep(use_ai=False)
+
+    (line,) = run.errors
+    assert line["osaline"] and line["otsisõna"]
+    assert run.sources_read == len(candidates._WORDS) + 1
+
+
+def test_a_refusal_is_not_asked_again(monkeypatch):
+    asked = _faults(monkeypatch, dict.fromkeys(candidates.SWEEP_WORDS, 1), [], status=404)
+    assert len(candidates.sweep(use_ai=False).errors) == 1
+    assert len(asked) == 2

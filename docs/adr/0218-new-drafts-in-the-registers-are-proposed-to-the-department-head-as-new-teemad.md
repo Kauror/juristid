@@ -208,3 +208,9 @@ When the Teema is deleted, the draft returns.
 
 §4's sender was the ministry whose register showed the paper first, which is the letter's receiver.
 It is now the one sender the first incoming letters name, the Riigikogu for a bill, else left empty.
+
+## Amendment 2026-12-30 — a register that failed is asked once more
+
+A register, or one of its search words, answered 500, 502, 503 or 504 is read once more after the other
+registers, before the model and the bell, which still run once a night (ADR 0217, amendment of the same
+day). The better of the two answers stands; what is still unread is caught up on a later night (§1).

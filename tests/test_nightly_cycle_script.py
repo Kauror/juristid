@@ -509,7 +509,7 @@ def test_a_slow_ecb_rate_does_not_hold_up_the_other_lanes(host) -> None:
 
 
 def test_source_errors_with_exit_zero_are_partial_not_success(host) -> None:
-    _outcome(host, "register-watch", "PARTIAL", "source errors or model failures")
+    _outcome(host, "register-watch", "PARTIAL", "lugemata: Kliimaministeeriumi dokumendiregister")
     result = run(host)
     assert result.returncode == 1
     steps = outcomes(host)

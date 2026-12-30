@@ -48,6 +48,15 @@
 # KO 22.12.2026 («There could be edit and there's delete. Or why do we need the third one?»; ADR 0120): kustutatud arvamus kaob; «Registreeriti ekslikult» on kõikjalt ära. Kuupäev = paigalduse päev.
 # KO 22.12.2026 («Yes, fix the small ones»): väikesed vead kasutajaliidese testist. Kuupäev = paigalduse päev; tõsta õigesse kirjesse, kui see on hiljem.
 [[day]]
+date = 2026-12-30
+basis = "deployment"
+changes = [
+  # KO 30.12.2026 («Let's go for the register watch failing.»): ADR 0217 ja 0218 muudatused 30.12. Ridade tekst ootab KO kinnitust. Kuupäev = paigalduse päev; tõsta õigesse kirjesse, kui see on hiljem.
+  "Kui ministeeriumi dokumendiregister öösel korraks ei vasta, proovib Juristid seda samal ööl veel üks kord lugeda.",
+  "Haldus → «Registrite jälgimine»: kui öine kontroll jäi poolikuks, on nüüd kirjas, milline register jäi lugemata või kas vastamata jättis AI.",
+]
+
+[[day]]
 date = 2026-12-29
 basis = "deployment"
 changes = [

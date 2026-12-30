@@ -327,3 +327,54 @@ def test_a_manual_recovery_is_not_excused_by_the_nights_scheduled_key(since):
     )
     assert no.classify("lovable", since=since, rc=0, manual=True).outcome == (no.SKIPPED_UNEXPECTED)
     assert no.classify("lovable", since=since, rc=3, manual=True).outcome == no.FAILED
+
+
+HTM = "Haridus- ja Teadusministeeriumi dokumendiregister"
+KLIM = "Kliimaministeeriumi dokumendiregister"
+
+
+def _searches(label: str, n: int, **more) -> list[dict]:
+    return [
+        {"teema": "2026_1", "allikas": f"{label}: {i} SE", "viga": "500"} | more for i in range(n)
+    ]
+
+
+@pytest.mark.parametrize(
+    ("errors", "ai_failures", "reason"),
+    [
+        (
+            [*_searches(KLIM, 1), *_searches(HTM, 18)],
+            0,
+            f"lugemata: {HTM} (18 otsingut), {KLIM} (1 otsing)",
+        ),
+        ([{"allikas": KLIM, "viga": "500"}], 0, f"lugemata: {KLIM}"),
+        (_searches(HTM, 2, osaline=True), 0, f"osaliselt loetud: {HTM} (2 otsingut)"),
+        ([{"allikas": "Claude", "viga": "2 päringut"}], 2, "AI ei vastanud: 2 päringut"),
+        ([], 1, "AI ei vastanud: 1 päring"),
+        (
+            [*_searches(KLIM, 1), {"allikas": "Claude", "viga": "x"}, {"viga": "KeyError"}],
+            1,
+            f"lugemata: {KLIM} (1 otsing); AI ei vastanud: 1 päring; muid vigu: 1",
+        ),
+    ],
+)
+def test_a_partial_night_says_which_registers_or_the_model(errors, ai_failures, reason):
+    assert no._what_failed(errors, ai_failures) == reason
+
+
+def test_the_reason_never_carries_a_teemas_search_words_and_always_fits():
+    from app.register_watch.models import WatchSource
+
+    lines = [
+        {"allikas": f"{source.label}: salajane otsisõna", "viga": "500"} for source in WatchSource
+    ]
+    reason = no._what_failed([*lines, {"allikas": "Claude", "viga": "x"}], 3)
+    assert "salajane" not in reason
+    assert len(reason) <= no.REASON_LENGTH
+    assert ", veel " in reason and reason.endswith("AI ei vastanud: 3 päringut")
+
+
+def test_the_machine_line_keeps_estonian_letters_for_the_hosts_script():
+    # The script cuts the reason out with sed, so an escape would be stored as it stands.
+    line = no.StepOutcome("register-watch", no.PARTIAL, "AI ei vastanud: 1 päring").line()
+    assert '"reason": "AI ei vastanud: 1 päring"' in line

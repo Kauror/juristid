@@ -243,3 +243,13 @@ killed and the lawyer's note was lost with it.
 Siseministeerium, Regionaal- ja Põllumajandusministeerium and Välisministeerium are followed by their
 drafts' stages in Riigi Teataja's list of draft procedures (ADR 0277). Their registers, and so their
 letters, stay unread, as §7 says.
+
+## Amendment 2026-12-30 — a search that failed is asked once more
+
+The Kliima and HTM registers' own search stops after 15 seconds and answers 500, for minutes at a time,
+and then works again. A search answered 500, 502, 503 or 504 is therefore asked once more after every
+Teema has been read. If it answers, its error leaves the run's log; what it found is judged and told
+as usual, and nothing already judged or told is sent or counted again. A register that fails three
+times in a row in this second pass is left for the next night. The night is still PARTIAL when
+anything stayed unread (ADR 0229 §4); the reason now names the registers with the number of searches,
+or the model.

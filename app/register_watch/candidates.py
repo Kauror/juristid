@@ -673,11 +673,86 @@ def _error_text(error: BaseException) -> str:
     return f"{type(error).__name__}: {error}"[:300]
 
 
+def _read_register(
+    record: SweepRun,
+    source: WatchSource,
+    read: Callable[[], list[Any]],
+    outcomes: dict[WatchSource, str],
+    since: dt.date,
+    marks: set[tuple[int, str]],
+    today: dt.date,
+) -> bool:
+    """Read one register, store what is new and write its night in ``outcomes``.
+
+    Returns whether the register, or one of its search words, met a passing fault
+    (`http.may_pass`), so that asking once more may help.
+    """
+    from app.register_watch import coverage
+
+    try:
+        answers = read()
+        items = [item for answer in answers for item in answer]
+        with transaction.atomic():
+            new, listed = store(source, items, since=since, marks=marks)
+    except Exception as error:
+        if not isinstance(error, FetchError):
+            logger.exception("register sweep: %s", source)
+        record.errors.append({"allikas": source.label, "viga": _error_text(error)})
+        outcomes[source] = _error_text(error)
+        return http.may_pass(error)
+    record.sources_read += 1
+    silent = coverage.is_silent(source, answers, today=today)
+    outcomes[source] = coverage.SILENT if silent else ""
+    failed = [answer.error for answer in answers if isinstance(answer, _WordFailed)]
+    missing = shortfalls(source, answers, since=since)
+    if missing:
+        # What was read is kept; what was not is said, so the night
+        # is partial rather than a clean «nothing new» (INTB-01/02).
+        said = {"allikas": source.label, "viga": "; ".join(missing), "osaline": True}
+        if failed:
+            # One of the search words was not read: next night reaches back.
+            said["otsisõna"] = True
+        record.errors.append(said)
+    record.items_new += new
+    record.candidates_new += listed
+    return any(http.may_pass(error) for error in failed)
+
+
+def _second_try(
+    record: SweepRun,
+    source: WatchSource,
+    read: Callable[[], list[Any]],
+    outcomes: dict[WatchSource, str],
+    since: dt.date,
+    marks: set[tuple[int, str]],
+    today: dt.date,
+) -> None:
+    """Ask a register once more, before the model and the bell, which run once for the night.
+
+    The better of the two answers stands: a second try that fails outright leaves the
+    first one's words, count and error line as they were.
+    """
+    before = list(record.errors)
+    first = outcomes[source]
+    counted = record.sources_read
+    first_line = next(e for e in before if e.get("allikas") == source.label)
+    was_read = bool(first_line.get("osaline"))
+    _read_register(record, source, read, outcomes, since, marks, today)
+    if record.sources_read == counted:
+        record.errors = before
+        outcomes[source] = first
+        return
+    record.errors.remove(first_line)
+    if was_read:
+        record.sources_read = counted
+
+
 def sweep(*, use_ai: bool = True, ai_client: Any = None, today: dt.date | None = None) -> SweepRun:
     """Read every register once for new drafts, judge the unjudged, tell the readers.
 
     A register that fails is written in the run's log and the others are still
-    read. A failure of the run itself closes it as stopped before it is raised.
+    read; one that met a passing fault is then asked once more. A failure of the
+    run itself closes it as stopped before it is raised.
     """
     from app.register_watch import candidate_notices, candidates_ai, coverage
 
@@ -690,6 +765,8 @@ def sweep(*, use_ai: bool = True, ai_client: Any = None, today: dt.date | None =
             marks = _watched_marks()
             #: Each register's night: its error, or "" when it was read (ADR 0278).
             outcomes: dict[WatchSource, str] = {}
+            #: Registers that met a passing fault: asked once more after the others.
+            again: list[tuple[WatchSource, Any]] = []
             for source, read in _sources(since):
                 if http.out_of_time():
                     # The nightly step's time is spent (ADR 0231): one line, and
@@ -703,31 +780,12 @@ def sweep(*, use_ai: bool = True, ai_client: Any = None, today: dt.date | None =
                         }
                     )
                     break
-                try:
-                    answers = read()
-                    items = [item for answer in answers for item in answer]
-                    with transaction.atomic():
-                        new, listed = store(source, items, since=since, marks=marks)
-                except Exception as error:
-                    if not isinstance(error, FetchError):
-                        logger.exception("register sweep: %s", source)
-                    record.errors.append({"allikas": source.label, "viga": _error_text(error)})
-                    outcomes[source] = _error_text(error)
-                    continue
-                record.sources_read += 1
-                silent = coverage.is_silent(source, answers, today=today)
-                outcomes[source] = coverage.SILENT if silent else ""
-                missing = shortfalls(source, answers, since=since)
-                if missing:
-                    # What was read is kept; what was not is said, so the night
-                    # is partial rather than a clean «nothing new» (INTB-01/02).
-                    said = {"allikas": source.label, "viga": "; ".join(missing), "osaline": True}
-                    if any(isinstance(answer, _WordFailed) for answer in answers):
-                        # One of the search words was not read: next night reaches back.
-                        said["otsisõna"] = True
-                    record.errors.append(said)
-                record.items_new += new
-                record.candidates_new += listed
+                if _read_register(record, source, read, outcomes, since, marks, today):
+                    again.append((source, read))
+            for source, read in again:
+                if http.out_of_time():
+                    break
+                _second_try(record, source, read, outcomes, since, marks, today)
             coverage.record_night(outcomes, today=today)
             owing = [source for source, error in outcomes.items() if error in ("", coverage.SILENT)]
             _catch_up(record, owing, today, marks)

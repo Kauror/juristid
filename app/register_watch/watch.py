@@ -16,6 +16,8 @@ import logging
 from collections.abc import Iterable, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
+from itertools import groupby
+from operator import attrgetter
 from typing import Any
 
 from django.conf import settings
@@ -257,8 +259,28 @@ def _one_run_at_a_time() -> Iterator[None]:
             cursor.execute("SELECT pg_advisory_unlock(%s)", [RUN_LOCK])
 
 
+@dataclass(frozen=True)
+class _Failed:
+    """A search a register answered with a passing fault, and its line in the run's log."""
+
+    matter: Matter
+    target: WatchTarget
+    line: dict[str, Any]
+
+
+#: The second try leaves a register alone after this many failures in a row.
+SECOND_TRY_FAILURES = 3
+
+
 def _watch_matter(
-    record: WatchRun, matter: Matter, *, use_ai: bool, ai_client: Any, usage: Any, today: dt.date
+    record: WatchRun,
+    matter: Matter,
+    *,
+    use_ai: bool,
+    ai_client: Any,
+    usage: Any,
+    today: dt.date,
+    again: list[_Failed],
 ) -> None:
     """One Teema. Whatever goes wrong here is written down and the run goes on.
 
@@ -269,6 +291,8 @@ def _watch_matter(
     A Teema handed in by name (`run(matters=…)`, ``--teema``) is checked against
     the same outbound rule as the nightly list: one that may not be sent is
     skipped before anything about it is set up or read (INTB-09).
+
+    A search that met a passing fault is added to ``again`` for `_second_try`.
     """
     if not outbound.may_send(matter):
         return
@@ -285,46 +309,74 @@ def _watch_matter(
             # The nightly step's time is spent (ADR 0231): the rest is read next
             # night; `run` writes the one line that says so.
             return
-        try:
-            items = read(target, today=today)
-            missing = shortfall(target, items, today=today)
-            with transaction.atomic():
-                new, offered = store(target, items, today=today)
-        except Exception as error:
-            if not isinstance(error, FetchError):
-                logger.exception("register watch: %s", target)
-            target.last_error = _error_text(error)[:500]
-            target.save(update_fields=["last_error", "updated_at"])
-            record.errors.append(
-                {
-                    "teema": matter.display_reference,
-                    "allikas": str(target),
-                    "viga": _error_text(error),
-                }
-            )
-            continue
-        target.checked_at = timezone.now()
-        # What was read is kept and the source counts as checked; what was left
-        # unread is the source's problem line, so it is not a clean night.
-        target.last_error = missing[:500]
-        target.save(update_fields=["checked_at", "last_error", "updated_at"])
-        if missing:
-            record.errors.append(
-                {
-                    "teema": matter.display_reference,
-                    "allikas": str(target),
-                    "viga": missing,
-                    "osaline": True,
-                }
-            )
-        record.targets_checked += 1
-        record.findings_new += new
-        record.findings_offered += offered
+        failure = _check(record, matter, target, today=today)
+        if failure is not None and http.may_pass(failure):
+            again.append(_Failed(matter, target, record.errors[-1]))
+    waiting = WatchFinding.objects.filter(matter=matter)
+    _judge_and_tell(
+        record, matter, waiting, record.started_at, use_ai=use_ai, ai_client=ai_client, usage=usage
+    )
+
+
+def _check(
+    record: WatchRun, matter: Matter, target: WatchTarget, *, today: dt.date
+) -> Exception | None:
+    """Read one source, keep what is new and count it. A failure is the run's last
+    error line, and is returned."""
+    try:
+        items = read(target, today=today)
+        missing = shortfall(target, items, today=today)
+        with transaction.atomic():
+            new, offered = store(target, items, today=today)
+    except Exception as error:
+        if not isinstance(error, FetchError):
+            logger.exception("register watch: %s", target)
+        target.last_error = _error_text(error)[:500]
+        target.save(update_fields=["last_error", "updated_at"])
+        record.errors.append(
+            {
+                "teema": matter.display_reference,
+                "allikas": str(target),
+                "viga": _error_text(error),
+            }
+        )
+        return error
+    target.checked_at = timezone.now()
+    # What was read is kept and the source counts as checked; what was left
+    # unread is the source's problem line, so it is not a clean night.
+    target.last_error = missing[:500]
+    target.save(update_fields=["checked_at", "last_error", "updated_at"])
+    if missing:
+        record.errors.append(
+            {
+                "teema": matter.display_reference,
+                "allikas": str(target),
+                "viga": missing,
+                "osaline": True,
+            }
+        )
+    record.targets_checked += 1
+    record.findings_new += new
+    record.findings_offered += offered
+    return None
+
+
+def _judge_and_tell(
+    record: WatchRun,
+    matter: Matter,
+    findings: QuerySet[WatchFinding],
+    since: dt.datetime,
+    *,
+    use_ai: bool,
+    ai_client: Any,
+    usage: Any,
+) -> None:
+    """The model's verdict on the unjudged of ``findings``, then the owner's bell for
+    those stored from ``since`` on."""
     try:
         if use_ai:
             unjudged = list(
-                WatchFinding.objects.filter(
-                    matter=matter,
+                findings.filter(
                     status=FindingStatus.PENDING,
                     relevance=Relevance.UNJUDGED,
                     target__source__in=SEARCHED,
@@ -334,9 +386,7 @@ def _watch_matter(
         # The owner's bell: what this run newly offers, less what the model
         # called unrelated (ADR 0217 §6).
         fresh = (
-            WatchFinding.objects.filter(
-                matter=matter, status=FindingStatus.PENDING, created_at__gte=record.started_at
-            )
+            findings.filter(status=FindingStatus.PENDING, created_at__gte=since)
             .exclude(relevance=Relevance.UNRELATED)
             .count()
         )
@@ -345,6 +395,58 @@ def _watch_matter(
     except Exception as error:
         logger.exception("register watch: judging or telling %s", matter.display_reference)
         record.errors.append({"teema": matter.display_reference, "viga": _error_text(error)})
+
+
+def _second_try(
+    record: WatchRun,
+    again: list[_Failed],
+    *,
+    use_ai: bool,
+    ai_client: Any,
+    usage: Any,
+    today: dt.date,
+) -> None:
+    """Ask once more what met a passing fault, after every Teema was read (ADR 0217).
+
+    A ministry's search can time out for minutes and then answer again. A search that
+    now answers takes its error off the run's log; one that fails again keeps it. A
+    register that fails `SECOND_TRY_FAILURES` times in a row is down, not slow, and is
+    left for the next night. Only what this pass stored is judged and told, so nothing
+    is sent to the model or counted in the owner's bell twice.
+    """
+    in_a_row: dict[str, int] = {}
+    for matter, failures in groupby(again, key=attrgetter("matter")):
+        # The run has gone on for minutes: a Teema closed or restricted since is not searched for.
+        if not watched_matters().filter(pk=matter.pk).exists():
+            continue
+        began = timezone.now()
+        answered = False
+        for failed in failures:
+            source = failed.target.source
+            if in_a_row.get(source, 0) >= SECOND_TRY_FAILURES:
+                continue
+            if http.out_of_time():
+                break
+            lines = len(record.errors)
+            if _check(record, matter, failed.target, today=today) is None:
+                in_a_row[source] = 0
+                answered = True
+                record.errors.remove(failed.line)
+            else:
+                in_a_row[source] = in_a_row.get(source, 0) + 1
+                # Still one unread search: the first line stands for both tries.
+                del record.errors[lines:]
+        if answered:
+            _judge_and_tell(
+                record,
+                matter,
+                WatchFinding.objects.filter(matter=matter, created_at__gte=began),
+                began,
+                use_ai=use_ai,
+                ai_client=ai_client,
+                usage=usage,
+            )
+            _add_links(record, matter)
 
 
 def _add_links(record: WatchRun, matter: Matter) -> None:
@@ -381,6 +483,7 @@ def run(
     with _one_run_at_a_time():
         record = WatchRun.objects.create(started_at=timezone.now())
         usage = ai.Usage()
+        again: list[_Failed] = []
         if use_ai and ai.enabled():
             usage.model = str(getattr(settings, "REGISTER_WATCH_AI_MODEL", ""))
         try:
@@ -401,9 +504,16 @@ def run(
                     record.errors.append(_stopped_at_the_deadline())
                     break
                 _watch_matter(
-                    record, matter, use_ai=use_ai, ai_client=ai_client, usage=usage, today=today
+                    record,
+                    matter,
+                    use_ai=use_ai,
+                    ai_client=ai_client,
+                    usage=usage,
+                    today=today,
+                    again=again,
                 )
                 _add_links(record, matter)
+            _second_try(record, again, use_ai=use_ai, ai_client=ai_client, usage=usage, today=today)
         except BaseException as error:
             record.errors.append({"viga": f"Kontroll katkes: {_error_text(error)}", "katkes": True})
             _close(record, usage)

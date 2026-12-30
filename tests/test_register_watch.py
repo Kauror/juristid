@@ -1382,3 +1382,158 @@ def test_the_tab_says_a_restricted_teema_is_not_searched(specialist):
     matter = _bill_teema(owner=specialist, visibility=Visibility.RESTRICTED)
 
     assert watch_state(matter, []) == {"state": "not_sent", "line": NOT_SENT_LINE}
+
+
+# -- a register that did not answer is asked once more, after the others ------------------
+
+
+@pytest.fixture
+def flaky(registers, monkeypatch):
+    """The two JSON registers, failing the first ``times[host]`` searches; the hosts asked."""
+    times: dict[str, int] = {}
+    asked: list[str] = []
+    status = {"code": 500}
+
+    def search(host, path, params=None):
+        asked.append(host)
+        if times.get(host, 0) > 0:
+            times[host] -= 1
+            raise FetchError(f"{host} vastas {status['code']}", status=status["code"])
+        return registers.answers[(host, path)]
+
+    monkeypatch.setattr(pdr, "get_json", search)
+    return SimpleNamespace(times=times, asked=asked, status=status)
+
+
+@pytest.mark.parametrize("code", [500, 502, 503, 504])
+def test_a_search_that_failed_is_read_at_the_end_of_the_run(flaky, code):
+    first, second = _bill_teema(), _bill_teema()
+    flaky.status["code"] = code
+    flaky.times["dok.hm.ee"] = 1
+
+    record = watch.run([first, second], use_ai=False, today=TODAY)
+
+    # First Teema's two, second Teema's two, then the failed one.
+    assert flaky.asked == ["dok.hm.ee", "adr.envir.ee"] * 2 + ["dok.hm.ee"]
+    assert record.errors == []
+    assert record.targets_checked == 9 + 9
+    target = WatchTarget.objects.get(matter=first, source=WatchSource.HTM_REGISTER)
+    assert target.checked_at is not None and target.last_error == ""
+    assert WatchFinding.objects.filter(matter=first, external_id="doc:h1").exists()
+
+
+def test_a_search_that_fails_twice_is_one_error_and_is_not_asked_a_third_time(flaky):
+    matter = _bill_teema()
+    flaky.times["dok.hm.ee"] = 2
+
+    record = watch.run([matter], use_ai=False, today=TODAY)
+
+    assert flaky.asked.count("dok.hm.ee") == 2
+    assert [e["viga"] for e in record.errors] == ["dok.hm.ee vastas 500"]
+    assert record.targets_checked == 8
+
+
+@pytest.mark.parametrize("code", [403, 404, 429, None])
+def test_an_answer_that_will_not_change_is_not_asked_again(flaky, code):
+    flaky.status["code"] = code
+    flaky.times["dok.hm.ee"] = 1
+
+    record = watch.run([_bill_teema()], use_ai=False, today=TODAY)
+
+    assert flaky.asked.count("dok.hm.ee") == 1 and len(record.errors) == 1
+
+
+def test_a_register_that_is_down_is_left_after_three_failures_in_a_row(flaky):
+    teemad = [_bill_teema() for _ in range(5)]
+    flaky.times["dok.hm.ee"] = 99
+    flaky.times["adr.envir.ee"] = 1
+
+    record = watch.run(teemad, use_ai=False, today=TODAY)
+
+    assert flaky.asked.count("dok.hm.ee") == 5 + watch.SECOND_TRY_FAILURES
+    assert flaky.asked.count("adr.envir.ee") == 5 + 1  # the other register is still asked
+    assert [e["viga"] for e in record.errors] == ["dok.hm.ee vastas 500"] * 5
+
+
+def test_a_search_that_answers_starts_the_count_of_failures_again(flaky, monkeypatch):
+    teemad = [_bill_teema() for _ in range(6)]
+    answers = iter([False] * 6 + [False, False, True, False, False, True])
+    good = pdr.get_json
+
+    def search(host, path, params=None):
+        if host == "dok.hm.ee" and not next(answers):
+            raise FetchError("dok.hm.ee vastas 500", status=500)
+        return good(host, path, params)
+
+    monkeypatch.setattr(pdr, "get_json", search)
+
+    record = watch.run(teemad, use_ai=False, today=TODAY)
+
+    assert len(record.errors) == 4 and next(answers, None) is None
+
+
+@override_settings(REGISTER_WATCH_AI=True)
+def test_what_the_second_try_finds_is_judged_and_told_once(flaky, specialist):
+    from app.register_watch.models import RegisterNotice
+
+    matter = _bill_teema(owner=specialist)
+    flaky.times["dok.hm.ee"] = 1
+    client = FakeClient(["RELEVANT", "UNRELATED"])
+
+    record = watch.run([matter], use_ai=True, ai_client=client, today=TODAY)
+
+    # The register's own documents went to the model, once.
+    assert record.ai_calls == len(client.sent) == 1
+    assert WatchFinding.objects.get(external_id="doc:h1").relevance == Relevance.RELEVANT
+    offered = (
+        WatchFinding.objects.filter(matter=matter, status=FindingStatus.PENDING)
+        .exclude(relevance=Relevance.UNRELATED)
+        .count()
+    )
+    assert offered > 1
+    # One notice, each document in it once.
+    assert RegisterNotice.objects.get(matter=matter).documents == offered
+
+
+@override_settings(REGISTER_WATCH_AI=True)
+def test_the_second_try_does_not_send_again_what_the_model_left_unanswered(flaky, registers):
+    registers.answers[("adr.envir.ee", "/api/v1/documents.json")] = {
+        "recordsFiltered": 1,
+        "data": [{"id": "k1", "regDate": "2026-11-10T00:00:00", "title": "Kiri (973 SE)"}],
+    }
+    flaky.times["dok.hm.ee"] = 1
+    client = FakeClient([])
+
+    watch.run([_bill_teema()], use_ai=True, ai_client=client, today=TODAY)
+
+    sent = [request["messages"][0]["content"] for request in client.sent]
+    assert len(sent) == 2
+    assert "Kiri (973 SE)" in sent[0] and "Kiri (973 SE)" not in sent[1]
+
+
+def test_a_teema_closed_during_the_run_is_not_searched_for_again(flaky, monkeypatch):
+    first, second = _bill_teema(), _bill_teema()
+    flaky.times["dok.hm.ee"] = 1
+    real = watch.ensure_targets
+
+    def closing(matter):
+        if matter.pk == second.pk:
+            type(first).objects.filter(pk=first.pk).update(visibility=Visibility.RESTRICTED)
+        return real(matter)
+
+    monkeypatch.setattr(watch, "ensure_targets", closing)
+
+    record = watch.run([first, second], use_ai=False, today=TODAY)
+
+    assert flaky.asked.count("dok.hm.ee") == 2
+    assert [e["teema"] for e in record.errors] == [first.display_reference]
+
+
+def test_no_second_try_once_the_nights_time_is_spent(flaky, monkeypatch):
+    flaky.times["dok.hm.ee"] = 1
+    monkeypatch.setattr(http, "out_of_time", lambda: len(flaky.asked) >= 2)
+
+    record = watch.run([_bill_teema()], use_ai=False, today=TODAY)
+
+    assert flaky.asked.count("dok.hm.ee") == 1
+    assert record.errors[0]["viga"] == "dok.hm.ee vastas 500"

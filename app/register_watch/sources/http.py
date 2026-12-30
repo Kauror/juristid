@@ -100,6 +100,16 @@ class FetchError(Exception):
         self.retry_after = retry_after
 
 
+#: A register's own fault of the moment (its search timed out, it is being restarted):
+#: the same question is worth asking once more later in the run. Any other answer is not.
+PASSING_FAULTS = frozenset({500, 502, 503, 504})
+
+
+def may_pass(error: BaseException) -> bool:
+    """Whether ``error`` is a register's 500, 502, 503 or 504."""
+    return isinstance(error, FetchError) and error.status in PASSING_FAULTS
+
+
 class DeadlineExceeded(FetchError):
     """The call's whole-call deadline, or the run's, passed (ADR 0231).
 
