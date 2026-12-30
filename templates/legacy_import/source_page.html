@@ -309,7 +309,7 @@
                       · <a href="{% url 'documents:download' pk=file.version.pk %}">Laadi alla</a>
                     {% endif %}
                     · <a class="quietlink"
-                         href="{% url 'documents:document_detail' pk=file.document.pk %}">Päritolu</a>
+                         href="{% url 'documents:document_detail' pk=file.document.pk %}?paneel=andmed">Päritolu</a>
                   {% endif %}
                   {% comment %}
                     Held is not failed (ONENOTE-UI-003). A file the import kept

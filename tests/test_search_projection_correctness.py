@@ -27,6 +27,7 @@ from app.documents.enums import ExtractionState
 from app.documents.extraction.email_common import html_body_to_text
 from app.search.child_indexing import MAX_INDEXED_FRAGMENT_CHARACTERS
 from app.search.indexing import rebuild_all
+from app.search.links import document_path
 from app.search.management.commands.check_search_integrity import build_report
 from app.search.models import INDEX_VERSION, SearchDocument, SearchSourceKind
 from app.search.services import search
@@ -173,15 +174,14 @@ def test_a_missing_document_row_is_reported(unextracted):
     assert any(f.label == "Dokumendid" for f in report.findings)
 
 
-def test_the_result_opens_the_document_page(unextracted, client, specialist):
+def test_the_result_opens_the_files_row_on_its_teema(unextracted, client, specialist):
     client.force_login(specialist)
 
     page = client.get(reverse("search:search"), {"q": "ZQXDOCTITLE"})
 
     assert page.status_code == 200
-    assert (
-        reverse("documents:document_detail", kwargs={"pk": unextracted.pk}) in page.content.decode()
-    )
+    row = document_path(unextracted.matter_id, unextracted.pk)
+    assert f'href="{row}"' in page.content.decode()
 
 
 # -- authorization ------------------------------------------------------------

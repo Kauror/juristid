@@ -12,8 +12,8 @@ row itself never becomes a control: the whole row must not be clickable when one
 of the things inside it deletes a formal submission.
 
 What is deliberately not here: the checksum, the version, the byte size and the
-archive importer's match reasoning. All four are stored, all four remain on the
-document's own evidence page and in the integrity tooling, and none of them is
+archive importer's match reasoning. All four are stored, all four remain in the
+document's own panel («Dokumendi andmed») and in the integrity tooling, and none of them is
 what somebody managing an opinion is asking about (§12, §28, §29).
 
 **It floats over the table** (2026-10-08), the same menu an ordinary document's
@@ -195,8 +195,6 @@ it — the title box, «Kustuta»'s own confirmation — keeps it open.
         </p>
       {% endif %}
     {% endif %}
-    <a class="opinionmenu__item" href="{% url 'documents:document_detail' pk=document.pk %}">
-      Dokumendi andmed
-    </a>
+    {% include "matters/partials/document_panel_items.html" with document=document %}
   </div>
 </details>

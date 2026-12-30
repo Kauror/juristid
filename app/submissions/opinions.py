@@ -99,6 +99,21 @@ def opinions_url(matter: Any, *, anchor: str = "") -> str:
     return f"{url}#{anchor}" if anchor else url
 
 
+def opinion_card_url(matter: Any) -> str:
+    """The Teema page at its «Koja arvamus» card — where a link *to* an opinion opens.
+
+    What search, «Küsi», the MCP server and the related materials link to
+    (owner, 2026-12-30): the reader lands on the Teema, not on a page about one
+    file, and the card is marked for a moment (static/css/app.css, `:target`).
+    :func:`opinions_url` stays the way back from a write on Dokumendid.
+
+    Built from the Matter alone, like `opinions_url`, so the address names no
+    Submission and no Document a reader might not be shown (AUTH-003 §21).
+    """
+    page = reverse("matters:matter_detail", kwargs={"pk": matter.pk})
+    return f"{page}#koja-arvamus"
+
+
 def sent_opinion_submissions(matter: Any, *, viewer: Any) -> Any:
     """The SENT submissions on this Matter this reader may see, with evidence.
 

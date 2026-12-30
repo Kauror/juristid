@@ -25,7 +25,7 @@ def test_the_same_drawn_form_adds_one_version(client, normal_matter, specialist,
         normal_matter, b"%PDF-1.4 esimene", "kiri.pdf", "application/pdf"
     ).document
     client.force_login(specialist)
-    page = client.get(reverse("documents:document_detail", args=[document.pk])).content.decode()
+    page = client.get(reverse("documents:document_panel", args=[document.pk])).content.decode()
     form = page.split(reverse("documents:add_version", args=[document.pk]))[1].split("</form>")[0]
     token = re.search(r'name="salvestus" value="([^"]+)"', form).group(1)
 
@@ -85,7 +85,7 @@ def test_another_file_can_be_chosen_on_the_form_that_was_refused(
     content = b"%PDF-1.4 esimene"
     document = capture_evidence(normal_matter, content, "kiri.pdf", "application/pdf").document
     client.force_login(specialist)
-    page = client.get(reverse("documents:document_detail", args=[document.pk])).content.decode()
+    page = client.get(reverse("documents:document_panel", args=[document.pk])).content.decode()
     form = page.split(reverse("documents:add_version", args=[document.pk]))[1].split("</form>")[0]
     token = re.search(r'name="salvestus" value="([^"]+)"', form).group(1)
 

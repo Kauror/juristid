@@ -100,6 +100,7 @@ def _url(name: str, pattern: URLPattern, ids) -> str:
                     if name
                     in {
                         "documents:document_detail",
+                        "documents:document_panel",
                         "documents:add_version",
                         "documents:change_role",
                         "documents:rename",

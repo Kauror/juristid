@@ -347,6 +347,7 @@ def test_the_read_views_from_the_audit_are_safe_only():
         "submissions:archive",
         "submissions:embedded_block",
         "documents:document_detail",
+        "documents:document_panel",
         "legacy_import:opinion_queue",
         "legacy_import:opinion_archive_browse",
         "legacy_import:opinion_archive_detail",

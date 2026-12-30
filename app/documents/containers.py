@@ -1,7 +1,7 @@
 """Which stored binaries are signed ASiC-E containers (`.asice`, `.bdoc`).
 
 One answer for the three places that ask: the reader (which parser opens it),
-attachment intake (what its files are called) and the document page (what the
+attachment intake (what its files are called) and the document's panel (what the
 list is headed). The media type decides, with one exception: eight of the
 Chamber's own sent opinions were filed before docs/adr/0125 as
 `application/octet-stream` — the bytes are a container, the column cannot

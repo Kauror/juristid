@@ -2318,7 +2318,7 @@ def _tallinn(moment: datetime) -> str:
 
 
 def provenance_note(capture: Capture, page: CapturePage, occurrence: Occurrence) -> str:
-    """What the document page says about where this file came from. Verbatim source text only."""
+    """What a document's details say about where this file came from. Verbatim source text only."""
     location = " → ".join([*page.section_groups, page.section, page.title[:160]])
     lines = [f"OneNote: {location}"]
     if occurrence.block_created:

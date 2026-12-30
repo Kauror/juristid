@@ -753,7 +753,7 @@ def document_values(document: Document, now: object) -> dict[str, object]:
 
     Metadata only. Content stays with `DOCUMENT_FRAGMENT` rows, which exist
     only where a derivative does (docs/adr/0072). The row opens on the
-    document's own page, which is what a fragment row opens on too.
+    file's row on Dokumendid, which is what a fragment row opens on too.
     """
     return {
         "matter": document.matter,

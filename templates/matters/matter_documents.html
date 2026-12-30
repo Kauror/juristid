@@ -18,7 +18,7 @@ reads `v1` on nearly every row, a byte size nobody chooses a file by, and a
 machine's progress reported beside forty filenames. None of the three is
 deleted from the product — versioning is immutable and untouched, the size is
 still stored, extraction still runs and still reports itself — they are stated
-on the document's own page, which is where a reader goes when one of them is
+under «Dokumendi andmed», which is where a reader goes when one of them is
 actually the question.
 
 **`ARVAMUS`, not `★ LÕPLIK`.** «Lõplik» named an internal lifecycle property
@@ -377,21 +377,23 @@ finds again (§23.5).
                           The title opens the file itself (owner, 2026-12-16):
                           a PDF in a new tab, anything else downloads
                           (`file_link`), and a small ⓘ after it opens the
-                          document's own page, for every reader (the ⋯ menu
-                          is a writer's). A document with no stored version
-                          opens its page from the title and has no ⓘ. The
+                          document's details in the panel beside the list, for
+                          every reader (the ⋯ menu is a writer's; owner,
+                          2026-12-30, `app/documents/panel.py`). A document with
+                          no stored version opens the panel from the title and
+                          has no ⓘ. The
                           title's name stays the document's name alone, as it
                           was, so a reader's list of links is unchanged.
                         {% endcomment %}
                         {% with file=document.current_version|file_link %}
-                          <a href="{% if file %}{{ file.href }}{% else %}{% url 'documents:document_detail' pk=document.pk %}{% endif %}"{% if file %}{% new_tab_attrs file.opens_inline %}{% endif %}>
+                          <a href="{% if file %}{{ file.href }}{% else %}{% url 'matters:matter_documents' pk=document.matter_id %}?dokument={{ document.pk }}&amp;paneel=andmed#dokument-{{ document.pk }}{% endif %}"{% if file %}{% new_tab_attrs file.opens_inline %}{% else %} data-docpanel="{% url 'documents:document_panel' pk=document.pk %}"{% endif %}>
                             {% if document.title %}
                               {{ document.title }}
                             {% elif document.current_version %}
                               {{ document.current_version.original_filename }}
                             {% endif %}
                           </a>
-                          {% if file %}<a class="doctable__info" href="{% url 'documents:document_detail' pk=document.pk %}" title="Dokumendi leht">{% include "matters/partials/action_icon.html" with name="info" %}<span class="visually-hidden">Dokumendi leht</span></a>{% endif %}
+                          {% if file %}<a class="doctable__info" href="{% url 'matters:matter_documents' pk=document.matter_id %}?dokument={{ document.pk }}&amp;paneel=andmed#dokument-{{ document.pk }}" data-docpanel="{% url 'documents:document_panel' pk=document.pk %}" title="Dokumendi andmed">{% include "matters/partials/action_icon.html" with name="info" %}<span class="visually-hidden">Dokumendi andmed</span></a>{% endif %}
                         {% endwith %}
                         {% comment %}
                           Spelled as `{% if %}` rather than as
@@ -471,9 +473,9 @@ finds again (§23.5).
                         {% endfor %}
                         {% comment %}
                           No «Vaata sisu» (Dokumendid round, 2026-10-26). It
-                          led to the same document page as the title above it,
+                          led to the same place as the title above it,
                           so a file with extracted text showed one destination
-                          twice. The title is the way to the document page and
+                          twice. The title is the way to the file and
                           to the text a search matched; the extraction state is
                           on that page under `Töötlemine` (app/documents/preview.py).
                         {% endcomment %}
@@ -516,9 +518,9 @@ finds again (§23.5).
                         size is not how a lawyer tells two letters apart.
                         Neither is deleted from the product — versioning is
                         untouched and immutable, the size is still stored, and
-                        both are stated on the document's own page, which is
+                        both are stated under «Dokumendi andmed», which is
                         where a reader goes when the version is the question
-                        (templates/documents/document_detail.html).
+                        (templates/documents/partials/document_panel.html).
                       {% endcomment %}
                       <td class="doctable__by">
                         {% if document.created_by %}{{ document.created_by.get_short_name }}
@@ -559,9 +561,9 @@ finds again (§23.5).
                           {% elif can_write %}
                             {% comment %}
                               `⋯` — `Muuda`: `Muuda nime` for the display
-                              title, and the document's own page for everything
-                              else about it (owner's rounds, 2026-10-07 and
-                              2026-10-08). The tooltip is the one word; the
+                              title, and the panel for everything else about
+                              it (owner's rounds, 2026-10-07, 2026-10-08 and
+                              2026-12-30). The tooltip is the one word; the
                               accessible name carries the title too, so twelve
                               rows are not twelve identical controls to a screen
                               reader (ENG-098).
@@ -596,7 +598,7 @@ finds again (§23.5).
                                             aria-label="Kopeeri link: {{ document.title }}">Kopeeri link</button>
                                   {% endwith %}
                                 {% endif %}
-                                <a class="opinionmenu__item" href="{% url 'documents:document_detail' pk=document.pk %}">Dokumendi leht</a>
+                                {% include "matters/partials/document_panel_items.html" with document=document %}
                               </div>
                             </details>
                           {% endif %}
@@ -632,7 +634,7 @@ finds again (§23.5).
           reader the file they had just seen did not exist. The anchor id stays,
           so no saved link moves.
         {% endcomment %}
-        <details class="accordion accordion--working" id="toodokumendid" {% disclosure "matter_documents.working" %}>
+        <details class="accordion accordion--working" id="toodokumendid" {% disclosure "matter_documents.working" force_open=working_linked %}>
           <summary class="accordion__head">
             <span class="accordion__caret" aria-hidden="true"></span>
             <h2 class="accordion__title">SharePointi viited</h2>
@@ -653,11 +655,12 @@ finds again (§23.5).
           </summary>
           <div class="accordion__body">
             {% for document in working_documents %}
-              <p class="sharepointrow">
+              <p class="sharepointrow" id="dokument-{{ document.pk }}">
                 <span class="badge badge--sharepoint">SharePoint</span>
                 <a href="{{ document.sharepoint_web_url }}" target="_blank" rel="noopener noreferrer">
                   {{ document.title }} ↗
                 </a>
+                <a class="doctable__info" href="{% url 'matters:matter_documents' pk=document.matter_id %}?dokument={{ document.pk }}&amp;paneel=andmed#dokument-{{ document.pk }}" data-docpanel="{% url 'documents:document_panel' pk=document.pk %}" title="Dokumendi andmed">{% include "matters/partials/action_icon.html" with name="info" %}<span class="visually-hidden">Dokumendi andmed</span></a>
                 <span class="sharepointrow__meta">
                   {% if document.sharepoint_site_id %}{{ document.sharepoint_site_id }} · {% endif %}
                   {% if document.sharepoint_observed_at %}
@@ -855,3 +858,5 @@ finds again (§23.5).
   </div>
 </div>
 {% endblock %}
+
+{% block preview_drawer %}{% include "documents/partials/document_drawer.html" %}{% endblock %}

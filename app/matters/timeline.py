@@ -504,6 +504,19 @@ class ChronologyMilestone:
     own_note_label: str = ""
 
 
+def document_info(document_id: Any) -> dict[str, str]:
+    """A file's details from outside its list: the link, and the panel it opens.
+
+    The link works without script and in a new tab: it leads to the file's row
+    on Dokumendid with the same panel open (`app/documents/panel.py`).
+    """
+    kwargs = {"pk": document_id}
+    return {
+        "info_url": reverse("documents:document_detail", kwargs=kwargs) + "?paneel=andmed",
+        "panel_url": reverse("documents:document_panel", kwargs=kwargs) + "?paneel=andmed",
+    }
+
+
 @dataclass(frozen=True)
 class ChronologyFile:
     """One attachment under a work entry: its real name, and a link to its bytes.
@@ -541,9 +554,11 @@ class ChronologyFile:
     #: the name in an open row, so twelve rows of one day can be compared
     #: without opening each file (owner 2026-12-18). Empty where neither is known.
     facts: str = ""
-    #: The document's own page (`documents:document_detail`), for the ⓘ after the
-    #: name — the name itself opens the file.
+    #: The document's own address (`documents:document_detail`), for the ⓘ after
+    #: the name — the name itself opens the file.
     info_url: str = ""
+    #: The fragment that ⓘ opens in place (`documents:document_panel`).
+    panel_url: str = ""
 
     @property
     def shown_detail(self) -> str:
@@ -578,9 +593,7 @@ class ChronologyFile:
             opens_inline=link.opens_inline,
             download_url=link.download_url,
             facts=_file_facts(version),
-            info_url=reverse("documents:document_detail", kwargs={"pk": version.document_id})
-            if getattr(version, "document_id", None)
-            else "",
+            **(document_info(version.document_id) if getattr(version, "document_id", None) else {}),
         )
 
 
@@ -1373,7 +1386,6 @@ def imported_document_versions(matter: Matter, user: Any = None) -> dict[Any, Im
     )
     if user is not None:
         rows = rows.filter(document__in=Document.objects.visible_to(user))
-    from django.urls import reverse
 
     from app.documents.inline import file_link_for
     from app.legacy_import.historical_notes import (
@@ -1433,7 +1445,8 @@ def imported_document_versions(matter: Matter, user: Any = None) -> dict[Any, Im
             file=HistoricalFile(
                 title=document_title or "",
                 original_filename=filename or "",
-                document_url=reverse("documents:document_detail", kwargs={"pk": document_id}),
+                document_url=document_info(document_id)["info_url"],
+                panel_url=document_info(document_id)["panel_url"],
                 open_url=file_link_for(
                     version_id=version_id, filename=filename or "", mime_type=mime_type or ""
                 ).href,
@@ -1471,7 +1484,6 @@ def _onenote_later_versions(
     """
     from django.db.models import FilteredRelation, Q
     from django.db.models.functions import Coalesce
-    from django.urls import reverse
 
     from app.documents.inline import file_link_for
     from app.documents.models import Document
@@ -1573,7 +1585,8 @@ def _onenote_later_versions(
             file=HistoricalFile(
                 title=document_title or "",
                 original_filename=filename or "",
-                document_url=reverse("documents:document_detail", kwargs={"pk": document_id}),
+                document_url=document_info(document_id)["info_url"],
+                panel_url=document_info(document_id)["panel_url"],
                 open_url=file_link_for(
                     version_id=version_id, filename=filename or "", mime_type=mime_type or ""
                 ).href,
@@ -4342,7 +4355,7 @@ def _with_linked_files(page: list[TimelineItem], user: Any) -> list[TimelineItem
     linked = {index: found.get((field, key), []) for index, field, key in keyed}
     resolved = []
     for index, item in enumerate(page):
-        # `info_url` is the document's own page, so it names the document.
+        # `info_url` is the document's own address, so it names the document.
         current = {file.info_url: file for file in linked.get(index, []) if file.info_url}
         files = [
             file if file.kind == OPINION_SENT_FILE else current.get(file.info_url, file)

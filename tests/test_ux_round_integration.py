@@ -730,7 +730,7 @@ def _file_routes(version) -> dict[str, str]:
     return {
         "download": reverse("documents:download", kwargs={"pk": version.pk}),
         "open": reverse("documents:open", kwargs={"pk": version.pk}),
-        "detail": reverse("documents:document_detail", kwargs={"pk": version.document_id}),
+        "detail": reverse("documents:document_panel", kwargs={"pk": version.document_id}),
     }
 
 

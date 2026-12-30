@@ -120,6 +120,8 @@ def test_an_address_of_this_application_becomes_a_named_local_link(settings):
         "/teemad/01a1a2d6-2370-778a-aee8-149bc728a2da/dokumendid/?roll=arvamus",
         "dokumendid",
     )
+    row = f"{ORIGIN}/teemad/01a1a2d6-2370-778a-aee8-149bc728a2da/dokumendid/?dokument=1#dokument-1"
+    assert table_present.link(row) == (row.removeprefix(ORIGIN), "dokument")
     assert table_present.link(LETTER)[1] == "arhiivikiri"
     # Another site's address stays text; so does a path a browser reads as another host.
     assert table_present.link("https://www.riigiteataja.ee/akt/1") is None

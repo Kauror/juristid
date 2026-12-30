@@ -132,8 +132,8 @@ def _read_urls(files):
         "restricted_child_file_inline": reverse(
             "documents:open", kwargs={"pk": files["hidden_doc"].pk}
         ),
-        "restricted_child_document_detail": reverse(
-            "documents:document_detail", kwargs={"pk": files["hidden_doc"].document_id}
+        "restricted_child_document_panel": reverse(
+            "documents:document_panel", kwargs={"pk": files["hidden_doc"].document_id}
         ),
         "restricted_submission_metadata": reverse(
             "submissions:metadata", kwargs={"pk": files["hidden_submission"].pk}

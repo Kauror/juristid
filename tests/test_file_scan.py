@@ -20,6 +20,7 @@ from app.core import production_status
 from app.core.errors import DomainError
 from app.documents import file_scan, scanner_backends
 from app.documents.models import DocumentVersion, FileScan, FileScannerControl
+from app.documents.panel import list_path
 from app.documents.scan_models import FileScanDecision, FileScanState
 from app.haldus import overview
 from tests.admin_session import apply_admin_gate, full_admin, technical_admin, verified
@@ -239,12 +240,13 @@ def infected(switched_on, add) -> DocumentVersion:
 
 @pytest.mark.parametrize("route", ["documents:download", "documents:open"])
 def test_a_found_file_gives_no_bytes_and_its_page_says_why(signed_in, infected, route: str) -> None:
-    page = reverse("documents:document_detail", args=[infected.document_id])
+    page = list_path(infected.document, part="andmed")
     url = reverse(route, args=[infected.pk])
     for answer in (signed_in.get(url), signed_in.head(url)):
         assert answer.status_code == 302 and answer.url == page
 
-    shown = signed_in.get(page).content.decode()
+    listed = signed_in.get(page).content.decode()
+    shown = listed[listed.index("data-docpanel-body") :]
     assert "Faili ei saa avada: viirusekontroll leidis sellest ohu." in shown
     assert url not in shown
     refused = SecurityAuditEvent.objects.filter(succeeded=False, subject_id=infected.pk)

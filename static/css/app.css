@@ -6610,7 +6610,7 @@ fieldset,
 /* ====================================================================
  * Evidence framing
  *
- * The same statement the document-detail page makes with `card--evidence`,
+ * The same statement a document's panel makes with `card--evidence`,
  * made where the files are listed: the evidence table is the authoritative
  * surface on the tab, and it carries the evidence tone on its frame.
  * ==================================================================== */
@@ -7866,6 +7866,35 @@ button.accordion__action:focus-visible {
    secondary metadata about the row above it rather than a second heading. It
    renders only when the title and the filename differ, so a file uploaded
    without a title of its own still shows one line (QA-05). */
+/* **Where a link to an opinion or a file arrives** (owner, 2026-12-30): the
+   «Koja arvamus» card, or the file's own row, marked for a moment. The row a
+   save just wrote reads the same way (`.uxtl__item--saved`); this one is the
+   address's own target, so it needs no script. `steps(1)` holds the mark and
+   then drops it in one step: nothing moves or fades, so it is the same with
+   `prefers-reduced-motion`. */
+@keyframes linkarrival {
+  from {
+    outline-color: var(--accent-border);
+    background-color: var(--surface-selected);
+  }
+}
+
+#koja-arvamus:target,
+.sharepointrow:target,
+.doctable tr[id^="dokument-"]:target {
+  outline: 2px solid transparent;
+  outline-offset: -1px;
+  animation: linkarrival 2.4s steps(1, jump-end);
+}
+
+@media (forced-colors: active) {
+  #koja-arvamus:target,
+  .sharepointrow:target,
+  .doctable tr[id^="dokument-"]:target {
+    outline-color: Highlight;
+  }
+}
+
 /* The ⓘ after a document's title on Dokumendid: its document page (the title
    opens the file, owner 2026-12-16). */
 .doctable__info {
@@ -7994,7 +8023,7 @@ button.accordion__action:focus-visible {
   width: 260px;
 }
 
-/* One command in the panel — `Muuda nime`, `Dokumendi leht`, `Märksõnad ja
+/* One command in the panel — `Muuda nime`, `Dokumendi andmed`, `Märksõnad ja
    seosed`, `Dokumendi andmed`: a full-width row at least 32 px tall, so it is a
    target rather than a word (WCAG 2.5.8), the way `.colhead__option` reads in
    the register's column menus. The negative inline margin lets the hover fill
@@ -16595,9 +16624,9 @@ a.jcal__daynum {
 }
 
 /* ==========================================================================
- * Dokumendid round, 2026-10-26 — a file-first list and a document page that
- * opens on the file (templates/matters/matter_documents.html,
- * templates/documents/document_detail.html).
+ * Dokumendid round, 2026-10-26 — a file-first list, and what one document
+ * says about itself (templates/matters/matter_documents.html,
+ * templates/documents/partials/document_panel.html).
  * ========================================================================== */
 
 /* The row's actions in their own narrow column at its end: `Ava`, the
@@ -16695,27 +16724,12 @@ a.jcal__daynum {
   display: block;
 }
 
-/* The document page: identity, then the way to the file. */
-.docpage {
-  display: flex;
-  flex-direction: column;
-  gap: var(--spacing-4);
-}
-
+/* A document's panel: identity, then the way to the file. */
 .dochead {
   display: flex;
   flex-direction: column;
   gap: var(--spacing-15);
   min-width: 0;
-}
-
-.dochead__title {
-  margin: 0;
-  font-size: var(--typography-size-page-title);
-  font-weight: var(--typography-weight-semibold);
-  letter-spacing: var(--typography-tracking-title);
-  min-width: 0;
-  overflow-wrap: anywhere;
 }
 
 .dochead__meta {
@@ -16794,29 +16808,6 @@ a.jcal__daynum {
   white-space: nowrap;
 }
 
-/* The cards on the document page carry one padding, and what is inside them
-   starts at it: before, the grid sat flush against the card's edge while its
-   label and note were indented by their own paddings. */
-.docpage .card {
-  padding: var(--spacing-3) var(--spacing-4);
-  overflow: visible;
-}
-
-.docpage .card > .sectionlabel,
-.docpage .card .cardnote,
-.docdata > .sectionlabel {
-  padding-left: 0;
-  padding-right: 0;
-}
-
-.docpage .card .detailgrid {
-  margin-top: 0;
-}
-
-.docpage .card .cardnote {
-  margin-top: var(--spacing-2);
-}
-
 .docdata > summary {
   cursor: pointer;
   color: var(--text-secondary);
@@ -16824,6 +16815,8 @@ a.jcal__daynum {
 
 .docdata > .sectionlabel {
   margin-top: var(--spacing-3);
+  padding-left: 0;
+  padding-right: 0;
 }
 
 .dochead .cardnote {

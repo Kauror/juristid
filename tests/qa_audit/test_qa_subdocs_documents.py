@@ -172,7 +172,7 @@ def _routes(version):
     return [
         reverse("documents:download", kwargs={"pk": version.pk}),
         reverse("documents:open", kwargs={"pk": version.pk}),
-        reverse("documents:document_detail", kwargs={"pk": version.document_id}),
+        reverse("documents:document_panel", kwargs={"pk": version.document_id}),
     ]
 
 
@@ -231,7 +231,7 @@ def test_guessed_ids_are_404_not_500(signed_in):
     for name in (
         "documents:download",
         "documents:open",
-        "documents:document_detail",
+        "documents:document_panel",
         "documents:thumbnail",
     ):
         assert signed_in.get(reverse(name, kwargs={"pk": uuid.uuid4()})).status_code == 404
@@ -311,7 +311,7 @@ def test_failed_extraction_is_not_presented_as_content(
     assert not DocumentTextFragment.objects.filter(
         derivative__version=version, derivative__status=DerivativeStatus.ACTIVE
     ).exists()
-    page = signed_in.get(reverse("documents:document_detail", kwargs={"pk": version.document_id}))
+    page = signed_in.get(reverse("documents:document_panel", kwargs={"pk": version.document_id}))
     assert page.status_code == 200
     if version.extraction_state == ExtractionState.FAILED:
         assert "Teksti ei õnnestunud eraldada" in page.content.decode()

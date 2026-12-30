@@ -63,7 +63,7 @@ def _failed(version, code: str) -> None:
 
 
 def _detail(client, version) -> str:
-    response = client.get(reverse("documents:document_detail", kwargs={"pk": version.document_id}))
+    response = client.get(reverse("documents:document_panel", kwargs={"pk": version.document_id}))
     assert response.status_code == 200
     return response.content.decode()
 

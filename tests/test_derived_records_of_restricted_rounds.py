@@ -150,7 +150,7 @@ def _file_routes(world) -> dict[str, str]:
     return {
         "download": reverse("documents:download", kwargs={"pk": world["version"].pk}),
         "open": reverse("documents:open", kwargs={"pk": world["version"].pk}),
-        "detail": reverse("documents:document_detail", kwargs={"pk": world["document"].pk}),
+        "detail": reverse("documents:document_panel", kwargs={"pk": world["document"].pk}),
     }
 
 

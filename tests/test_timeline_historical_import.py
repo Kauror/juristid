@@ -346,7 +346,7 @@ def test_a_file_on_a_record_is_not_a_second_row_and_keeps_its_own_time(
     # The supporting file still states when it reached OneNote, apart from the
     # day of the round it supports.
     html = signed_in.get(
-        reverse("documents:document_detail", kwargs={"pk": versions[0].document.pk})
+        reverse("documents:document_panel", kwargs={"pk": versions[0].document.pk})
     ).content.decode()
     assert "Lisatud OneNote'i" in html and "30.8.2021 11:48" in html
 
@@ -354,7 +354,7 @@ def test_a_file_on_a_record_is_not_a_second_row_and_keeps_its_own_time(
 def test_an_undated_file_says_so_on_its_own_page(signed_in, normal_matter):
     (version,) = _import(normal_matter, FILES[:1])
     html = signed_in.get(
-        reverse("documents:document_detail", kwargs={"pk": version.document.pk})
+        reverse("documents:document_panel", kwargs={"pk": version.document.pk})
     ).content.decode()
     assert "Lisatud OneNote'i" in html and "kuupäev teadmata" in html
 
@@ -647,7 +647,7 @@ def test_the_document_page_says_the_file_is_older_than_its_page(signed_in, norma
         page_created=_utc(2026, 2, 1, 9, 0),
     )
     html = signed_in.get(
-        reverse("documents:document_detail", kwargs={"pk": version.document.pk})
+        reverse("documents:document_panel", kwargs={"pk": version.document.pk})
     ).content.decode()
     assert "30.8.2021 11:48 · lisatud enne praeguse lehe loomist" in html
 
@@ -657,7 +657,7 @@ def test_the_document_page_of_a_file_added_to_its_page_says_only_the_time(signed
         normal_matter, FILES[:1], added={FILES[0][0]: _utc(2021, 8, 30, 8, 48, 10)}
     )
     html = signed_in.get(
-        reverse("documents:document_detail", kwargs={"pk": version.document.pk})
+        reverse("documents:document_panel", kwargs={"pk": version.document.pk})
     ).content.decode()
     assert "30.8.2021 11:48" in html
     assert "enne praeguse lehe loomist" not in html

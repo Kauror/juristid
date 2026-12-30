@@ -207,7 +207,6 @@ def test_the_remembered_block_hooks_are_found() -> None:
     """The scanner is only as good as the hooks it knows; pin the ones that matter."""
     hooks = remembered_block_hooks()
     for hook in (
-        "#dokumendi-andmed",
         "#toodokumendid",
         "#seotud-arhiivikirjad",
         ".uxdl",

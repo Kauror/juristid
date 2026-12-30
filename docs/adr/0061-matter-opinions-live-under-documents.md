@@ -428,3 +428,21 @@ a stale `+ Uus arvamus` POST is a 404 and starts nothing. A new opinion is
 untouched, `create_submission` stays the domain service, and no stored
 `Submission` is changed. `SubmissionCreateForm` stays as the base of
 `RegisterSentOpinionForm`.
+
+## Amendment, 2026-12-30 — a link to an opinion opens the Teema
+
+Search, «Küsi», the MCP server and the related materials linked an opinion to
+Dokumendid filtered to `Arvamus`, and any other file to that document's own
+page. The owner asked that nobody leaves the Teema to follow such a link.
+
+- **An opinion opens the Teema at its «Koja arvamus» card**
+  (`opinion_card_url`, `#koja-arvamus`). The card lists every opinion of the
+  Matter with its day, addressee and file.
+- **Any other file opens its own row on Dokumendid**
+  (`app.search.links.document_path`, `?dokument=<id>#dokument-<id>`). A row
+  past the first page of files is drawn because the address names it. The
+  identifier is looked for in the reader's own scope, so one they may not see
+  changes nothing on the page.
+- **The place arrived at is marked for a moment**, by `:target` and no script.
+- `opinions_url` stays the way back from a write on Dokumendid, and old
+  addresses keep working. The document's own page is not changed here.

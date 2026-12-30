@@ -36,7 +36,7 @@ def test_the_page_counts_them(signed_in, capture_evidence, metadata, state, said
     )
 
     body = signed_in.get(
-        reverse("documents:document_detail", kwargs={"pk": version.document_id})
+        reverse("documents:document_panel", kwargs={"pk": version.document_id})
     ).content.decode()
 
     assert ("3 lehelt 10-st teksti ei leitud." in body) is said

@@ -139,7 +139,7 @@ def test_the_document_page_states_the_refusal_and_the_route_keeps_the_file(
     _reply(signed_in, normal_matter, round_, files=[_pdf()])
     document = _only_document(MatterExternalPosition.objects.get(engagement=round_))
 
-    page = signed_in.get(reverse("documents:document_detail", kwargs={"pk": document.pk}))
+    page = signed_in.get(reverse("documents:document_panel", kwargs={"pk": document.pk}))
     assert "ainus allikas" in page.content.decode()
 
     response = signed_in.post(reverse("documents:remove", kwargs={"pk": document.pk}), follow=True)

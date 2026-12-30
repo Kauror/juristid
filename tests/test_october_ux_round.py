@@ -751,12 +751,12 @@ def test_m_the_menu_floats_and_renames_behind_a_command(client, specialist, norm
 
     assert f'id="muuda-pealkiri-{document.pk}" data-uxpopover>' in body
     menu = body[body.index(f'id="muuda-pealkiri-{document.pk}"') :]
-    menu = menu[: menu.index("Dokumendi leht") + len("Dokumendi leht")]
+    menu = menu[: menu.index("Dokumendi andmed") + len("Dokumendi andmed")]
     assert '<div class="opinionmenu__body" data-uxfloat="fit">' in menu
     assert '<details class="docmenu__rename" data-docrename>' in menu
     command = menu.index('<summary class="opinionmenu__item">Muuda nime</summary>')
     form = menu.index(reverse("documents:rename", kwargs={"pk": document.pk}))
-    assert command < form < menu.index("Dokumendi leht")
+    assert command < form < menu.index("Muuda dokumenti") < menu.index("Dokumendi andmed")
 
     css = (Path(settings.BASE_DIR) / "static" / "css" / "app.css").read_text(encoding="utf-8")
     panel = css[css.index("\n.opinionmenu__body {") :]
@@ -766,7 +766,7 @@ def test_m_the_menu_floats_and_renames_behind_a_command(client, specialist, norm
 
 
 def test_m_a_reader_gets_the_menu_without_the_rename(client, specialist, normal_matter):
-    """Closed teema: `⋯` still opens, with the document's page and no `Muuda nime`."""
+    """Closed teema: `⋯` still opens, with the file's details and no `Muuda nime`."""
     client.force_login(specialist)
     document = factories.DocumentFactory(matter=normal_matter, title="Suletud kiri")
     add_evidence_version(
@@ -782,6 +782,7 @@ def test_m_a_reader_gets_the_menu_without_the_rename(client, specialist, normal_
     ).content.decode()
 
     menu = body[body.index(f'id="muuda-pealkiri-{document.pk}"') :]
-    menu = menu[: menu.index("Dokumendi leht")]
+    menu = menu[: menu.index("Dokumendi andmed")]
     assert "Muuda nime" not in menu
+    assert "Muuda dokumenti" not in menu
     assert reverse("documents:rename", kwargs={"pk": document.pk}) not in menu

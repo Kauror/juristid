@@ -73,8 +73,9 @@ def test_each_link_is_the_origin_plus_the_pages_path() -> None:
     detail = reverse("matters:matter_detail", kwargs={"pk": matter})
     assert links.matter_url(matter) == ORIGIN + detail
     assert links.entry_url(matter, entry) == f"{ORIGIN}{detail}#sissekanne-{entry}"
-    assert links.document_url(document) == ORIGIN + reverse(
-        "documents:document_detail", kwargs={"pk": document}
+    documents = reverse("matters:matter_documents", kwargs={"pk": matter})
+    assert links.document_url(SimpleNamespace(pk=document, matter_id=matter)) == (
+        f"{ORIGIN}{documents}?dokument={document}#dokument-{document}"
     )
     assert links.source_page_url(link) == ORIGIN + reverse(
         "legacy_import:source_page", kwargs={"pk": link}
@@ -82,9 +83,7 @@ def test_each_link_is_the_origin_plus_the_pages_path() -> None:
     assert links.matter_documents_url(matter) == ORIGIN + reverse(
         "matters:matter_documents", kwargs={"pk": matter}
     )
-    opinions = links.submissions_url(SimpleNamespace(pk=matter))
-    assert opinions.startswith(ORIGIN + reverse("matters:matter_documents", kwargs={"pk": matter}))
-    assert "?roll=" in opinions
+    assert links.submissions_url(SimpleNamespace(pk=matter)) == f"{ORIGIN}{detail}#koja-arvamus"
 
 
 def test_a_result_links_where_the_search_page_does() -> None:
