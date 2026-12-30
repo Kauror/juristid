@@ -81,3 +81,26 @@ def test_four_weeks_are_in_view_and_the_rest_scroll(page, base_url, width):
     last.click()
     page.wait_for_url("**paev=**")
     expect(page.locator(".mycal__day[aria-current='date']")).to_be_in_viewport()
+
+
+@pytest.mark.parametrize("width", [1648, 1100, 375])
+def test_the_counts_are_one_line_and_the_day_list_is_the_wide_side(page, base_url, width):
+    """Layout A (owner, 30.12.2026), and what it becomes where there is less room."""
+    page.set_viewport_size({"width": width, "height": 900})
+    sign_in(page, base_url, SANDRA)
+    page.goto(f"{base_url}/minu-asjad/tahtajad/")
+
+    calendar = page.locator(".mycal").bounding_box()
+    day = page.locator(".mydates__panel").bounding_box()
+    tops = page.locator(".mydates__card").evaluate_all(
+        "cards => new Set(cards.map(c => Math.round(c.getBoundingClientRect().top))).size"
+    )
+    if width == 375:
+        assert day["y"] >= calendar["y"] + calendar["height"]
+    else:
+        assert tops == 1
+        assert day["x"] >= calendar["x"] + calendar["width"]
+        assert day["width"] > calendar["width"]
+    # The calendar's heading keeps to one row beside its buttons.
+    assert page.locator(".mycal__title").bounding_box()["height"] < 64
+    assert not document_overflows(page)

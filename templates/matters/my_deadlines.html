@@ -5,7 +5,9 @@
 {% comment %}
 Minu tähtajad: the signed-in person's own dated work — the Minu asjad work
 model, unchanged (app/matters/my_dates.py). Read-only; «Muuda» opens the form
-that already edits the record on its Teema.
+that already edits the record on its Teema. The date is said once (owner,
+30.12.2026): no «täna» or «3 päeva pärast» beside it. Only a passed deadline
+in the table keeps its words, so that being late is not told by colour alone.
 {% endcomment %}
 
 {% block content %}
@@ -24,19 +26,22 @@ that already edits the record on its Teema.
     {% endfor %}
   </nav>
 
-  <div class="mydates__split">
+  {% comment %}
+    A small calendar and a wide day list, the Teema and its activity side by
+    side (owner, 30.12.2026, layout A): a busy day is seen whole.
+  {% endcomment %}
+  <div class="mydates__split mydates__split--wide-day">
     {% include "matters/partials/my_month_calendar.html" with calendar_noun="tähtajad" %}
 
     <section class="mydates__panel" aria-labelledby="mydates-day" aria-live="polite">
       <h2 class="mydates__paneltitle" id="mydates-day">{% if page.selected_day %}{{ page.selected_label }}{% if page.selected_day == page.today %} · täna{% endif %}{% else %}Päev{% endif %}</h2>
       {% if page.selected_day %}
         {% if page.day_rows %}
-          <ul class="mydates__daylist">
+          <ul class="mydates__daylist mydates__daylist--rows">
             {% for row in page.day_rows %}
               <li class="mydates__dayitem{% if row.is_past %} is-past{% endif %}">
                 <a class="mydates__daymatter" href="{{ row.matter_url }}">{{ row.matter.title }}</a>
                 <span class="mydates__daywhat">{{ row.category_label }}{% if row.what %} · {{ row.what }}{% endif %}</span>
-                <span class="mydates__rel{% if row.is_past %} mydates__rel--past{% endif %}">{{ row.relative }}</span>
               </li>
             {% endfor %}
           </ul>
@@ -96,7 +101,7 @@ that already edits the record on its Teema.
             {% for row in page.rows %}
               <tr class="{% if row.is_past %}is-past{% endif %}">
                 <td class="mydates__when" data-label="Tähtaeg">
-                  <span class="mydates__rel{% if row.is_past %} mydates__rel--past{% endif %}">{{ row.relative }}</span>
+                  {% if row.is_past %}<span class="mydates__rel mydates__rel--past">{{ row.relative }}</span>{% endif %}
                   <span class="mydates__date">{{ row.display_date }}</span>
                 </td>
                 <td data-label="Teema">

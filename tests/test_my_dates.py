@@ -402,10 +402,29 @@ def test_the_deadlines_page_renders_for_the_signed_in_person(client, specialist)
     body = response.content.decode()
     assert response.status_code == 200
     assert "Minu oluline tähtaeg" in body
-    assert "3 päeva pärast" in body
     assert 'aria-current="page">Minu tähtajad' in body
     assert reverse("matters:my_board") in body
     assert "css/my-dates.css" in body
+
+
+def test_a_date_is_said_once_and_only_a_passed_one_keeps_its_words(client, specialist):
+    """No «täna» or «3 päeva pärast» beside a date the page already shows (30.12.2026)."""
+    matter = factories.MatterFactory(owner=specialist)
+    today = timezone.localdate()
+    for offset, title in ((-2, "Hilinenud"), (0, "Tänane"), (1, "Homne"), (3, "Kolmas")):
+        _milestone(matter, today + dt.timedelta(days=offset), title=title)
+    client.force_login(specialist)
+
+    for offset in (-2, 0, 1, 3):
+        day = today + dt.timedelta(days=offset)
+        body = client.get(DEADLINES, {"paev": day.isoformat()}).content.decode()
+        panel, table = body.split('id="mydates-day"')[1].split('id="tabel"')
+        assert "mydates__dayitem" in panel
+        assert "mydates__rel" not in panel
+        # The table: the late row alone says how late it is; every row has its date.
+        assert table.count("mydates__rel--past") == table.count("mydates__rel ") == 1
+        assert my_dates.relative_day(today - dt.timedelta(days=2), today) in table
+        assert table.count("mydates__date") == 4
 
 
 def test_the_empty_states(client, specialist):
