@@ -486,3 +486,21 @@ it on its own, or when another record or opinion uses it. Files
 added with a new Teema stay, the opinion's own among them.
 
 **«Lisa uus versioon» refuses the file the document already has**, with a sentence; no version is added.
+
+## Amendment, 2026-12-30 — a file's corrections and details open beside the list
+
+UQ-12 put «Muuda dokumenti» on the document's own page. The owner: a file's
+corrections and its provenance belong under the row's `⋯`, «and not open a whole
+new page».
+
+- **One panel per file, over Dokumendid** (`app/documents/panel.py`,
+  `documents:document_panel`). `⋯` has «Muuda dokumenti» and «Dokumendi andmed»;
+  the ⓘ after the title opens the details. It holds what the page held: the way
+  to the file, the four corrections with their refusals, and the evidence detail
+  (checksum, provenance, versions, envelope or message, parts left out).
+- **The address can open it**: `?dokument=<id>&paneel=muuda|andmed|eemalda` draws
+  the list with the panel open, so every way in works without script and in a new
+  tab. A refused correction returns there with its reason inside the panel; a
+  saved one returns to the list.
+- The services, their locks, their refusals and the audit rows are unchanged, and
+  so is who may read or correct. The panel is drawn in the same `visible_to` scope.

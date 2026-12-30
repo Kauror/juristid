@@ -1,10 +1,10 @@
 """Dokumendid round, 2026-10-26, in a real browser.
 
-The list: one way to the document page (the title), «↑ Laadi üles», and the
-row's actions side by side. The document page: what the file is, then «Ava
-fail» or «Laadi alla» as the primary action, the copy icon, and «Muuda
-dokumenti» folded away until asked for — opening by itself when a correction
-was refused. Nothing scrolls sideways on a phone.
+The list: «↑ Laadi üles», and the row's actions side by side. The document's
+panel beside it (owner, 2026-12-30): what the file is, then «Ava fail» or «Laadi
+alla» as the primary action, the copy icon, and «Muuda dokumenti» and «Dokumendi
+andmed» with the part that was asked for open — the editing part again when a
+correction was refused. Nothing scrolls sideways on a phone.
 """
 
 from __future__ import annotations
@@ -70,9 +70,48 @@ def test_the_list_is_file_first_with_one_action_cluster(page, base_url, filed):
     expect(download).to_be_focused()
     assert download.evaluate("a => getComputedStyle(a).outlineStyle") != "none"
 
-    # The title is the way to the document page.
-    _detail_of(page, base_url, "Ministeeriumi kiri")
-    expect(page.get_by_role("heading", level=1)).to_have_text("Ministeeriumi kiri")
+
+def test_the_menu_opens_the_panel_in_place_and_gives_focus_back(page, base_url, filed):
+    """No other page: the address stays, and Escape returns to the row's `⋯`."""
+    address = page.url
+    row = page.locator(".doctable tbody tr", has_text="Ministeeriumi kiri")
+    trigger = row.locator("summary.opinionmenu__trigger")
+    panel = page.locator("[data-docpanel-panel]")
+    for command, opened, folded in (
+        ("Muuda dokumenti", "#muuda-dokumenti", "#dokumendi-andmed"),
+        ("Dokumendi andmed", "#dokumendi-andmed", "#muuda-dokumenti"),
+    ):
+        trigger.click()
+        row.locator("a.opinionmenu__item", has_text=command).click()
+        expect(panel).to_be_visible()
+        expect(panel.get_by_role("heading", name="Ministeeriumi kiri")).to_be_visible()
+        expect(panel.locator(opened)).to_have_attribute("open", "")
+        expect(panel.locator(folded)).not_to_have_attribute("open", "")
+        assert page.url == address
+        # Tab stays inside, and Escape closes the drawer from a field too.
+        page.keyboard.press("Shift+Tab")
+        assert panel.evaluate("p => p.contains(document.activeElement)")
+        page.keyboard.press("Escape")
+        expect(panel).to_be_hidden()
+        expect(trigger).to_be_focused()
+
+    details = row.locator("a.doctable__info")
+    details.click()
+    expect(panel.get_by_text("SHA-256")).to_be_visible()
+    panel.get_by_role("button", name="Sulge").click()
+    expect(panel).to_be_hidden()
+    expect(details).to_be_focused()
+
+
+def test_the_panel_opens_after_the_tab_was_swapped_in(page, base_url, filed):
+    """`Teema → Dokumendid` replaces the area under the tabs, not the page."""
+    page.goto(filed)
+    page.locator("#teema-vaated").get_by_role("link", name=re.compile("^Dokumendid")).click()
+    page.wait_for_url(re.compile(r"/dokumendid/$"))
+    page.locator(".doctable tbody tr", has_text="Ministeeriumi kiri").locator(
+        "a.doctable__info"
+    ).click()
+    expect(page.locator("[data-docpanel-panel]").get_by_text("SHA-256")).to_be_visible()
 
 
 def test_a_pdf_page_opens_the_file_in_a_new_tab_and_copies_its_address(page, base_url, filed):
@@ -134,12 +173,13 @@ def test_muuda_dokumenti_is_folded_until_asked_for(page, base_url, filed):
     page.evaluate("document.querySelector('#muuda-dokumenti input[name=title]').required = false")
     title_box.fill("   ")
     manage.get_by_role("button", name="Salvesta pealkiri").click()
-    page.wait_for_url(re.compile(r"\?muuda=pealkiri$"))
+    page.wait_for_load_state("load")
     expect(page.locator("details#muuda-dokumenti")).to_have_attribute("open", "")
-    expect(page.locator(".messages")).to_be_visible()
+    reason = page.locator(".docpanel .message")
+    expect(reason).to_have_text("Kirjuta dokumendi pealkiri.")
     # Inside the window, not merely in the DOM (review of #554): the reason
     # for the refusal is the first thing read.
-    box = page.locator(".messages").bounding_box()
+    box = reason.bounding_box()
     assert box is not None and 0 <= box["y"] and box["y"] + box["height"] <= 900
     expect(page.locator("details#muuda-dokumenti input[name=title]")).to_be_visible()
 
@@ -163,8 +203,8 @@ def test_a_long_filename_wraps_and_nothing_scrolls_sideways(page, base_url, file
             )
             <= 0
         ), width
-        name = page.locator("#originaal-heading ~ dl dd").first
-        label = page.locator("#originaal-heading ~ dl dt").nth(1)
+        name = page.locator("#dokumendi-andmed dl dd").first
+        label = page.locator("#dokumendi-andmed dl dt").nth(1)
         a, b = name.bounding_box(), label.bounding_box()
         # The filename's cell never runs under the next label.
         overlaps = not (
@@ -184,7 +224,7 @@ def test_a_reader_gets_the_file_and_no_correction_area(page, base_url, filed):
     )
     sign_out(page, base_url)
     sign_in(page, base_url, READER)
-    page.goto(f"{base_url}{detail_href}?muuda=pealkiri")
+    page.goto(f"{base_url}{detail_href}".replace("paneel=andmed", "paneel=muuda"))
 
     expect(page.get_by_role("group", name="Faili toimingud")).to_be_visible()
     expect(page.locator("#muuda-dokumenti")).to_have_count(0)

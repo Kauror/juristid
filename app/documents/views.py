@@ -24,7 +24,6 @@ from __future__ import annotations
 import logging
 import posixpath
 import uuid
-from dataclasses import dataclass
 from typing import Any
 
 from django import forms
@@ -45,19 +44,16 @@ from django.views.decorators.http import require_http_methods, require_safe
 from app.accounts import shared_gate
 from app.audit.enums import SecurityEventType
 from app.audit.services import record_security_event
-from app.core.authorization import may_write_business_content
 from app.core.client_ip import client_ip
 from app.core.decorators import business_write_required, viewer_for
 from app.core.errors import DomainError
 from app.core.http import content_disposition, head_response, is_head
 from app.core.middleware import NO_STORE
-from app.documents import file_scan, inline
-from app.documents.containers import is_signed_container_version, served_file
-from app.documents.email_intake import attachments_of, left_out_parts, parent_email_of
+from app.documents import file_scan, inline, panel
+from app.documents.containers import served_file
 from app.documents.enums import DerivativeKind, DerivativeStatus, DocumentRole
 from app.documents.extraction.orchestrator import derivative_storage
 from app.documents.models import Document, DocumentDerivative, DocumentVersion
-from app.documents.preview import build_preview
 from app.documents.services import (
     DOCUMENT_REMOVED_MESSAGE,
     DocumentFormAlreadySaved,
@@ -65,13 +61,8 @@ from app.documents.services import (
     capture_evidence_on_open_matter,
     change_document_role,
     evidence_storage,
-    new_version_refusal,
-    offered_document_roles,
-    opinion_evidence_statuses,
-    removal_refusal,
     remove_document,
     rename_document,
-    role_change_refusal,
 )
 from app.documents.uploads import UPLOAD_ACCEPT, read_upload
 from app.matters.view_support import get_visible_matter
@@ -109,14 +100,29 @@ def _document_to_change(request: HttpRequest, pk: Any) -> Any:
     return redirect("matters:matter_documents", pk=removed.matter_id)
 
 
-def _back_to_manage(document: Any, form: str) -> HttpResponse:
-    """The document's page with «Muuda dokumenti» open on ``form``.
+def _from_panel(request: HttpRequest) -> bool:
+    """Whether the form was drawn in the panel beside Dokumendid."""
+    return request.POST.get("tagasi") == panel.PANEL_PARAM
+
+
+def _done(request: HttpRequest, document: Any) -> HttpResponse:
+    """After a saved correction: the list the panel stood beside, or the page."""
+    if _from_panel(request):
+        return redirect(panel.list_path(document))
+    return redirect("documents:document_detail", pk=document.pk)
+
+
+def _back_to_manage(request: HttpRequest, document: Any, form: str) -> HttpResponse:
+    """«Muuda dokumenti» open on ``form``: in the panel, or on the document's page.
 
     No `#fragment`: the message saying *why* the save was refused renders above
     the page heading, and scrolling the disclosure to the top of the window
     scrolled that message out of sight (review of #554). The disclosure sits
     right under the heading, so the top of the page shows both.
     """
+    if _from_panel(request):
+        part = panel.PART_REMOVE if form == panel.PART_REMOVE else panel.PART_EDIT
+        return redirect(panel.list_path(document, part=part))
     url = reverse("documents:document_detail", kwargs={"pk": document.pk})
     return redirect(f"{url}?{MANAGE_PARAM}={form}")
 
@@ -390,7 +396,7 @@ def add_version(request: HttpRequest, pk: Any) -> HttpResponse:
 
     if not form.is_valid() and "upload" in form.errors:
         messages.error(request, "Vali fail.")
-        return _back_to_manage(document, "versioon")
+        return _back_to_manage(request, document, "versioon")
 
     try:
         once_token = posted_once_token(request)
@@ -408,9 +414,9 @@ def add_version(request: HttpRequest, pk: Any) -> HttpResponse:
         messages.info(request, str(replay))
     except DomainError as error:
         messages.error(request, str(error))
-        return _back_to_manage(document, "versioon")
+        return _back_to_manage(request, document, "versioon")
 
-    return redirect("documents:document_detail", pk=document.pk)
+    return _done(request, document)
 
 
 @login_required
@@ -432,8 +438,8 @@ def change_role(request: HttpRequest, pk: Any) -> HttpResponse:
         messages.success(request, "Dokumendi liik on muudetud.")
     except DomainError as error:
         messages.error(request, str(error))
-        return _back_to_manage(document, "liik")
-    return redirect("documents:document_detail", pk=document.pk)
+        return _back_to_manage(request, document, "liik")
+    return _done(request, document)
 
 
 @login_required
@@ -456,10 +462,10 @@ def rename(request: HttpRequest, pk: Any) -> HttpResponse:
     except DomainError as error:
         messages.error(request, str(error))
         if request.POST.get("tagasi") != "dokumendid":
-            return _back_to_manage(document, "pealkiri")
+            return _back_to_manage(request, document, "pealkiri")
     if request.POST.get("tagasi") == "dokumendid":
         return redirect("matters:matter_documents", pk=document.matter_id)
-    return redirect("documents:document_detail", pk=document.pk)
+    return _done(request, document)
 
 
 @login_required
@@ -481,7 +487,7 @@ def remove(request: HttpRequest, pk: Any) -> HttpResponse:
         remove_document(document=document, actor=request.user)
     except DomainError as error:
         messages.error(request, str(error))
-        return _back_to_manage(document, "eemalda")
+        return _back_to_manage(request, document, "eemalda")
     messages.success(request, DOCUMENT_REMOVED_MESSAGE)
     return redirect("matters:matter_documents", pk=document.matter_id)
 
@@ -694,112 +700,33 @@ def document_detail(request: HttpRequest, pk: Any) -> HttpResponse:
         ),
         pk=pk,
     )
-    version = document.current_version
-    versions = list(document.versions.order_by("-version_number"))
-    # **What may be corrected here, and what refuses it** (docs/adr/0120,
-    # UQ-12). Only for a writer on an open Matter — the three routes refuse
-    # everybody else on their own, and a control that could only fail is not
-    # drawn. The opinions standing on this file are read once for all three
-    # answers; each refusal is the service's own sentence, so the page says
-    # exactly what the route would.
-    can_correct = may_write_business_content(request.user) and document.matter.is_open
-    statuses = opinion_evidence_statuses(document) if can_correct else set()
     manage = request.GET.get(MANAGE_PARAM, "")
-    parent_email = (
-        parent_email_of(version, viewer=viewer_for(request)) if version is not None else None
-    )
-
-    return render(
-        request,
-        "documents/document_detail.html",
-        {
-            "matter": document.matter,
-            "document": document,
-            "version": version,
-            "versions": versions,
-            "can_correct": can_correct,
-            "role_choices": offered_document_roles(document.role) if can_correct else [],
-            "role_refusal": role_change_refusal(document, statuses) if can_correct else "",
-            # «Lisa uus versioon» saves once per drawn form (`spend_document_form`).
-            "version_once_token": uuid.uuid4() if can_correct else "",
-            "version_refusal": new_version_refusal(document, statuses) if can_correct else "",
-            "removal_refusal": removal_refusal(document, statuses) if can_correct else "",
-            # Which form of «Muuda dokumenti» to open on arrival — a refused
-            # correction's own, or none (`MANAGE_PARAM`).
-            "open_manage": manage if can_correct and manage in MANAGE_FORMS else "",
-            # «PDF», «DOCX» — what the file is, for the heading's one line.
-            "file_kind": (
-                inline.extension_of(version.original_filename).lstrip(".").upper()
-                if version is not None
-                else ""
-            ),
-            "preview": build_preview(version) if version is not None else None,
-            # Provenance in both directions: what this file arrived inside, and
-            # what arrived inside it.
-            "parent_email": parent_email,
-            "parent_is_container": (
-                parent_email is not None
-                and is_signed_container_version(parent_email.parent_version)
-            ),
-            "attachments": (
-                attachments_of(version, viewer=viewer_for(request)) if version is not None else []
-            ),
-            # Files the message or container carried that were not added, and why.
-            "left_out": left_out_parts(version) if version is not None else [],
-            # The virus check holds this file back until an administrator decides (ADR 0270).
-            "locked_note": (
-                LOCKED_FILE if version is not None and file_scan.is_locked(version) else ""
-            ),
-            # A signed container's files read as its contents, not as a message's
-            # attachments; the same rows, other words (KO 9.12.2026).
-            "is_signed_container": (version is not None and is_signed_container_version(version)),
-            # When the source says the file was added to OneNote — a fact of
-            # its own, apart from the day of whatever event it supports
-            # (docs/adr/0092 §6). ``None`` for a file no import brought.
-            "onenote_addition": onenote_addition_of(version) if version is not None else None,
-            "nav_active": "teemad",
-        },
-    )
+    context = panel.panel_context(request, document, part="")
+    # Which form of «Muuda dokumenti» to open on arrival — a refused
+    # correction's own, or none (`MANAGE_PARAM`).
+    opened = context["can_correct"] and manage in MANAGE_FORMS
+    context.update({"open_manage": manage if opened else "", "nav_active": "teemad"})
+    return render(request, "documents/document_detail.html", context)
 
 
-@dataclass(frozen=True)
-class OneNoteAddition:
-    """An imported file's OneNote addition time, or the honest absence of one."""
+@require_safe
+@login_required
+def document_panel(request: HttpRequest, pk: Any) -> HttpResponse:
+    """One document's panel, as the fragment the drawer beside the list loads.
 
-    #: `30.8.2021 11:48` in Tallinn time, or empty when the source has none.
-    display: str
-    #: The source field it was read from, or empty.
-    basis: str
-    #: Whether that time is older than the page the file is on now — content
-    #: moved or copied in (`app.matters.timeline.ONENOTE_PREDATES_PAGE`).
-    predates_page: bool = False
-
-
-def onenote_addition_of(version: Any) -> OneNoteAddition | None:
-    """When the source says this version's file was added to OneNote.
-
-    Read off the import's own row (`LegacySourceResourceImport`) and the source
-    resource it copied; ``None`` when no import brought this version — a
-    person's upload has no OneNote time to state.
+    The same scope as every other document route, so a file this reader may not
+    see is a 404 here too (`app/documents/panel.py`).
     """
-    from django.utils import timezone
-
-    from app.legacy_import.source_pages import LegacySourceResourceImport
-
-    row = (
-        LegacySourceResourceImport.objects.filter(document_version=version)
-        .select_related("resource", "resource__source_page")
-        .first()
+    document = get_object_or_404(
+        Document.objects.visible_to(viewer_for(request)).select_related(
+            "matter", "current_version"
+        ),
+        pk=pk,
     )
-    if row is None:
-        return None
-    added = row.resource.source_added_at
-    if added is None:
-        return OneNoteAddition(display="", basis="")
-    local = timezone.localtime(added)
-    page_created = row.resource.source_page.source_created_at
-    return OneNoteAddition(
-        display=f"{local.day}.{local.month}.{local.year} {local:%H:%M}",
-        basis=row.resource.source_added_basis,
-        predates_page=bool(page_created and added < page_created),
+    part = request.GET.get(panel.PANEL_PARAM, "")
+    response = render(
+        request, panel.PANEL_TEMPLATE, panel.panel_context(request, document, part=part)
     )
+    # One person's reading: never kept by a cache, so the next opening is current.
+    response["Cache-Control"] = "private, no-store"
+    return response

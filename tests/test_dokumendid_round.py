@@ -86,10 +86,10 @@ def test_the_list_has_no_vaata_sisu_and_the_title_opens_the_file(signed_in, norm
 
     assert "Vaata sisu" not in row
     title = _between(row, 'class="table__title"', "</td>")
-    # The title, and the ⓘ after it that opens the document page.
+    # The title, and the ⓘ after it that opens the file's details beside the list.
     assert title.count("<a ") == 2
-    page = reverse("documents:document_detail", kwargs={"pk": pdf.document_id})
-    assert f'<a class="doctable__info" href="{page}" title="Dokumendi leht">' in title
+    panel = reverse("documents:document_panel", kwargs={"pk": pdf.document_id})
+    assert f'data-docpanel="{panel}" title="Dokumendi andmed"' in title
     assert reverse("documents:open", kwargs={"pk": pdf.pk}) in title or (
         reverse("documents:download", kwargs={"pk": pdf.pk}) in title
     )

@@ -1,0 +1,9 @@
+{% comment %}
+  The two commands of a row's `⋯` that open the document's panel beside the list
+  (owner, 2026-12-30; `app/documents/panel.py`). Links, so they work in a new tab
+  and without script; `data-docpanel` is the fragment a plain click loads.
+{% endcomment %}
+{% if can_add_content %}
+  <a class="opinionmenu__item" href="{% url 'matters:matter_documents' pk=document.matter_id %}?dokument={{ document.pk }}&amp;paneel=muuda#dokument-{{ document.pk }}" data-docpanel="{% url 'documents:document_panel' pk=document.pk %}?paneel=muuda">Muuda dokumenti</a>
+{% endif %}
+<a class="opinionmenu__item" href="{% url 'matters:matter_documents' pk=document.matter_id %}?dokument={{ document.pk }}&amp;paneel=andmed#dokument-{{ document.pk }}" data-docpanel="{% url 'documents:document_panel' pk=document.pk %}?paneel=andmed">Dokumendi andmed</a>

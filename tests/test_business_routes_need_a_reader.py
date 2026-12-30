@@ -147,6 +147,7 @@ def ids(capture_evidence) -> dict[str, Any]:
 #: Document routes that name the Document rather than one of its versions.
 DOCUMENT_ROUTES = {
     "documents:document_detail",
+    "documents:document_panel",
     "documents:add_version",
     "documents:change_role",
     "documents:rename",

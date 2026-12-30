@@ -377,8 +377,9 @@ finds again (§23.5).
                           The title opens the file itself (owner, 2026-12-16):
                           a PDF in a new tab, anything else downloads
                           (`file_link`), and a small ⓘ after it opens the
-                          document's own page, for every reader (the ⋯ menu
-                          is a writer's). A document with no stored version
+                          document's details in the panel beside the list, for
+                          every reader (the ⋯ menu is a writer's; owner,
+                          2026-12-30, `app/documents/panel.py`). A document with no stored version
                           opens its page from the title and has no ⓘ. The
                           title's name stays the document's name alone, as it
                           was, so a reader's list of links is unchanged.
@@ -391,7 +392,7 @@ finds again (§23.5).
                               {{ document.current_version.original_filename }}
                             {% endif %}
                           </a>
-                          {% if file %}<a class="doctable__info" href="{% url 'documents:document_detail' pk=document.pk %}" title="Dokumendi leht">{% include "matters/partials/action_icon.html" with name="info" %}<span class="visually-hidden">Dokumendi leht</span></a>{% endif %}
+                          {% if file %}<a class="doctable__info" href="{% url 'matters:matter_documents' pk=document.matter_id %}?dokument={{ document.pk }}&amp;paneel=andmed#dokument-{{ document.pk }}" data-docpanel="{% url 'documents:document_panel' pk=document.pk %}" title="Dokumendi andmed">{% include "matters/partials/action_icon.html" with name="info" %}<span class="visually-hidden">Dokumendi andmed</span></a>{% endif %}
                         {% endwith %}
                         {% comment %}
                           Spelled as `{% if %}` rather than as
@@ -559,9 +560,9 @@ finds again (§23.5).
                           {% elif can_write %}
                             {% comment %}
                               `⋯` — `Muuda`: `Muuda nime` for the display
-                              title, and the document's own page for everything
-                              else about it (owner's rounds, 2026-10-07 and
-                              2026-10-08). The tooltip is the one word; the
+                              title, and the panel for everything else about
+                              it (owner's rounds, 2026-10-07, 2026-10-08 and
+                              2026-12-30). The tooltip is the one word; the
                               accessible name carries the title too, so twelve
                               rows are not twelve identical controls to a screen
                               reader (ENG-098).
@@ -596,7 +597,7 @@ finds again (§23.5).
                                             aria-label="Kopeeri link: {{ document.title }}">Kopeeri link</button>
                                   {% endwith %}
                                 {% endif %}
-                                <a class="opinionmenu__item" href="{% url 'documents:document_detail' pk=document.pk %}">Dokumendi leht</a>
+                                {% include "matters/partials/document_panel_items.html" with document=document %}
                               </div>
                             </details>
                           {% endif %}
@@ -855,3 +856,5 @@ finds again (§23.5).
   </div>
 </div>
 {% endblock %}
+
+{% block preview_drawer %}{% include "documents/partials/document_drawer.html" %}{% endblock %}

@@ -51,6 +51,7 @@ from app.core.decorators import business_write_required
 from app.core.errors import DomainError
 from app.core.request_params import bounded_int
 from app.core.text import folded_contains
+from app.documents import panel as document_panel
 from app.documents.enums import DocumentRole
 from app.documents.filenames import NFC
 from app.documents.models import Document
@@ -717,6 +718,16 @@ def matter_documents(request: HttpRequest, pk: Any) -> HttpResponse:
     ):
         visible_evidence = list(evidence)
 
+    # `&paneel=` draws that file's panel already open beside the list: where the
+    # ways into it lead without script, and where a refused correction returns
+    # with its reason (`app/documents/panel.py`). Read in the same scope.
+    part = request.GET.get(document_panel.PANEL_PARAM, "")
+    opened = (
+        every_document.filter(pk=linked).first()
+        if linked is not None and part in document_panel.PARTS
+        else None
+    )
+
     # `Seotud kirje` — the record each file on this page was captured with, from
     # the explicit links and nothing else, read once for the page and through
     # both ends' visibility (JUR-CASE-12, docs/adr/0129 §10).
@@ -777,6 +788,10 @@ def matter_documents(request: HttpRequest, pk: Any) -> HttpResponse:
             "evidence_total": evidence_total,
             "evidence_hidden": max(evidence_total - len(visible_evidence), 0),
             "working_documents": working,
+            "panel_html": (
+                document_panel.render_panel(request, opened, part=part) if opened else ""
+            ),
+            "panel_close_url": document_panel.list_path(opened) if opened else "",
             "working_linked": linked is not None and linked in {row.pk for row in working},
             "document_roles": _role_filter_choices(),
             "upload_roles": _upload_role_choices(),

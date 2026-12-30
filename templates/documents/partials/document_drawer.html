@@ -1,0 +1,20 @@
+{% comment %}
+  The drawer a file's panel opens into: hidden until a row asks for it
+  (static/js/document-panel.js), or drawn open with the panel already in it when
+  the address names a part of it (`panel_html`, app/documents/panel.py). The same
+  shell as the register's «Eelvaade» (static/css/matter-preview.css).
+{% endcomment %}
+<div class="mpreview mpreview--document" data-docpanel-drawer{% if not panel_html %} hidden{% endif %}>
+  <div class="mpreview__backdrop" data-docpanel-dismiss></div>
+  <section class="mpreview__panel" role="dialog" aria-modal="true" aria-labelledby="docpanel-heading docpanel-title" data-docpanel-panel>
+    <div class="mpreview__bar">
+      <h2 class="mpreview__heading" id="docpanel-heading" tabindex="-1">Dokument</h2>
+      {% if panel_html %}
+        <a class="mpreview__close" href="{{ panel_close_url }}" data-docpanel-dismiss aria-label="Sulge" title="Sulge">✕</a>
+      {% else %}
+        <button class="mpreview__close" type="button" data-docpanel-dismiss aria-label="Sulge" title="Sulge">✕</button>
+      {% endif %}
+    </div>
+    <div class="mpreview__content" id="dokumendi-paneel" data-docpanel-content>{{ panel_html }}</div>
+  </section>
+</div>

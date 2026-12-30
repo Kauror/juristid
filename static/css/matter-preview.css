@@ -117,6 +117,11 @@
   cursor: pointer;
 }
 
+.mpreview__close,
+.mpreview__close:hover {
+  text-decoration: none;
+}
+
 .mpreview__close:hover {
   background: var(--surface-hover);
   color: var(--text-primary);
@@ -321,10 +326,52 @@
   padding-top: var(--spacing-1);
 }
 
+/* ---- One file's panel beside Dokumendid ----------------------------------
+ * templates/documents/partials/document_panel.html (owner, 2026-12-30). A little
+ * wider than «Eelvaade»: it holds forms, a checksum and a table of versions. */
+.mpreview--document .mpreview__panel {
+  width: min(36rem, calc(100vw - 2 * var(--spacing-2)));
+}
+
+.docpanel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-3);
+  min-width: 0;
+}
+
+.docpanel .message {
+  margin: 0;
+}
+
+.docpanel .card {
+  margin: 0;
+  padding: var(--spacing-3);
+  overflow: visible;
+}
+
+.docpanel .card > summary {
+  cursor: pointer;
+  font-weight: var(--typography-weight-semibold);
+  color: var(--text-primary);
+}
+
+.docpanel .cardnote,
+.docpanel .sectionlabel {
+  padding-inline: 0;
+}
+
+.docpanel .card > .cardnote,
+.docpanel .card > .detailgrid,
+.docpanel .card > .sectionlabel {
+  margin-top: var(--spacing-3);
+}
+
 /* A phone: the drawer is the whole width under the bar, a sheet rather than a
    side panel, and the facts stack their label over their value. */
 @media (max-width: 640px) {
-  .mpreview__panel {
+  .mpreview__panel,
+  .mpreview--document .mpreview__panel {
     top: var(--layout-topbar);
     right: 0;
     bottom: 0;

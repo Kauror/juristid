@@ -1,0 +1,272 @@
+{% load document_files document_state evidence_uploads form_labels %}
+{% comment %}
+  One document, in the drawer beside the list (`app/documents/panel.py`; owner,
+  2026-12-30): what the file is and the way to it, «Muuda dokumenti» and
+  «Dokumendi andmed», with the part that was asked for open.
+
+  Each correction stays its own form on its own route, refused by its service
+  with the sentence printed here instead of the control (docs/adr/0120). None of
+  them touches a stored byte. `tagasi=paneel` brings the answer back to this
+  list: a saved change to the list, a refusal to this panel with its reason.
+{% endcomment %}
+<div class="docpanel" data-docpanel-body>
+  {% for message in panel_messages %}
+    <p class="message message--{{ message.tags|default:'info' }}" role="alert">{{ message }}</p>
+  {% endfor %}
+
+  {% with file=version|file_link %}
+  <header class="dochead">
+    <h3 class="mpreview__title" id="docpanel-title">{% if document.title %}{{ document.title }}{% elif version %}{{ version.original_filename }}{% else %}Dokument{% endif %}</h3>
+    <p class="dochead__meta">
+      <span>{{ document.get_role_display }}</span>
+      {% if document.is_restricted %}<span class="badge badge--restricted">Piiratud</span>{% endif %}
+      {% if version %}
+        {% if file_kind %}<span>{{ file_kind }}</span>{% endif %}
+        <span>{{ version.size_bytes|filesizeformat }}</span>
+        <span>Versioon {{ version.version_number }}{% if versions|length > 1 %} / {{ versions|length }}{% endif %}</span>
+      {% endif %}
+    </p>
+    {% if version and document.title and document.title != version.original_filename %}
+      <p class="dochead__filename">{{ version.original_filename }}</p>
+    {% endif %}
+    {% if locked_note %}
+      <p class="notice notice--warning" role="status">{{ locked_note }}</p>
+    {% elif file %}
+      <div class="dochead__actions" role="group" aria-label="Faili toimingud">
+        {% if file.opens_inline %}
+          <a class="button button--primary" href="{{ file.open_url }}"{% new_tab_attrs True %}>Ava fail{% new_tab_note True %}</a>
+          <a class="button button--quiet" href="{{ file.download_url }}">Laadi alla</a>
+        {% else %}
+          <a class="button button--primary" href="{{ file.download_url }}">Laadi alla</a>
+        {% endif %}
+        {% include "documents/partials/copy_link_icon.html" with href=file.href name=version.original_filename %}
+      </div>
+    {% else %}
+      <p class="cardnote">Sellel dokumendil ei ole veel faili, mida avada.</p>
+    {% endif %}
+  </header>
+  {% endwith %}
+
+  {% if can_correct %}
+    <details class="card docmanage" id="muuda-dokumenti"{% if edit_open %} open{% endif %}>
+      <summary class="docmanage__summary">Muuda dokumenti</summary>
+      <div class="docmanage__body">
+        {% if version_refusal %}
+          <p class="cardnote">{{ version_refusal }}</p>
+        {% else %}
+          <form class="stackform" method="post" enctype="multipart/form-data"
+                action="{% url 'documents:add_version' pk=document.pk %}">
+            {% csrf_token %}
+            <input type="hidden" name="tagasi" value="paneel">
+            {% include "matters/partials/add/save_once.html" with token=version_once_token only %}
+            <label class="field">
+              <span class="field__label">Lisa uus versioon</span>
+              <input class="field__input" type="file" name="upload" required
+                     accept="{% upload_accept %}">
+              <span class="field__help">
+                Parandatud fail saab kehtivaks versiooniks. Eelmised versioonid jäävad
+                muutumatuna alles versioonide ajalukku. {% upload_limits multiple=False %}
+              </span>
+            </label>
+            <div class="form__actions">
+              <button class="button button--primary" type="submit" aria-label="Salvesta uus versioon">Salvesta</button>
+            </div>
+          </form>
+        {% endif %}
+
+        <form class="stackform" method="post"
+              action="{% url 'documents:rename' pk=document.pk %}">
+          {% csrf_token %}
+          <input type="hidden" name="tagasi" value="paneel">
+          <label class="field">
+            <span class="field__label">Pealkiri{% required_mark %}</span>
+            <input class="field__input" type="text" name="title" value="{{ document.title }}"
+                   maxlength="400" required>
+            <span class="field__help">Muudab ainult nähtavat pealkirja; algne failinimi ja failid ei muutu.</span>
+          </label>
+          <div class="form__actions">
+            <button class="button button--quiet" type="submit" aria-label="Salvesta pealkiri">Salvesta</button>
+          </div>
+        </form>
+
+        {% if not role_refusal %}
+          <form class="stackform" method="post"
+                action="{% url 'documents:change_role' pk=document.pk %}">
+            {% csrf_token %}
+            <input type="hidden" name="tagasi" value="paneel">
+            <label class="field">
+              <span class="field__label">Liik</span>
+              <select class="field__input" name="role">
+                {% for value, label in role_choices %}
+                  <option value="{{ value }}"{% if value == document.role %} selected{% endif %}>{{ label }}</option>
+                {% endfor %}
+              </select>
+              <span class="field__help">Muudab ainult dokumendi liigitust; failid ei muutu.</span>
+            </label>
+            <div class="form__actions">
+              <button class="button button--quiet" type="submit" aria-label="Salvesta liik">Salvesta</button>
+            </div>
+          </form>
+        {% endif %}
+
+        {% if removal_refusal %}
+          {% if removal_refusal != version_refusal %}
+            <p class="cardnote">{{ removal_refusal }}</p>
+          {% endif %}
+        {% else %}
+          <details class="disclosure" id="eemalda-dokument"{% if remove_open %} open{% endif %}>
+            <summary>Kustuta dokument</summary>
+            <form class="stackform" method="post"
+                  action="{% url 'documents:remove' pk=document.pk %}">
+              {% csrf_token %}
+              <input type="hidden" name="tagasi" value="paneel">
+              <p class="cardnote">
+                Dokument eemaldatakse selle teema dokumentide hulgast, jaotisest «Tegevused» ja
+                otsingust. Failid ja kõik versioonid jäävad tõendina alles, baite ei muudeta,
+                ja eemaldamine jääb muudatuste logisse.
+              </p>
+              <div class="form__actions">
+                <button class="button button--danger" type="submit">Kustuta</button>
+              </div>
+            </form>
+          </details>
+        {% endif %}
+      </div>
+    </details>
+  {% endif %}
+
+  {% if version %}
+    {% comment %}
+      The evidence detail: what identifies the file, that its bytes never
+      change, the checksum, where it came from, every version with its own open
+      and download, and what it arrived in or carries. A link to another file
+      here opens that file's panel in this one's place.
+    {% endcomment %}
+    <details class="card card--evidence docdata" id="dokumendi-andmed"{% if data_open %} open{% endif %}>
+      <summary>Dokumendi andmed</summary>
+      <p class="cardnote">Muutumatu tõend. Baidid ei muutu kunagi — parandus on uus versioon.</p>
+      <dl class="detailgrid detailgrid--wrap">
+        <div><dt>Failinimi</dt><dd>{{ version.original_filename }}</dd></div>
+        {% comment %}
+          A OneNote file's historical date is in this card, not one click away
+          (ONENOTE-UI-001, docs/adr/0206): when the source says it was added to
+          OneNote, or that the source has no such time. `Saadi` stays what it
+          is — when these bytes were copied out — and says so for an imported
+          file, so the two never read as one date. The block's later
+          modification is source metadata in «Päritolu» only (owner decision D8).
+        {% endcomment %}
+        {% if onenote_addition %}
+          <div><dt>Lisatud OneNote'i</dt><dd>{% if onenote_addition.display %}{{ onenote_addition.display }}{% if onenote_addition.predates_page %} · lisatud enne praeguse lehe loomist{% endif %}{% else %}Lisamise kuupäev teadmata{% endif %}</dd></div>
+          <div><dt>Saadi</dt><dd>{{ version.acquired_at|date:"j.n.Y H:i" }} · kopeeriti OneNote'ist</dd></div>
+        {% else %}
+          <div><dt>Saadi</dt><dd>{{ version.acquired_at|date:"j.n.Y H:i" }}</dd></div>
+        {% endif %}
+        <div><dt>Tüüp</dt><dd>{{ version.mime_type }}</dd></div>
+        <div><dt>Suurus</dt><dd>{{ version.size_bytes|filesizeformat }} ({{ version.size_bytes }} baiti)</dd></div>
+        <div><dt>Versioon</dt><dd>{{ version.version_number }}{% if versions|length > 1 %} / {{ versions|length }}{% endif %}</dd></div>
+        <div><dt>Töötlemine</dt>
+          <dd><span class="statechip statechip--{{ preview.state_tone }}">{{ preview.state_label }}</span>{% if preview.search_note %}<br><span class="linklist__meta">{{ preview.search_note }}</span>{% endif %}{% if preview.pages_note %}<br><span class="linklist__meta">{{ preview.pages_note }}</span>{% endif %}</dd>
+        </div>
+        <div class="detailgrid__wide"><dt>SHA-256</dt><dd class="mono">{{ version.sha256 }}</dd></div>
+        {% if document.provenance_note %}
+          <div class="detailgrid__wide"><dt>Päritolu</dt><dd>{{ document.provenance_note|linebreaksbr }}</dd></div>
+        {% endif %}
+      </dl>
+
+      {% if left_out %}
+        <section class="docdata__part" aria-labelledby="lisamata-heading">
+          <h4 class="sectionlabel" id="lisamata-heading">
+            {% if is_signed_container %}Ümbrikust lisamata jäänud failid{% else %}Kirjast lisamata jäänud failid{% endif %}
+            <span class="sectionlabel__count">{{ left_out|length }}</span>
+          </h4>
+          <ul class="filelist">
+            {% for part in left_out %}
+              <li class="filelist__item">
+                <span>{{ part.filename }}</span>
+                <span class="filelist__meta">{{ part.reason }}</span>
+              </li>
+            {% endfor %}
+          </ul>
+        </section>
+      {% endif %}
+
+      {% if versions|length > 1 %}
+        <h4 class="sectionlabel" id="versioonid-heading">Versioonid <span class="sectionlabel__count">{{ versions|length }}</span></h4>
+        <div class="tablewrap">
+          <table class="table docversions">
+            <thead>
+              <tr>
+                <th scope="col">Versioon</th>
+                <th scope="col">Fail</th>
+                <th scope="col">Suurus</th>
+                <th scope="col" class="table__date">Saadi</th>
+                <th scope="col">Töötlemine</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for row in versions %}
+                <tr>
+                  <td>{{ row.version_number }}{% if row.pk == version.pk %} <span class="badge">kehtiv</span>{% endif %}</td>
+                  {% with file=row|file_link %}
+                    <td class="docversions__file">
+                      <a href="{{ file.href }}"{% new_tab_attrs file.opens_inline %}>{{ row.original_filename }}{% new_tab_note file.opens_inline %}</a>
+                      {% if file.opens_inline %}
+                        <a class="quietlink" href="{{ file.download_url }}" title="Laadi alla"
+                           aria-label="Laadi alla {{ row.original_filename }}, versioon {{ row.version_number }}">↓</a>
+                      {% endif %}
+                    </td>
+                  {% endwith %}
+                  <td>{{ row.size_bytes|filesizeformat }}</td>
+                  <td class="table__date">{{ row.acquired_at|date:"j.n.Y" }}</td>
+                  <td>
+                    <span class="statechip statechip--{{ row.extraction_state|extraction_tone }}">
+                      {{ row.extraction_state|extraction_label }}
+                    </span>
+                  </td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% endif %}
+      {% if parent_email %}
+        <section class="docdata__part" aria-labelledby="{% if parent_is_container %}container-heading{% else %}parent-heading{% endif %}">
+          {% if parent_is_container %}
+            <h4 class="sectionlabel" id="container-heading">Digiallkirjastatud ümbrikus</h4>
+            <p class="cardnote">
+              See fail on ümbriku
+              <a href="{% url 'documents:document_detail' pk=parent_email.parent_version.document_id %}" data-docpanel="{% url 'documents:document_panel' pk=parent_email.parent_version.document_id %}?paneel=andmed">{{ parent_email.parent_version.original_filename }}</a>
+              sisu (fail number {{ parent_email.ordinal }}). Allkirja kehtivust eelnõude töölaud ei kontrolli; allkirjastatud originaal on ümbrikus.
+            </p>
+          {% else %}
+            <h4 class="sectionlabel" id="parent-heading">Saabus e-kirjaga</h4>
+            <p class="cardnote">
+              See fail oli manus number {{ parent_email.ordinal }} kirjas
+              <a href="{% url 'documents:document_detail' pk=parent_email.parent_version.document_id %}" data-docpanel="{% url 'documents:document_panel' pk=parent_email.parent_version.document_id %}?paneel=andmed">{{ parent_email.parent_version.original_filename }}</a>.
+              Kirjas kandis see nime <span class="mono">{{ parent_email.declared_filename }}</span>.
+            </p>
+          {% endif %}
+        </section>
+      {% endif %}
+
+      {% if attachments %}
+        <section class="docdata__part" aria-labelledby="manused-heading">
+          <h4 class="sectionlabel" id="manused-heading">
+            {% if is_signed_container %}Ümbriku sisu{% else %}Selle kirja manused{% endif %}
+            <span class="sectionlabel__count">{{ attachments|length }}</span>
+          </h4>
+          <ul class="filelist">
+            {% for link in attachments %}
+              <li class="filelist__item">
+                <a href="{% url 'documents:document_detail' pk=link.attachment_version.document_id %}" data-docpanel="{% url 'documents:document_panel' pk=link.attachment_version.document_id %}?paneel=andmed">
+                  {{ link.declared_filename }}
+                </a>
+                <span class="filelist__meta">{{ link.attachment_version.size_bytes|filesizeformat }}</span>
+              </li>
+            {% endfor %}
+          </ul>
+        </section>
+      {% endif %}
+    </details>
+  {% endif %}
+</div>
