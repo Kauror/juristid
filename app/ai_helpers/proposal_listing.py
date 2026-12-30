@@ -36,7 +36,7 @@ from django.db.models import Q, QuerySet
 from django.utils import timezone
 
 from app.ai_helpers import koda_said, outcomes, runner
-from app.ai_helpers.enums import ListingState, ProposalStatus
+from app.ai_helpers.enums import ListingState, ProposalStage, ProposalStatus
 from app.ai_helpers.models import HelperSwitch, KodaProposal, OpinionListing
 from app.core import prompt_data
 from app.core.errors import DomainError
@@ -428,7 +428,9 @@ def relist(submission_ids: list[Any]) -> dict[str, int]:
         b.pk for m in Matter.objects.filter(pk__in=touched_matters) for b in outcomes.bills_of(m)
     }
     bills = {b.pk for m in Matter.objects.filter(pk__in=matters) for b in outcomes.bills_of(m)}
-    checks_gone, _ = StageCheck.objects.filter(bill_id__in=bills - kept).delete()
+    checks_gone, _ = StageCheck.objects.filter(
+        bill_id__in=bills - kept, stage__in=ProposalStage.values
+    ).delete()
     return {
         "opinions": len(ids),
         "proposals": proposals_gone,

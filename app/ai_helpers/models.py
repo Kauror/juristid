@@ -6,6 +6,7 @@ from django.conf import settings
 from django.db import models
 
 from app.ai_helpers.enums import (
+    CHECK_CHOICES,
     EvidenceLevel,
     Helper,
     ListingState,
@@ -718,7 +719,8 @@ class ProposalChange(BaseModel):
 
 
 class StageCheck(BaseModel):
-    """When a stage step of «Koja ettepanekute arvestamine» last read one bill through.
+    """When a stage step of «Koja ettepanekute arvestamine», or «Teiste seisukohad»
+    (`POSITIONS_CHECK`), last read one bill through.
 
     A night reads at most its batch of bills per stage: the bills never checked first,
     then the longest unchecked (`outcomes.in_check_order`), so every followed bill comes
@@ -730,7 +732,7 @@ class StageCheck(BaseModel):
     bill = models.ForeignKey(
         "riigikogu.Bill", on_delete=models.CASCADE, related_name="+", verbose_name="eelnõu"
     )
-    stage = models.CharField(max_length=12, choices=ProposalStage.choices, verbose_name="etapp")
+    stage = models.CharField(max_length=12, choices=CHECK_CHOICES, verbose_name="etapp")
     checked_at = models.DateTimeField(verbose_name="kontrollitud")
 
     class Meta:
@@ -738,7 +740,7 @@ class StageCheck(BaseModel):
         verbose_name_plural = "eelnõude etappide kontrollid (AI)"
         constraints = [
             models.CheckConstraint(
-                condition=models.Q(stage__in=ProposalStage.values),
+                condition=models.Q(stage__in=[value for value, _ in CHECK_CHOICES]),
                 name="ai_helpers_stage_check_stage",
             ),
             models.UniqueConstraint(fields=["bill", "stage"], name="ai_helpers_stage_check_once"),

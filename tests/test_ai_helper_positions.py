@@ -20,7 +20,7 @@ from django.urls import reverse
 from app.ai_helpers import koda_said, outcomes, positions, runner, spend, switches
 from app.ai_helpers import teema as ai_teema
 from app.ai_helpers.enums import Helper, ProposalStatus
-from app.ai_helpers.models import FindingDecision, HelperSwitch
+from app.ai_helpers.models import FindingDecision, HelperSwitch, StageCheck
 from app.register_watch.models import TargetOrigin, WatchSource, WatchTarget
 from app.riigikogu import analysis, bills, client, documents
 from app.riigikogu.enums import AnalysisStatus, AnalysisType, TextStatus
@@ -188,6 +188,74 @@ def test_only_bills_open_sendable_teemad_in_scope_follow_are_taken(bill):
     _follow(elsewhere)
     assert set(positions.followed_uuids(_on())) == {str(bill.uuid), str(elsewhere.uuid)}
     assert positions.followed_uuids(_on(matters=[matter])) == [str(bill.uuid)]
+
+
+def _nights(monkeypatch, listed: dict[str, dict[str, Any]]) -> list[str]:
+    """Answers ``listed`` (a bill's uuid to its detail) and returns the bills read, in order."""
+    read: list[str] = []
+
+    def one(uuid_, budget=None):
+        read.append(str(uuid_))
+        found = listed[str(uuid_)]
+        if not found:
+            raise client.FetchError("503")
+        return Bill.objects.get(uuid=uuid_), found
+
+    monkeypatch.setattr(bills, "read", one)
+    return read
+
+
+@pytest.mark.django_db
+def test_bills_with_nothing_to_compare_do_not_keep_an_analysed_bill_from_its_turn(
+    bill, riigikogu, monkeypatch
+):
+    """30.12.2026: 26 bills without an analysis came first every night, 20 were read a
+    night, and the 13 analysed ones were never read again."""
+    _follow(bill)
+    positions.run(_on(), 5, False, _model())
+    empty = [
+        Bill.objects.create(uuid=uuid.uuid4(), mark=900 + n, type_code="SE", title="Tühi")
+        for n in range(3)
+    ]
+    for one in empty:
+        _follow(one)
+    listed = {str(one.uuid): {"opinions": [], "uuid": str(one.uuid)} for one in empty}
+    read = _nights(monkeypatch, {**listed, str(bill.uuid): _detail(third=True)})
+
+    model = _model()
+    for _ in range(2):
+        positions.run(_on(), 2, False, model)
+    assert set(read[:3]) == set(listed)  # the new ones first
+    assert read[3] == str(bill.uuid)  # then the analysed one, and its new opinion is read
+    assert len(model.prompts) == 1 and THIRD_TEXT in model.prompts[0]
+    # From then on every bill in turn, the one checked longest ago first.
+    for _ in range(2):
+        positions.run(_on(), 2, False, model)
+    assert read[4:] == read[:4]
+
+
+@pytest.mark.django_db
+def test_before_the_first_check_the_bills_never_analysed_go_first(bill, riigikogu):
+    """The first night after the change: no check is kept yet, the analyses are."""
+    _follow(bill)
+    positions.run(_on(), 5, False, _model())
+    StageCheck.objects.all().delete()
+    fresh = Bill.objects.create(uuid=uuid.uuid4(), mark=901, type_code="SE", title="Uus")
+    _follow(fresh)
+    assert positions.followed_uuids(_on()) == [str(fresh.uuid), str(bill.uuid)]
+
+
+@pytest.mark.django_db
+def test_a_bill_whose_read_failed_or_the_limit_stopped_keeps_its_turn(bill, monkeypatch):
+    _follow(bill)
+    _nights(monkeypatch, {str(bill.uuid): {}})
+    assert positions.run(_on(), 5, False, _model()).failed == 1
+    assert not StageCheck.objects.exists()
+    gate = spend.Gate()
+    gate.closed = True
+    monkeypatch.setattr(runner, "_gate", gate)
+    positions.run(_on(), 5, False, _model())
+    assert not StageCheck.objects.exists()
 
 
 def test_only_public_readable_opinions_newest_first_and_kodas_recognised():

@@ -6,8 +6,9 @@ opinion found word for word, with its relation to koda's position on that issue.
 helper gives it a caller.
 
 Which bills: the Riigikogu bills open, sendable Teemad in the switch's scope follow (an
-active RIIGIKOGU watch target), at most `BILLS_MAX`: the bills never analysed first, then
-the longest unchecked; at most ``limit`` of them a run.
+active RIIGIKOGU watch target), at most `BILLS_MAX`: the bills never checked first, then
+the longest unchecked, whether or not a check gave an analysis (`StageCheck`, under
+`POSITIONS_CHECK`); at most ``limit`` of them a run.
 
 The sources of one bill, read from the Riigikogu API (public, read-only,
 `riigikogu.client`, a `client.Budget` per bill): the bill's detail lists its opinions
@@ -59,8 +60,8 @@ from django.utils import timezone
 
 from app.ai_helpers import koda_said, outcomes, runner, switches
 from app.ai_helpers import teema as ai_teema
-from app.ai_helpers.enums import Helper, ProposalStatus
-from app.ai_helpers.models import BILLS_MAX, FindingDecision, HelperSwitch
+from app.ai_helpers.enums import POSITIONS_CHECK, Helper, ProposalStatus
+from app.ai_helpers.models import BILLS_MAX, FindingDecision, HelperSwitch, StageCheck
 from app.core import failures
 from app.core.errors import DomainError
 from app.riigikogu import analysis, bills, client, documents, file_order, organisation
@@ -201,8 +202,11 @@ def shares(koda: int, others: list[int], total: int = analysis.MAX_INPUT_CHARS) 
 
 def followed_uuids(switch: HelperSwitch) -> list[str]:
     """The Riigikogu bills open, sendable Teemad in the switch's scope follow, at most
-    `BILLS_MAX`: the never-analysed first (the least recently read of them first), then the
-    longest unchecked."""
+    `BILLS_MAX`: the never-checked first, then the longest unchecked.
+
+    A bill with nothing to compare keeps no analysis, so the turn is counted from the
+    check (`StageCheck`), not from the analysis: otherwise such bills would come first every
+    night and, once they fill the batch, no other bill would be read again."""
     from app.register_watch import outbound
     from app.register_watch.models import WatchSource, WatchTarget
 
@@ -216,21 +220,23 @@ def followed_uuids(switch: HelperSwitch) -> list[str]:
         .values_list("identifier", flat=True)
     )
     uuids = list(dict.fromkeys(str(i) for i in followed))
-    checked = {
+    analysed = {
         str(bill_uuid): when
         for bill_uuid, when in Analysis.objects.filter(
             bill__uuid__in=uuids, analysis_type=AnalysisType.POSITIONS
         )
         .exclude(status=AnalysisStatus.SUPERSEDED)
-        .order_by("updated_at")  # of a bill's rows the latest check counts
+        .order_by("updated_at")  # of a bill's rows the latest one counts
         .values_list("bill__uuid", "updated_at")
     }
-    read = {
-        str(u): when
-        for u, when in Bill.objects.filter(uuid__in=uuids).values_list("uuid", "fetched_at")
+    checked = {
+        str(bill_uuid): when
+        for bill_uuid, when in StageCheck.objects.filter(
+            bill__uuid__in=uuids, stage=POSITIONS_CHECK
+        ).values_list("bill__uuid", "checked_at")
     }
     oldest = dt.datetime.min.replace(tzinfo=dt.UTC)
-    never = sorted((u for u in uuids if u not in checked), key=lambda u: read.get(u) or oldest)
+    never = sorted((u for u in uuids if u not in checked), key=lambda u: analysed.get(u) or oldest)
     seen = sorted((u for u in uuids if u in checked), key=lambda u: checked[u])
     return (never + seen)[:BILLS_MAX]
 
@@ -265,6 +271,9 @@ def run(switch: HelperSwitch, limit: int, dry_run: bool, model: Any = None) -> r
             failures.note(error=error, service="riigikogu")
             logger.warning("ai helper positions: %s: %s", bill_uuid, type(error).__name__)
             result.failed += 1
+            continue  # not checked: its place stays
+        # Read through, also when there was nothing to compare: the next bill is next.
+        outcomes.mark_checked(Bill.objects.get(uuid=bill_uuid), POSITIONS_CHECK)
     return result
 
 
@@ -396,7 +405,7 @@ def _one(switch: HelperSwitch, bill_uuid: str, model: Any, result: runner.Result
             result__listing=listing,
         ).first()
     if held is not None:
-        # Nothing new: never downloaded or sent again; checked now, so the next bill is next.
+        # Nothing new: never downloaded or sent again.
         Analysis.objects.filter(pk=held.pk).update(updated_at=timezone.now())
         return
     koda = _read(own, budget) if own is not None else _sent_source(fallback)

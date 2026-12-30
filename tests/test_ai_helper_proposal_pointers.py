@@ -20,7 +20,7 @@ from django.core.management import call_command
 from django.urls import reverse
 
 from app.ai_helpers import ledger, outcomes, proposal_listing, runner
-from app.ai_helpers.enums import Helper, ProposalStage, ProposalStatus, Verdict
+from app.ai_helpers.enums import POSITIONS_CHECK, Helper, ProposalStage, ProposalStatus, Verdict
 from app.ai_helpers.models import KodaProposal, OpinionListing, ProposalOutcome, StageCheck
 from app.riigikogu.models import Bill
 from app.submissions.models import Submission
@@ -192,7 +192,8 @@ def test_relisting_keeps_the_queue_place_of_a_bill_a_touched_teema_follows():
     _follow(marked.matter, shared)
     for bill in (shared, own):
         outcomes.mark_checked(bill, ProposalStage.MINISTRY)
+    outcomes.mark_checked(own, POSITIONS_CHECK)  # another helper's turn: not the listing's
     done = _relist("--apply")["done"]
     assert done["opinions"] == 1 and done["stage_checks"] == 1
     assert StageCheck.objects.filter(bill=shared).exists()
-    assert not StageCheck.objects.filter(bill=own).exists()
+    assert [c.stage for c in StageCheck.objects.filter(bill=own)] == [POSITIONS_CHECK]
