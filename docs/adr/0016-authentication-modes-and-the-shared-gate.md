@@ -536,3 +536,23 @@ cannot measure by timing their own guesses.
 
 The throttle's table, keys, escalation and ceiling, the address rule, `E012`,
 `E020`, and every other part of this record.
+
+## Amendment, 2026-12-27 — a browser that has opened the gate is counted by itself
+
+Owner's decision. An office is one network and so one client, and one person's wrong passwords made
+every colleague there wait.
+
+- **The mark.** A right password gives the browser a signed cookie with a random number
+  (`app/accounts/known_browser.py`): `HttpOnly`, `Secure`, `SameSite=Lax`, host-only, 90 days, renewed at
+  every right password. It names nobody and opens nothing. It holds only while the password it was earned
+  with is the one configured, so rotating the password voids every mark.
+- **The counters.** A browser with a mark is counted on its own row and on one row that all marked browsers
+  on its network share; that shared row locks at four times the limit (`KNOWN_BROWSERS_FACTOR`). A browser
+  without a mark is counted with its network, exactly as before. The two kinds do not touch each other's
+  rows: a marked browser gets in while its network waits, and its mistakes make nobody wait.
+- **A copied mark** used elsewhere is counted on the same row as the browser it came from, whatever the
+  address, and locks after the same number of wrong passwords. The browser it came from then waits too, at
+  most `SHARED_GATE_MAX_LOCKOUT_SECONDS`.
+
+What a refusal says, how long a lockout lasts and how it grows, the one-step count under the row lock, and
+the audit rows do not change. No migration and no new setting.

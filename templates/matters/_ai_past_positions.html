@@ -18,7 +18,7 @@ linked to this one (`item.linked`; owner, 26.12.2026) comes first and has nothin
 {% if section.items %}
 <ul class="classify">
   {% for item in section.items %}
-  <li class="classify__row">
+  <li class="classify__row classify__row--text">
     <div class="classify__topic">
       {% if item.restricted %}
       <a href="{% url 'matters:matter_detail' pk=item.earlier.pk %}">{{ item.earlier.display_reference|default:"—" }}</a>

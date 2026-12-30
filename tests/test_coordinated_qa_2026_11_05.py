@@ -163,7 +163,7 @@ def test_each_onenote_file_prints_its_tallinn_day_across_dst_and_midnight(
     client.force_login(specialist)
     cells = dict(_rows(_documents(client, dated, koik="1").content.decode()))
     for name, _when, day in INSTANTS:
-        assert cells[name] == f"{day} lisatud OneNote'i", name
+        assert cells[name] == day, name
     assert cells["ujuv.pdf"] == "Lisamise kuupäev teadmata"
 
 
@@ -273,8 +273,9 @@ def test_two_rows_that_agree_on_the_day_are_not_a_conflict(dated, client, specia
     source = LegacySourceResourceImport.objects.get(document=document).resource
     _second_row_for(document, added_at=source.source_added_at)
     client.force_login(specialist)
-    assert dict(_rows(_documents(client, dated, koik="1").content.decode()))["talv-0000.pdf"] == (
-        "1.11.2021 lisatud OneNote'i"
+    assert (
+        dict(_rows(_documents(client, dated, koik="1").content.decode()))["talv-0000.pdf"]
+        == "1.11.2021"
     )
 
 

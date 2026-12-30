@@ -322,7 +322,7 @@ def test_onenote_files_read_and_sort_on_their_onenote_day_across_years(
     )
     cells = dict(rows)
     for name, _when, day in YEARS:
-        assert cells[name] == f"{day} lisatud OneNote'i"
+        assert cells[name] == day
     assert cells["teadmata.pdf"] == "Lisamise kuupäev teadmata"
     today = timezone.localtime(timezone.now())
     assert cells["tavaline.pdf"] == f"{today.day}.{today.month}.{today.year}"
@@ -468,7 +468,7 @@ def test_tallinn_midnight_and_dst_decide_the_day_in_both_views(dst, client, spec
     client.force_login(specialist)
     cells = dict(_rows(_documents(client, dst, koik="1").content.decode()))
     for name, _when, day in DST:
-        assert cells[name] == f"{day} lisatud OneNote'i"
+        assert cells[name] == day
     # Tegevused files each document under the same Tallinn day as Dokumendid does.
     # The same day, not the same spelling: the chronology's historical rows print
     # it zero-padded since 2026-11-05 («28.03.2026»), Dokumendid as «28.3.2026».

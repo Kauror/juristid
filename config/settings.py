@@ -1109,6 +1109,10 @@ PUBLICATION_TITLE_FETCH = env_bool(
     "JURISTID_PUBLICATION_TITLE_FETCH",
     default=APPLICATION_ENVIRONMENT not in ("test", "ci", "recovery-rehearsal"),
 )
+# The nightly look at new koda.ee news (app/ai_helpers/news_watch.py, docs/adr/0283 §10): an
+# article carrying a file that is also a Teema's document is suggested on «Ootab otsust».
+# Reads koda.ee only, no model. Off until the owner turns it on.
+KODA_NEWS_CHECK = env_bool("JURISTID_KODA_NEWS_CHECK", default=False)
 # The register watch (app/register_watch, docs/adr/0217): the nightly
 # `watch_registers` reads the Riigikogu API and two ministry registers, fenced to
 # their hosts. Off where no network is wanted, like the title preview above.
@@ -1187,6 +1191,8 @@ AI_HELPERS_NIGHT_REQUESTS = env_int("JURISTID_AI_HELPERS_NIGHT_REQUESTS", 60)
 STATS_CHAT_ENABLED = env_bool("JURISTID_STATS_CHAT", default=False)
 STATS_CHAT_MODEL = env("JURISTID_STATS_CHAT_MODEL", "claude-opus-5-5")
 STATS_CHAT_EFFORT = env("JURISTID_STATS_CHAT_EFFORT", "medium")
+#: An answer is made in a thread (`app.stats_chat.background`); the tests make it inline.
+STATS_CHAT_IN_BACKGROUND = True
 #: A file the web container can read that holds the existing Claude key (ADR 0260 §4, owner
 #: 15.12: no key of the module's own): either the key alone or a KEY=VALUE file whose
 #: ANTHROPIC_API_KEY line is read and nothing else. The AI helpers' «Käivita kohe» reads the
@@ -1486,8 +1492,8 @@ MCP_WRITE_REVERIFY_SECONDS = env_int("MCP_WRITE_REVERIFY_SECONDS", 5 * 60)
 # The longest free text one operation takes (a note, a meeting summary).
 MCP_WRITE_MAX_TEXT_CHARS = env_int("MCP_WRITE_MAX_TEXT_CHARS", 8000)
 # The write gateway's cumulative budgets (SEC-014, docs/adr/0234 §4): per user,
-# grant, token family and client, and for the deployment ("GLOBAL"), in fixed
-# 10-minute and one-day windows. 0 switches one budget off. The approval page
+# grant and token family, and for the deployment and its shared client ("GLOBAL"), in
+# fixed 10-minute and one-day windows. 0 switches one budget off. The approval page
 # (where a change is saved) is never budgeted here.
 MCP_WRITE_PREPARE_PER_10M = env_int("MCP_WRITE_PREPARE_PER_10M", 30)
 MCP_WRITE_PREPARE_PER_DAY = env_int("MCP_WRITE_PREPARE_PER_DAY", 300)
@@ -1573,6 +1579,7 @@ LOGGING = {
 # default, so finding them on means the environment file is the live instance's.
 if JURISTID_INSTANCE_ROLE not in ("", "live"):
     PUBLICATION_TITLE_FETCH = False
+    KODA_NEWS_CHECK = False
     REGISTER_WATCH_FETCH = False
     REGISTER_WATCH_AI = False
     REGISTER_AUTO_LINKS = False

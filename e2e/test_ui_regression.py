@@ -605,10 +605,6 @@ CHRONOLOGY_RUN_DAY = (
     '.uxtl__ms:has(.uxtl__mswhat:text-is("Arvamus välja")) .uxtl__msdate',
 )
 
-#: QA-03 / F-04: an imported record's creation row says «Imporditud registrist»
-#: instead of «Teema loodud» — the same run-day import date, under its own name.
-IMPORTED_RUN_DAY = '.uxtl__ms:has(.uxtl__mswhat:text-is("Imporditud registrist")) .uxtl__msdate'
-
 #: The open Matter's one exact *future* date, which the run's clock stamps too.
 #: `seed_e2e_data` adds «Eelnõu eeldatav kooskõlastusring» at today + 45 days,
 #: and the chronology prints it. (The process strip did too, until
@@ -823,22 +819,6 @@ def _held_still(
     )
 
 
-#: Statistika's «Uued teemad kuude kaupa»: which months it lists, and how many
-#: arrived in each, follow the calendar — the seeded Matters are received
-#: *N days ago*, so on the first of every month the first row changes name and
-#: its count moves to the next one (ENG-037). The table's shape is what this
-#: capture is for, and the rows it shows are held at a fixed label and a fixed
-#: count; the figures themselves are asserted by the reporting tests, which can
-#: check them against a clock. «Näita veel N» grows by one each month too.
-#: Still annual: on 1 January the period is a new year and the table restarts,
-#: like every other «Käesolev aasta» figure on this page.
-STATISTIKA_MONTHS = 'section[aria-labelledby="stat-new_native_full_matters_by_month-heading"]'
-STATISTIKA_MONTH_TABLE: tuple[tuple[str, str], ...] = (
-    (f"{STATISTIKA_MONTHS} tbody:not(.uxextra) td:first-child", "Kuu"),
-    (f"{STATISTIKA_MONTHS} tbody:not(.uxextra) td.table__date", "0"),
-    (f"{STATISTIKA_MONTHS} details.pw-more > summary", "Näita veel 3 ▾"),
-)
-
 #: The register's one overdue row (`Tähtaja ületanud sünteetiline teema`): its date is written
 #: `j.n.Y`
 #: and the seeded deadline is «the Friday before this week», so it moves with the calendar
@@ -893,15 +873,6 @@ SCENARIO_NORMALISED_TEXT: dict[str, tuple[tuple[str, str], ...]] = {
     ),
     # The `PRAEGUNE TEGEVUS` clip of the same Matter: only its date is in it.
     "teema-praegune": _CURRENT_ACTION_HELD,
-    # The archive row, which has one of the three and only one. It draws no
-    # process strip at all and it never sent an opinion, so neither strip slot
-    # is on it. What it does have is the `MATTER_CREATED` event this seeding
-    # run wrote, which prints «Teema loodud» with today's date exactly as the
-    # other two Matters do. Declaring the absent two would fail every capture,
-    # which is `REQUIRED_NORMALISATIONS` working rather than a reason to widen
-    # the entry.
-    "teema-arhiiv": ((IMPORTED_RUN_DAY, CANONICAL_RUN_DAY),),
-    "statistika-3440": STATISTIKA_MONTH_TABLE,
     # The archive letter's «Esinemised arhiivis» date is the letter's own, not
     # the run's, but every `time` is masked and this one sizes a column of an
     # auto-layout table — so it is held at the value it always has.
@@ -945,9 +916,6 @@ def normalisations_for(name: str) -> tuple[tuple[str, str], ...]:
 #: normalisation a scenario depends on is declared», and a rule with two
 #: exceptions is a rule nobody applies to the fifth entry.
 REQUIRED_NORMALISATIONS: dict[str, tuple[str, ...]] = {
-    # The seeded world always receives work this year, so the month table and
-    # its «Näita veel» are on this page on every run (`STATISTIKA_MONTH_TABLE`).
-    "statistika-3440": tuple(selector for selector, _ in STATISTIKA_MONTH_TABLE),
     "arhiivikiri": tuple(selector for selector, _ in ARCHIVE_OCCURRENCE_DATE),
     "arhiivikiri-1024": tuple(selector for selector, _ in ARCHIVE_OCCURRENCE_DATE),
     "minu-too": HORIZON_LABEL,
@@ -1005,9 +973,6 @@ REQUIRED_NORMALISATIONS: dict[str, tuple[str, ...]] = {
     # The seed plans the open Matter's step on every run, so its date is in
     # this clip every time (`CANONICAL_CURRENT_ACTION_DAY`).
     "teema-praegune": CURRENT_ACTION_DAY,
-    # The archive row draws no process strip and has sent no opinion, so
-    # «Teema loodud» is the whole of what it renders from the run's clock.
-    "teema-arhiiv": (IMPORTED_RUN_DAY,),
     # The seeded world sends one opinion on `OPEN_TITLE`, so both of these
     # render a `Saadetud <date>` under a filename on every run — and both are
     # the same evidence table, so both carry a `Kuupäev` column whose width is
@@ -1998,7 +1963,8 @@ ULTRAWIDE = {"width": 3440, "height": 900}
         ("osakond-3440", OSAKOND_PINNED),
         ("minu-too-3440", MY_WORK_PINNED),
         ("teemad-3440", "/teemad/"),
-        ("statistika-3440", "/statistika/seis/"),
+        # Ajalugu: the one Statistika page whose rows do not follow the calendar.
+        ("statistika-3440", "/statistika/ajalooline/?periood=koik"),
     ],
 )
 def test_the_bounded_workspace_at_3440(page, base_url, name, path):

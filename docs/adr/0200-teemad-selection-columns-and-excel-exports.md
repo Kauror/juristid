@@ -31,8 +31,8 @@ second copy of that sequence; and the shared table partial is also Saabunud's.
    named-view comparison and `register_url` keep every value. Täpsem otsing
    draws these as checkbox groups; nothing applies until «Filtreeri».
 3. **New windows**, each over a child record read as the reader may see it:
-   `saadetud_*` (an actually sent Submission, including one later withdrawn —
-   never a draft and never a `VÄLJA` mark), `samm_*` (the open step's date; by
+   `saadetud_*` (a sending day the «Arvamus saadetud» column reads; amended
+   27.12.2026, below), `samm_*` (the open step's date; by
    0122 §2 only a day-precise date can fall in a bounded window), `viimane_*`
    (last substantive activity, 0026) and `muudetud_*` (the record's own
    modification stamp — deliberately separate). An inverted range is refused
@@ -107,3 +107,19 @@ second copy of that sequence; and the shared table partial is also Saabunud's.
   imported first-name owner). Reported as a gap rather than synthesized.
 - Measured on synthetic data (see the PR): export cost grows with rows, not with
   rows × columns.
+
+## Amendment 27.12.2026: `saadetud_*` follows the column
+
+Owner's decision. Point 3 first read the window from sent Submissions only and left the
+register's `VÄLJA` date out. The column «Arvamus saadetud» has since come to print more
+sending days (docs/adr/0214 §2-3), so the filter left out Teemad whose column showed a day
+inside the range.
+
+- The window and the column read one list of days: a Submission that was actually sent
+  (including one later withdrawn, never a draft, as this reader may see it), Lovable's current
+  sending, the current register row's `VÄLJA` **date**, and a request answered in writing
+  without a document (`register_filters.sending_days_without_a_document`).
+- The column prints the latest of them. The window finds a Teema when **any** of them is in the
+  range, as before: a Teema with one opinion sent in May and another in June is in both months.
+- A `VÄLJA` mark that holds no readable date is still no day, and is in no window. A register
+  date is still not a Submission (docs/adr/0021); it is only findable where it is shown.

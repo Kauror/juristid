@@ -15,7 +15,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from django.db import transaction
-from django.db.models import QuerySet
+from django.db.models import Exists, OuterRef, QuerySet
 from django.utils import timezone
 
 from app.ai_helpers import suggestions
@@ -115,13 +115,113 @@ def load(data: dict[str, Any], *, dry_run: bool = False) -> LoadReport:
     )
 
 
+def waiting(rows: QuerySet[ClassificationSuggestion]) -> QuerySet[ClassificationSuggestion]:
+    """The proposals a person has yet to decide: undecided, on a Teema with no Valdkond.
+
+    Read from the Teema each time and never stored (owner, 29.12.2026: the Valdkond is what
+    matters): a Valdkond filled in anywhere ends the question, the sender's part with it,
+    and one emptied later asks it again."""
+    areas = Matter.policy_areas.through.objects.filter(matter_id=OuterRef("matter_id"))
+    return rows.filter(~Exists(areas), status=SuggestionStatus.PENDING)
+
+
+#: Where a question that came from the AI helper alone says it is from.
+AI_SOURCE = "ai-abiline"
+
+
+@transaction.atomic
+def propose(matter: Matter, *, keys: list[str], reason: str, confidence: str) -> None:
+    """Ask the AI helper's areas in this list, each Teema once (docs/adr/0283 §14).
+
+    Beside a waiting proposal they are its second choice. A Teema whose proposal somebody
+    decided, and which still has no Valdkond, is asked again only about other areas than the
+    decided ones; the history keeps the earlier answer whole."""
+    if not keys or matter.policy_areas.exists():
+        return
+    row = ClassificationSuggestion.objects.select_for_update().filter(matter=matter).first()
+    if row is None:
+        ClassificationSuggestion.objects.create(
+            matter=matter,
+            policy_area_keys=keys,
+            ai_reason=reason,
+            confidence=confidence,
+            source=AI_SOURCE,
+        )
+        return
+    same = set(row.policy_area_keys) == set(keys)
+    if row.status == SuggestionStatus.PENDING:
+        if not row.policy_area_keys:
+            row.policy_area_keys = keys
+        else:
+            row.other_area_keys = [] if same else keys
+        row.ai_reason = reason
+        row.save(update_fields=["policy_area_keys", "other_area_keys", "ai_reason", "updated_at"])
+        return
+    if same or row.decided_by is None:
+        return
+    suggestions.log(
+        SuggestionKind.SENDER,
+        row.pk,
+        matter.pk,
+        SuggestionAction.UNDO,
+        row.decided_by,
+        before={
+            "status": row.status,
+            "areas": row.policy_area_keys,
+            "sender": str(row.sender_id or ""),
+            "decided_at": row.decided_at.isoformat() if row.decided_at else "",
+        },
+        after={"areas": keys, "by": AI_SOURCE},
+    )
+    row.policy_area_keys = keys
+    row.other_area_keys = []
+    row.ai_reason = reason
+    row.confidence = confidence
+    row.status = SuggestionStatus.PENDING
+    row.decided_by = None
+    row.decided_at = None
+    row.save()
+
+
+def answered(matter_id: Any) -> QuerySet[ClassificationSuggestion]:
+    """The Teema's question once a person has answered it."""
+    return ClassificationSuggestion.objects.filter(matter_id=matter_id).exclude(
+        status=SuggestionStatus.PENDING
+    )
+
+
+def sender_of(matter: Matter) -> Organisation | None:
+    """The sender the title review names, while its proposal is undecided."""
+    row = (
+        ClassificationSuggestion.objects.filter(matter=matter, status=SuggestionStatus.PENDING)
+        .select_related("sender")
+        .first()
+    )
+    return row.sender if row else None
+
+
+@transaction.atomic
+def refuse(matter_id: Any, keys: list[str], *, actor: Any) -> None:
+    """The AI helper's areas were refused on the Teema itself: not asked here once more."""
+    row = (
+        ClassificationSuggestion.objects.select_for_update()
+        .filter(matter_id=matter_id, status=SuggestionStatus.PENDING)
+        .first()
+    )
+    if row is None or not keys:
+        return
+    if set(row.other_area_keys) == set(keys):
+        row.other_area_keys = []
+        row.ai_reason = ""
+        row.save(update_fields=["other_area_keys", "ai_reason", "updated_at"])
+    elif set(row.policy_area_keys) == set(keys) and not row.other_area_keys:
+        dismiss(row, actor=actor)
+
+
 def pending_for(user: Any) -> QuerySet[ClassificationSuggestion]:
     """Open proposals on Teemad the reader may see, newest Teema year first."""
     return (
-        ClassificationSuggestion.objects.filter(
-            status=SuggestionStatus.PENDING,
-            matter__in=Matter.objects.visible_to(user),
-        )
+        waiting(ClassificationSuggestion.objects.filter(matter__in=Matter.objects.visible_to(user)))
         .select_related("matter", "sender")
         .order_by("-matter__reporting_year", "matter__title", "pk")
     )
@@ -253,13 +353,23 @@ def edit(
         raise DomainError("See ettepanek on juba otsustatud.")
     if not areas and sender is None:
         raise DomainError(NOTHING_TO_CONFIRM)
-    before = {"areas": list(locked.policy_area_keys), "sender": str(locked.sender_id or "")}
-    after = {"areas": [area.key for area in areas], "sender": str(sender.pk) if sender else ""}
+    before: dict[str, Any] = {
+        "areas": list(locked.policy_area_keys),
+        "sender": str(locked.sender_id or ""),
+    }
+    after: dict[str, Any] = {
+        "areas": [area.key for area in areas],
+        "sender": str(sender.pk) if sender else "",
+    }
+    if locked.other_area_keys:
+        # The person's own choice settles the two that were offered.
+        before["other"], after["other"] = list(locked.other_area_keys), []
     if before == after:
         return locked
     locked.policy_area_keys = after["areas"]
+    locked.other_area_keys = []
     locked.sender = sender
-    locked.save(update_fields=["policy_area_keys", "sender", "updated_at"])
+    locked.save(update_fields=["policy_area_keys", "other_area_keys", "sender", "updated_at"])
     suggestions.log(
         SuggestionKind.SENDER,
         locked.pk,

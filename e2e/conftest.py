@@ -1383,7 +1383,10 @@ def open_kaik_row(row) -> None:
     if toggle.is_hidden():
         return
     if toggle.get_attribute("aria-expanded") != "true":
-        toggle.click()
+        # At the start of the line, not its middle: a sent opinion's file is
+        # linked on its closed line, above the toggle (docs/adr/0074,
+        # amendment of 2026-12-28).
+        toggle.click(position={"x": 14, "y": 14})
     assert toggle.get_attribute("aria-expanded") == "true"
 
 
@@ -1451,6 +1454,20 @@ def choose_organisation(page, picker: str, name: str = "Näidisministeerium") ->
     box.fill("")
     box.type(name[:8], delay=20)
     page.locator(f"#{picker}-tulemused").get_by_role("option", name=name, exact=True).click()
+
+
+def open_commencement_correction(page, base_url: str, matter_url: str):
+    """«Muuda» of the Teema's one Jõustumine, from its row under Minu asjad → Jõustumised.
+
+    The page opens on what is still ahead, so the commencement must be too.
+    """
+    matter_id = matter_url.rstrip("/").rsplit("/", 1)[-1]
+    page.goto(f"{base_url}/minu-asjad/joustumised/")
+    page.locator(f'a[href*="/{matter_id}/joustumine/"][href$="/muuda/"]').first.click()
+    page.wait_for_load_state("networkidle")
+    form = page.locator("form.factform")
+    expect(form).to_be_visible()
+    return form
 
 
 def accept_leave_prompts(page) -> None:

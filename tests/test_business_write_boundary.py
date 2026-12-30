@@ -817,24 +817,6 @@ WRITE_ROUTES: tuple[WriteRoute, ...] = (
         probe=lambda w: w["matter"].important_dates.count(),
     ),
     WriteRoute(
-        name="intelligence:add_effective_date",
-        label="Jõustumise lisamine",
-        request=lambda w: (
-            {"matter_id": w["matter"].pk},
-            {"kind": "KNOWN_DATE", "precision": "YEAR", "year": "2030"},
-        ),
-        probe=lambda w: w["matter"].effective_dates.count(),
-    ),
-    WriteRoute(
-        name="intelligence:add_work_victory",
-        label="Töövõidu lisamine",
-        request=lambda w: (
-            {"matter_id": w["matter"].pk},
-            {"title": "Loata töövõit", "precision": "YEAR", "year": "2030"},
-        ),
-        probe=lambda w: w["matter"].work_victories.count(),
-    ),
-    WriteRoute(
         name="submissions:register_sent",
         label="Saatmise registreerimine",
         request=lambda w: (
@@ -1188,7 +1170,7 @@ WRITE_ROUTES: tuple[WriteRoute, ...] = (
         name="haldus:waiting_row",
         label="Ootab otsust: vastus",
         request=lambda w: (
-            {"kind": "saatja", "pk": w["suggestion"].pk},
+            {"kind": "valdkond", "pk": w["suggestion"].pk},
             {"otsus": "jah", "nahtud": _waiting_token(w)},
         ),
         probe=lambda w: _suggestion_state(w),
@@ -1198,7 +1180,7 @@ WRITE_ROUTES: tuple[WriteRoute, ...] = (
         name="haldus:waiting_confirm",
         label="Ootab otsust: Kinnita valitud",
         request=lambda w: (
-            {"kind": "saatja"},
+            {"kind": "valdkond"},
             {"rida": f"{w['suggestion'].pk}:{_waiting_token(w)}"},
         ),
         probe=lambda w: _suggestion_state(w),
@@ -1235,7 +1217,7 @@ def _waiting_token(world):
     """What the row showed: an answer to anything else is refused as changed meanwhile."""
     from app.haldus.waiting import KINDS
 
-    kind = next(kind for kind in KINDS if kind.key == "saatja")
+    kind = next(kind for kind in KINDS if kind.key == "valdkond")
     row = kind.find(world["matter"].owner, world["suggestion"].pk)
     return row.token if row else ""
 
@@ -1818,6 +1800,7 @@ CLASSIFIED_ELSEWHERE: dict[str, str] = {
     "reporting:board_tile_period": "C: the signed-in person's own tile",
     "reporting:board_view": "C: the signed-in person's own tile",
     "reporting:board_period": "C: the period of the signed-in person's own board",
+    "reporting:board_row_size": "C: the row length of the signed-in person's own board",
     "reporting:board_hide_suggestion": "C: a suggestion the signed-in person put away",
     "accounts:reset_disclosures": "C: resets the signed-in person's own block states",
     # C — «Tagasiside» (docs/adr/0263): comments about the app itself, left on
@@ -1833,6 +1816,10 @@ CLASSIFIED_ELSEWHERE: dict[str, str] = {
     # cache entry that expires by itself. Anybody who may open the Teema; no
     # business record and no `ChangeEvent` (tests/test_also_open.py).
     "matters:also_open": "C: the signed-in person's own open page",
+    # C — a failing register's warning (docs/adr/0278, 28.12.2026): the signed-in person
+    # has seen it on this Teema, and it is gone for them. Anybody who may open the Teema;
+    # no business record and no `ChangeEvent`.
+    "matters:register_note_seen": "C: the signed-in person's own seen mark on a warning",
     # C — «Minu vaated» (docs/adr/0222): the signed-in person's own named Teemad
     # views — a name and a canonical register query, never business content.
     # Saved for `request.user`; renamed and removed only as the sender's own
@@ -1974,9 +1961,9 @@ CLASSIFIED_ELSEWHERE: dict[str, str] = {
     "matters:update_engagement": "A: gated; sibling of matters:add_engagement_compact",
     "intelligence:edit_important_date": "A: gated; sibling of add_important_date",
     "intelligence:cancel_important_date": "A: gated; sibling of add_important_date",
-    "intelligence:edit_effective_date": "A: gated; sibling of add_effective_date",
-    "intelligence:cancel_effective_date": "A: gated; sibling of add_effective_date",
-    "intelligence:edit_work_victory": "A: gated; sibling of add_work_victory",
+    "intelligence:edit_effective_date": "A: gated; sibling of add_important_date",
+    "intelligence:cancel_effective_date": "A: gated; sibling of add_important_date",
+    "intelligence:edit_work_victory": "A: gated; sibling of add_important_date",
     "submissions:attach_evidence": "A: gated; needs a bound evidence version",
     "documents:add_version": "A: gated; needs an existing document",
     # F — a read that travels by POST. `Sarnased teemad` answers the half-filled

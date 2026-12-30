@@ -114,6 +114,8 @@ def test_the_first_change_keeps_the_panel_it_was_made_on(client, specialist, rou
     expected = {
         "reporting:board_remove": rest,
         "reporting:board_move": [*rest, first.pk],
+        # No longer small, it stands under the small ones.
+        "reporting:board_resize": [*rest, first.pk],
     }.get(route, [first.pk, *rest])
     assert now == expected
     assert BoardTile.objects.filter(person=specialist).count() == len(expected)
@@ -130,7 +132,7 @@ def test_a_block_added_from_statistika_stands_after_them(client, specialist):
     assert client.post(reverse("reporting:board_add"), data, **SCRIPT).status_code == 204
     assert _shown(client) == [*OWN, "MATTERS_TOTAL"]
     page = client.get(reverse("matters:my_statistics")).content.decode()
-    assert "Lisa statistika töölauale" not in page, "each of them stands there already"
+    assert "Lisa enda statistika lauale" not in page, "each of them stands there already"
 
 
 def test_choosing_a_period_or_hiding_a_suggestion_loses_no_panel(client, specialist):
@@ -188,16 +190,15 @@ def test_the_first_panel_of_ones_own_brings_the_rest_with_one_read(
         for tile in rest
     }
     reads = []
-    real = my_statistics.my_statistics
+    real = my_statistics.load_series
     monkeypatch.setattr(
-        my_statistics, "my_statistics", lambda *a, **k: reads.append(a) or real(*a, **k)
+        my_statistics, "load_series", lambda *a, **k: reads.append(a) or real(*a, **k)
     )
     somebody_elses = board.tiles(other_specialist)[1].pk
     body = client.get(
         reverse("reporting:board_tile", args=[first.pk]),
         {"koos": [str(tile.pk) for tile in rest] + [str(somebody_elses), "x"]},
     ).content.decode()
-    # This year reaches today: the figures of now need no read of their own.
     assert len(reads) == 1
     assert body.count("hx-swap-oob") == len(rest)
     assert str(somebody_elses) not in body

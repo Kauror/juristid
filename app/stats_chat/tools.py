@@ -10,6 +10,7 @@ many opinions and Teemad were taken into account, which the connector does not h
   answered with the field names at fault, never the value);
 * runs the reader as the signed-in person, inside a transaction whose statements stop
   after `STATEMENT_TIMEOUT_MS`, and labels the answer for sensitivity (`read_labelled`);
+* leaves out what is not sent to the model (`reading`: closed files, «Piiratud» records);
 * returns the answer as plain JSON, or a short refusal the model may read.
 
 Only `ALLOWED` tools are offered. None of them writes; there are no write tools here.
@@ -32,6 +33,7 @@ from typing import Any
 from pydantic import ValidationError
 
 from app.core import failures
+from app.stats_chat import reading
 
 logger = logging.getLogger(__name__)
 
@@ -46,7 +48,15 @@ ALLOWED: tuple[str, ...] = (
     "query_data",
     "list_matters",
     "search_everything",
+    "get_matter",
+    "get_matter_documents",
+    "fetch",
+    "get_matter_positions",
+    "get_matter_draft_changes",
     "get_upcoming_deadlines",
+    "get_upcoming_commencements",
+    "list_draft_candidates",
+    "get_draft_candidate",
     "get_recent_activity",
     "get_data_freshness",
     "get_department",
@@ -59,6 +69,14 @@ RESULT_MAX_CHARS = 32_000
 
 NOT_FOUND = "Nothing with this id or reference is available to this person in Juristid."
 FAILED = "Juristid could not answer this call. Try other arguments."
+#: The one list with an audience of its own (ADR 0218 §6). It takes no id, so its reader's
+#: «not found» only ever means that the page is closed to the person.
+NOT_OPEN = {
+    "list_draft_candidates": (
+        "The list «Uued eelnõud» in Monitooring is not open to this person. Say that it is not "
+        "open to them, never that there are no new drafts or that none was found."
+    )
+}
 UNKNOWN_TOOL = "Unknown tool."
 
 
@@ -68,7 +86,7 @@ class ToolRun:
 
     name: str
     arguments: dict[str, Any]
-    outcome: str  # ok | invalid_argument | not_found | reader_error | error | unknown_tool
+    outcome: str  # ok | invalid_argument | not_found | reader_error | closed | error | unknown_tool
     result: dict[str, Any] | None
     error: str
     duration_ms: int
@@ -93,8 +111,14 @@ class ToolRun:
             "outcome": self.outcome,
             "error": self.error,
             "duration_ms": self.duration_ms,
-            "result": self.result,
+            "result": self._kept(),
         }
+
+    def _kept(self) -> dict[str, Any] | None:
+        """The result as the question stores it: a fetched text is not copied out of its record."""
+        if self.name != reading.FETCH or self.result is None:
+            return self.result
+        return reading.kept(self.result)
 
 
 def _specs() -> dict[str, Any]:
@@ -193,9 +217,17 @@ def run(user: Any, name: str, raw: Any) -> ToolRun:
         # The block only bounds the readers' statements: the kept opinion facts
         # may serve them (QA w3-04).
         with facts_cache.reading_only(), bounded_statement_timeout(STATEMENT_TIMEOUT_MS):
-            answer = read_labelled(spec, readers, user, validated)
+            with reading.scope():
+                answer = read_labelled(spec, readers, user, validated)
+            answer = reading.narrowed(name, answer, user)
+    except reading.ClosedFile:
+        return done("closed", error=reading.CLOSED)
+    except reading.ChangedFile:
+        return done("reader_error", error=reading.CHANGED)
     except Exception as exc:
-        refusal = reader_refusal(exc, readers, not_found=NOT_FOUND, invalid=FAILED, failed=FAILED)
+        refusal = reader_refusal(
+            exc, readers, not_found=NOT_OPEN.get(name, NOT_FOUND), invalid=FAILED, failed=FAILED
+        )
         if refusal is not None:
             return done(refusal[0], error=refusal[1])
         # The exception's text can carry data; its type cannot.

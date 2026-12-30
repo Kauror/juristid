@@ -169,6 +169,27 @@ VICTORY_PARAM = "toovoit"
 #: dressed as a filter.
 COMMENCEMENT_PARAM = "joustumine"
 
+#: How each `?arvamus=` value reads in a chip and in the control.
+OPINION_LABELS = {
+    OPINION_DRAFTING: "Koostamisel",
+    OPINION_SENT: "Saadetud",
+}
+
+#: How each `?toovoit=` value reads in the control and in a chip. A year is not
+#: in here: it is offered as its own option list, and read back as itself.
+VICTORY_LABELS = {
+    FACT_PRESENT: "Töövõiduga",
+    FACT_ABSENT: "Ilma töövõiduta",
+}
+
+#: The same for `?joustumine=`. Two words rather than a checkbox, because the
+#: absence is a question people genuinely ask of this register — «millised aktid
+#: ei ole veel jõustumas».
+COMMENCEMENT_LABELS = {
+    FACT_PRESENT: "Jõustumisega",
+    FACT_ABSENT: "Ilma jõustumiseta",
+}
+
 #: The commencement window, both ends inclusive, over the same records.
 #:
 #: **Containment, not overlap**, and that is the whole of the period question.
@@ -455,16 +476,58 @@ def _window(params: Any, start_name: str, end_name: str) -> tuple[Any, Any, dict
     return start, end, echo, readable
 
 
+def sending_days_without_a_document() -> tuple[tuple[QuerySet[Any], str], ...]:
+    """The records that hold a sending day but no sent document, each with its day's field.
+
+    What «Arvamus saadetud» prints beside the sent opinions themselves: Lovable's
+    current sending, the current register row's VÄLJA date, and a request answered in
+    writing without a document (docs/adr/0214 §2-3). The column and the
+    ``saadetud_*`` window both read this list, so a day the table prints is a day the
+    window finds (docs/adr/0200 §3).
+    """
+    from app.legacy_import.current_state import CurrentRegisterState, RegisterCurrency
+    from app.legacy_import.lovable_sync_models import LovableOpinionOutcome, OpinionOutcome
+    from app.matters.enums import ResponseAnswerKind, ResponseDeadlineOutcome
+    from app.matters.models import MatterResponseDeadline
+
+    return (
+        (
+            LovableOpinionOutcome.objects.filter(
+                superseded_by__isnull=True,
+                outcome=OpinionOutcome.SENT,
+                sent_on__isnull=False,
+            ),
+            "sent_on",
+        ),
+        (
+            CurrentRegisterState.objects.filter(
+                currency=RegisterCurrency.CURRENT, opinion_sent_date__isnull=False
+            ),
+            "opinion_sent_date",
+        ),
+        (
+            MatterResponseDeadline.objects.filter(
+                outcome=ResponseDeadlineOutcome.ANSWERED,
+                submission__isnull=True,
+                answer_kind=ResponseAnswerKind.WRITTEN,
+                answered_on__isnull=False,
+            ),
+            "answered_on",
+        ),
+    )
+
+
 def apply_child_windows(
     queryset: QuerySet[Matter], user: Any, params: Any
 ) -> tuple[QuerySet[Matter], dict[str, str]]:
     """The three windows over child records, each scoped to this reader first.
 
-    * ``saadetud_*`` — an opinion or response **actually sent** in the window:
-      `Submission.historically_sent()` (sent, including one later withdrawn or
-      superseded; never a draft), read through ``visible_to`` so a restricted
-      send cannot surface its Matter. A recorded Excel VÄLJA date is not a send
-      (`CurrentRegisterState`, ADR 0021) and does not count here.
+    * ``saadetud_*`` — a sending day of the Matter's lies in the window. The days
+      are the ones the «Arvamus saadetud» column reads: a `Submission` that was
+      `historically_sent()` (sent, including one later withdrawn or superseded;
+      never a draft), read through ``visible_to`` so a restricted send cannot
+      surface its Matter, and `sending_days_without_a_document`. The column prints
+      the latest of them; the window finds any of them (docs/adr/0200 §3).
     * ``samm_*`` — the open next step's date (`NextAction.target_date`) in the
       window. By the one window rule (`workflow.dates.period_in_window`, ADR
       0122 §2) a window bounded in days never holds «oktoober 2026»: only a
@@ -496,7 +559,14 @@ def apply_child_windows(
             sends = sends.filter(sent_at__date__gte=start)
         if end:
             sends = sends.filter(sent_at__date__lte=end)
-        queryset = queryset.filter(Exists(sends.filter(matter=OuterRef("pk"))))
+        in_window = Q(Exists(sends.filter(matter=OuterRef("pk"))))
+        for rows, day in sending_days_without_a_document():
+            if start:
+                rows = rows.filter(**{f"{day}__gte": start})
+            if end:
+                rows = rows.filter(**{f"{day}__lte": end})
+            in_window |= Q(Exists(rows.filter(matter=OuterRef("pk"))))
+        queryset = queryset.filter(in_window)
 
     start, end, part, readable = _window(params, STEP_START_PARAM, STEP_END_PARAM)
     echo |= part

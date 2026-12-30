@@ -385,6 +385,20 @@ class TopicCandidate(BaseModel):
         related_name="+",
         verbose_name="uuesti hindamiseks saatis",
     )
+    #: Set while the draft is off the list because a Teema certainly covers it
+    #: (`app.register_watch.already_teema`): why, and the ids of the links and bill
+    #: ties written on the Teema, so «Too tagasi» takes exactly those off again.
+    auto_match = models.JSONField(null=True, blank=True, verbose_name="automaatne vaste")
+    #: «Too tagasi»: a person said the match was wrong; never matched by itself again.
+    kept_apart_at = models.DateTimeField(null=True, blank=True, verbose_name="toodi tagasi")
+    kept_apart_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="+",
+        verbose_name="tõi tagasi",
+    )
 
     class Meta:
         verbose_name = "uue teema kandidaat"
@@ -769,6 +783,39 @@ class RegisterAlert(BaseModel):
         constraints = [
             models.UniqueConstraint(
                 fields=["recipient", "source", "failing_since"], name="register_alert_once"
+            )
+        ]
+
+
+class RegisterNoteSeen(BaseModel):
+    """One person has seen a Teema's «Registri kontroll ebaõnnestus» (owner, 28.12.2026).
+
+    Presentation state of the account, like `RegisterAlert`. ``failing_since`` names the
+    failure: a register that is read again and then fails anew is said again.
+    """
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="register_notes_seen",
+        verbose_name="kasutaja",
+    )
+    matter = models.ForeignKey(
+        "matters.Matter",
+        on_delete=models.CASCADE,
+        related_name="register_notes_seen",
+        verbose_name="teema",
+    )
+    source = models.CharField(max_length=20, choices=WatchSource.choices, verbose_name="allikas")
+    failing_since = models.DateField(verbose_name="ei õnnestu alates")
+
+    class Meta:
+        verbose_name = "nähtud registri rike"
+        verbose_name_plural = "nähtud registri rikked"
+        constraints = [
+            models.UniqueConstraint(
+                fields=["user", "matter", "source", "failing_since"],
+                name="register_note_seen_once",
             )
         ]
 

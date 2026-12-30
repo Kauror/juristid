@@ -303,3 +303,30 @@ Owner, 26.12.2026, asked whether those should stop asking: «yes».
   recorded as having decided it, and a field emptied later makes it wait again. Haldus and the Teema's «AI» tab with
   its number use the same rule.
 - «Kinnita» fills only the missing field. Before, it also added the proposed Valdkonnad beside the ones chosen by hand.
+
+## Amendment 27.12.2026: the subjects of an opinion, for finding it
+
+A search finds the words it is given, and koda's opinions on «alampalk» are called «töötasu alammäär» (owner,
+27.12.2026: «Finds by word. Lets fix that, also add to mcp»).
+
+- **What is stored.** Up to eight subjects of a sent opinion, as people ask for them, each with the passage it rests on
+  (`submissions.OpinionSubjects`). A subject whose passage is not in the opinion word for word is dropped
+  (`ai_helpers.subjects.checked`). «Piiratud» opinions are not read.
+- **New opinions.** «Mida koda ütles» asks for them in the request it already makes, so no opinion is asked about that
+  was not before. An opinion whose Kokkuvõte a person wrote is not asked about, and so has none.
+- **Never at the line's cost.** The words come last in the answer. One cut off among them keeps its line, and bad or
+  missing words are left out. An opinion that has its answer is not asked again.
+- **A letter replaced.** The words name the file they were read from. Once the opinion stands on another one they find
+  nothing, until new ones are loaded: the night does not ask again.
+- **Going back.** A version older than this cannot permanently delete a Teema whose opinion has words (the database
+  refuses). Going back empties `submissions_opinionsubjects` before the older version starts (tried 27.12.2026).
+- **Older opinions.** `load_opinion_subjects` loads a file prepared outside the application. Each passage is looked for
+  again in the letter, and an opinion that has its words is left alone.
+- **What they are for.** Only for finding (ADR 0247, the amendments of 27 and 28.12.2026). Nobody has confirmed them, so they are
+  shown on no page, are in no tool's answer, are no source, and are not in the export's readable part.
+- **Other forms (owner, 28.12.2026: «Yes add»).** A search looks for the beginnings of words, so «miinimumpalga» did not
+  find «miinimumpalk». A subject is kept with its genitive too, and one in the plural with its singular. They are lines
+  of ``words`` like the subject, so nothing else changes in how a search works. A form that is not the same words in
+  another case is dropped (`ai_helpers.subjects.forms_of`). New opinions get them in the same nightly answer; no
+  opinion is asked again for them. `add_subject_forms` adds them to stored subjects from a prepared list of words, and
+  takes them out with `--remove`. A version older than this searches them as they are.

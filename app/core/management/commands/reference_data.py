@@ -222,30 +222,26 @@ class Command(BaseCommand):
             CLASSIFICATIONS,
             SOURCE,
             build_coverage_report,
+            is_imported_snapshot,
         )
-        from app.legacy_import.opinion_plan import OpinionPlanError, select_register_snapshot
 
         expected = str(options["expect_register_snapshot_sha256"]).strip()
         if not expected:
             raise CommandError(
                 "coverage needs --expect-register-snapshot-sha256. Naming the register is "
                 "what keeps a database that was imported twice from counting every Matter "
-                "twice; `manage.py opinion_archive plan` reports the current snapshot."
+                "twice."
             )
-        try:
-            # Reuses the reconciliation's own selection, so "which register is
-            # current" has one answer in the product rather than two.
-            current = select_register_snapshot(expected)
-        except OpinionPlanError as error:
-            raise CommandError(str(error)) from error
+        if not is_imported_snapshot(expected):
+            raise CommandError(f"No register was imported from snapshot {expected[:16]}….")
 
-        report = build_coverage_report(snapshot_sha256=current)
+        report = build_coverage_report(snapshot_sha256=expected)
         figures = report.summary()
 
         if options["json"]:
             self.stdout.write(json.dumps(figures, indent=2, ensure_ascii=False))
         else:
-            self.stdout.write(f"Register snapshot  {current[:16]}…")
+            self.stdout.write(f"Register snapshot  {expected[:16]}…")
             self.stdout.write(f"Source references  {report.references_read}")
             self.stdout.write(
                 f"No counterparty column  {report.rows_without_a_counterparty_column}"

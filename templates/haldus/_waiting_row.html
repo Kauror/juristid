@@ -4,9 +4,9 @@ One suggestion on Haldus → Ootab otsust: waiting, open for «Muuda», or folde
 app/haldus/waiting.py; the ledger classes are the Teema «AI» tab's own.
 {% endcomment %}
 {% if not row %}
-<div class="dec__row dec__done" id="dec-{{ pk }}"{% if swapped %} hx-swap-oob="true"{% endif %}><span></span><p class="dec__what">See ettepanek ei oota enam otsust.</p></div>
+<div class="dec__row dec__done" id="dec-{{ pk }}" data-dec-state="gone"{% if swapped %} hx-swap-oob="true"{% endif %}><span></span><p class="dec__what">See ettepanek ei oota enam otsust.</p></div>
 {% elif row.answer or folded %}
-<div class="dec__row dec__done" id="dec-{{ pk }}"{% if swapped %} hx-swap-oob="true"{% endif %}>
+<div class="dec__row dec__done" id="dec-{{ pk }}" data-dec-state="{% if row.answer %}done{% else %}unsure{% endif %}"{% if swapped %} hx-swap-oob="true"{% endif %}>
   <span class="dec__mark{% if not row.answer %} dec__mark--later{% endif %}" aria-hidden="true">{% if row.answer %}✓{% else %}?{% endif %}</span>
   <p class="dec__what">{% if row.title_url %}<a href="{{ row.title_url }}">{{ row.title }}</a>{% else %}{{ row.title }}{% endif %}</p>
   <div class="dec__said">
@@ -20,9 +20,10 @@ app/haldus/waiting.py; the ledger classes are the Teema «AI» tab's own.
     {% endif %}
   </div>
   {% if refused %}<p class="field__error dec__refused" role="alert">{{ refused }}</p>{% endif %}
+  {% if form %}{% include "haldus/_waiting_edit.html" %}{% endif %}
 </div>
 {% else %}
-<div class="dec__row" id="dec-{{ pk }}"{% if swapped %} hx-swap-oob="true"{% endif %}>
+<div class="dec__row" id="dec-{{ pk }}" data-dec-state="{% if row.unsure %}unsure{% else %}open{% endif %}"{% if swapped %} hx-swap-oob="true"{% endif %}>
   {% if may_answer and row.tickable %}<label class="dec__tick"><input type="checkbox" name="rida" value="{{ pk }}:{{ row.token }}" form="dec-bar" data-dec-pick="{% for value, label in kind.answers %}{% if value == row.suggest %}{{ label }}{% endif %}{% endfor %}" aria-label="Vali: {{ row.title }}" autocomplete="off"></label>{% else %}<span></span>{% endif %}
   <div>
     {% if row.flagged or row.changed or row.unsure %}
@@ -41,10 +42,10 @@ app/haldus/waiting.py; the ledger classes are the Teema «AI» tab's own.
   <div class="dec__evi">
     {% for place in row.places %}
     <div class="dec__place">
-      {% if row.several and may_answer %}<input type="radio" name="allikas" value="{{ place.key }}" form="dec-form-{{ pk }}" id="dec-{{ place.key }}" aria-label="{{ place.label }}"{% if place.chosen %} checked{% endif %}>{% endif %}
+      {% if row.several and may_answer and kind.many %}<input type="checkbox" name="teema" value="{{ place.key }}" form="dec-form-{{ pk }}" aria-label="{% for text, hit in place.runs %}{{ text }}{% endfor %}">{% elif row.several and may_answer %}<input type="radio" name="allikas" value="{{ place.key }}" form="dec-form-{{ pk }}" id="dec-{{ place.key }}" aria-label="{{ place.label }}"{% if place.chosen %} checked{% endif %}>{% endif %}
       <div>
         <span class="ledger__label">{% if place.url %}<a href="{{ place.url }}" rel="noopener" target="_blank">{{ place.label }}</a>{% else %}{{ place.label }}{% endif %}</span>
-        <p class="dec__quote">{% for text, hit in place.runs %}{% if hit %}<mark class="ledger__hit">{{ text }}</mark>{% else %}{{ text }}{% endif %}{% if not forloop.last %} {% endif %}{% endfor %}</p>
+        <p class="dec__quote">{% if place.text_url %}<a href="{{ place.text_url }}">{% endif %}{% for text, hit in place.runs %}{% if hit %}<mark class="ledger__hit">{{ text }}</mark>{% else %}{{ text }}{% endif %}{% if not forloop.last %} {% endif %}{% endfor %}{% if place.text_url %}</a>{% endif %}</p>
         {% if place.explanation %}<p class="dec__ai"><span class="ledger__label">{% if place.edited %}Selgitus:{% else %}AI:{% endif %}</span> {{ place.explanation }}</p>{% endif %}
       </div>
     </div>
@@ -64,39 +65,6 @@ app/haldus/waiting.py; the ledger classes are the Teema «AI» tab's own.
   </form>
   {% endif %}
   {% if refused %}<p class="field__error dec__refused" role="alert">{{ refused }}</p>{% endif %}
-  {% if form %}
-  <form class="dec__edit" method="post" action="{% url 'haldus:waiting_row' kind=kind.key pk=pk %}" hx-post="{% url 'haldus:waiting_row' kind=kind.key pk=pk %}" hx-target="#dec-{{ pk }}" hx-swap="outerHTML">
-    {% csrf_token %}<input type="hidden" name="nahtud" value="{{ row.token }}"><input type="hidden" name="tagasi_paring" value="{{ back }}">
-    {% if form.text %}
-    <label class="dec__field">Ettepanek<textarea class="field__input" name="tekst" rows="3"{% if form.text|length <= form.text_max %} maxlength="{{ form.text_max }}"{% endif %} required>{{ form.text }}</textarea></label>
-    {% for why in form.explanations %}<label class="dec__field">Selgitus{% if why.stage %} · {{ why.stage }}{% endif %}<textarea class="field__input" name="selgitus-{{ why.key }}" rows="3" maxlength="{{ form.explanation_max }}">{{ why.text }}</textarea></label>{% endfor %}
-    <label class="dec__field">Märkus<textarea class="field__input" name="markus" rows="3" maxlength="{{ form.note_max }}">{{ form.note }}</textarea></label>
-    {% endif %}
-    {% if form.areas %}
-    <div class="dec__field" role="group" aria-label="Valdkond">Valdkond
-      <span class="classify__areas">
-        {% for area in form.areas.chosen %}<label class="classify__chip"><input type="checkbox" name="valdkond" value="{{ area.key }}" checked> {{ area.name_et }}</label>{% endfor %}
-        <select class="field__input classify__add" name="valdkond" aria-label="Lisa valdkond">
-          <option value="">+ valdkond</option>
-          {% for area in form.areas.offered %}<option value="{{ area.key }}">{{ area.name_et }}</option>{% endfor %}
-        </select>
-      </span>
-    </div>
-    {% endif %}
-    {% if form.tracks %}
-    <label class="dec__field">Menetlusliik<select class="field__input" name="menetlusliik"><option value="">—</option>{% for value, label, on in form.tracks %}<option value="{{ value }}"{% if on %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
-    {% endif %}
-    {% if form.senders %}
-    <label class="dec__field">Saatja<select class="field__input" name="saatja"><option value="">Saatja teadmata</option>{% for value, label, on in form.senders %}<option value="{{ value }}"{% if on %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
-    {% endif %}
-    {% if form.rounds %}
-    <label class="dec__field">Kaasamine<select class="field__input" name="kaasamine">{% for value, label, on in form.rounds %}<option value="{{ value }}"{% if on %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
-    {% endif %}
-    <div class="dec__editbtns">
-      <button type="submit" name="otsus" value="salvesta" class="button button--primary button--tiny">Salvesta</button>
-      <button type="button" class="button button--quiet button--tiny" hx-get="{% url 'haldus:waiting_row' kind=kind.key pk=pk %}?tagasi_paring={{ back|urlencode:'' }}" hx-target="#dec-{{ pk }}" hx-swap="outerHTML" hx-params="none">Loobu</button>
-    </div>
-  </form>
-  {% endif %}
+  {% if form %}{% include "haldus/_waiting_edit.html" %}{% endif %}
 </div>
 {% endif %}

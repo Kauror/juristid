@@ -1,0 +1,8 @@
+{% comment %}
+A small pen on a Statistika block and under a table of «Küsi» (owner, 28.12.2026): pressing it
+shows «Lisa enda statistika lauale» (docs/adr/0281). Once the block stands on the board the pen
+is filled and leads there: `static/js/stat-board.js` swaps the two without leaving the page;
+without a script the press opens the board. ``action``: where the block is added; ``fields``:
+what the form carries; ``label``: the block's name; ``tile``: the block on the board, if any.
+{% endcomment %}
+{% if tile %}<a class="boardpen boardpen--on" href="{{ board_url }}#plokk-{{ tile }}" title="Töölaual"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"><path d="M10.8 2.7 13.3 5.2 5.5 13H3v-2.5z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></svg><span class="visually-hidden">Töölaual: {{ label }}</span></a>{% else %}<details class="statinfo" data-board-pen data-uxpopover><summary class="statinfo__trigger boardpen" title="Lisa enda statistika lauale"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"><path d="M10.8 2.7 13.3 5.2 5.5 13H3v-2.5z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></svg><span class="visually-hidden">Lisa enda statistika lauale: {{ label }}</span></summary><form class="statinfo__body boardpen__body" data-uxfloat="fit" method="post" action="{{ action }}" data-board-add="{{ board_url }}" data-board-label="{{ label }}">{% csrf_token %}{% for name, value in fields.items %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}<button type="submit" class="opinionmenu__item">Lisa enda statistika lauale</button></form></details>{% endif %}

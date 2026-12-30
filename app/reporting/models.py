@@ -277,6 +277,15 @@ class ClassificationSuggestion(BaseModel):
         related_name="+",
         verbose_name="saatja",
     )
+    #: The AI helper's areas where they differ from the ones above; the person picks one of the
+    #: two (docs/adr/0283 §14). Empty when there is nothing to choose between.
+    other_area_keys = models.JSONField(
+        default=list, db_default=[], blank=True, verbose_name="AI pakutud valdkonnad"
+    )
+    #: The AI helper's one sentence for its areas, wherever they stand.
+    ai_reason = models.CharField(
+        max_length=500, default="", db_default="", blank=True, verbose_name="AI põhjendus"
+    )
     #: h / m / l, as the review stated it.
     confidence = models.CharField(max_length=1, verbose_name="kindlus")
     source = models.CharField(max_length=64, verbose_name="allikas")
@@ -344,7 +353,7 @@ class BoardTile(BaseModel):
     title = models.CharField(max_length=120, blank=True, verbose_name="nimi")
     #: One of `charts.VIEW_LABELS`; blank is the block's own first view.
     view = models.CharField(max_length=20, blank=True, verbose_name="vaade")
-    #: Thirds of the board: 1, 2 or 3.
+    #: Thirds of the board: 1, 2 or 3; or 0, a single number in the row of small ones on top.
     width = models.PositiveSmallIntegerField(default=1, verbose_name="laius")
     position = models.PositiveIntegerField(verbose_name="järjekord")
     #: The tile's own period as `context.parse_period` reads it, or `saved_query.AS_ASKED`;
@@ -369,7 +378,7 @@ class BoardTile(BaseModel):
         ordering = ["position", "created_at"]
         constraints = [
             models.CheckConstraint(
-                condition=models.Q(width__in=[1, 2, 3]), name="reporting_boardtile_width"
+                condition=models.Q(width__in=[0, 1, 2, 3]), name="reporting_boardtile_width"
             ),
             models.CheckConstraint(
                 condition=models.Q(kind__in=["BLOCK", "OWN", "QUERY"]),
@@ -388,7 +397,7 @@ class BoardTile(BaseModel):
         ]
 
     def __str__(self) -> str:
-        return f"{self.key} ({self.width}/3)"
+        return f"{self.key} ({self.width}/3)" if self.width else self.key
 
 
 class BoardSettings(BaseModel):
@@ -407,6 +416,8 @@ class BoardSettings(BaseModel):
     hidden_suggestions = models.JSONField(default=list, blank=True, verbose_name="peidetud")
     #: Whether the person has changed the board. Until then it shows `board.first_tiles`.
     started = models.BooleanField(default=False, db_default=False, verbose_name="muudetud")
+    #: How many small tiles stand in one row (`board.ROW_SIZES`).
+    row_size = models.PositiveSmallIntegerField(default=4, db_default=4, verbose_name="arve reas")
 
     class Meta:
         verbose_name = "töölaua seaded"

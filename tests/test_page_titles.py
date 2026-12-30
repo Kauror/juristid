@@ -20,7 +20,6 @@ pytestmark = pytest.mark.django_db
 
 STATISTIKA_PAGES = (
     "reporting:dashboard",
-    "reporting:overview",
     "reporting:matters",
     "reporting:activity",
     "reporting:historical",
@@ -58,4 +57,4 @@ def test_the_page_name_comes_first_and_the_tab_name_is_eelnoude_toolaud(titles):
         if name != "reporting:dashboard":
             assert title.endswith(" · Statistika — eelnõude töölaud"), (name, title)
     assert titles["reporting:dashboard"] == "Statistika — eelnõude töölaud"
-    assert titles["reporting:overview"] == "Seis · Statistika — eelnõude töölaud"
+    assert titles["reporting:matters"] == "Teemad · Statistika — eelnõude töölaud"

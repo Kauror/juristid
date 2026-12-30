@@ -1234,8 +1234,10 @@ def search_everything(
     """`search_everything`, retried on the content words when nothing matched them all.
 
     The answer then says so (``relaxed_from``, ``relaxed_note``): the rows match
-    some of the words, not the question as asked.
+    some of the words, not the question as asked. Beside the rows stand the subject's other
+    names and koda's own opinions about it (`subjects.beside`).
     """
+    from app.mcp_server import subjects
 
     def ask(term: str) -> dict[str, Any]:
         return _search_everything(
@@ -1245,7 +1247,7 @@ def search_everything(
     answer = ask(query)
     relaxed = relaxed_term(answer["query"]) if answer["total"] == 0 else None
     if not relaxed:
-        return answer
+        return {**answer, **subjects.beside(user, answer)}
     retry = ask(relaxed)
     retry["relaxed_from"] = answer["query"]
     retry["relaxed_note"] = (
@@ -1253,7 +1255,7 @@ def search_everything(
         "and are ranked by how many they match. For a better answer search again with one to "
         "three Estonian keywords."
     )
-    return retry
+    return {**retry, **subjects.beside(user, retry)}
 
 
 def _search_everything(
@@ -4788,6 +4790,22 @@ def koda_proposals(user: Any, **asked: Any) -> dict[str, Any]:
 
     _require_reader(user)
     return proposals.run(user, **asked)
+
+
+def matter_positions(user: Any, matter: Any, *, page: int = 1) -> dict[str, Any]:
+    """`get_matter_positions`: other organisations' positions beside koda's («AI» tab)."""
+    from app.mcp_server import bill_readings
+
+    _require_reader(user)
+    return bill_readings.run_positions(user, matter=matter, page=page)
+
+
+def matter_draft_changes(user: Any, matter: Any, *, page: int = 1) -> dict[str, Any]:
+    """`get_matter_draft_changes`: what changed between a draft's last two versions («AI» tab)."""
+    from app.mcp_server import bill_readings
+
+    _require_reader(user)
+    return bill_readings.run_changes(user, matter=matter, page=page)
 
 
 def opinion_statistics(

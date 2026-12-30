@@ -106,6 +106,7 @@ included: a proposal is inserted PENDING with no result; afterwards what it prop
 arguments, digest, target, state, preview, expiry, correlation id, creation time) never
 changes, its status only moves forward, only EXECUTED carries a result, and it is never
 deleted. Approvals and events stay append-only (0189).
+*(27.12.2026: their text is emptied when their Teema is deleted for good — ADR 0165 §5.)*
 
 So a compromised gateway can still *prepare* proposals for the people whose tokens pass
 through it — which its person then sees, derived by trusted code, and must approve with
@@ -158,6 +159,10 @@ receipt of a saved change is always available. Every value is a setting
 (`MCP_WRITE_*`, 0 switches one off). Haldus → Süsteemi seis shows counts only (waiting,
 prepared, refused, rate-limited, counted-only), and `manage.py mcp_writes budgets` the
 counters by principal key (ids and client hash prefixes, never a token or a client URL).
+
+*Amendment 27.12.2026 (owner's decision).* The user, the grant and the token family keep one person's limits.
+The client no longer does: everybody in the department connects with the same client, so one person at work used up
+the others' limit. A client is counted against the department's limits, the «deployment» rows above.
 
 ## Alternatives considered
 

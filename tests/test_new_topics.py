@@ -170,7 +170,7 @@ def _candidate(
         title=title,
         occurred_on=dt.date(2026, 11, 20),
         url=f"https://adr.rik.ee/mkm/dokument/{str(candidate.pk)[:6]}",
-        detail="2-3/1 · Sissetulev kiri",
+        detail="2-3/1 · Sissetulev kiri · Majandus- ja Kommunikatsiooniministeerium",
     )
     return candidate
 

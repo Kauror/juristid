@@ -122,10 +122,10 @@ class RemovableRecord(models.Model):
     visibility is enforced and therefore the same place a reader, a count, a
     search projection, the rail and an export all pass through.
 
-    **A read with no reader is not a reader's read.** Locks, closure, the
-    integrity checker and the operator's cutover planners query without a
-    viewer, so they cannot pass through ``visible_to``; they say so with
-    :meth:`RemovableQuerySet.live`, the one spelling of «still on the file».
+    **A read with no reader is not a reader's read.** Locks, closure
+    and the integrity checker query without a viewer, so they cannot pass
+    through ``visible_to``; they say so with :meth:`RemovableQuerySet.live`,
+    the one spelling of «still on the file».
     A bare ``removed_at__isnull=True`` at a call site is the thing to avoid —
     the 2026-10-17 audit found two cutover planners that had forgotten it
     (JDATA-005, docs/adr/0102 amendment).

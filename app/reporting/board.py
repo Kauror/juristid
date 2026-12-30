@@ -4,13 +4,13 @@ The rules of `view_choices` and `accounts.disclosures`, on the same grounds:
 
 * **Whose board.** The person the request is signed in as. Every function takes that
   person and finds a tile among theirs, so an id of somebody else's tile is not found.
-* **Bounded.** At most :data:`MAX_TILES` tiles, a key and filters from
-  `app.reporting.board_blocks`, a view from `charts.VIEW_LABELS`, a width in thirds. Anything
-  else is refused before a write.
+* **Bounded.** At most :data:`MAX_SMALL` small tiles and :data:`MAX_TILES` others, a key and
+  filters from `app.reporting.board_blocks`, a view from `charts.VIEW_LABELS`, a width in
+  thirds or :data:`SMALL`. Anything else is refused before a write.
 * **Saved when it is changed.** There is no save button.
 
 A change locks the person's settings row first, so two presses at once cannot make a
-thirteenth tile or two tiles with one place.
+tile too many or two tiles with one place.
 
 A board nobody has changed yet shows the person's own figures (:func:`first_tiles`). They are
 not stored: opening the board writes nothing. The first change stores them, then itself.
@@ -28,19 +28,24 @@ from typing import Any
 from django.db import transaction
 
 from app.reporting import context as ctx
-from app.reporting.board_blocks import BLOCKS, SUGGESTIONS
+from app.reporting.board_blocks import BLOCKS, SMALL, SUGGESTIONS
 from app.reporting.charts import VIEW_LABELS
 from app.reporting.models import BoardSettings, BoardTile, BoardTileKind
 
+#: The small tiles have a limit of their own: a number more costs the page next to nothing.
+MAX_SMALL = 12
 MAX_TILES = 12
-WIDTHS = (1, 2, 3)
+WIDTHS = (SMALL, 1, 2, 3)
+#: How many small tiles a person may choose to have in one row.
+ROW_SIZES = (4, 5)
 TITLE_LENGTH = 120
 
-FULL_TEXT = "Töölauale mahub 12 plokki. Eemalda mõni, et lisada uus."
+FULL_OF_SMALL = f"Väikesi arve mahub töölauale {MAX_SMALL}. Eemalda mõni, et teha ruumi."
+FULL_OF_LARGE = f"Suuremaid plokke mahub töölauale {MAX_TILES}. Eemalda mõni, et teha ruumi."
 
 
 class BoardFull(Exception):
-    """The board already holds :data:`MAX_TILES` tiles."""
+    """No room for one more of that size; its text says of which. Nothing was written."""
 
 
 @dataclass(frozen=True)
@@ -56,8 +61,27 @@ class Refused(ValueError):
     """A value the board does not know. Nothing was written."""
 
 
+def _is_small(tile: BoardTile) -> bool:
+    return tile.width == SMALL
+
+
 def _stored(person: Any) -> list[BoardTile]:
-    return list(BoardTile.objects.filter(person=person).order_by("position", "created_at"))
+    """The person's tiles as they stand: the small ones first, each part in its saved order."""
+    mine = BoardTile.objects.filter(person=person).order_by("position", "created_at")
+    return sorted(mine, key=lambda each: not _is_small(each))
+
+
+def _make_room(others: list[BoardTile], width: int) -> None:
+    """Refuse one more tile of this width beside ``others`` when its part of the board is full."""
+    small = width == SMALL
+    if sum(_is_small(each) == small for each in others) >= (MAX_SMALL if small else MAX_TILES):
+        raise BoardFull(FULL_OF_SMALL if small else FULL_OF_LARGE)
+
+
+def is_number(tile: BoardTile) -> bool:
+    """Whether the tile shows one number, so that it may be small."""
+    block = BLOCKS.get(tile.key) if tile.kind != BoardTileKind.QUERY else None
+    return block is not None and block.is_number
 
 
 #: Makes the id of a tile of `first_tiles`, so that it is the same before and after it is stored.
@@ -138,8 +162,7 @@ def add(
             same = (each.kind, each.key, each.recipe) == (kind, key, dict(recipe))
             if each.source == source and (source or same):
                 return each, False
-        if len(mine) >= MAX_TILES:
-            raise BoardFull
+        _make_room(mine, width)
         if key in SUGGESTIONS and not recipe:
             # Added once, by whichever way: removed later, it is not suggested again.
             _put_away(kept, key)
@@ -152,7 +175,7 @@ def add(
                 title=title[:TITLE_LENGTH],
                 view=view if view in VIEW_LABELS else "",
                 width=width,
-                position=(mine[-1].position + 1) if mine else 1,
+                position=max((each.position for each in mine), default=0) + 1,
                 period=period,
                 source=source,
                 asked_on=answer.asked_on if answer else None,
@@ -200,11 +223,43 @@ def rename(person: Any, pk: uuid.UUID, title: str) -> bool:
         return _save(person, pk, title=title)
 
 
-def resize(person: Any, pk: uuid.UUID, width: str) -> bool:
+def _readable_width(person: Any, pk: uuid.UUID, width: str) -> int:
     if width not in {str(each) for each in WIDTHS}:
         raise Refused("width")
+    found = tile(person, pk)
+    if int(width) == SMALL and found is not None and not is_number(found):
+        raise Refused("width")
+    return int(width)
+
+
+def _reorder(person: Any, order: list[BoardTile]) -> None:
+    for place, each in enumerate(order, start=1):
+        if each.position != place:
+            _save(person, each.pk, position=place)
+
+
+def resize(person: Any, pk: uuid.UUID, width: str) -> bool:
+    """A tile made small is the last of the small ones; one no longer small, the first below."""
+    wide = _readable_width(person, pk, width)
     with _changing(person):
-        return _save(person, pk, width=int(width))
+        mine = _stored(person)
+        held = next((each for each in mine if each.pk == pk), None)
+        if held is None:
+            return False
+        if _is_small(held) != (wide == SMALL):
+            rest = [each for each in mine if each.pk != pk]
+            _make_room(rest, wide)
+            rest.insert(sum(map(_is_small, rest)), held)
+            _reorder(person, rest)
+        return _save(person, pk, width=wide)
+
+
+def set_row_size(person: Any, size: str) -> None:
+    if size not in {str(each) for each in ROW_SIZES}:
+        raise Refused("row")
+    with _changing(person) as kept:
+        kept.row_size = int(size)
+        kept.save(update_fields=["row_size", "updated_at"])
 
 
 def show_view(person: Any, pk: uuid.UUID, view: str) -> bool:
@@ -236,7 +291,10 @@ def remove(person: Any, pk: uuid.UUID) -> bool:
 
 
 def move(person: Any, pk: uuid.UUID, step: str) -> bool:
-    """One place earlier (``ette``) or later (``taha``); at the end it stays where it is."""
+    """One place earlier (``ette``) or later (``taha``); at the end it stays where it is.
+
+    The small tiles and the ones below them each have their own ends.
+    """
     if step not in ("ette", "taha"):
         raise Refused("step")
     with _changing(person):
@@ -245,16 +303,18 @@ def move(person: Any, pk: uuid.UUID, step: str) -> bool:
         if at is None:
             return False
         to = at - 1 if step == "ette" else at + 1
-        if 0 <= to < len(mine):
+        if 0 <= to < len(mine) and _is_small(mine[at]) == _is_small(mine[to]):
             mine[at], mine[to] = mine[to], mine[at]
-        for place, each in enumerate(mine, start=1):
-            if each.position != place:
-                _save(person, each.pk, position=place)
+        _reorder(person, mine)
         return True
 
 
-def move_before(person: Any, pk: uuid.UUID, other: str) -> bool:
-    """Put the tile where the one named by ``other`` stands, or last when that is ""."""
+def move_before(person: Any, pk: uuid.UUID, other: str, width: str = "") -> bool:
+    """Put the tile where the one named by ``other`` stands, or last when that is "".
+
+    ``width`` comes with a tile dragged to or from the small ones.
+    """
+    wide = _readable_width(person, pk, width) if width else None
     try:
         following = uuid.UUID(other) if other else None
     except ValueError as error:
@@ -266,10 +326,12 @@ def move_before(person: Any, pk: uuid.UUID, other: str) -> bool:
         places = {each.pk: index for index, each in enumerate(rest)}
         if held is None or (following and following not in places):
             return False
+        if wide is not None and _is_small(held) != (wide == SMALL):
+            _make_room(rest, wide)
         rest.insert(places[following] if following else len(rest), held)
-        for place, each in enumerate(rest, start=1):
-            if each.position != place:
-                _save(person, each.pk, position=place)
+        _reorder(person, rest)
+        if wide is not None:
+            _save(person, pk, width=wide)
         return True
 
 

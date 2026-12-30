@@ -405,7 +405,7 @@ def test_get_head_and_htmx_reads_answer_as_before(client, specialist):
     assert get.status_code == 200
     assert head.status_code == 200
     assert head.content == b""
-    for name in ("matters:matter_list", "matters:my_work", "search:search", "reporting:overview"):
+    for name in ("matters:matter_list", "matters:my_work", "search:search", "reporting:dashboard"):
         assert client.get(reverse(name)).status_code == 200, name
         assert client.get(reverse(name), headers={"HX-Request": "true"}).status_code == 200, name
     export = client.get(reverse("reporting:export", kwargs={"slug": "teemad"}))

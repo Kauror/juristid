@@ -177,6 +177,25 @@ def test_a_decided_proposal_cannot_be_decided_again(taxes, ministry, specialist)
     assert classification.accept_many([suggestion], actor=specialist) == 0
 
 
+# -- what still waits ----------------------------------------------------------------
+
+
+def test_a_teema_with_a_valdkond_is_not_asked_about(taxes, energy, ministry, specialist):
+    """Whichever Valdkond it has, and whether or not its sender is known."""
+    empty = _proposal(factories.MatterFactory(), ministry, "maksud-ja-toll")
+    same = _proposal(factories.MatterFactory(), ministry, "maksud-ja-toll")
+    same.matter.policy_areas.add(taxes)
+    other = _proposal(factories.MatterFactory(), ministry, "maksud-ja-toll")
+    other.matter.policy_areas.add(energy)
+
+    assert list(classification.pending_for(specialist)) == [empty]
+    other.refresh_from_db()
+    assert other.status == SuggestionStatus.PENDING  # kept as it was, only not asked
+
+    other.matter.policy_areas.clear()
+    assert set(classification.pending_for(specialist)) == {empty, other}
+
+
 # -- the page ------------------------------------------------------------------------
 
 

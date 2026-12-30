@@ -137,3 +137,61 @@ under minu asjad … will become the new minu statistika töölaud». **Additive
       of ADR 0223 takes (0.5 s). If that answer fails, each of the others asks for itself.
     - That page can be reached whatever is on the board: on Minu asjad «SEL KUUL» and «SEL AASTAL» open its month and
       its year.
+
+## Amendment, 2026-12-28: small numbers on top
+
+Owner's word of 28.12.2026: «allow to put, I don't know, maybe four columns up top, which are smaller ones … the simple,
+very simple things that only show one number … the first row could be 4 or 5 columns, and the next one could be up to 3».
+**Migration** `reporting.0010`.
+
+18. **A single number may be small** (`width` 0, `board_blocks.SMALL`): the person's own figures and the number cards of
+    Teemad and Tegevus. The small tiles stand on top in rows, everything else under them in thirds as before. A chart, a
+    table and the comparison with last year cannot be small; asked for, it is refused.
+    - **How many stand in a row** is the person's choice for the whole board, 4 or 5 (`BoardSettings.row_size`, 4 until
+      chosen). A window under 1100 pixels has three, a phone two. The tiles of one row are as high as the highest.
+    - A number is added small. Its width menu and dragging make it 1/3 and small again; dragged onto the small ones or to
+      the free end of their row it becomes small, dragged below them 1/3. Made small from the menu it is the last of the
+      small ones, made larger the first below them. «Liiguta üles» and «Liiguta alla» stay among tiles of its own kind.
+    - The saved order stays one list, read with the small tiles first, so the order of the markup, of reading and of Tab
+      is still the order seen.
+    - The grid has 60 columns, of which a third, a quarter and a fifth are all whole numbers, so one placing serves
+      both parts. The room between tiles is the tile's own margin.
+    - **Boards saved before**: a number one third wide becomes small, in its order; one made wider stays. Names, periods,
+      views and the order of the rest do not change. The migration also widens the check on `width`.
+    - **The version before this one** reads width 0 as one third and `row_size` has a database default, so going back
+      needs the earlier code only.
+    - The small tiles still count among the twelve; changed by §20.
+
+## Amendment, 2026-12-28 (2): a number's own period, and room for more numbers
+
+Owner's yes of 28.12.2026 to both: a limit of 12 for the small numbers beside 12 other tiles, and a period of its own
+for a single number, «such as last week». No migration: `BoardTile.period` is the column of §14.
+
+19. **A single number may have a period of its own**, or follow the board's («Järgi töölaua perioodi»), chosen in the
+    tile's menu as in §14. This holds for the person's own figures and for the number cards that count over a period.
+    A number of today («Hetkeseis») has none and is offered none; a chart or a table of Statistika keeps the board's.
+    - **«Eelmine nädal»** is the last full week, Monday to Sunday, and moves with the calendar. It is offered to numbers
+      only: not on the board's bar, not on Statistika's pages and not for a «Küsi» answer.
+    - The tile names its own period above the number, the week with its days (over a new year with their years). A tile that follows the board names
+      nothing there, as before.
+    - The link opens the same days. An own figure's week opens its page as that week, so the figure is set against the
+      week before, as that page does; other periods keep the comparison their page makes.
+    - **One read for all own figures.** Tiles asked for together load the person's history once, over the widest span
+      any of them needs, whatever number of periods they have.
+    - A number stands on the board once, so the same number cannot be shown for two periods side by side.
+    - **The version before this one** ignores a stored period on a number: the number follows the board's and says so.
+20. **Two limits**: 12 small tiles (`board.MAX_SMALL`) and 12 others (`board.MAX_TILES`). A number made 1/3 wide counts
+    among the others. Adding, changing the width and dragging are refused when the part it would go to is full, with a
+    sentence that names that part. The version before this one shows a board of more than 12 tiles in full, and adds
+    nothing to it.
+
+## Amendment, 2026-12-28 (3): a pen on every block, and the explanation behind ⓘ
+
+Owner's comments of 28.12.2026.
+
+21. **A small pen** stands in a block's tools on Statistika and under a table of «Küsi», in place of the text link. It
+    opens «Lisa enda statistika lauale»; pressing that adds the block without leaving the page. Once the block is on the
+    board the pen is filled and leads there.
+22. **The tile's explanation is behind ⓘ** in its corner: the period with the time of the figures, and the definition.
+    A number's own period (§19) stays in sight, because without it the number would be read wrongly. ⓘ is away while
+    the board is being changed, when the tile's menu stands there.

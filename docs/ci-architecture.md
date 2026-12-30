@@ -139,6 +139,10 @@ below), so the limit moved. The suite has about doubled since October, when a
 shard was predicted at 322 s. The next lever is one runner moved from the
 browser suite, whose nine took 7.5 to 9.9 minutes, to this one.
 
+**30 minutes since 27.12.2026.** Runner 5 of #1178 was cancelled at twenty minutes
+twice, the second time with every test passed; on a faster CPU the same tests had
+taken 14 minutes. No test, shard or gate changed.
+
 The regenerated table is not in the repository. It also regroups the browser
 files, and in the new group `e2e/test_text_size.py` ran after files that leave
 Teemad behind and failed twice the same way: `/teemad/` scrolls sideways at

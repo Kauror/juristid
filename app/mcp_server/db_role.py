@@ -94,6 +94,8 @@ WITHHELD_TABLES = (
     # «Minu statistika töölaud» (docs/adr/0281): one person's own board, read by `web` alone.
     "reporting_boardtile",
     "reporting_boardsettings",
+    # Who has seen which register warning (docs/adr/0278): read and written by `web` alone.
+    "register_watch_registernoteseen",
     # The publishing passphrase stands here sealed for a minute (docs/adr/0280).
     "version_update_publication",
     # Django's database cache (OAuth replay keys among others); `mcp` uses no cache.

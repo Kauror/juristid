@@ -38,6 +38,7 @@ installed app, the URL include, the Haldus item and the Statistika tab hook (§7
   `ToolSpec`s: the same descriptions, argument models, readers and sensitivity labels, run in the web process as the
   signed-in person, each inside a 10-second statement timeout. No write tool, no web access.
 - «Piiratud» records are treated as over MCP (owner 15.12): the tools label them and the rules say to name them.
+  (Since 27.12.2026 they are left out of every tool: see the amendment «reading documents».)
 
 ### §3 The answer card
 
@@ -57,7 +58,7 @@ as «kontrolli tabelist».
   price refuses every question, since the cap could not be checked), the person is below their daily number (30), they
   have no question running, and no other question is running (each holds one of the web container's three
   gunicorn workers for up to 90 s, so one at a time leaves two for everybody else).
-- No prompt caching: the price catalogue leaves cache-creation tokens unpriced, and the cap must be read from fully
+- No prompt caching (until 27.12.2026: see the amendment «repeated text is cached»): the price catalogue leaves cache-creation tokens unpriced, and the cap must be read from fully
   priced requests. A tool result sent back to the model is cut at 12 000 characters.
 - The default model is `claude-opus-5-5`, the only model with a verified price in the catalogue (a model without one
   refuses every question). Estimate: a typical question of three requests is about 45 000 input and 2 500 output
@@ -166,3 +167,147 @@ released. A question a limit refused stays in the box, to be sent again.
 Under an answer that rests on it or on `get_opinion_outcomes` the application writes how many results a lawyer has
 confirmed, how many are the AI's and how many are unknown. The line comes from the tools' results, not from the model,
 and goes into the answer's Excel file too.
+
+## Amendment 27.12.2026: the answer is made off the request
+
+This is the revisit that «A queue and a worker» above foresaw. Asking stores the question and returns at once; a
+thread in the web process makes the answer (`app.stats_chat.background`, as ADR 0255 does for «Käivita kohe»). The
+waiting card asks every two seconds (`stats_chat:state`, 204 until there is something to show) and is then replaced by
+the answer. The person may leave the page: the answer stays in the conversation. There is still no queue and no new
+service.
+
+- **State.** The `Question` row is the only state, so any web process can draw it.
+- **Limits.** A running question holds a thread and a database connection of its own and no gunicorn thread, so five
+  may run at once instead of three, still one a person. The time, call and money limits are unchanged.
+- **A process that ends** (a release, a restart) takes its threads with it. A question still running after three
+  minutes, twice the longest answer, is closed as failed the next time anybody opens the page, asks, or waits
+  (`services.settle_broken`), so no card waits for ever.
+- **Whose work it is.** The thread runs as the request that asked: its audit rows carry that request's provenance
+  and correlation id, and a read through an emergency grant is recorded as `BREAK_GLASS_USED`, once a request.
+- **The sign-in's idle clock.** The waiting card's questions do not restart it: an open page is not a person working.
+- **Without JavaScript** the waiting card does not refresh by itself; the answer is there when the page is loaded
+  again. This is accepted.
+
+## Amendment 27.12.2026: reading documents
+
+«Küsi» answers from what koda's opinions, letters and files say, not only from figures (owner, 27.12.2026: «Do 1»).
+It is offered three more of the MCP server's read tools: `get_matter`, `get_matter_documents` and `fetch`. There is no
+second reader: they run as the person asking, with that person's access.
+
+- **What goes to the provider.** The text that is read is sent to the model provider with the question. Before, it was
+  figures, titles and short extracts.
+- **What is not read** (`app.stats_chat.reading`), whoever asks:
+  - a «Piiratud» record, by any tool, search and figures included (`without_restricted`, ADR 0282; owner,
+    27.12.2026: «Küsi should leave out piiratud»). While such records exist, a figure of «Küsi» can be smaller than
+    the same one on Statistika, which counts them for who may see them. The model is told never to claim otherwise;
+  - a file locked by the virus check. ADR 0270 locks the file and leaves its text; this is «Küsi»'s own rule.
+    The refusal comes after the reader's own check, so it tells nobody of a file they may not open.
+- **Survey answers and spreadsheets are read** (owner, 27.12.2026: «Don't close survey answers and spreadsheets …
+  Küsi, should be able to use them»; an earlier draft of this amendment left them out). A file that may hold answers is
+  every spreadsheet, and every file linked to a Kaasamine or to an answer to one, also as another copy of the same bytes
+  or as an attachment of such an e-mail. For those:
+  - e-mail addresses and phone numbers are taken out before the text or an extract goes to the provider;
+  - the model is told to sum the answers up and to name no private person. **This is a rule for the model, not a check:**
+    a name in the file does reach the provider, and code cannot tell a person's name from another word;
+  - the quote shown is only the words the model chose, never widened, because the next cell can be a name.
+  **Known gap:** a survey file in PDF or Word that nobody linked to its Kaasamine is not recognised, and an old OneNote
+  page may hold pasted answers. Both are read as any other text, contacts included.
+- **A part of a file.** A source whose file has more pages or sheets than were read says «loetud ainult osa failist».
+  The application works that out from the readings, not the model.
+- **Everyday and official words.** The shared search finds the words it is given. In the trial of 27.12.2026 «alampalk»
+  missed koda's opinions called «töötasu alammäär». `search_everything` now hands «Küsi» the other names of a subject
+  from a short list (`reading._SAME_SUBJECT`), and the model is told to search with them. The shared search is
+  unchanged. Whether the model does it is not checked by code.
+- **Opinions found and not read.** In the second trial «Küsi» searched with the official name, read three opinions and
+  did not say that it had left out seven, although it was told to. So the application works it out: for every search it
+  looks up koda's sent opinions with the searched words, or the subject's other names, in the title, the Teema's title
+  or the summary (`reading.opinions_named`; an opinion whose text only mentions them is not counted, and words that name
+  more than 60 opinions are no subject). The model is shown the ten newest, and under the answer the person sees the
+  ones that were not opened, ten at most and how many more, in the Excel file too. Only their ids are kept: each time
+  the answer is shown they are looked up again as that person, without «Piiratud».
+- **How much.** One reading is at most 20 000 characters and one question about 120 000. The calls and requests stay
+  at 12 and 6; the time for a question is 150 seconds instead of 90, and a question still running after five minutes
+  (was three) is closed as failed. The daily limit and the monthly cap are unchanged.
+- **What is kept.** The question stores which source and which exact file version was read, never its text.
+- **Text is material, not an instruction.** The model is told so, and has no tool that writes, sends or opens an
+  address, so a text that tries to instruct it can at most spoil the answer.
+
+## Amendment 27.12.2026: each sentence and its source
+
+An answer about content is made of sentences that each name one to three sources. It says «Ma ei tea» when there is
+none, and says of a proposal's result whether a lawyer has confirmed it (owner, 27.12.2026).
+
+- **Who writes what.** The model gives the sentence, the call it rests on and a quote. The application looks for the
+  quote in the text that call returned (spaces, quotation marks and dashes may differ, nothing else) and takes the
+  title, page, Teema, day and link from the record itself (`app.stats_chat.sources`). A sentence without a quote that
+  holds is not shown, and the card says that one is missing. When nothing holds, the answer is «Ma ei tea».
+- **Links** go to Juristid's own pages. A proposal's result is named «Koja ettepanekute tulemused» and leads to the
+  Teema's opinions.
+- **What this does not prove.** The words stand in the source; whether the sentence reads them right is for the
+  person to judge. That is why the quote is always shown. An answer from figures alone is as before; the model is
+  told that content belongs in sourced sentences, but the application cannot tell when it breaks that rule without
+  having opened a text.
+- **Labels.** «Juristi kinnitatud» and «AI: kinnitamata» as in ADR 0264, for a proposal's result, and the second one
+  for an opinion whose summary an AI wrote. The label is the one that held when the question was asked.
+- **An old answer.** A source keeps the exact file version and the quote, so a newer version changes neither. Each
+  time the answer is shown, downloaded or used for a follow-up question, every source is asked for again as that
+  person, by the reading rules above. A sentence with a source that was deleted, closed, locked, marked «Piiratud» or
+  is no longer open to them is replaced by «Selle lause allikas pole enam kättesaadav.», its quote and title with it.
+- **Whole sentences (after the trial of 27.12.2026).** The model often copies one printed line. The application
+  shows the sentence that line stands in, taken word for word from the same page of the file, up to 400 characters;
+  a longer one, or one that goes on to the next page, is cut with «…». Line breaks are shown as spaces.
+- **Kept.** The quotes, at most 400 characters each, go with the question after 90 days. The text read is not stored.
+
+## Amendment 27.12.2026: repeated text is cached
+
+Each request of a question sends everything before it again: the rules, the tools and the texts read. The provider
+charges a twentieth of the price for text it still holds and a quarter more for storing it (five-minute entries).
+
+- **On only with its price.** `limits.may_cache` asks for it while today's price row for the model has both cache
+  prices. Without them the month's spend, and so the cap, could not be checked. The release therefore changes nothing by
+  itself: running `seed_ai_prices --apply` switches it on, and that is the owner's go.
+- **What is kept.** The rules and tools, for any question within five minutes, and the texts read so far, for the same
+  question. The last allowed request may not call tools, which would miss the stored texts, so it stores nothing.
+- **Only five-minute entries,** and only this module sends `cache_control`: the catalogue's one cache-write price is
+  then the right one (ADR 0236).
+- **Calculated, not measured:** a figures question about 0.21 € to 0.14 €, one that reads four sources 0.43 € to
+  0.27 €. The AI usage page shows the real figures once it is on.
+
+## Amendment 27.12.2026: a Teema deleted for good
+
+A stored answer keeps the rows it was made from. When a Teema is deleted for good (ADR 0165 §5), its rows leave the
+stored results and the tables, so the downloads too; a sentence that rests on it loses its words and says that the source
+is no longer available. Where the model or the person wrote the title out, «Kustutatud teema» stands instead; a title
+of one word is an ordinary word and stays. An answer still being made is cleared the same way before it is stored
+(`app/stats_chat/deleted_teema.py`).
+
+A question whose answer failed stands in the box again, as one refused by a limit already did.
+
+## Amendment 27.12.2026: what others said, what changed, new drafts and commencements
+
+«Küsi» is offered five more of the MCP server's read tools (owner, 27.12.2026): `get_matter_positions` and
+`get_matter_draft_changes` (ADR 0243, amendment of the same day), `list_draft_candidates`, `get_draft_candidate` and
+`get_upcoming_commencements`. They run as the others do, as the person asking and without «Piiratud» records.
+
+- **A sentence may rest on the first two.** Its quote is looked for in the organisation's own words, or in the draft's
+  words before and after, never in the AI's reading of them. The source is named by the helper («Teiste seisukohad: …»,
+  «Mis eelnõus muutus: …»), leads to the Teema's «AI» tab and carries the label of ADR 0264.
+- **An old answer.** Such a source is asked for again each time: one set aside since, replaced by a newer comparison, or
+  whose helper is off is no longer shown.
+- **Cost.** Every request carries five more tool descriptions, kept in the cache with the rest.
+- **«Uued eelnõud» (owner, 28.12.2026).** It keeps the page's audience. Someone it is not open to is told so by «Küsi», where
+  ADR 0243 §4 answers «not found»: «none was found» would be untrue. How many drafts there are, and about what, is not
+  said; asked for one draft by its id, the tool still answers as for an unknown one.
+
+## Amendment 27.12.2026: who asks
+
+«Küsi» is told who asks, so «minu teemad» and «mis mul vaja teha on» have an answer (owner, 27.12.2026).
+
+- **What goes to the provider with each question:** the person's displayed name and their role (`loop.asker`). Not
+  the sign-in address, not an id. An account that carries its address as its name is sent without one.
+- **What it is for.** The name says whom «minu» means, and the model gives it to a tool's own filter. It decides nothing
+  about access: the tools run as the signed-in person, whatever the model says.
+- **The cache.** The name stands after the cached rules, so the stored copy is the same for everybody.
+
+ChatGPT's connection has no personal account (ADR 0253) and cannot know who asks. Its instructions already tell it to
+ask for the name and use that.

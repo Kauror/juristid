@@ -1,7 +1,8 @@
 /* «Minu statistika töölaud» (docs/adr/0281): where each tile stands, and each change to it.
  *
- * Placing. The board has three columns (two in a middling window, one on a phone) and a tile
- * takes one, two or three of them. Tiles are placed in their saved order, each at the highest
+ * Placing. The small tiles, one number each, stand on top in rows of four or five, as the person
+ * chose (three in a middling window, two on a phone). Under them the board has three columns (two,
+ * one) and a tile takes one, two or three of them. These are placed in their saved order, each at the highest
  * place it fits, so a later small tile fills a gap an earlier wide one left. A gap nothing fits
  * is closed by the tile above it growing. The markup keeps the saved order, so reading and Tab
  * order do too. A tile's place depends only on the tiles before it, and tiles load in that
@@ -17,13 +18,14 @@
  * picked up and put down elsewhere. While it is held, the others stand as they would after it;
  * the markup changes, and the server is told, when it is put down.
  *
- * The same file serves «Lisa statistika töölauale» on the other Statistika tabs. */
+ * The same file serves «Lisa enda statistika lauale» on the other Statistika tabs. */
 (function () {
   "use strict";
 
   var ROW = 8;
   var NEAR = Math.round(32 / ROW);
   var BORDERS = 2;
+  var UNITS = 60; // the grid's own columns: thirds, quarters and fifths are all whole ones
   var HEADERS = { "X-Toolaud": "1" };
 
   function post(url, body) {
@@ -58,7 +60,7 @@
     return new Promise(function () {});
   }
 
-  /* -- «Lisa statistika töölauale» ----------------------------------------- */
+  /* -- «Lisa enda statistika lauale» ----------------------------------------- */
 
   document.addEventListener("submit", function (event) {
     var form = event.target.closest && event.target.closest("form[data-board-add]");
@@ -71,13 +73,18 @@
       form.action,
       new FormData(form),
       function () {
+        var menu = form.closest("details");
+        var name = "Töölaual";
         var link = document.createElement("a");
-        link.className = "boardadd boardadd--on";
+        link.className = "boardpen boardpen--on";
         link.href = form.getAttribute("data-board-add");
-        link.textContent = "Töölaual";
-        var name = button.querySelector(".visually-hidden");
-        if (name) link.appendChild(name.cloneNode(true));
-        form.replaceWith(link);
+        link.title = name;
+        link.appendChild(menu.querySelector("summary svg").cloneNode(true));
+        var said = document.createElement("span");
+        said.className = "visually-hidden";
+        said.textContent = name + ": " + form.getAttribute("data-board-label");
+        link.appendChild(said);
+        menu.replaceWith(link);
         link.focus({ preventScroll: true });
       },
       function (response) {
@@ -162,29 +169,59 @@
     return Array.prototype.slice.call(board.querySelectorAll("[data-board-tile]"));
   }
 
-  function columns() {
-    // Not `gridTemplateColumns`: it counts a column a tile still stands in from a wider window.
-    return parseInt(window.getComputedStyle(board).getPropertyValue("--board-columns"), 10);
+  function isSmall(tile) {
+    return tile.getAttribute("data-width") === "0";
+  }
+
+  function inRow(name) {
+    return parseInt(window.getComputedStyle(board).getPropertyValue(name), 10);
+  }
+
+  function rowsOf(tile) {
+    var under = parseFloat(window.getComputedStyle(tile).marginBottom) || 0;
+    return Math.ceil((tile.firstElementChild.offsetHeight + BORDERS + under) / ROW);
+  }
+
+  function stand(tile, column, wide, top, rows) {
+    tile.style.gridColumn = column + 1 + " / span " + wide;
+    tile.style.gridRow = top + 1 + " / span " + rows;
+  }
+
+  /* The small tiles, row by row, those of one row as high as its highest. Returns where they end. */
+  function placeSmall(small) {
+    var count = inRow("--board-row");
+    var top = 0;
+    for (var from = 0; from < small.length; from += count) {
+      var row = small.slice(from, from + count);
+      var rows = Math.max.apply(null, row.map(rowsOf));
+      row.forEach(function (tile, index) {
+        stand(tile, (index * UNITS) / count, UNITS / count, top, rows);
+      });
+      top += rows;
+    }
+    return top;
   }
 
   function place() {
-    var count = columns();
-    var gap = parseFloat(window.getComputedStyle(board).columnGap) || 0;
+    var all = tiles();
+    var start = placeSmall(all.filter(isSmall));
+    var count = inRow("--board-columns");
     var placed = [];
 
     function sharesColumn(item, from, wide) {
       return item.column < from + wide && from < item.column + item.wide;
     }
 
-    tiles().forEach(function (tile) {
+    all.forEach(function (tile) {
+      if (isSmall(tile)) return;
       var wide = Math.min(parseInt(tile.getAttribute("data-width"), 10) || 1, count);
-      var rows = Math.ceil((tile.firstElementChild.offsetHeight + BORDERS + gap) / ROW);
-      // A tile can stand at the top or right under one already placed.
+      var rows = rowsOf(tile);
+      // A tile can stand under the small ones or right under one already placed.
       var tops = placed
         .map(function (item) {
           return item.top + item.rows;
         })
-        .concat(0)
+        .concat(start)
         .sort(function (a, b) {
           return a - b;
         });
@@ -218,8 +255,8 @@
           return other.top;
         });
       if (below.length) item.rows = Math.min.apply(null, below) - item.top;
-      item.tile.style.gridColumn = item.column + 1 + " / span " + item.wide;
-      item.tile.style.gridRow = item.top + 1 + " / span " + item.rows;
+      var unit = UNITS / count;
+      stand(item.tile, item.column * unit, item.wide * unit, item.top, item.rows);
     });
   }
 
@@ -338,21 +375,44 @@
     });
   }
 
+  /* The small tiles and those below them each have a first and a last. */
   function ends() {
     var all = tiles();
+    function isEnd(tile, neighbour) {
+      return !neighbour || isSmall(neighbour) !== isSmall(tile);
+    }
     all.forEach(function (tile, index) {
-      tile.querySelector('[data-board-act="suund"][value="ette"]').disabled = index === 0;
-      tile.querySelector('[data-board-act="suund"][value="taha"]').disabled =
-        index === all.length - 1;
+      tile.querySelector('[data-board-act="suund"][value="ette"]').disabled = isEnd(
+        tile,
+        all[index - 1]
+      );
+      tile.querySelector('[data-board-act="suund"][value="taha"]').disabled = isEnd(
+        tile,
+        all[index + 1]
+      );
+    });
+  }
+
+  function setWidth(tile, width) {
+    tile.setAttribute("data-width", width);
+    tile.querySelectorAll('[data-board-act="laius"]').forEach(function (each) {
+      each.setAttribute("aria-pressed", each.value === width ? "true" : "false");
     });
   }
 
   var changes = {
     laius: function (tile, button) {
-      tile.setAttribute("data-width", button.value);
-      tile.querySelectorAll('[data-board-act="laius"]').forEach(function (each) {
-        each.setAttribute("aria-pressed", each === button ? "true" : "false");
+      var was = isSmall(tile);
+      setWidth(tile, button.value);
+      if (was === isSmall(tile)) return;
+      // The last of the small ones, or the first below them: the same place in the order.
+      var below = tiles().find(function (each) {
+        return each !== tile && !isSmall(each);
       });
+      board.insertBefore(tile, below || null);
+      ends();
+      closeMenus(tile);
+      rest(tile);
     },
     suund: function (tile, button) {
       var other = button.value === "ette" ? tile.previousElementSibling : tile.nextElementSibling;
@@ -407,7 +467,34 @@
     );
   });
 
-  /* A saved answer's period: saved, then its figures are read again for the new span. */
+  /* How many small tiles stand in one row. */
+  document.addEventListener("click", function (event) {
+    var button = event.target.closest && event.target.closest("[data-board-rowsize]");
+    if (!button || button.hasAttribute("data-board-native")) return;
+    event.preventDefault();
+    var body = new FormData(document.getElementById("board-form"));
+    body.append(button.name, button.value);
+    send(
+      button.formAction,
+      body,
+      function () {
+        document.querySelectorAll("[data-board-rowsize]").forEach(function (each) {
+          each.setAttribute("aria-pressed", each === button ? "true" : "false");
+        });
+        board.setAttribute("data-row", button.value);
+        board.querySelectorAll("[data-board-row]").forEach(function (each) {
+          each.textContent = button.value;
+        });
+        place();
+      },
+      function () {
+        button.setAttribute("data-board-native", "");
+        button.click();
+      }
+    );
+  });
+
+  /* A tile's own period: saved, then its figures are read again for the new span. */
   board.addEventListener("submit", function (event) {
     var form = event.target.closest("form[data-board-period]");
     if (!form) return;
@@ -559,6 +646,7 @@
     var frame = board.getBoundingClientRect();
     held.moving = true;
     held.order = tiles();
+    held.width = held.tile.getAttribute("data-width");
     // Where each stood when the tile was picked up: the pointer is read against these, so the
     // tiles giving way under it do not change what it points at.
     held.boxes = held.order.map(function (tile) {
@@ -567,6 +655,7 @@
         top: tile.offsetTop,
         right: tile.offsetLeft + tile.offsetWidth,
         bottom: tile.offsetTop + tile.offsetHeight,
+        small: isSmall(tile),
       };
     });
     held.gripX = held.startX - frame.left - held.tile.offsetLeft;
@@ -580,36 +669,62 @@
     scrollAlong();
   }
 
+  /* Where the held tile would go with the pointer at x, y: its place among the others and whether
+     it is small there; or null where nothing changes. Only a number can be small. */
+  function target(x, y) {
+    var boxes = held.boxes;
+    var own = held.order.indexOf(held.tile);
+    var number = held.tile.hasAttribute("data-number");
+    var over = boxes.findIndex(function (box) {
+      return x >= box.left && x < box.right && y >= box.top && y < box.bottom;
+    });
+    if (over >= 0) {
+      if (boxes[over].small && !number) return null;
+      // Among its own kind it takes the place of the one it is on; coming from the others, too.
+      var before = boxes[over].small !== boxes[own].small && own < over ? 1 : 0;
+      return { at: over - before, small: boxes[over].small };
+    }
+    var small = boxes.filter(function (box) {
+      return box.small;
+    });
+    var last = small[small.length - 1];
+    var free = last ? y >= last.top && y < last.bottom && x >= last.right : y < 0;
+    if (number && free) {
+      return { at: small.length - (boxes[own].small ? 1 : 0), small: true };
+    }
+    var lowest = Math.max.apply(
+      null,
+      boxes.map(function (box) {
+        return box.bottom;
+      })
+    );
+    return y >= lowest ? { at: boxes.length - 1, small: false } : null;
+  }
+
   function follow() {
     var frame = board.getBoundingClientRect();
     var x = held.x - frame.left;
     var y = held.y - frame.top;
-    var over = held.boxes.findIndex(function (box) {
-      return x >= box.left && x < box.right && y >= box.top && y < box.bottom;
-    });
-    var lowest = Math.max.apply(
-      null,
-      held.boxes.map(function (box) {
-        return box.bottom;
-      })
-    );
-    if (over < 0 && y >= lowest) over = held.boxes.length - 1;
-    if (over >= 0 && over !== held.over) {
-      held.over = over;
-      trial = held.order.filter(function (tile) {
-        return tile !== held.tile;
+    var tile = held.tile;
+    var to = target(x, y);
+    if (to && (!held.to || to.at !== held.to.at || to.small !== held.to.small)) {
+      held.to = to;
+      setWidth(tile, to.small ? "0" : held.width === "0" ? "1" : held.width);
+      trial = held.order.filter(function (each) {
+        return each !== tile;
       });
-      trial.splice(over, 0, held.tile);
+      trial.splice(to.at, 0, tile);
       place();
     }
-    var tile = held.tile;
+    // A tile that became narrower stays under the pointer.
+    var gripX = Math.min(held.gripX, tile.offsetWidth - 12);
     held.slot.style.left = tile.offsetLeft + "px";
     held.slot.style.top = tile.offsetTop + "px";
     held.slot.style.width = tile.offsetWidth + "px";
     held.slot.style.height = tile.offsetHeight + "px";
     tile.style.transform =
       "translate(" +
-      (x - held.gripX - tile.offsetLeft) +
+      (x - gripX - tile.offsetLeft) +
       "px, " +
       (y - held.gripY - tile.offsetTop) +
       "px)";
@@ -638,7 +753,9 @@
     was.tile.classList.remove("board__tile--held");
     board.classList.remove("board--moving");
     var at = order ? order.indexOf(was.tile) : -1;
-    if (!keep || at < 0 || at === was.order.indexOf(was.tile)) {
+    var width = was.tile.getAttribute("data-width");
+    if (!keep || at < 0 || (at === was.order.indexOf(was.tile) && width === was.width)) {
+      setWidth(was.tile, was.width);
       place();
       return;
     }
@@ -648,14 +765,33 @@
     place();
     var body = new FormData(document.getElementById("board-form"));
     body.append("enne", next ? next.id.replace("plokk-", "") : "");
+    if (width !== was.width) body.append("laius", width);
+    var address = was.tile.querySelector('[data-board-act="suund"]').formAction;
     send(
-      was.tile.querySelector('[data-board-act="suund"]').formAction,
+      address,
       body,
       function () {},
       function () {
-        window.location.reload();
+        submit(address, body); // its answer says why, such as that there is no room
       }
     );
+  }
+
+  /* The same change as an ordinary submit. */
+  function submit(address, body) {
+    var form = document.createElement("form");
+    form.method = "post";
+    form.action = address;
+    form.hidden = true;
+    body.forEach(function (value, name) {
+      var field = document.createElement("input");
+      field.type = "hidden";
+      field.name = name;
+      field.value = value;
+      form.appendChild(field);
+    });
+    document.body.appendChild(form);
+    form.submit();
   }
 
   // With text selected the browser would drag that instead, and take the pointer away.

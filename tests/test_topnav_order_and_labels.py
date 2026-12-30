@@ -91,7 +91,7 @@ def anchor_for(navigation: str, label: str) -> str:
 
 @pytest.mark.parametrize(
     "route",
-    ["matters:department", "matters:my_work", "matters:matter_list", "reporting:overview"],
+    ["matters:department", "matters:my_work", "matters:matter_list", "reporting:dashboard"],
 )
 def test_the_bar_reads_in_the_approved_order(signed_in, route):
     """Asserted on four surfaces, because the bar is one template on all of them.
@@ -140,7 +140,7 @@ def test_the_head_reads_the_same_order_as_a_specialist(client, department_head):
 def test_statistika_is_marked_on_its_own_page(client, specialist):
     """With «Veel» gone the Statistika link itself carries the active state."""
     client.force_login(specialist)
-    body = client.get(reverse("reporting:overview")).content.decode()
+    body = client.get(reverse("reporting:dashboard")).content.decode()
 
     assert re.search(
         r'class="topnav__link is-active"\s+aria-current="page"\s+href="[^"]*"\s*>Statistika<', body
@@ -158,7 +158,7 @@ def test_statistika_is_marked_on_its_own_page(client, specialist):
         ("matters:my_work", "Minu asjad"),
         ("matters:department", "Osakond"),
         ("matters:matter_list", "Teemad"),
-        ("reporting:overview", "Statistika"),
+        ("reporting:dashboard", "Statistika"),
     ],
 )
 def test_each_destination_marks_only_itself(client, specialist, route, label):

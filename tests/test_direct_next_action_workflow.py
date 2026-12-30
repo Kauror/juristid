@@ -83,8 +83,8 @@ def _zone(body: str) -> str:
     """`PRAEGUNE TEGEVUS` and the action row directly under it (UI-09).
 
     `+ Lisa tegevus` sits in that row since UI-09, so «the zone» a lawyer reads
-    runs from the zone's heading to the end of the row; a reader and a closed
-    Matter have no row, and the zone then ends with its own section.
+    runs from the zone's heading to the end of the row; a reader has no
+    row, and the zone then ends with its own section. A closed Matter has no zone.
     """
     start = body.index('id="praegune-tegevus"')
     end = body.index("</section>", start)
@@ -205,7 +205,9 @@ def test_a_file_with_a_step_offers_muuda_and_not_the_direct_control(signed_in, m
 def test_a_closed_file_and_a_reader_get_no_direct_control(client, signed_in, specialist, reader):
     closed = factories.MatterFactory(owner=specialist)
     close_matter(matter=closed, disposition=Disposition.OTHER, actor=specialist)
-    assert CTA not in _zone(_teema(signed_in, closed))
+    body = _teema(signed_in, closed)
+    assert 'id="praegune-tegevus"' not in body
+    assert CTA not in body
 
     open_matter = factories.MatterFactory(owner=specialist)
     client.force_login(reader)

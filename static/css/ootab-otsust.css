@@ -246,7 +246,7 @@
 .dec__bar {
   position: sticky;
   bottom: var(--spacing-3);
-  z-index: 5;
+  z-index: 951; /* over «Anna tagasisidet» (feedback.css), which hid the number on a phone */
   display: flex;
   flex-wrap: wrap;
   gap: var(--spacing-2) var(--spacing-4);

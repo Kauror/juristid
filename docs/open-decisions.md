@@ -363,7 +363,7 @@ architecture reasoning is in ADR 0018; these are the ones with a product edge.
 | Several archive files on one Matter on one day are **one** sent action | Measured: `2025_44` is a letter plus its `Lisa 1`, and `2024_139` is four earlier letters resent together. Filing those separately would overstate output by the number of attachments. Which file is the letter is a judgement, so the whole group goes to review. | Moderate |
 | KodaDash binds to the archive by the producer's recorded SHA-256, or not at all | The producer workbook's `02_source_binding_audit` binds 759 of 759 rows exactly. The same data matched by (encoding-tolerant) filename produced three collisions and five wrong assignments. A workbook without hashes is refused rather than name-matched. | Low |
 | KodaDash's normalised ministry never becomes a Juristid Organisation | The producer folds `Keskkonnaministeerium` into `Kliimaministeerium` in 52 rows and collapses comma-separated pairs to their first name. That is a defensible cross-era analytics bucket and an indefensible historical identity. Both are stored, under different names. | Low |
-| The review queue records decisions; the importer executes them | A web request must not need a 105 MB archive mounted to write evidence bytes, and every byte-writing path should be one path. A reviewer's confirmation is stored on the candidate and consumed by the next `opinion_archive apply`. | Moderate |
+| The review queue records decisions; the importer executes them | A web request must not need a 105 MB archive mounted to write evidence bytes, and every byte-writing path should be one path. A reviewer's confirmation is stored on the candidate and consumed by the next `opinion_archive apply`. **Superseded 2026-12-27:** the importer is deleted, and the queue only links or sets aside (ADR 0019, amendment). | Moderate |
 | `sent_at_precision` rather than a second date column | `sent_at` stays a `DateTimeField` so native timestamps keep their precision. A date-only historical value is stored at a midnight anchor that the UI never renders, because "00:00" is a fact no source supplied. | Moderate — one field and one template branch |
 | Coverage is reported per year, never as one corpus average | The archive holds nothing before 2020 while the register begins in 2011. A single "38% matched" headline would let a reader believe the 2014 opinions were merely unmatched rather than absent. | Low |
 
@@ -560,9 +560,8 @@ as given. Closing it would be a guess about where the sentence was meant to end.
 `Uus teema`, or the historical register says it and
 `canonical_legal_instrument_keys` reads what it says. Both readings exist today.
 Neither is applied to the other's records, because nobody has decided what
-happens when they disagree — and the disagreement is not hypothetical: the
-recurring current-register refresh (`refresh_matter_from_register`, ADR 0045)
-runs against Matters people are working on.
+happens when they disagree. (The register refresh of ADR 0045, which made the
+question pressing, was deleted on 2026-12-27; ADR 0021, amendment.)
 
 Three answers are available and they are genuinely different:
 
@@ -573,15 +572,13 @@ Three answers are available and they are genuinely different:
 - **the source proposes** — a disagreement becomes a review finding rather than
   a write, like the `JÄRGMISEKS` candidates.
 
-Until it is answered: `legal_instruments` is deliberately **not** a keyword of
-`refresh_matter_from_register`, so nothing picks it up by accident; no
+Until it is answered: nothing writes `legal_instruments` from the register; no
 historical backfill has been run, in any environment; and the era contracts say
 `mapped` rather than `authoritative`, which is the contract vocabulary stating
 exactly this gap.
 
-**Owner:** department head + reporting owner. **Where it lands:** one keyword on
-`refresh_matter_from_register`, one reviewed apply command, and a change of the
-era-contract authority from `mapped` to whatever the answer makes true.
+**Owner:** department head + reporting owner. **Where it lands:** one
+reviewed apply command and a change of the era-contract authority from `mapped` to whatever the answer makes true.
 
 ### The two spellings the mapping will not read
 

@@ -15,11 +15,14 @@ from urllib.parse import urlencode
 from django.contrib import messages
 from django.contrib.auth import get_user_model
 from django.contrib.auth.decorators import login_required
-from django.core.paginator import Paginator
+from django.core.paginator import Page, Paginator
+from django.db.models import Q
 from django.http import Http404, HttpRequest, HttpResponse, HttpResponseRedirect, QueryDict
 from django.shortcuts import render
 from django.template.loader import render_to_string
 from django.urls import reverse
+from django.utils.functional import cached_property
+from django.utils.html import format_html_join
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_http_methods
 
@@ -31,7 +34,6 @@ from app.core.request_params import digits_or_none, uuid_or_none
 from app.haldus import waiting
 from app.haldus.views import _context, _require
 
-PAGE_SIZE = 25
 NOT_FOUND = "Ettepanekut ei leitud."
 STATES = (
     (waiting.OPEN, "Ootab otsust"),
@@ -39,6 +41,31 @@ STATES = (
     (waiting.DONE, "Otsustatud"),
 )
 UNCLEAR = "ei-selgu"
+MOST_LEFT = 10_000
+
+
+class _Pages(Paginator):
+    """The pages of a list that grows shorter while it is worked through.
+
+    ``left`` is how many rows the person has answered on the pages before this one
+    (`static/js/ootab-otsust.js` keeps the count): what waits has moved up by that many, and
+    each page starts so much earlier, so none is passed over (docs/adr/0283).
+    """
+
+    def __init__(self, rows: Any, per_page: int, left: int) -> None:
+        super().__init__(rows, per_page)
+        self.left = left
+
+    @cached_property
+    def num_pages(self) -> int:
+        if not self.count:
+            return 1
+        return -(-(self.count + self.left) // self.per_page)
+
+    def page(self, number: Any) -> Page:
+        number = self.validate_number(number)
+        start = max((number - 1) * self.per_page - self.left, 0)
+        return Page(self.object_list[start : start + self.per_page], number, self)
 
 
 def _kind(key: str) -> waiting.Kind:
@@ -55,6 +82,7 @@ def _filters(source: Any, kinds: list[waiting.Kind]) -> dict[str, str]:
     year = digits_or_none(source.get("aasta"), minimum=1, maximum=9999)
     owner = uuid_or_none(str(source.get("jurist", "") or ""))
     page = digits_or_none(source.get("leht"), minimum=1)
+    left = digits_or_none(source.get("nihe"), minimum=1, maximum=MOST_LEFT)
     return {
         "liik": kind if kind in keys else (keys[0] if keys else ""),
         "olek": state if state in dict(STATES) else waiting.OPEN,
@@ -62,6 +90,7 @@ def _filters(source: Any, kinds: list[waiting.Kind]) -> dict[str, str]:
         "jurist": str(owner) if owner else "",
         "pakub": str(source.get("pakub", "") or "")[:16],
         "leht": str(page) if page else "",
+        "nihe": str(left) if left else "",
     }
 
 
@@ -110,23 +139,26 @@ def waiting_list(request: HttpRequest) -> HttpResponse:
         .order_by(f"-{kind.year_field}")
         if year
     ]
-    owners = (
-        get_user_model()
-        .objects.filter(pk__in=plain.values(kind.owner_field))
-        .order_by("display_name")
-    )
+    # A filter in the address stays on offer after its last row is answered: the select would
+    # say «Kõik» while the list is still narrowed.
+    if chosen["aasta"] and int(chosen["aasta"]) not in years:
+        years = sorted([*years, int(chosen["aasta"])], reverse=True)
+    shown = Q(pk__in=plain.values(kind.owner_field))
+    if chosen["jurist"]:
+        shown |= Q(pk=chosen["jurist"])
+    owners = get_user_model().objects.filter(shown).order_by("display_name")
     offers = kind.varied and chosen["olek"] != waiting.DONE
     rows = base
     if chosen["aasta"]:
         rows = rows.filter(**{kind.year_field: int(chosen["aasta"])})
     if chosen["jurist"]:
-        rows = rows.filter(**{kind.owner_field: chosen["jurist"]})
+        rows = kind.of_owner(rows, chosen["jurist"])
     choices = [*kind.answers, (UNCLEAR, "Ei selgu")]
     if offers and chosen["pakub"] in dict(choices):
         rows = kind.suggesting(rows, chosen["pakub"])
     else:
         chosen["pakub"] = ""
-    page = Paginator(rows, PAGE_SIZE).get_page(chosen["leht"] or 1)
+    page = _Pages(rows, kind.page_size, int(chosen["nihe"] or 0)).get_page(chosen["leht"] or 1)
     drawn = kind.rows(request.user, list(page.object_list))
     query = _query({**chosen, "leht": ""})
     return render(
@@ -210,7 +242,15 @@ def row(request: HttpRequest, kind: str, pk: Any) -> HttpResponse:
             messages.error(request, refused)
         return _back(request)
     folded = action == waiting.UNSURE and not refused
-    return _answered(request, [_row_html(request, chosen, pk, refused=refused, folded=folded)])
+    kept: dict[str, Any] = {}
+    if refused and action == waiting.SAVE:
+        # What was typed stays, also when somebody else has answered the row meanwhile.
+        found = chosen.find(request.user, pk)
+        if found is not None:
+            form = chosen.form(request.user, chosen.item(request.user, pk), found)
+            kept["form"] = chosen.typed(form, request.POST)
+    row_html = _row_html(request, chosen, pk, refused=refused, folded=folded, **kept)
+    return _answered(request, [row_html])
 
 
 @never_cache
@@ -228,7 +268,7 @@ def confirm(request: HttpRequest, kind: str) -> HttpResponse:
         pk = uuid_or_none(key)
         if pk is not None:
             picked[pk] = token
-    if not picked or len(picked) > PAGE_SIZE:
+    if not picked or len(picked) > chosen.page_size:
         raise Http404(NOT_FOUND)
     left: dict[Any, str] = {}
     for pk, token in picked.items():
@@ -248,3 +288,18 @@ def confirm(request: HttpRequest, kind: str) -> HttpResponse:
         if chosen.exists(request.user, pk)
     ]
     return _answered(request, rows, said)
+
+
+@never_cache
+@login_required
+@business_write_required
+@require_http_methods(["GET"])
+def teemad(request: HttpRequest) -> HttpResponse:
+    """The Teemad offered under «Muuda» of a news article, as they are typed: a part of the
+    page, so opened by itself it is the page."""
+    _require(request, "ootab_otsust")
+    if not is_htmx(request):
+        return HttpResponseRedirect(reverse("haldus:waiting"))
+    said = str(request.GET.get("teema", "") or "")[:200]
+    names = waiting.teemad_like(request.user, said)
+    return HttpResponse(format_html_join("", '<option value="{}"></option>', ((n,) for n in names)))

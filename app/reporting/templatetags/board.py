@@ -1,8 +1,8 @@
-"""``{% board_button "ulevaade-kuud" %}``: «Lisa statistika töölauale» on a Statistika block.
+"""``{% board_button "ulevaade-kuud" %}``: the pen with «Lisa enda statistika lauale» on a block.
 
 The button carries the block's key and the filters the page is drawn under, never the period:
 the board has its own (docs/adr/0281). A block that already stands on the board under those
-filters reads «Töölaual» and leads there. A block that cannot stand on it (Haldus's data pages
+filters has a filled pen, which leads there. A block that cannot stand on it (Haldus's data pages
 use the same templates), or not under these filters, draws nothing.
 """
 
@@ -13,12 +13,16 @@ from typing import Any
 from django import template
 from django.urls import reverse
 
+from app.documents import pending
 from app.reporting import board, board_blocks
 from app.reporting.models import BoardTileKind
 
 register = template.Library()
 
 _CACHE_ATTRIBUTE = "_board_tiles"
+
+#: «2616,7 MB»: a number the catalogue counts in bytes, as a card and a tile print it.
+register.filter("megabytes", pending.megabytes)
 
 
 def _standing(request: Any) -> dict[Any, Any]:
@@ -64,7 +68,7 @@ def board_button(context: Any, key: str, *, card: bool = False) -> dict[str, Any
     return {
         "key": key,
         "label": block.label,
-        "recipe": recipe,
+        "fields": {"plokk": key, **recipe},
         "tile": _standing(request).get((kind.value, key, frozenset(recipe.items()))),
         "board_url": reverse("matters:my_board"),
         "csrf_token": context.get("csrf_token"),

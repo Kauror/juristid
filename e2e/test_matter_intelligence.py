@@ -7,13 +7,11 @@ narrows to the fields that answer needs, whether an approximate period survives
 the round trip to the screen, and whether the register filters really are
 generated rather than typed.
 
-**These drive the fragment, not the Teema page.** The approved Teema target
-removed the standing facts panel: `+ Jõustumine` and `+ Töövõit` are composer
-panels saved by the composer's one `Salvesta`, and reading a fact is the process
-strip and the chronology (docs/adr/0074 §7, §8, §15). The section, its four add
-forms and their inline behaviour are unchanged and still served by their own
-routes, which is the surface this file has followed them to — `?vorm=sulge`
-renders it at rest, and every route renders it with one form open.
+**On the surfaces a person has.** `+ Jõustumine` and `+ Töövõit` are composer panels on
+the Teema page, `Oluline tähtaeg` and every correction have a page of their own, and a
+candidate a machine proposed is confirmed from Haldus → Osakonna töökorraldus. The
+standing facts panel left the Teema page with docs/adr/0074, and its two add forms and
+its fragment left the product on 2026-12-27.
 
 Deliberately few, like the rest of the suite: these exist for the failures that
 live between layers (docs/adr/0010).
@@ -39,11 +37,15 @@ from e2e.conftest import (
     MARTIN,
     READER,
     SANDRA,
+    await_post,
     create_matter,
     go_to,
+    open_add_panel,
+    open_commencement_correction,
     open_kaik_row,
     sign_in,
 )
+from e2e.test_process_strip import add_a_commencement
 
 pytestmark = pytest.mark.e2e
 
@@ -52,23 +54,13 @@ pytestmark = pytest.mark.e2e
 CORRECTED = "Parandatud sõnastusega tähtaeg"
 
 
-#: Where each add control lives, now that none of them is on the Teema page.
-FACT_PATHS = {
-    "+ Lisa oluline tähtaeg": "olulised-tahtajad/lisa/",
-    "+ Oluline tähtaeg": "olulised-tahtajad/lisa/",
-    "+ Lisa jõustumine": "joustumine/lisa/",
-    "+ Jõustumine": "joustumine/lisa/",
-    "+ Lisa töövõit": "toovoidud/lisa/",
-    "+ Töövõit": "toovoidud/lisa/",
-}
-
-#: The route that renders the panel at rest, which is what `Sulge` asks for.
-AT_REST = "joustumine/lisa/?vorm=sulge"
+#: The one add form that still has a page of its own.
+ADD_IMPORTANT_DATE = "olulised-tahtajad/lisa/"
 
 
-#: The last Matter this page was on, so the fragment routes below can be built
-#: from it. Captured rather than passed, because the tests reach a Matter two
-#: different ways — through the register and through `Uus teema`.
+#: The last Matter this page was on, so the add form's address can be built from it.
+#: Captured rather than passed, because the tests reach a Matter two different ways:
+#: through the register and through `Uus teema`.
 _MATTER_URL: dict[str, str] = {}
 
 _MATTER_PATH = re.compile(r"^(.*/teemad/[0-9a-fA-F-]{36})/?$")
@@ -87,66 +79,18 @@ def matter_url(page) -> str:
 
 
 def open_the_matter(page, base_url: str, title: str) -> None:
-    """The Matter itself, and remember where it is for the fragment below."""
-    page.set_extra_http_headers({})
+    """The Matter itself, and remember where it is."""
     page.goto(f"{base_url}/teemad/")
     page.get_by_role("link", name=title).first.click()
     page.wait_for_load_state("networkidle")
     remember_matter(page)
 
 
-def open_the_facts(page, base_url: str, title: str | None = None):
-    """The structured-fact panel, at rest.
-
-    Requested as HTMX, because that is the only way to it: an ordinary GET to
-    the same address is the standalone page the deep link and the no-script
-    browser get, and both renderings are deliberately kept (docs/adr/0065).
-    """
-    if title is not None:
-        open_the_matter(page, base_url, title)
-    page.set_extra_http_headers({"HX-Request": "true"})
-    page.goto(f"{matter_url(page)}/{AT_REST}")
-    page.wait_for_load_state("networkidle")
-
-
-def section(page, name: str):
-    """One of the three fact sections, by its heading."""
-    return page.get_by_role("region", name=name)
-
-
-def add_form(page):
-    """The add form the Matter page opens under the section it writes into.
-
-    Every interaction with it is scoped through here, and that is not tidiness.
-    The Matter page carries a composer with a period control of its own — its
-    own «Kuupäev», «Kvartal», «Aasta» and «Täpsus» — so an unscoped
-    `get_by_label("Kuupäev")` matches two controls and Playwright refuses to
-    act on either (docs/adr/0065).
-    """
-    return page.locator(".factslot")
-
-
-def open_add_form(page, label: str):
-    """Open one of the four add forms and wait for it to arrive.
-
-    Reached by its own route rather than by clicking a control on the Teema
-    page: the approved target has no facts panel, so there is no control there
-    to click (docs/adr/0074 §7, §8). The form, its `hx-target`, its refusals and
-    its `Sulge` are exactly what they were.
-    """
-    page.set_extra_http_headers({"HX-Request": "true"})
-    page.goto(f"{matter_url(page)}/{FACT_PATHS[label]}")
-    page.wait_for_load_state("networkidle")
-    form = add_form(page)
-    expect(form).to_be_visible()
-    return form
-
-
 def expect_chip(page, label: str):
     """The `LISA TEEMALE` panel that records this fact on the Teema page.
 
     `+ Jõustumine` and `+ Töövõit` are closed disclosures in the add-to-matter
-    launcher now, not links into a fragment (docs/adr/0075 §2).
+    launcher (docs/adr/0075 §2).
     """
     panel = {"+ Jõustumine": "#marge-joustumine", "+ Töövõit": "#marge-toovoit"}[label]
     return expect(page.locator(panel))
@@ -173,8 +117,7 @@ def test_the_teema_page_reads_its_facts_and_records_them_from_the_composer(
 
     A dated milestone reads on the process strip and, once it has happened, in
     the chronology; a commencement and a win are recorded from composer panels
-    saved by the one `Salvesta`. The sections themselves are unchanged and are
-    asserted on the fragment below (TEEMA_TARGET_SPEC §A, docs/adr/0074 §15).
+    saved by the one `Salvesta` (TEEMA_TARGET_SPEC §A, docs/adr/0074 §15).
     """
     sign_in(page, base_url, MARTIN)
     open_the_matter(page, base_url, OPEN_TITLE)
@@ -188,34 +131,23 @@ def test_the_teema_page_reads_its_facts_and_records_them_from_the_composer(
     screenshots(page, "teema-struktuursed-faktid")
 
 
-def test_the_fragment_still_carries_its_three_sections(page, base_url):
-    sign_in(page, base_url, MARTIN)
-    open_the_facts(page, base_url, OPEN_TITLE)
-
-    expect(page.get_by_role("heading", name="Olulised tähtajad")).to_be_visible()
-    expect(page.get_by_role("heading", name="Jõustumine", exact=True)).to_be_visible()
-    expect(page.get_by_role("heading", name="Töövõidud", exact=True)).to_be_visible()
+# -- the forms that have a page of their own -------------------------------
 
 
-# -- the four fact forms, on the surface they still have --------------------
-#
-# `open_fact_form` is an ordinary GET, so what these drive is the standalone
-# page: the deep link, the bookmark and the browser with scripting off, all of
-# which the route has always served and ADR 0065 deliberately kept. Posting to
-# it redirects back to the Matter, which is the journey a person without the
-# inline path actually makes.
+def fact_form(page):
+    """The form on its own page.
 
-
-def open_fact_form(page, label: str):
-    """The add form on its own page, and the form element inside it."""
-    page.set_extra_http_headers({})
-    page.goto(f"{matter_url(page)}/{FACT_PATHS[label]}")
-    page.wait_for_load_state("networkidle")
-    # `.factform` is the standalone page's own form; the shell's sign-out and
-    # search forms are the reason this is scoped at all.
+    `.factform` rather than `form`: the shell has a sign-out and a search form too.
+    """
     form = page.locator("form.factform")
     expect(form).to_be_visible()
     return form
+
+
+def open_important_date_form(page):
+    page.goto(f"{matter_url(page)}/{ADD_IMPORTANT_DATE}")
+    page.wait_for_load_state("networkidle")
+    return fact_form(page)
 
 
 def test_an_exact_milestone_can_be_added_in_a_few_fields(page, base_url):
@@ -224,7 +156,7 @@ def test_an_exact_milestone_can_be_added_in_a_few_fields(page, base_url):
     create_matter(page, base_url, "Täpse tähtajaga teema")
     remember_matter(page)
 
-    form = open_fact_form(page, "+ Lisa oluline tähtaeg")
+    form = open_important_date_form(page)
     form.get_by_label(re.compile(r"^Mis on oodata(?!\w)")).fill("Kooskõlastusringi lõpp")
     # A month from today, never a literal. The strip draws watched dates that
     # are still ahead (`facts.upcoming_dates`), and the `30.09.2026` this used
@@ -261,12 +193,6 @@ def test_an_exact_milestone_can_be_added_in_a_few_fields(page, base_url):
     expect(marker.locator(".tl-step__type")).to_have_count(0)
     expect(page.locator("#ajalugu-loend")).to_contain_text("Kooskõlastusringi lõpp")
 
-    # And still in its own fact section, which is what the rest of this
-    # scenario opens: the strip says where the file is going, the section is
-    # where the record is read and corrected.
-    open_the_facts(page, base_url)
-    expect(page.get_by_text("Kooskõlastusringi lõpp").first).to_be_visible()
-
 
 def test_a_quarter_is_captured_and_rendered_as_a_quarter(page, base_url, screenshots):
     """The precision control narrows to the fields that answer needs, and the
@@ -275,7 +201,7 @@ def test_a_quarter_is_captured_and_rendered_as_a_quarter(page, base_url, screens
     create_matter(page, base_url, "Kvartali täpsusega tähtajaga teema")
     remember_matter(page)
 
-    form = open_fact_form(page, "+ Lisa oluline tähtaeg")
+    form = open_important_date_form(page)
     form.get_by_label(re.compile(r"^Mis on oodata(?!\w)")).fill("Riigikogu esimene lugemine")
     form.get_by_label("Kvartali täpsusega").check()
 
@@ -285,16 +211,17 @@ def test_a_quarter_is_captured_and_rendered_as_a_quarter(page, base_url, screens
     screenshots(page, "teema-tahtaja-vorm")
 
     form.get_by_label("Kvartal", exact=True).select_option("1")
-    form.get_by_label("Aasta", exact=True).fill("2027")
+    # Next year, so it is still ahead whenever this runs (ENG-002).
+    next_year = date.today().year + 1
+    form.get_by_label("Aasta", exact=True).fill(str(next_year))
     form.get_by_role("button", name="Salvesta", exact=True).click()
     page.wait_for_load_state("networkidle")
 
     # «I kvartal 2027», never «1.1.2027»: rendering the stored anchor would
-    # manufacture a day nobody named (master specification 3.5). Read in the
-    # fact section, which is where a date still ahead of us reads now that the
-    # process strip draws major procedural acts only (docs/adr/0074 §12.1).
-    open_the_facts(page, base_url)
-    expect(page.get_by_text("I kvartal 2027").first).to_be_visible()
+    # manufacture a day nobody named (master specification 3.5).
+    marker = page.locator(".tl-step--event", has_text="Riigikogu esimene lugemine")
+    expect(marker).to_contain_text(f"I kvartal {next_year}")
+    expect(page.locator("#teema-vaade")).not_to_contain_text(f"01.01.{next_year}")
 
 
 def test_a_general_order_form_hides_the_date_control(page, base_url):
@@ -304,7 +231,8 @@ def test_a_general_order_form_hides_the_date_control(page, base_url):
     create_matter(page, base_url, "Üldises korras jõustuva teema")
     remember_matter(page)
 
-    form = open_fact_form(page, "+ Lisa jõustumine")
+    add_a_commencement(page, what="Pakendiseaduse muudatused", when=f"1.1.{date.today().year + 1}")
+    form = open_commencement_correction(page, base_url, matter_url(page))
     form.get_by_label("Jõustub üldises korras").check()
 
     expect(form.get_by_label("Kuupäev", exact=True)).to_be_hidden()
@@ -316,9 +244,11 @@ def test_a_refused_commencement_comes_back_with_what_was_typed(page, base_url):
     create_matter(page, base_url, "Tagasi lükatud jõustumisega teema")
     remember_matter(page)
 
-    form = open_fact_form(page, "+ Lisa jõustumine")
+    add_a_commencement(page, what="Pakendiseadus", when=f"1.1.{date.today().year + 1}")
+    form = open_commencement_correction(page, base_url, matter_url(page))
     form.get_by_label(re.compile(r"^Mis jõustub(?!\w)")).fill("Pakendiseaduse muudatused")
     # A known date with no date is the refusal this form makes.
+    form.get_by_label("Kuupäev", exact=True).fill("")
     form.get_by_role("button", name="Salvesta", exact=True).click()
     page.wait_for_load_state("networkidle")
 
@@ -341,15 +271,9 @@ def test_a_person_adding_a_victory_gets_a_confirmed_one(page, base_url, screensh
     create_matter(page, base_url, "Käsitsi lisatud töövõiduga teema")
     remember_matter(page)
 
-    form = open_fact_form(page, "+ Lisa töövõit")
-    # The page talks about a Töövõit, never about confirming or proposing one.
-    expect(page.locator(".cardnote")).to_have_text("Kirje lisatakse töövõiduna sinu nimel.")
-
-    form.get_by_label(re.compile(r"^Töövõit(?!\w)")).fill("Erisus jäi eelnõusse sisse")
-    # `exact=True`, because "Poolaasta täpsusega" contains "Aasta täpsusega".
-    form.get_by_label("Aasta täpsusega", exact=True).check()
-    form.get_by_label("Aasta", exact=True).fill("2030")
-    form.get_by_role("button", name="Salvesta", exact=True).click()
+    open_add_panel(page, "marge-toovoit")
+    page.locator("#marge-toovoit [name=victory_change]").fill("Erisus jäi eelnõusse sisse")
+    await_post(page, page.locator("#marge-toovoit button[type=submit]").first.click)
     page.wait_for_load_state("networkidle")
     screenshots(page, "teema-toovoit-kohapeal")
 
@@ -364,8 +288,13 @@ def test_a_person_adding_a_victory_gets_a_confirmed_one(page, base_url, screensh
 def test_a_specialist_has_no_confirmation_control(page, base_url):
     """Adding is theirs; adjudicating somebody else's candidate is not."""
     sign_in(page, base_url, MARTIN)
-    open_the_facts(page, base_url, OPEN_TITLE)
+    open_the_matter(page, base_url, OPEN_TITLE)
+    expect(page.locator("#teema-vaade")).to_be_visible()
+    expect(page.get_by_role("link", name="Kinnita töövõiduks")).to_have_count(0)
 
+    # And the page the head confirms from is not theirs.
+    answer = page.goto(f"{base_url}/haldus/osakond/")
+    assert answer is not None and answer.status == 404
     expect(page.get_by_role("link", name="Kinnita töövõiduks")).to_have_count(0)
 
 
@@ -376,12 +305,8 @@ def test_the_department_head_confirms_a_proposed_candidate(page, base_url, scree
     candidate, so the only honest source of one is a machine or an import.
     """
     sign_in(page, base_url, HEAD)
-    open_the_facts(page, base_url, OPEN_TITLE)
-
-    row = section(page, "Töövõidud").get_by_role("listitem").filter(has_text=MACHINE_CANDIDATE)
-    expect(row.get_by_text("Töövõidu kandidaat")).to_be_visible()
-
-    page.set_extra_http_headers({})
+    page.goto(f"{base_url}/haldus/osakond/")
+    row = page.get_by_role("listitem").filter(has_text=MACHINE_CANDIDATE)
     row.get_by_role("link", name="Kinnita töövõiduks").click()
     page.wait_for_load_state("networkidle")
 
@@ -391,31 +316,21 @@ def test_the_department_head_confirms_a_proposed_candidate(page, base_url, scree
     page.wait_for_load_state("networkidle")
     screenshots(page, "teema-kinnitatud-toovoit")
 
-    # Reviewed, so it stops being a proposal and becomes an ordinary Töövõit.
-    open_the_facts(page, base_url)
-    confirmed = (
-        section(page, "Töövõidud").get_by_role("listitem").filter(has_text=MACHINE_CANDIDATE)
-    )
-    expect(confirmed.locator(".victorystate")).to_have_count(0)
-    expect(confirmed.get_by_role("link", name="Kinnita töövõiduks")).to_have_count(0)
+    # Reviewed, so it stops being a proposal: nothing waits, and it reads on its Teema.
+    expect(page.locator("#teema-vaade")).to_contain_text(MACHINE_CANDIDATE)
+    page.goto(f"{base_url}/haldus/osakond/")
+    expect(page.get_by_role("heading", name="Osakonna vaated")).to_be_visible()
+    expect(page.get_by_text(MACHINE_CANDIDATE)).to_have_count(0)
 
 
 def test_a_reader_is_offered_no_way_to_record_a_fact(page, base_url):
-    """Authorization did not move with the surface.
-
-    On the Teema page a reader gets no `LISA TEEMALE` at all, so neither panel
-    exists; on the fragment they get the sections and none of the add controls.
-    """
+    """A reader gets no `LISA TEEMALE` at all, so neither panel exists."""
     sign_in(page, base_url, READER)
     open_the_matter(page, base_url, OPEN_TITLE)
 
     expect(page.locator("#lisa-teemale")).to_have_count(0)
     expect_chip(page, "+ Jõustumine").to_have_count(0)
     expect_chip(page, "+ Töövõit").to_have_count(0)
-
-    open_the_facts(page, base_url)
-    expect(page.get_by_role("link", name="+ Lisa jõustumine", exact=True)).to_have_count(0)
-    expect(page.get_by_role("link", name="+ Lisa töövõit", exact=True)).to_have_count(0)
 
 
 # -- finding these facts in the register ------------------------------------
@@ -579,7 +494,7 @@ def test_the_register_row_names_a_milestone_as_the_next_step(page, base_url):
     create_matter(page, base_url, title)
     remember_matter(page)
 
-    form = open_fact_form(page, "+ Lisa oluline tähtaeg")
+    form = open_important_date_form(page)
     form.get_by_label(re.compile(r"^Mis on oodata(?!\w)")).fill("Ministeeriumi vastus registrisse")
     ahead = date.today() + timedelta(days=30)
     form.get_by_label("Kuupäev", exact=True).fill(f"{ahead.day:02d}.{ahead.month:02d}.{ahead.year}")

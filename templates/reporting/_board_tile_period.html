@@ -1,6 +1,6 @@
 {% comment %}
-A saved answer's period in the tile's menu (docs/adr/0281 §14): one row that says it and opens the
-choices, the board's first. `period` is `tile_period.menu`; only the periods the answer can be
+The period of a saved answer or of a number in the tile's menu (docs/adr/0281 §14, §19): one row that says it and opens the
+choices, the board's first. `period` is `tile_period.menu`; only the periods the tile can be
 counted for exactly are here.
 {% endcomment %}
 <form class="board__period" method="post" action="{% url 'reporting:board_tile_period' tile.pk %}" data-board-period>

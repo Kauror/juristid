@@ -42,7 +42,7 @@ picture, can be read and fixed directly, by a person or by Claude.
    SVG icons are drawn through `data:` images, which `img-src 'self'` refuses: they are missing from the picture,
    and that is accepted rather than widening the policy. A picture that fails or is too large is left out; the
    comment is kept. Pictures are cleared 180 days after their comment closed
-   (`manage.py feedback_clear_screenshots`); the text stays.
+   by the nightly `maintenance` step (or `manage.py feedback_clear_screenshots`); the text stays.
 6. **For Claude.** Two read tools on the signed-in MCP connection, `list_feedback` (grouped by family, 50 per
    page) and `get_feedback` (one by number), never built for the anonymous endpoint; on the host
    `manage.py feedback_export --out <dir>` (JSON plus PNGs) and `manage.py feedback_resolve TS-0042 --note …`.

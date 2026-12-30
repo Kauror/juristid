@@ -45,3 +45,17 @@ stopped answering, the run's log said it, the Teemad did not, and nobody was tol
 - If the sweep itself does not run, this state stands still; the «Register sweep» row already reports that.
 - The sweep makes six more requests a night, one for each RIK register, and one more to a register whose drafts are
   all older than a week.
+
+## Amendment, 28.12.2026: a never-read register is said on «Registritest» only
+
+The owner asked for the never-read note, and the one that only a draft's stages are read (ADR 0277), to stand on the
+«Registritest» tab alone. Neither is on «Teema» or «Dokumendid» any more. The note that a register has failed three
+nights in a row stays on «Teema», because it is rare and a document may be missed meanwhile; it left «Dokumendid».
+
+## Amendment, 28.12.2026 (2): the failing note on «Teema» is shown once to each person
+
+The owner: the warning should go once the lawyer has opened the page and surely seen it, with a small × beside it.
+`RegisterNoteSeen` holds, for a person, a Matter and a register, the start of the failure that was seen. It is written
+when half of the note has been on the screen, or by ×. The note comes back only when the register has worked and failed
+again, because that failure has another start. «Registritest» goes on saying it, for everyone. Without a script the
+note stays until × is pressed.

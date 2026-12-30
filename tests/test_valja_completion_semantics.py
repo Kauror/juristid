@@ -56,7 +56,6 @@ from app.legacy_import.register_semantics import (
     OPINION_WORK_COMPLETE_STATES,
     OpinionSentState,
 )
-from app.matters import overview as ov
 from app.matters import selectors
 from app.matters import work_items as wi
 from app.matters.matter_create_services import create_matter
@@ -97,7 +96,7 @@ def _mark(
 
     Built directly rather than by running a cutover, because what is under test
     is how the *read model* treats a derived row — not how the row is derived,
-    which `test_current_register_refresh` already owns.
+    which `test_register_semantics` already owns.
 
     ``opinion_sent_recorded`` is set from the state rather than passed, because
     the two are one cell read twice and the database refuses to let them
@@ -376,51 +375,6 @@ def test_the_new_rule_cannot_disclose_a_restricted_matter(specialist, administra
 
     assert matter.pk not in _outstanding(specialist)
     assert matter.pk not in _outstanding(administrator)
-
-
-# ---------------------------------------------------------------------------
-# Ülevaade: the count and the list behind it
-# ---------------------------------------------------------------------------
-
-
-def test_the_area_rail_marks_the_same_rows_the_work_model_does(specialist, today, stage):
-    """Case 12, by identity rather than by count.
-
-    Three Matters in one Valdkond, all with a passed deadline, one discharged
-    by a date, one by *ei saatnud* and one outstanding. The caret's rows must
-    mark exactly the row the shared work model calls late — the divergence that
-    let this rail show 192 üle against a canonical 87.
-    """
-    from app.taxonomy.models import PolicyArea
-
-    area = PolicyArea.objects.first()
-    assert area is not None, "the reference taxonomy is expected to be loaded"
-
-    outstanding = _matter(specialist, deadline=today - timedelta(days=30), title="Koostamisel")
-    _mark(outstanding, state=OpinionSentState.BLANK)
-    dated = _matter(specialist, deadline=today - timedelta(days=30), title="Kuupaevaga")
-    _mark(dated, state=OpinionSentState.DATE, sent_on=today - timedelta(days=28))
-    refused = _matter(specialist, deadline=today - timedelta(days=30), title="Ei saatnud")
-    _mark(refused, state=OpinionSentState.NOT_SENT)
-    for matter in (outstanding, dated, refused):
-        matter.policy_areas.add(area)
-
-    items = wi.work_items(specialist, today=today)
-    page = ov.build_overview(specialist, today=today, items=items, show_empty_areas=True)
-    rows = [row for row in page.areas if row.key == area.key]
-    assert rows, "the seeded area should carry rows"
-    lines = {line.matter.pk: line.is_overdue for line in rows[0].matters}
-
-    model_says = {
-        item.matter_id
-        for item in items
-        if item.source_type == wi.SOURCE_RESPONSE_DEADLINE and item.is_overdue
-    }
-
-    assert lines.get(outstanding.pk) is True
-    assert lines.get(dated.pk) is False
-    assert lines.get(refused.pk) is False
-    assert {pk for pk, late in lines.items() if late} == model_says & set(lines)
 
 
 # ---------------------------------------------------------------------------

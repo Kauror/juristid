@@ -28,18 +28,19 @@ DECLARED = {
             "mcp_access_mcpauthorizethrottle",
             "mcp_access_mcpenrolmentlink",
             "mcp_writes_mcptoolcall",
+            "register_watch_registernoteseen",
             "reporting_boardsettings",
             "reporting_boardtile",
             "stats_chat_question",
             "version_update_publication",
         }
     ),
-    "public_tables": 227,
-    "readable_tables": 208,
+    "public_tables": 231,
+    "readable_tables": 211,
     "readable_views": frozenset({"accounts_user_mcp"}),
     "relations": (
-        209,
-        228,
+        212,
+        232,
     ),  # (readable, total) over relkind r, p, v, m — what the r104 query prints
 }
 

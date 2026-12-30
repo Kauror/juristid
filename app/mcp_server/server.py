@@ -737,6 +737,46 @@ def tool_specs() -> list[ToolSpec]:
             count=_length_of("proposals"),
         ),
         ToolSpec(
+            name="get_matter_positions",
+            title="Other organisations' positions",
+            description=(
+                "What other organisations said about the Riigikogu bill a matter follows, beside "
+                "koda's opinion («Teiste seisukohad» on the matter's AI tab): «who else opposes "
+                "this?», «who agrees with koda?». Each row has the organisation's own words, and "
+                "apart from them an AI's reading: the issue, the stance and how it stands beside "
+                "koda's. basis says whether a lawyer has confirmed the reading (confirmed) or not "
+                "(ai). 20 per page. Only opinions that have been read: an organisation missing "
+                "here may still have given one. Read-only."
+            ),
+            arguments=schemas.GetMatterPositionsArguments,
+            output=schemas.MatterPositionsOutput,
+            invoking="Reading other organisations' positions…",
+            invoked="Read other organisations' positions",
+            read=lambda readers, user, a: readers.matter_positions(
+                user, a["matter"], page=_page(a)
+            ),
+            count=_length_of("positions"),
+        ),
+        ToolSpec(
+            name="get_matter_draft_changes",
+            title="What changed in the draft",
+            description=(
+                "What changed between the last two versions of the drafts a matter follows, a "
+                "Riigikogu bill or a ministry's draft («Mis eelnõus muutus» on the matter's AI "
+                "tab): per provision the words before and after, and apart from them an AI's "
+                "explanation that no lawyer has confirmed. 15 per page. A matter whose drafts have "
+                "not been compared says so; that is not «nothing changed». Read-only."
+            ),
+            arguments=schemas.GetMatterDraftChangesArguments,
+            output=schemas.MatterDraftChangesOutput,
+            invoking="Reading what changed in the draft…",
+            invoked="Read what changed in the draft",
+            read=lambda readers, user, a: readers.matter_draft_changes(
+                user, a["matter"], page=_page(a)
+            ),
+            count=_length_of("changes"),
+        ),
+        ToolSpec(
             name="get_metric",
             title="Statistika metric",
             description=(
@@ -1231,6 +1271,7 @@ async def call_tool(
     request = _request_of(ctx)
     access = verified_access(request)
     outcome = "error"
+    repeated = False  # a refusal right after another: the first one is in the log
     count: int | None = None
     try:
         if access is None:
@@ -1242,6 +1283,7 @@ async def call_tool(
         over = runtime.read_budget.admit(budget_key(access))
         if over is not None:
             outcome = "rate_limited"
+            repeated = not over.first
             if over.first:
                 logger.warning(
                     "MCP read budget exhausted: user %s, %s calls per %s; retry after %ss",
@@ -1269,28 +1311,29 @@ async def call_tool(
         outcome = "error"
         return _error(FAILED_TEXT)
     finally:
-        _record_call(
-            request,
-            access,
-            spec.name,
-            outcome,
-            round((time.monotonic() - started) * 1000),
-            count,
-            arguments,
-        )
-        call_log.info(
-            "mcp_tool_call %s",
-            json.dumps(
-                {
-                    "tool": spec.name,
-                    "user_id": str(access.user_id) if access is not None else None,
-                    "outcome": outcome,
-                    "duration_ms": round((time.monotonic() - started) * 1000),
-                    "result_count": count,
-                },
-                sort_keys=True,
-            ),
-        )
+        if not repeated:
+            _record_call(
+                request,
+                access,
+                spec.name,
+                outcome,
+                round((time.monotonic() - started) * 1000),
+                count,
+                arguments,
+            )
+            call_log.info(
+                "mcp_tool_call %s",
+                json.dumps(
+                    {
+                        "tool": spec.name,
+                        "user_id": str(access.user_id) if access is not None else None,
+                        "outcome": outcome,
+                        "duration_ms": round((time.monotonic() - started) * 1000),
+                        "result_count": count,
+                    },
+                    sort_keys=True,
+                ),
+            )
 
 
 # -- the server and the application ---------------------------------------------

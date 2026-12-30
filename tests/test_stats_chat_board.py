@@ -198,12 +198,12 @@ def _choose(client: Any, tile: BoardTile, **data: str) -> int:
 
 def test_an_answer_goes_to_the_board_and_the_button_says_so(client, specialist, teemad):
     question = _months(specialist)
-    assert "Lisa statistika töölauale" in _page(client, question)
+    assert "Lisa enda statistika lauale" in _page(client, question)
     tile = _pinned(client, question)
     assert (tile.kind, tile.title) == ("QUERY", "Saabunud teemad kuude kaupa")
     assert (tile.period, tile.asked_on) == ("kaesolev", TODAY)
     page = _page(client, question)
-    assert "Lisa statistika töölauale" not in page and f"#plokk-{tile.pk}" in page
+    assert "Lisa enda statistika lauale" not in page and f"#plokk-{tile.pk}" in page
 
     body = _body(client, tile)
     assert _figures(body) == ["1", "1", "1"]
@@ -363,7 +363,7 @@ def test_an_unreadable_old_answer_has_no_button_and_the_page_opens(
     question.save()
     if not table or "path" in table:
         page = _page(client, question)
-        assert "Nii palju." in page and "Lisa statistika töölauale" not in page
+        assert "Nii palju." in page and "Lisa enda statistika lauale" not in page
         assert _pin(client, question).status_code == 404
 
 
@@ -618,7 +618,7 @@ def test_only_ones_own_saved_answer_has_a_period(client, specialist, other_speci
     theirs = _pinned(client, _count(other_specialist))
     client.force_login(specialist)
     assert _choose(client, theirs, periood="koik") == 404
-    plain, _new = board.add(specialist, "BLOCK", "MATTERS_TOTAL", {})
+    plain, _new = board.add(specialist, "BLOCK", "MATTERS_BY_TRACK", {})
     assert _choose(client, plain, periood="koik") == 400
     assert "Järgi töölaua perioodi" not in client.get(reverse("matters:my_board")).content.decode()
 

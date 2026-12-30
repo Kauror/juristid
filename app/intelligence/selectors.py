@@ -32,7 +32,7 @@ UNKNOWN_PERIOD = "teadmata"
 #:
 #: The department no longer keeps *kandidaat* and *kinnitatud töövõit* apart as
 #: two things a reader chooses between: a colleague writes down a work victory
-#: and it is one (app/intelligence/views.py::add_work_victory). What survives is
+#: and it is one (app/matters/workspace.py). What survives is
 #: the internal review of a proposal a *machine* or an import made, which nobody
 #: has yet decided on — so the stored state stays, and the ordinary product
 #: surface simply shows the population that is actually a work victory.

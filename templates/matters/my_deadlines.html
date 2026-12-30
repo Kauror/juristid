@@ -57,7 +57,7 @@ that already edits the record on its Teema.
     <form class="mydates__filters" method="get" action="#tabel" role="search">
       {% if page.bucket %}<input type="hidden" name="aeg" value="{{ page.bucket }}">{% endif %}
       {% if page.latest_first %}<input type="hidden" name="jarjestus" value="hilisemad">{% endif %}
-      {% if request.GET.kuu %}<input type="hidden" name="kuu" value="{{ request.GET.kuu }}">{% endif %}
+      {% if request.GET.nadal %}<input type="hidden" name="nadal" value="{{ request.GET.nadal }}">{% endif %}
       {% if request.GET.paev %}<input type="hidden" name="paev" value="{{ request.GET.paev }}">{% endif %}
       <label class="mydates__field">
         <span class="mydates__fieldlabel">Otsi</span>

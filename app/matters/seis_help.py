@@ -101,17 +101,6 @@ MY_OPINIONS_DUE_HELP = FigureHelp(
     ),
 )
 
-#: `OpinionWork.in_preparation`: `drafting_matters` owned by this person —
-#: `opinion_state_q` (docs/adr/0149 §2), counted as Matters.
-MY_OPINIONS_DRAFTING_HELP = FigureHelp(
-    slug="minu-arvamus-koostamisel",
-    title="Arvamus koostamisel",
-    paragraphs=(
-        "Menetluses olevad teemad, mille arvamus on koostamisel: arvamust pole saadetud "
-        "ega otsustatud mitte saata.",
-    ),
-)
-
 
 # ---------------------------------------------------------------------------
 # Osakond (app/matters/department_dashboard.py, `seis_figures`)
@@ -187,8 +176,5 @@ DEPT_SENT_HELP = FigureHelp(
 DEPT_DRAFTING_HELP = FigureHelp(
     slug="osakond-arvamus-koostamisel",
     title="Arvamus koostamisel",
-    paragraphs=(
-        "Menetluses olevad teemad, mille arvamus on koostamisel: arvamust pole saadetud "
-        "ega otsustatud mitte saata.",
-    ),
+    paragraphs=("Menetluses olevad teemad, mille arvamus on koostamisel.",),
 )

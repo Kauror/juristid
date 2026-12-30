@@ -59,7 +59,8 @@
    *
    * Those write surfaces render only for a writer on an open Matter
    * (matters/partials/overview.html), so `#lisa-jargmine` can legitimately be
-   * absent. Falling back to `#praegune-tegevus` — which every branch renders —
+   * absent. Falling back to `#praegune-tegevus` — which every open Matter has; a
+   * closed one has neither, and the page then stays at its top, at the banner —
    * is what stops a link from stranding the browser at `scrollY = 0` the way the
    * broken fragment did. This never opens a panel on an ordinary page load: it
    * runs once, on a hash somebody followed deliberately.
@@ -3422,6 +3423,31 @@
     }
   });
   window.addEventListener("scroll", hideInstantTip, true);
+
+  /* «Kõik» in a group of ticks is the group with nothing ticked: it clears the
+     others, and it is on exactly while none of them is. */
+  function syncChoiceAll(group) {
+    var all = group.querySelector("[data-choice-all]");
+    if (all) {
+      all.checked = !group.querySelector("input[name]:checked");
+    }
+  }
+  document.addEventListener("change", function (event) {
+    var group = event.target.closest && event.target.closest(".choicegroup");
+    if (!group) {
+      return;
+    }
+    if (event.target.matches("[data-choice-all]")) {
+      group.querySelectorAll("input[name]:checked").forEach(function (box) {
+        box.checked = false;
+      });
+    }
+    syncChoiceAll(group);
+  });
+  /* A page the browser brings back restores its ticks, this one included. */
+  window.addEventListener("pageshow", function () {
+    document.querySelectorAll(".choicegroup").forEach(syncChoiceAll);
+  });
 
   document.body.addEventListener("htmx:afterSwap", function (event) {
     hideInstantTip();

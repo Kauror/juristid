@@ -17,6 +17,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
+from django.apps import apps
 from django.conf import settings
 from django.db import IntegrityError, transaction
 from django.utils import timezone
@@ -25,8 +26,11 @@ from app.audit.enums import SecurityEventType
 from app.audit.services import record_security_event
 from app.core.errors import DomainError
 from app.data_export import making
+from app.data_export.checks import HELD_FILES
 from app.data_export.exporter import Export
 from app.data_export.models import OPEN, ExportRequest, ExportState
+from app.documents.file_scan import locked_since
+from app.matters.models import Matter
 
 logger = logging.getLogger(__name__)
 
@@ -88,6 +92,22 @@ def last_failed() -> bool:
     return newest is not None and newest.state == ExportState.FAILED
 
 
+def outdated(item: ExportRequest) -> bool:
+    """Whether the export holds what Juristid has since given up or locked.
+
+    A Teema deleted for good after the export began, or a file the virus check has locked
+    since. Nothing of such an export is handed out; a new one takes its place.
+    """
+    began = item.started_at or item.requested_at
+    if Matter.all_objects.filter(created_at__lt=began, deleted_at__gte=began).exists():
+        return True
+    locked = locked_since(began)
+    return any(
+        apps.get_model(label)._base_manager.filter(sha256__in=locked, created_at__lt=began).exists()
+        for _name, label in HELD_FILES
+    )
+
+
 def file_of(item: ExportRequest, name: str) -> Path | None:
     """The file behind a listed name. A name that is not in the list is no file."""
     folder = root()
@@ -97,6 +117,7 @@ def file_of(item: ExportRequest, name: str) -> Path | None:
         or item.expires_at is None
         or item.expires_at <= timezone.now()
         or item.part(name) is None
+        or outdated(item)
     ):
         return None
     path = folder / item.folder / name

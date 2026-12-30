@@ -778,32 +778,3 @@ def test_a_mappable_raw_value_still_does_not_write_the_canonical_field(specialis
 
     assert canonical_legal_instrument_keys("seadus") == ("seadus",)
     assert list(matter.legal_instruments.all()) == []
-
-
-def test_the_register_refresh_does_not_carry_legal_instruments():
-    """Nothing picks this field up by accident on the recurring refresh.
-
-    `refresh_matter_from_register` takes one explicit keyword per field it is
-    allowed to move, so a field it does not name is a field it cannot touch.
-    That is the guarantee standing in for the precedence decision nobody has
-    made yet (docs/open-decisions.md, task §12).
-    """
-    import inspect
-
-    from app.matters.register_services import refresh_matter_from_register
-
-    parameters = set(inspect.signature(refresh_matter_from_register).parameters)
-    assert "legal_instruments" not in parameters
-    assert "legal_instrument_other" not in parameters
-    # The keywords it *does* carry, so widening it is a deliberate edit here.
-    assert parameters == {
-        "matter",
-        "owner",
-        "stage",
-        "received_date",
-        "response_deadline",
-        "source_organisations",
-        "addressee_organisation",
-        "actor",
-        "provenance",
-    }

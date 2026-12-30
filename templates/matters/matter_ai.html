@@ -17,20 +17,21 @@ The same wrapper, header and rail as `Registritest` (`matter_registers.html`).
       <div class="teemamain teemamain--padded">
         {% for section in ai_panels %}
         <section id="ai-{{ section.key|lower }}" aria-labelledby="ai-{{ section.key|lower }}-pealkiri">
-          {% comment %}Owner, 20.12.2026 (mockup 3): «Koja ettepanekute arvestamine» and a
-          valdkond proposal waiting for a decision stay open; the other sections are folded.{% endcomment %}
-          {% if section.key == "OUTCOMES" or section.key == "VALDKOND" and section.pending %}
-          <h2 class="acctsection__title" id="ai-{{ section.key|lower }}-pealkiri">{{ section.label }}</h2>
+          {% comment %}Owner, 28.12.2026: a section with something to decide stands open with a
+          blue dot, and the dot goes when everything in it is decided. «Koja ettepanekute
+          arvestamine» is always open (owner, 20.12.2026).{% endcomment %}
+          {% if section.key == "OUTCOMES" %}
+          <h2 class="acctsection__title" id="ai-{{ section.key|lower }}-pealkiri">{{ section.label }}{% if section.waiting %}<span class="aidot" title="Ootab otsust"><span class="visually-hidden"> Ootab otsust</span></span>{% endif %}</h2>
           {% else %}
-          <details class="aifold">
-          <summary class="aifold__summary"><h2 class="acctsection__title" id="ai-{{ section.key|lower }}-pealkiri">{{ section.label }}</h2></summary>
+          <details class="aifold"{% if section.waiting %} open{% endif %}>
+          <summary class="aifold__summary"><h2 class="acctsection__title" id="ai-{{ section.key|lower }}-pealkiri">{{ section.label }}{% if section.waiting %}<span class="aidot" title="Ootab otsust"><span class="visually-hidden"> Ootab otsust</span></span>{% endif %}</h2></summary>
           {% endif %}
 
           {% if section.key == "VALDKOND" %}
             {% if section.pending %}
             <ul class="classify">
               {% for row in section.pending %}{% with p=row.proposal %}
-              <li class="classify__row">
+              <li class="classify__row classify__row--text">
                 <div class="classify__topic">
                   <span>Valdkond: {{ row.areas|join:", "|default:"— (teemal juba olemas)" }}</span>
                   <span class="classify__meta">Menetlusliik: {{ row.track|default:"— (teemal juba olemas või ebaselge)" }} · kindlus {{ row.confidence }}</span>
@@ -49,9 +50,6 @@ The same wrapper, header and rail as `Registritest` (`matter_registers.html`).
             {% else %}
             <p class="statpanel__empty">Ettepanekut, mis ootaks otsust, ei ole.</p>
             {% endif %}
-            {% for p in section.decided %}
-            <p class="regwatch__meta">{% if p.status == "ACCEPTED" %}Kinnitas{% else %}Kõrvale jättis{% endif %} {{ p.decided_by.display_name|default:"—" }} {{ p.decided_at|date:"j.n.Y" }}</p>
-            {% endfor %}
 
           {% elif section.key == "BILL_CHANGES" %}
             {% if not section.bills and not section.drafts %}
@@ -70,7 +68,7 @@ The same wrapper, header and rail as `Registritest` (`matter_registers.html`).
             {% if section.pending %}
             <ul class="classify">
               {% for row in section.pending %}{% with m=row.match %}
-              <li class="classify__row">
+              <li class="classify__row classify__row--text">
                 <div class="classify__topic">
                   <a href="{{ row.url }}" rel="noopener" target="_blank">Küsimustik {{ m.survey_id }} {{ m.title }}</a>
                   <span class="classify__meta">{{ m.starts_on|date:"j.n.Y"|default:"—" }} – {{ m.ends_on|date:"j.n.Y"|default:"—" }}</span>
@@ -97,7 +95,7 @@ The same wrapper, header and rail as `Registritest` (`matter_registers.html`).
           {% elif section.template %}
             {% include section.template %}
           {% endif %}
-          {% if section.key == "OUTCOMES" or section.key == "VALDKOND" and section.pending %}{% else %}</details>{% endif %}
+          {% if section.key != "OUTCOMES" %}</details>{% endif %}
         </section>
         {% endfor %}
       </div>

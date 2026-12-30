@@ -98,7 +98,8 @@ not opened.
 when the head switched it so (`candidate_notices.may_see`, ADR 0218 §6). MCP grants go to specialists and readers
 too, and the `mcp` role can already read these tables, so the reader applies the page's own rule first and answers
 anyone it does not admit exactly as it answers an unknown record (`NotFound`), as the page answers «Lehte ei
-leitud.». It is evaluated on every call, so closing the page closes the tools at once.
+leitud.». It is evaluated on every call, so closing the page closes the tools at once. («Küsi» says since 28.12.2026 that
+the list is not open to the person: ADR 0260, amendment 27.12.2026. ChatGPT is answered as before.)
 
 **Population.** Default `candidates.waiting()` (the page's list, newest first); optionally the decided ones
 (`added`, `attached`, `dismissed`, `all`), narrowed before counting and slicing by the model's strength, source
@@ -175,3 +176,19 @@ confirmed sender, the trends since 2011 (years with a value; the unfinished year
 ## Reversibility
 
 Remove the tool's `ToolSpec` and reader. No data changes.
+
+## Amendment 27.12.2026: two more questions, from the Teema's «AI» tab
+
+`get_matter_positions` («who else opposes this bill, and who agrees with koda?») and `get_matter_draft_changes` («what
+changed in the draft?») read «Teiste seisukohad» and «Mis eelnõus muutus» (owner, 27.12.2026; `app.mcp_server.bill_readings`).
+
+- **The tab's own choice.** The rows come from the functions the tab uses, so a position somebody set aside is not here.
+  A helper that is switched off is answered as not available, and a bill nobody compared as not compared, never as «nothing».
+- **Whose words.** An organisation's own words, and a draft's before and after, stand in fields of their own. What the AI
+  made of them stands apart (`ai_reading`, `ai_explanation`). A position says whether a lawyer confirmed it; an
+  explanation of a change cannot be confirmed anywhere, so it is always the AI's.
+- **«Piiratud»** (ADR 0282). A comparison made with an opinion of koda's that this reader may not open is answered as one
+  that was never made, because every line of it was written beside that opinion.
+- **Length.** 20 positions or 15 changes a page, long passages cut.
+
+A connector sees the tools after its list is refreshed once. No migration.

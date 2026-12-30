@@ -27,18 +27,18 @@
     {% endif %}
   </section>
 
-  {% for item, files in exports %}
+  {% for item, files, outdated in exports %}
   <section class="panel" aria-labelledby="export-{{ item.pk }}">
     <h2 class="acctsection__title" id="export-{{ item.pk }}">Eksport {{ item.started_at|date:"j.n.Y" }}</h2>
     <dl class="detailgrid">
-      <div><dt>Kontroll</dt><dd>{% if item.complete %}<span class="statechip statechip--ok">Kõik on olemas</span>{% else %}<span class="statechip statechip--problem">Midagi on puudu</span>{% endif %}</dd></div>
+      <div><dt>Kontroll</dt><dd>{% if outdated %}<span class="statechip statechip--problem">Vananenud</span> Pärast koostamist kustutati teema või lukustati fail. Koosta uus eksport.{% elif item.complete %}<span class="statechip statechip--ok">Kõik on olemas</span>{% else %}<span class="statechip statechip--problem">Midagi on puudu</span>{% endif %}</dd></div>
       <div><dt>Teemasid</dt><dd>{{ item.teemad }}</dd></div>
       <div><dt>Faile</dt><dd>{{ item.files }}</dd></div>
       <div><dt>Suurus</dt><dd>{{ item.size|filesizeformat }}</dd></div>
       <div><dt>Koostaja</dt><dd>{{ item.requested_by.display_name }}</dd></div>
       <div><dt>Kustutatakse</dt><dd>{{ item.expires_at|date:"j.n.Y" }}</dd></div>
     </dl>
-    <div class="accttable"><table class="data-table">
+    {% if not outdated %}<div class="accttable"><table class="data-table">
       <thead><tr><th scope="col">Fail</th><th scope="col">Sisu</th><th scope="col">Suurus</th><th scope="col"><span class="visually-hidden">Laadi alla</span></th></tr></thead>
       <tbody>{% for part, holds in files %}<tr>
         <td>{{ part.name }}</td>
@@ -46,7 +46,7 @@
         <td>{{ part.size|filesizeformat }}</td>
         <td><a href="{% url 'haldus:export_download' pk=item.pk name=part.name %}" aria-label="Laadi alla {{ part.name }}">Laadi alla</a></td>
       </tr>{% endfor %}</tbody>
-    </table></div>
+    </table></div>{% endif %}
     <form method="post" action="{% url 'haldus:export_delete' pk=item.pk %}">{% csrf_token %}
       <div class="form__actions"><button type="submit" class="button button--quiet">Kustuta</button></div>
     </form>

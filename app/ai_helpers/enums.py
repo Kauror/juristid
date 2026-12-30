@@ -105,7 +105,10 @@ class SuggestionKind(models.TextChoices):
     OUTCOME = "OUTCOME", "Koja ettepanekud"
     VALDKOND = "VALDKOND", "Valdkond ja menetlusliik"
     SENDER = "SENDER", "Saatja ja valdkond"
+    #: The sender alone (ADR 0283 §15). `SENDER` is the older name of the Valdkond question.
+    SOURCE = "SOURCE", "Saatja"
     SURVEY = "SURVEY", "Küsimustikud"
+    NEWS = "NEWS", "Uudised"
 
 
 class SuggestionAction(models.TextChoices):

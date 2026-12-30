@@ -64,12 +64,17 @@ def test_the_cutoff_keeps_the_last_second_of_retention_and_deletes_the_one_befor
         "dry_run": False,
         "failed": [],
         "skipped": ["lovable_parity"],
+        "unread": [],
         "mcp_calls_deleted": 1,
         "sessions_deleted": 1,
         "failures_deleted": 0,
         "connections_deleted": 0,
         "sign_ins_deleted": 0,
+        "pictures_deleted": 0,
+        "save_marks_deleted": 0,
         "lovable_parity_recorded": 0,  # no stored Lovable reading in this test
+        "koda_news_suggested": 0,  # switched off
+        "koda_overviews_suggested": 0,
         "status": "ok",
     }
     assert set(McpToolCall.objects.values_list("pk", flat=True)) == {kept_at.pk, kept_after.pk}
@@ -107,7 +112,11 @@ def test_the_command_ends_with_its_machine_line_and_succeeds():
         "failures_deleted": 0,
         "connections_deleted": 0,
         "sign_ins_deleted": 0,
+        "pictures_deleted": 0,
+        "save_marks_deleted": 0,
         "lovable_parity_recorded": 0,
+        "koda_news_suggested": 0,
+        "koda_overviews_suggested": 0,
     }
 
 

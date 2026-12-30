@@ -14,4 +14,5 @@ from app.search import views
 urlpatterns = [
     path("", views.search_view, name="search"),
     path("soovitused/", views.suggestions, name="suggestions"),
+    path("valikud/", views.vocabulary_choices, name="vocabulary_choices"),
 ]

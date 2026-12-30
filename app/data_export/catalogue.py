@@ -16,6 +16,12 @@ from typing import Any
 
 from django.apps import apps
 
+from app.matters.deletion import (
+    TOMBSTONE_BLANKED_FIELDS,
+    TOMBSTONE_EMPTIED_LISTS,
+    TOMBSTONE_TITLE,
+)
+
 ACCESS = "ligipääsu- ja sisselogimisandmed"
 PRIVATE = "inimese isiklikud märkmed ja seaded"
 REBUILT = "otsinguindeks ja muud failidest või kirjetest uuesti arvutatavad andmed"
@@ -65,6 +71,7 @@ LEFT_OUT: dict[str, str] = {
     "notifications.CommencementReminderPersonalState": PRIVATE,
     "register_watch.CandidateNotice": PRIVATE,
     "register_watch.RegisterAlert": PRIVATE,
+    "register_watch.RegisterNoteSeen": PRIVATE,
     "register_watch.RegisterNotice": PRIVATE,
     "stats_chat.Question": PRIVATE,
     # «Minu statistika töölaud» (docs/adr/0281): one person's own board.
@@ -230,8 +237,11 @@ TABLE_ONLY = frozenset(
         "ai_helpers.ValdkondProposal",
         "ai_helpers.FindingDecision",
         "ai_helpers.PastPositions",
+        "ai_helpers.NewsMatch_matters",
         "ai_helpers.SuggestionChange",
         "ai_helpers.UnsureMark",
+        # An AI's search words for an opinion: shown nowhere and made again from its text.
+        "submissions.OpinionSubjects",
     }
 )
 
@@ -243,6 +253,7 @@ OTHER_TABLES = frozenset(
         "accounts.User",
         "ai_helpers.AddresseeFill",
         "ai_helpers.AddresseeFill_organisations",
+        "ai_helpers.NewsMatch",
         "ai_helpers.OpinionListing",
         "ai_helpers.ProposalChange",
         "ai_helpers.StageCheck",
@@ -310,6 +321,28 @@ OTHER_TABLES = frozenset(
         "workflow.StageVocabulary",
     }
 )
+
+
+#: Rows a permanently deleted Teema leaves behind (docs/adr/0165 §5): other rows point at
+#: them, so they are in the tables, without the text named here. By model: the way to
+#: the Teema's own columns, and what each text column says instead.
+DELETED_TEEMA_ROWS: dict[str, tuple[str, dict[str, Any]]] = {
+    "matters.Matter": (
+        "",
+        {
+            "title": TOMBSTONE_TITLE,
+            **dict.fromkeys(TOMBSTONE_BLANKED_FIELDS, ""),
+            **{name: [] for name in TOMBSTONE_EMPTIED_LISTS},
+        },
+    ),
+    "matters.EntryRevision": ("entry__matter__", {"body": "", "url": ""}),
+    "audit.ChangeEvent": ("matter__", {"summary": "", "payload": {}}),
+    "legacy_import.ImportRowLedger": (
+        "matter__",
+        {"proposed_record_mode_reason": "", "note": ""},
+    ),
+    "legacy_import.EvidencePilotRecord": ("matter__", {"evidence": {}}),
+}
 
 
 def all_models() -> tuple[Any, ...]:

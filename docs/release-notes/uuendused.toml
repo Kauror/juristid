@@ -48,9 +48,80 @@
 # KO 22.12.2026 («There could be edit and there's delete. Or why do we need the third one?»; ADR 0120): kustutatud arvamus kaob; «Registreeriti ekslikult» on kõikjalt ära. Kuupäev = paigalduse päev.
 # KO 22.12.2026 («Yes, fix the small ones»): väikesed vead kasutajaliidese testist. Kuupäev = paigalduse päev; tõsta õigesse kirjesse, kui see on hiljem.
 [[day]]
+date = 2026-12-29
+basis = "deployment"
+changes = [
+  # KO 28.12.2026 («the sections take huge amount of room. also add advanced filter»): otsingu read ühel real, «Täpsem otsing». Rida kinnitatud 29.12.2026 («go live»). Kuupäev = paigalduse päev; tõsta õigesse kirjesse, kui see on hiljem.
+  "Otsingu tulemused mahuvad nüüd ühele reale teema kohta ja «Täpsem otsing» lubab valida näiteks ainult teemad, millel on arvamus saadetud.",
+  # KO 29.12.2026 («valdkond autofill, yes, do it»): Valdkonnaga teema ettepanek ei oota. Tekst ootab KO kinnitust. Kuupäev = paigalduse päev; tõsta õigesse kirjesse, kui see on hiljem.
+  "Haldus → «Ootab otsust»: saatja ja valdkonna ettepanek ei oota enam otsust, kui teemal on valdkond juba olemas.",
+  # KO 29.12.2026 («you could add a line just saying what it changes. That's fine.»): ADR 0283 §13, PR 1202. Kuupäev = paigalduse päev; tõsta õigesse kirjesse, kui see on hiljem.
+  "Haldus → «Ootab otsust» võib koda.ee ülevaateid pakkuda nüüd ka vanadele suletud teemadele, millel ei ole sulgemise kuupäeva.",
+  # KO 29.12.2026 (tagasiside rakenduses): kalendri nädalad ja lugemata registrid. Ridade tekst ootab KO kinnitust. Kuupäev = paigalduse päev; tõsta õigesse kirjesse, kui see on hiljem.
+  "«Minu tähtajad» kalender näitab nüüd eelmist nädalat, seda nädalat ja kahte järgmist. Kaugemate nädalate nägemiseks keri kalendrit alla.",
+  "Monitooring → «Uued eelnõud»: kui mõni register jäi lugemata, on nüüd kirjas, milline.",
+  # KO 29.12.2026 («valdkond has to be separate»): ADR 0283 §14. Rida kinnitatud 29.12.2026 («yes release both»). Kuupäev = paigalduse päev; tõsta õigesse kirjesse, kui see on hiljem.
+  "Haldus → «Ootab otsust»: kõik valdkonna ettepanekud on nüüd ühes loetelus «Valdkond», iga teema üks kord. Menetlusliigi ja saatja ettepanekud on eraldi.",
+  # KO 29.12.2026 (tagasiside rakenduses): ADR 0214 ja 0051 muudatused 29.12. Ridade tekst ootab KO kinnitust. Kuupäev = paigalduse päev; tõsta õigesse kirjesse, kui see on hiljem.
+  "Statistika: vahekaarti «Seis» enam ei ole. Selle parem veerg (praegused arvud, aruandlus ja inimesed) on nüüd Ülevaate lehel.",
+  "Statistika tabelite lõpus on rida «Kokku».",
+  "Statistika filtrites ei ole enam valikuid «Kirje liik», «Silt» ja «Päritolu».",
+  "Teavitused: ka «Uus asi» saab linnukesega loetuks märkida ilma teemat avamata.",
+  # KO 29.12.2026 («There are two different fields … There should be separate fields»): ADR 0283 §15. Rea tekst ootab KO kinnitust. Kuupäev = paigalduse päev; tõsta õigesse kirjesse, kui see on hiljem.
+  "Haldus → «Ootab otsust»: «Menetlusliik» ja «Saatja» on nüüd eraldi nimekirjad ning kummalegi saab vastata eraldi.",
+]
+
+[[day]]
+date = 2026-12-28
+basis = "deployment"
+changes = [
+  # KO 27.12.2026 («Lets fix that, also add to mcp»): ADR 0243 ja 0260 muudatused 27.12, neli loetelu ja küsija nimi. KO 28.12.2026 («Yes, you can go live»): väljalase koos selle reaga.
+  "«Küsi» oskab nüüd vastata ka teiste seisukohtade, eelnõu muudatuste, uute eelnõude ja jõustumise tähtaegade kohta ning teab, kes küsib.",
+  # KO 28.12.2026 («the ordinary search box should also find appearance by meaning»; rea tekst: «Number 2, yes»): ADR 0247 ja 0255 muudatused, teemasõnad. Kuupäev = paigalduse päev; tõsta õigesse kirjesse, kui see on hiljem.
+  "Otsing leiab saadetud arvamusi nüüd ka siis, kui arvamuses on kasutatud teist sõna: näiteks «alampalk» leiab ka arvamusi, kus on kirjas «töötasu alammäär».",
+  # KO 28.12.2026 («Yes add»): ADR 0255 muudatus, teemasõnade teised vormid. Selle rea tekst ootab KO kinnitust. Kuupäev = paigalduse päev; tõsta õigesse kirjesse, kui see on hiljem.
+  "Otsing leiab saadetud arvamusi nüüd ka siis, kui otsisõna on omastavas käändes, näiteks «alampalga».",
+  # KO 28.12.2026 («maybe four columns up top, which are smaller ones»; «merge and deploy it on your own all the way through»): ADR 0281 §18. Kuupäev = paigalduse päev; tõsta õigesse kirjesse, kui see on hiljem.
+  "Minu asjad → «Minu statistika»: üksikud arvud on nüüd väikeste plokkidena kõige üleval, neli või viis reas. Pliiatsi alt saab valida, mitu neid ühes reas on, ja iga arvu ka suuremaks teha või allapoole tõsta.",
+  # KO 28.12.2026 («Yes to number 1. Yes to number 2.»): ADR 0281 §19 ja §20. Kuupäev = paigalduse päev; tõsta õigesse kirjesse, kui see on hiljem.
+  "«Minu statistika» üksikul arvul võib nüüd olla oma periood, näiteks «Eelmine nädal». Väikesi arve mahub töölauale 12 ja nende kõrvale veel 12 suuremat plokki.",
+  # KO 28.12.2026 (tagasiside rakenduses): väikesed muudatused; ridade tekst kinnitatud («yes»). Kuupäev = paigalduse päev; tõsta õigesse kirjesse, kui see on hiljem.
+  "Teema «AI» vahekaart: «Teiste seisukohad» all avab organisatsiooni nimi kogu dokumendi ja «Varasemad seisukohad» on kogu laiuses. Rida selle kohta, kes valdkonna ettepaneku kinnitas, on ära.",
+  "Teade, et ministeeriumi dokumendiregistrit ei saa automaatselt lugeda, on nüüd ainult vahekaardil «Registritest».",
+  "Dokumentide loetelus ei ole kuupäeva all enam märget «lisatud OneNote'i».",
+  "Osakond → «Valdkonniti»: vastutajate veerg on ära ja «Vastutajata valdkonnad» on näha ainult siis, kui mõnel valdkonnal vastutajat ei ole.",
+  "Ajalooliste materjalide maht on megabaitides.",
+  # KO 28.12.2026 (tagasiside rakenduses, suuremad muudatused): ADR 0264, 0278, 0281 ja 0059 muudatused 28.12; ridade tekst kinnitatud («yes to both»). Kuupäev = paigalduse päev; tõsta õigesse kirjesse, kui see on hiljem.
+  "Teema «AI» vahekaart: ettepaneku saab iga koha juures kohe kinnitada või kõrvale jätta, allikas salvestub ise. Sinine täpp näitab, millises osas midagi otsust ootab.",
+  "Hoiatus, et registri kontroll ebaõnnestus, kaob teema lehelt, kui oled seda näinud. Vahekaardil «Registritest» on see alles.",
+  "Osakond → «Valdkonniti»: valdkonna all on viis viimati saabunud teemat ja link kõigi teemade juurde.",
+  "Statistika ploki või «Küsi» tabeli saab väikese pliiatsi alt lisada enda statistika lauale.",
+  "«Minu statistika» plokkide selgitused on nüüd ⓘ all.",
+  # KO 28.12.2026 (tagasiside rakenduses): ADR 0214 muudatus 28.12; ridade tekst kinnitatud («yes to both»). Kuupäev = paigalduse päev; tõsta õigesse kirjesse, kui see on hiljem.
+  "Teemad → «Täpsem otsing»: valikute esimene rida on «Kõik», mis võtab selle rühma valikud maha. «Määramata» on loetelu lõpus.",
+  "Statistika → «Välja saadetud arvamused»: vanade arvamuste juures ei ole enam märget, millisest arhiivist need pärit on.",
+  # KO 28.12.2026 («this does not have to say anything about sent stuff only future»): ADR 0135 muudatus 28.12; rea tekst kinnitatud («Yes, merge and deploy»). Kuupäev = paigalduse päev; tõsta õigesse kirjesse, kui see on hiljem.
+  "Teema paremas veerus näitab «Arvamuse tähtajad» ainult seda, mis on veel ees. Vastatud ja muul viisil lõppenud tähtaegu seal enam ei ole.",
+  # KO 28.12.2026 («could we add this additional information into an information icon … to make the timeline slightly more tidy»): ADR 0100 muudatus 28.12; rea tekst kinnitatud (KO 28.12.2026). Kuupäev = paigalduse päev; tõsta õigesse kirjesse, kui see on hiljem.
+  "Teema ajajoonel on kuupäeva all olnud lisatekst nüüd ⓘ all.",
+  # KO 28.12.2026 («make so that the arvamus file link is in the closed version as well»): ADR 0074 muudatus 28.12. rea tekst kinnitatud («yes one go noy 3 seperate»). Kuupäev = paigalduse päev; tõsta õigesse kirjesse, kui see on hiljem.
+  "Teema «Tegevused»: saadetud arvamuse faili saab avada otse «Arvamus välja» realt, ilma rida enne lahti tegemata.",
+  # KO 28.12.2026 («if topic closed, we do not need the pragune tegevus section at all»; «the dots seem to be broken»; «we do not need to show the import from registry»): ADR 0100 ja 0075 muudatused 28.12. Selle rea tekst ootab KO kinnitust. Kuupäev = paigalduse päev; tõsta õigesse kirjesse, kui see on hiljem.
+  "Suletud teemal ei ole enam plokki «Praegune tegevus», «Tegevused» ei näita rida «Imporditud registrist» ja ajajoone viimase etapi tegevuste täpid on nüüd joone peal.",
+  # KO 28.12.2026 («yes this is good»): ADR 0283 punkt 13, koda.ee ülevaated; rida kinnitatud 28.12.2026 («yes do it, texts fie»). Kuupäev = paigalduse päev; tõsta õigesse kirjesse, kui see on hiljem.
+  "Haldus → «Ootab otsust»: Juristid pakub nüüd ise, millise teema juurde kuulub koda.ee uus «Hetkel käsil» ülevaade.",
+  # KO 28.12.2026 («when same topics come from lovable lets remove them from here»): ADR 0218 muudatus 28.12. Rida kinnitatud 28.12.2026 («Go for both»). Kuupäev = paigalduse päev; tõsta õigesse kirjesse, kui see on hiljem.
+  "Monitooring → «Uued eelnõud»: eelnõu, mille kohta on teema juba olemas, läheb loetelust ise ära. Need on lehe lõpus «Juba teemana olemas» all, kust saab eelnõu nupuga «Too tagasi» loetellu tagasi tuua.",
+]
+
+[[day]]
 date = 2026-12-27
 basis = "deployment"
 changes = [
+  # KO 27.12.2026 («Do 1»): ADR 0260 muudatused 27.12, dokumentide lugemine ja allikad. Selle rea tekst ootab KO kinnitust. Kuupäev = paigalduse päev; tõsta õigesse kirjesse, kui see on hiljem.
+  "«Küsi andmetelt» vastab nüüd ka arvamuste, kirjade ja failide sisu põhjal. Iga lause juures on allikas koos tsitaadiga.",
+  # KO 27.12.2026 («Do 1»): ADR 0260 muudatus 27.12, vastamine taustal. Selle rea tekst ootab KO kinnitust. Kuupäev = paigalduse päev; tõsta õigesse kirjesse, kui see on hiljem.
+  "«Küsi andmetelt» koostab vastuse taustal. Võid lehelt lahkuda, vastus jääb sinu vestlusesse.",
   # KO 27.12.2026 («Yes it needs to be accessible to all but just in haldus»; «the design is fine, but could be slightly more compact»): ADR 0283. Kuupäev = paigalduse päev; tõsta õigesse kirjesse, kui see on hiljem.
   "Haldus → «Ootab otsust»: AI ettepanekud, mis ootavad inimese otsust, on nüüd ühes kohas. Neile saab vastata ükshaaval või mitmele korraga, neid muuta, vastuse tagasi võtta või märkida, et sa pole kindel.",
   # KO 27.12.2026 («Yes 1-3, i like the idea of disclamer»; joonis ja tekstid kinnitatud): ADR 0264 muudatus 27.12. Kuupäev = paigalduse päev; tõsta õigesse kirjesse, kui see on hiljem.
@@ -67,6 +138,21 @@ changes = [
   "Statistika: arvamuste loendist tagasi minnes jääb valitud jurist alles.",
   "Üks pikk skaneering ei hoia enam öösel teiste uute failide lugemist kinni.",
   "Viirusekontroll vaatab puhtaks loetud failid kuu aja pärast uuesti üle.",
+  # KO 27.12.2026 («Yes, number 4»): ülevaatuse hilisemad valikud, read kinnitatud 27.12.2026. Kuupäev = paigalduse päev; tõsta õigesse kirjesse, kui see on hiljem.
+  "Teemade nimekirjas leiab «Arvamus saadetud» ajavahemik ka need teemad, mille saatmise päev on kirjas ilma dokumendita.",
+  "Kui saadad tagasi võetud arvamuse asemel parandatud arvamuse, kaob meeldetuletus ise.",
+  "Kolleegi töölaual näitab «Vajab sekkumist» nüüd sama arvu mis tema aktiivsete teemade loend. Järgmise sammuta teemad on eraldi real.",
+  "Riigikogu kutsetest tuleb teade nimega «Riigikogu kutsed» ja see avab kohe õige koha Monitooringus.",
+  "«Uued eelnõud» võib nüüd pakkuda ka eelnõu, mis AI hinnangul mõnda jälgitavasse teemasse ei puutunud.",
+  "Kui kolleeg sisestab parooli mitu korda valesti, ei pea sina enam sisselogimisega ootama, kui oled samas brauseris varem sisse loginud.",
+  # KO 27.12.2026 («Review page should get news aswell»): ADR 0283 punkt 9. Kuupäev = paigalduse päev; tõsta õigesse kirjesse, kui see on hiljem.
+  "Haldus → «Ootab otsust»: samas saab kinnitada, millise teema juurde koda.ee uudis kuulub.",
+  # KO 27.12.2026 («Yes, I agree with all 7»): jäädavalt kustutatud teemad ekspordis. Kuupäev = paigalduse päev; tõsta õigesse kirjesse, kui see on hiljem.
+  "Ekspordis ei ole enam jäädavalt kustutatud teemade sisu. Kui pärast koostamist kustutatakse kas või üks teema, ka testteema, on eksport vananenud ja tuleb uuesti koostada.",
+  # KO 27.12.2026 («Fix all the issues that you found and merge and deploy them»): kontrolli leiud; read kinnitatud 27.12.2026 («Yes to 1-3»). Kuupäev = paigalduse päev; tõsta õigesse kirjesse, kui see on hiljem.
+  "Haldus → «Ootab otsust»: järgmisele lehele minnes ei jää enam ükski ettepanek vahele. Kui salvestamine ei õnnestu, jääb sisestatud tekst alles.",
+  "Haldus → «Ootab otsust»: kui uudis on seotud mitme teemaga, jäävad «Muuda» all kõik need teemad alles, kuni sa mõne ise eemaldad.",
+  "«Küsi andmetelt»: kui vastust ei õnnestunud koostada, jääb küsimus lahtrisse alles.",
 ]
 
 [[day]]

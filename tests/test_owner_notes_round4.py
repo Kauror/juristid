@@ -223,6 +223,26 @@ def test_acts_of_a_phase_dated_ahead_sit_before_it_not_after_the_strip(monkeypat
     assert drawn[1].acts_count == 2 and drawn[1].acts_anchor == "etapp-3"
 
 
+def test_acts_of_the_last_phase_sit_before_it_whatever_its_date():
+    """KO 28.12.2026 (2026_4): an undated `Jõustumine` at the end of the strip drew
+    its six acts as a row of rings past the end of the line."""
+    steps = [
+        RailStep("arvamus", "Koja arvamus", KIND_MILESTONE, "reached"),
+        RailStep("joustumine", "Jõustumine", KIND_PHASE, "current"),
+    ]
+    dots = (("12.1.2026", "Koja arvamus saadetud", "a"), ("29.10.2026", "Uudis", "b"))
+    acts = {"joustumine": PhaseActs("etapp-3", 2, dots)}
+
+    drawn = with_acts_and_years(steps, acts)
+
+    assert drawn[0].acts == dots and drawn[1].acts == ()
+    assert drawn[1].acts_count == 2 and drawn[1].acts_anchor == "etapp-3"
+
+    # Alone on the strip there is no segment: the link says how many there are.
+    alone = with_acts_and_years(steps[1:], acts)
+    assert alone[0].acts == () and alone[0].acts_count == 2
+
+
 # -- Haldus, Menetluse link, the report's door ----------------------------------------
 
 

@@ -178,17 +178,12 @@ def panels(user: Any, matter: Any) -> list[dict[str, Any]]:
         load()
     if Helper.VALDKOND in on:
         areas = {a.key: a.name_et for a in selectable_policy_areas()}
-        rows = ValdkondProposal.objects.filter(matter=matter).select_related("decided_by")
+        rows = ValdkondProposal.objects.filter(matter=matter)
         out.append(
             {
                 "key": Helper.VALDKOND,
                 "label": Helper(Helper.VALDKOND).label,
                 "pending": [valdkond.row_for(p, areas) for p in valdkond.waiting(rows)],
-                "decided": list(
-                    rows.filter(
-                        status__in=[ProposalStatus.ACCEPTED, ProposalStatus.DISMISSED]
-                    ).order_by("-decided_at")[:5]
-                ),
             }
         )
     if Helper.BILL_CHANGES in on:
@@ -227,4 +222,8 @@ def panels(user: Any, matter: Any) -> list[dict[str, Any]]:
                 ),
             }
         )
+    for part in out:
+        # What the blue dot by the section's name says: something in it waits for a decision
+        # (owner, 28.12.2026). «Eelnõu muudatused» has nothing to decide.
+        part.setdefault("waiting", len(part.get("pending", ())))
     return out

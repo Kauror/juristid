@@ -168,6 +168,7 @@ NOT_MATTER_DATA = {
     # on anybody else's is refused (tests/test_stats_chat_card.py), and the chat
     # is off unless JURISTID_STATS_CHAT is set.
     "stats_chat:feedback": "the asker's own question",
+    "stats_chat:state": "the asker's own question",
     "stats_chat:table_csv": "the asker's own question",
     "stats_chat:table_xlsx": "the asker's own question",
     "stats_chat:answer_xlsx": "the asker's own question",
@@ -433,7 +434,7 @@ def _candidates(route: str, params: list[str], objects: dict[str, Any]) -> list[
     if "kind" in params:
         expansions = [{"kind": kind} for kind in REMOVABLE]
     if route == "haldus:waiting_row":
-        expansions = [{"kind": "saatja"}]
+        expansions = [{"kind": "valdkond"}]
     if "field" in params:
         expansions = [{"field": field} for field in _field_names()]
     if "key" in params and route == "matters:rail_step_date":

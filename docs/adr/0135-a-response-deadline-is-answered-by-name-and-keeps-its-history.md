@@ -83,7 +83,9 @@ the header and the register's Kuupäev cell. An ended deadline reads quietly in
 the header when none is current, and every ended one is listed in the rail's
 `Arvamuse tähtajad`. A linked opinion withdrawn since leaves the answer
 «vajab ülevaatamist» — told only to a reader who may see that opinion; nothing
-reopens automatically. A register refresh that moves a deadline recorded as a
+reopens automatically. Since 27.12.2026 the reminder also ends when an opinion
+sent on or after the withdrawn one stands as sent: the corrected opinion has gone
+out, so nothing is left to look at. A register refresh that moves a deadline recorded as a
 request ends it as superseded («Registri värskendus asendas tähtaja») and the
 register's date reads as a legacy deadline.
 
@@ -100,6 +102,8 @@ A round finished this way gets no invented summary. The history keeps one
 
 A drawn form carries a one-time token (`MatterSaveOnce`): a second press of the
 same form is refused rather than recorded as a second opinion.
+The nightly `maintenance` step deletes a used token after 90 days (owner's decision,
+27.12.2026); no form drawn that long ago is still open.
 
 ### 6. The plan learns from recorded work, by name
 
@@ -170,3 +174,33 @@ file was in no work list and raised no notice, and the default `Ava uuesti` then
 No migration, no data change. Whether the other header corrections on a closed Teema
 should be refused too (MCP refuses all of them; the page allows them) is left to the
 owner.
+
+## Amendment of 2026-12-28 — the rail's card says what is ahead, not what ended
+
+KO, on a Teema whose card read «11.12.2026 · vastatud · 12 p hiljem» with the opinion and
+the Lovable note under it: «this does not have to say anything about sent stuff only
+future». This replaces §4's «every ended one is listed in the rail's `Arvamuse tähtajad`».
+
+- **The card shows the current deadline while it is still owed**, unless `KOJA ARVAMUS`
+  just above already states it, which it does until an opinion is sent or filed: one day is
+  said once, and always on one of the two. An overdue deadline nobody answered is still owed and stays. A settled one
+  (closed Teema, or «lõpetatud» under §3) does not: the card reads the header's own
+  `selectors.response_deadline_of`. «· praegune» is gone, with nothing left to tell it
+  apart from.
+- **No ended deadline is listed**, nor the opinion or note under it. The one exception is an
+  answer that needs review (§4, «vajab ülevaatamist»): that is unfinished work.
+- **With nothing to say there is no card.** A hidden, empty element keeps its id, so a save
+  that redraws only a part of the page can take the card away or bring it back.
+- **Ending or changing the deadline from the header on `Dokumendid`, `Registritest` or
+  «AI»** now redraws `KOJA ARVAMUS` and this card too; it redrew the header alone, which
+  would have left an ended deadline standing as open beside it.
+
+The history is untouched: `MatterResponseDeadline`, `ended_deadlines`, the header's line for
+the last ended deadline, work lists and statistics read what they did. An answered deadline
+is read on its opinion's row in `Teema käik`; every ending, with its day and outcome, in
+`Kõik muudatused`. **No longer readable on any page:** the person's own words on an ending
+(`MatterResponseDeadline.note`), and, once a later deadline has taken the header's place,
+how many days late an answer went and whether an answer without a document was written or
+oral. They stay stored and in the data export.
+
+No migration, no data change.

@@ -109,6 +109,26 @@ reaches the page as HTML (app/search/services.py, Stage-2B brief 42, 70).
           {% endfor %}
         </select>
       </label>
+      {% comment %}«Täpsem otsing» (KO 28.12.2026): the Teemad list's own filters; open while one narrows.{% endcomment %}
+      <details class="searchadvanced" data-search-advanced{% if filters.advanced %} open{% endif %}>
+        <summary class="filterpanel__trigger">Täpsem otsing</summary>
+        <div class="searchadvanced__body">
+          {% include "search/partials/advanced_selects.html" with selects=advanced_selects|slice:":1" %}
+          <span class="searchfilters__field" role="group" aria-label="Arvamus saadetud">
+            <span class="searchfilters__label">Arvamus saadetud</span>
+            <input class="field__input field__input--compact" type="date" name="saadetud_alates" aria-label="Arvamus saadetud alates" value="{{ filters.sent_from|date:'Y-m-d' }}">
+            <span aria-hidden="true">–</span>
+            <input class="field__input field__input--compact" type="date" name="saadetud_kuni" aria-label="Arvamus saadetud kuni" value="{{ filters.sent_to|date:'Y-m-d' }}">
+            <button type="submit" class="button button--quiet button--tiny">Näita</button>
+          </span>
+          {% if vocabulary_selects %}
+            {% include "search/partials/advanced_selects.html" with selects=vocabulary_selects %}
+          {% else %}
+            <span hx-get="{% url 'search:vocabulary_choices' %}" hx-trigger="toggle once from:closest details" hx-swap="outerHTML"></span>
+          {% endif %}
+          {% include "search/partials/advanced_selects.html" with selects=advanced_selects|slice:"1:" %}
+        </div>
+      </details>
     </form>
   {% endif %}
 

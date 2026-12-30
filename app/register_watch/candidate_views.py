@@ -21,7 +21,7 @@ from django.views.decorators.http import require_http_methods
 from app.core import integration_status
 from app.core.decorators import business_write_required
 from app.core.errors import DomainError
-from app.register_watch import candidate_notices, candidates
+from app.register_watch import already_teema, candidate_notices, candidates
 from app.register_watch.models import GovernmentAgenda, Strength, SweepRun
 from app.search.services import clean_query, search_matters
 
@@ -291,6 +291,7 @@ def candidate_list(request: HttpRequest) -> HttpResponse:
             "shown": shown,
             "folded": folded,
             "nameless": nameless,
+            "matched": already_teema.matched(request.user),
             "may_decide": candidate_notices.may_decide(request.user),
             "last_run": last_run,
             "last_run_problem": candidates.run_problem(last_run),
@@ -312,6 +313,15 @@ def decide(request: HttpRequest, pk: Any) -> HttpResponse:
     """«Uus teema», «Seo olemasolevaga», «Märgi loetuks» or «Hinda uuesti» (INTB-14)."""
     if not candidate_notices.may_decide(request.user):
         raise Http404(NOT_HERE)
+    if request.POST.get("otsus") == "tagasi":
+        taken_off = already_teema.matched(request.user).filter(pk=pk).first()
+        try:
+            if taken_off is None:
+                raise DomainError(already_teema.NOT_BROUGHT_BACK)
+            already_teema.bring_back(taken_off, actor=request.user)
+        except DomainError as refusal:
+            messages.error(request, str(refusal))
+        return _back()
     candidate = candidates.waiting().filter(pk=pk).first()
     if candidate is None:
         messages.error(request, candidates.ALREADY_DECIDED)

@@ -287,12 +287,6 @@ def _page_size_options(params: Any, current: str) -> list[dict[str, Any]]:
     return options
 
 
-#: How each `?arvamus=` value reads in a chip and in the control.
-OPINION_LABELS = {
-    register_filters.OPINION_DRAFTING: "Koostamisel",
-    register_filters.OPINION_SENT: "Saadetud",
-}
-
 #: How each `?tegevus=` value reads in the control and in a filter chip.
 #: Wording matters here: a review date that has arrived is "ülevaatus käes",
 #: never "hilinenud". Neither option names the stored kind — the classification
@@ -309,21 +303,6 @@ NEXT_ACTION_LABELS = {
     "puudub": "Puudub",
     "hilinenud": "Üle aja",
     selectors.REVIEW_DUE: "Ülevaatus käes",
-}
-
-#: How each `?toovoit=` value reads in the control and in a chip. A year is not
-#: in here: it is offered as its own option list, and read back as itself.
-VICTORY_LABELS = {
-    register_filters.FACT_PRESENT: "Töövõiduga",
-    register_filters.FACT_ABSENT: "Ilma töövõiduta",
-}
-
-#: The same for `?joustumine=`. Two words rather than a checkbox, because the
-#: absence is a question people genuinely ask of this register — «millised aktid
-#: ei ole veel jõustumas».
-COMMENCEMENT_LABELS = {
-    register_filters.FACT_PRESENT: "Jõustumisega",
-    register_filters.FACT_ABSENT: "Ilma jõustumiseta",
 }
 
 #: The register's status tabs: Avatud | Suletud | Kõik (owner's brief of
@@ -739,14 +718,14 @@ def _filter_display(request: HttpRequest, name: str, value: str) -> str:
         person = _named_by_pk(User, value)
         return person.get_short_name() if person else value
     if name == "arvamus":
-        return OPINION_LABELS.get(value, value)
+        return register_filters.OPINION_LABELS.get(value, value)
     if name == register_filters.VICTORY_PARAM:
         # A year reads as the year. It is neither of the two words, and echoing
         # it back as typed is what makes «Töövõit: 2024» a chip somebody can act
         # on rather than a key.
-        return VICTORY_LABELS.get(value, value)
+        return register_filters.VICTORY_LABELS.get(value, value)
     if name == register_filters.COMMENCEMENT_PARAM:
-        return COMMENCEMENT_LABELS.get(value, value)
+        return register_filters.COMMENCEMENT_LABELS.get(value, value)
     if name in {"saatja", "adressaat", "asutus"}:
         organisation = _named_by_pk(Organisation, value)
         return organisation.name if organisation else value
@@ -1593,9 +1572,9 @@ def matter_list(request: HttpRequest) -> HttpResponse:
         # template, so a sort the headings can reach and the panel cannot is not
         # expressible (brief 16).
         "sort_options": list(SORT_LABELS.items()),
-        "opinion_options": list(OPINION_LABELS.items()),
-        "victory_options": list(VICTORY_LABELS.items()),
-        "commencement_options": list(COMMENCEMENT_LABELS.items()),
+        "opinion_options": list(register_filters.OPINION_LABELS.items()),
+        "victory_options": list(register_filters.VICTORY_LABELS.items()),
+        "commencement_options": list(register_filters.COMMENCEMENT_LABELS.items()),
         # The years a work victory this reader may see was actually recorded
         # for, so choosing one shows something. Scoped by the same selector the
         # retired page used, over the same visible population — a year built

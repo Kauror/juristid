@@ -29,10 +29,8 @@ from app.legacy_import.limits import (
     read_csv_document,
 )
 from app.legacy_import.onenote_archive import ArchiveError, OneNoteArchive
-from app.legacy_import.opinion_sources import OpinionSourceError, read_opinion_archive
 from app.legacy_import.resolution import MappingFileError, MappingTables
 from tests import synthetic_historical
-from tests import synthetic_opinions as syn
 
 
 @pytest.fixture
@@ -87,21 +85,6 @@ def test_a_tree_walk_stops_at_one_past_its_file_limit(tmp_path, scandir_counter)
     with pytest.raises(SourceLimitExceeded, match="the limit is 7"):
         list(safe_paths.iter_files(root, max_files=7, max_directory_members=1000))
     assert scandir_counter["entries"] < 40  # at most two directories looked into
-
-
-def test_the_opinions_directory_is_counted_while_walked_never_sorted_whole(
-    tmp_path, settings, scandir_counter, monkeypatch
-):
-    root = tmp_path / "opinions"
-    root.mkdir()
-    for number in range(50):
-        (root / f"2023-05-{number:02d} - Näidisamet - kiri {number}.pdf").write_bytes(
-            syn.pdf_bytes(str(number))
-        )
-    settings.LEGACY_IMPORT_MAX_ARCHIVE_MEMBERS = 3
-    with pytest.raises(OpinionSourceError, match="the limit is 3"):
-        read_opinion_archive(root)
-    assert scandir_counter["entries"] == 4
 
 
 def test_an_archive_with_too_many_pages_is_refused_while_listing(tmp_path, settings):

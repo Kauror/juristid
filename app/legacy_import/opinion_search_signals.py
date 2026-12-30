@@ -18,8 +18,7 @@ migration (UX-006).
 
 **Three relations, not two.** `review_state` and `match_class` are projected the
 same way from `OpinionMatchCandidate`, and that is the relation people actually
-write: every decision in `/haldus/arvamuste-ulevaatus/`, every proposal a rerun
-supersedes, every candidate a catalogue adds. Covering the first two and not the
+write: every decision in `/haldus/arvamuste-ulevaatus/`. Covering the first two and not the
 third would have left the queue's own filter reading the state before the
 decision that changed it.
 
@@ -58,13 +57,9 @@ columns stay fresh.
 Bulk writers keep their own obligation. `suspend_archive_indexing` suppresses
 these handlers and `refresh_archive_binaries` is what the caller owes in return
 — a refresh bounded by the binaries it actually touched, never a rebuild of the
-corpus (`app/legacy_import/opinion_search.py`). Two writers in the application
-need it, and both are places a `QuerySet.update()` changes a projected column
-where no signal can see it: `apply_plan`, which marks candidates applied, and
-`materialize`, which points a catalogued occurrence at its bytes. Everything
-else — the review queue, `supersede_candidate`, `derive_links`, the catalogue
-and the second matching pass — writes one row at a time through the model, so
-the handlers below already cover them.
+corpus (`app/legacy_import/opinion_search.py`). The Postipoiss load is the writer
+that uses it. The review queue and the link screen write one row at a time through
+the model, so the handlers below cover them.
 
 There is no handler on `OpinionArchiveSearchDocument` itself, so nothing here
 can loop: these read canonical rows and write derived ones, in that direction
@@ -197,8 +192,8 @@ def refresh_on_candidate_save(
 ) -> None:
     """Every ordinary write, whatever moved: creation, decision, supersession.
 
-    Not narrowed by ``update_fields``. `opinion_views._mark` saves seven fields
-    at once and `supersede_candidate` six, and a handler that tried to decide
+    Not narrowed by ``update_fields``. `opinion_views._mark` saves several fields
+    at once, and a handler that tried to decide
     which of them matter would have to re-derive `_row_values` in miniature —
     and be wrong the day a column is added to it. Recomputing the row is a
     handful of queries, and `_reindex` writes nothing when nothing changed, so
@@ -307,10 +302,7 @@ def note_occurrence_move(sender: type[OpinionArchiveItem], instance: Any, **kwar
     count in the suite rather than a comment.
 
     **No production path reassigns an occurrence today** and the guard is kept
-    anyway. `materialize` is the only writer that sets `binary`, it sets it only
-    where it was null, and it does so with a queryset `update()` that no signal
-    sees at all — which is why that path owes the bounded refresh it now pays.
-    What this covers is the shell session and the next writer, and the cost of
+    anyway. What this covers is the shell session and the next writer, and the cost of
     covering it is one indexed primary-key lookup on a model that is otherwise
     written once per filing.
     """
@@ -392,16 +384,8 @@ def refresh_on_occurrence_delete(
 # recipient and no date at all, which is where the fallback is the value being
 # projected rather than a spare one.
 #
-# The write that mattered is the ordinary one. `_write_metadata` is shared by
-# `catalogue_plan` and `apply_plan`, and only the second suspends: a KodaDash
-# workbook that arrives *after* the archive has been catalogued and materialised
-# is one `catalogue` run writing metadata rows against occurrences whose bytes
-# are already held and already indexed. Every one of those committed with
-# nothing refreshing the row.
-#
-# Bounded like the other four — one metadata row names one occurrence, which
-# names at most one binary — so it is class A and the refresh belongs in the
-# business transaction.
+# The rows came from the archive's load, and a workbook read after the letters were
+# indexed changed them with nothing refreshing the row.
 
 
 @receiver(pre_save, sender=OpinionArchiveMetadata, dispatch_uid="archive_note_metadata_move")

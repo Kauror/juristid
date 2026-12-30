@@ -5,12 +5,9 @@ archive cannot be filed deterministically, and several hundred pending migration
 decisions in the middle of a lawyer's navigation is not a feature (Stage-2H
 brief 62).
 
-**The queue records decisions; the importer executes them.** A reviewer marks
-which Matter a letter belongs to and whether the evidence supports calling it
-sent; the next ``opinion_archive apply`` — the process that actually holds the
-archive and can write the bytes — creates the Submission. Splitting it that way
-keeps every byte-writing path in one place and keeps a web request from needing
-a 105 MB ZIP to be mounted (brief 25, 63).
+**The queue records which Matter a letter belongs to, and nothing more.** The archive's
+load, which turned a confirmed sending into a Submission, is gone (docs/adr/0019,
+amendment 2026-12-27), so the queue no longer offers to confirm one.
 
 Every decision is idempotent. A reviewer who clicks twice, or whose browser
 retries a POST, changes the same row to the same state.
@@ -18,7 +15,6 @@ retries a POST, changes the same row to the same state.
 
 from __future__ import annotations
 
-import datetime
 import uuid
 from dataclasses import dataclass
 from typing import Any
@@ -182,7 +178,6 @@ def opinion_decide(request: HttpRequest, pk: Any) -> HttpResponse:
 
     handlers = {
         "link": _link_to_matter,
-        "confirm-sent": _confirm_sent,
         "reject": lambda c, r: _mark(c, r, OpinionCandidateState.REJECTED),
         "duplicate": lambda c, r: _mark(c, r, OpinionCandidateState.DUPLICATE),
         "not-opinion": lambda c, r: _mark(c, r, OpinionCandidateState.NOT_AN_OPINION),
@@ -262,38 +257,6 @@ def _link_to_matter(candidate: OpinionMatchCandidate, request: HttpRequest) -> s
     candidate.review_approves_submission = False
     _mark(candidate, request, OpinionCandidateState.LINKED, matter=matter)
     return f"Fail märgiti teema {matter.display_reference or matter.title[:40]} juurde."
-
-
-def _confirm_sent(candidate: OpinionMatchCandidate, request: HttpRequest) -> str:
-    """Approve a canonical SENT record, once a date exists to stand behind it.
-
-    The threshold does not soften because a person pressed a button. What the
-    reviewer supplies is the identity the evidence could not settle and, where
-    the register was silent, a date they can defend — recorded as a reviewed
-    decision, never as a register value (brief 25, 26).
-    """
-    matter = _chosen_matter(candidate, request)
-    supplied = (request.POST.get("sent_date") or "").strip()
-    reviewed_date: datetime.date | None = None
-    if supplied:
-        try:
-            reviewed_date = datetime.date.fromisoformat(supplied)
-        except ValueError as error:
-            raise ValueError("Kuupäev peab olema kujul AAAA-KK-PP.") from error
-
-    if reviewed_date is None and candidate.excel_sent_date is None:
-        raise ValueError(
-            "Kaitstavat väljasaatmise kuupäeva ei ole. Sisesta kuupäev või kasuta "
-            "„Seo teemaga“, mis säilitab tõendi ilma saatmist väitmata."
-        )
-
-    candidate.review_approves_submission = True
-    candidate.reviewed_sent_date = reviewed_date
-    _mark(candidate, request, OpinionCandidateState.LINKED, matter=matter)
-    return (
-        "Saatmine kinnitatud. Kanooniline kirje tekib järgmisel "
-        "`opinion_archive apply` käivitusel, mis kirjutab ka lõpliku tõendi."
-    )
 
 
 def _mark(

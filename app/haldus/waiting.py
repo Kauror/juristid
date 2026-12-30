@@ -17,13 +17,14 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from django.db import transaction
-from django.db.models import Exists, OuterRef, Q, QuerySet
+from django.db.models import Exists, OuterRef, Prefetch, Q, QuerySet
 from django.http import HttpRequest
 from django.urls import reverse
 from django.utils import timezone
 
 from app.ai_helpers import (
     ledger,
+    news_match,
     outcomes_teema,
     suggestions,
     survey_match,
@@ -42,6 +43,7 @@ from app.ai_helpers.enums import (
 )
 from app.ai_helpers.models import (
     KodaProposal,
+    NewsMatch,
     ProposalChange,
     SuggestionChange,
     SurveyMatch,
@@ -50,11 +52,14 @@ from app.ai_helpers.models import (
 )
 from app.core.errors import DomainError
 from app.core.request_params import uuid_or_none
+from app.core.web_addresses import display_host
+from app.matters.enums import WebsiteOverviewKind
 from app.matters.locks import lock_matter_for_write
 from app.matters.models import Matter, MatterEngagement
 from app.organisations.models import Organisation
 from app.reporting import classification
-from app.reporting.models import ClassificationSuggestion, SuggestionStatus
+from app.reporting.models import ClassificationSuggestion
+from app.search.services import search_matters
 from app.taxonomy.models import PolicyArea
 from app.taxonomy.vocabulary import selectable_policy_areas
 from app.workflow.enums import Track
@@ -70,6 +75,9 @@ CHANGED = "Ettepanek on vahepeal muutunud."
 ANSWERED = "Sellele ettepanekule on juba vastatud."
 ONE_BY_ONE = "Sellele ettepanekule tuleb vastata eraldi."
 UNKNOWN = "Tundmatu otsus."
+NOT_LISTED = "Vali teema nimekirjast."
+PICK_ONE = "Vali valdkond."
+PICK_SENDER = "Vali saatja."
 
 #: «Olek»: which rows the list shows.
 OPEN, PARKED, DONE = "ootab", "pole-kindel", "otsustatud"
@@ -86,6 +94,8 @@ class Place:
     explanation: str = ""
     edited: bool = False
     chosen: bool = False
+    #: Where the passage itself leads, when it is a Teema's name.
+    text_url: str = ""
 
 
 @dataclass
@@ -180,8 +190,12 @@ class Kind:
     helper: Helper | None = None
     ask = "Kas sobib?"
     answers: tuple[tuple[str, str], ...] = ((YES, "Jah"), (NO, "Ei"))
+    #: Whether a row with several places takes any number of them, or one.
+    many = False
     #: Whether the suggested answer itself differs from row to row («AI pakub»).
     varied = False
+    #: Rows on a page, and so the most «Kinnita valitud» takes at once.
+    page_size = 25
     year_field = "matter__reporting_year"
     owner_field = "matter__owner"
     order: tuple[Any, ...] = ()
@@ -215,6 +229,9 @@ class Kind:
     def suggesting(self, rows: QuerySet[Any], wanted: str) -> QuerySet[Any]:
         return rows
 
+    def of_owner(self, rows: QuerySet[Any], owner: Any) -> QuerySet[Any]:
+        return rows.filter(**{self.owner_field: owner})
+
     def rows(self, user: Any, items: list[Any]) -> list[Row]:
         """``items`` drawn, with who was unsure about which."""
         marks = {
@@ -246,14 +263,19 @@ class Kind:
         accepted = {item for item, action in found if action == SuggestionAction.ACCEPT}
         return changed, accepted
 
+    def _decision(self, item: Any) -> tuple[str, Any, dt.datetime | None]:
+        """What was answered, by whom and when, where this kind keeps it."""
+        return item.status, item.decided_by, item.decided_at
+
     def _said(self, item: Any, accepted: set[Any]) -> dict[str, Any]:
-        if item.status not in (ProposalStatus.ACCEPTED, ProposalStatus.DISMISSED):
+        status, by, at = self._decision(item)
+        if status not in (ProposalStatus.ACCEPTED, ProposalStatus.DISMISSED):
             return {}
-        yes = item.status == ProposalStatus.ACCEPTED
+        yes = status == ProposalStatus.ACCEPTED
         return {
             "answer": "Jah" if yes else "Ei",
-            "who": _name(item.decided_by),
-            "when": item.decided_at,
+            "who": _name(by),
+            "when": at,
             # An acceptance from before the history was kept does not say what it wrote.
             "undoable": not yes or item.pk in accepted,
         }
@@ -287,6 +309,21 @@ class Kind:
     def form(self, user: Any, item: Any, row: Row) -> dict[str, Any]:
         """What «Muuda» offers."""
         raise NotImplementedError
+
+    def typed(self, form: dict[str, Any], post: Any) -> dict[str, Any]:
+        """``form`` holding what the person sent, for a «Salvesta» that was refused."""
+        out = dict(form)
+        if form.get("areas"):
+            out["areas"] = _area_choices(_picked(post))
+        for key, name in (
+            ("tracks", "menetlusliik"),
+            ("senders", "saatja"),
+            ("rounds", "kaasamine"),
+        ):
+            if form.get(key):
+                said = str(post.get(name, "") or "")
+                out[key] = [(value, label, value == said) for value, label, _on in form[key]]
+        return out
 
 
 class Outcomes(Kind):
@@ -430,6 +467,17 @@ class Outcomes(Kind):
             ],
         }
 
+    def typed(self, form: dict[str, Any], post: Any) -> dict[str, Any]:
+        return {
+            **form,
+            "text": str(post.get("tekst", "")),
+            "note": str(post.get("markus", "")),
+            "explanations": [
+                {**why, "text": str(post.get(f"selgitus-{why['key']}", why["text"]))}
+                for why in form["explanations"]
+            ],
+        }
+
 
 def _area_names() -> dict[str, str]:
     """Every Valdkond's name, the retired ones included: a proposal may still name one."""
@@ -447,85 +495,105 @@ def _summary(matter: Matter) -> list[Place]:
 
 
 class Areas(Kind):
+    """Valdkond, and nothing else: each Teema once, whoever suggested it (ADR 0283 §14)."""
+
     key = "valdkond"
-    label = "Valdkond ja menetlusliik"
-    stored = SuggestionKind.VALDKOND
-    helper = Helper.VALDKOND
-    order = ("has_areas", "policy_area_keys", "track", "-matter__reporting_year", "pk")
+    label = "Valdkond"
+    stored = SuggestionKind.SENDER
+    #: A list to be worked through quickly: a whole Valdkond is ticked at a time.
+    page_size = 100
+    # A Teema with two differing suggestions is answered alone, after the ones to tick.
+    order = ("other_area_keys", "policy_area_keys", "-matter__reporting_year", "pk")
+
+    #: The two suggestions of one row, as the radio buttons name them.
+    TITLE, HELPER = "pealkiri", "ai"
 
     def visible(self, user: Any) -> QuerySet[Any]:
-        return ValdkondProposal.objects.filter(
+        return ClassificationSuggestion.objects.filter(
             matter__in=Matter.objects.visible_to(user)
         ).select_related("matter__owner", "decided_by")
 
     def waiting(self, user: Any) -> QuerySet[Any]:
-        return valdkond.waiting(self.visible(user)).select_related("matter__owner", "decided_by")
-
-    def _shown(self, item: Any) -> tuple[list[str], str]:
-        """The values that would be written; a decided proposal shows all it proposed."""
-        if item.status != ProposalStatus.PENDING:
-            return list(item.policy_area_keys), item.track
-        return valdkond.missing(item, item.matter, has_areas=item.has_areas)
+        return classification.waiting(self.visible(user)).exclude(policy_area_keys=[])
 
     def _draw(self, user: Any, items: list[Any]) -> list[Row]:
         names = _area_names()
         changed, accepted = self._history(items)
         drawn = []
         for item in items:
-            keys, track = self._shown(item)
-            areas = ", ".join(names.get(key, key) for key in keys)
-            kind = Track(track).label if track in Track.values else ""
+            own = _areas_said(names, item.policy_area_keys)
+            other = _areas_said(names, item.other_area_keys)
+            places = _summary(item.matter)
+            if other:
+                places = [
+                    Place(self.TITLE, "Pealkirja järgi", "", [(own, False)]),
+                    Place(self.HELPER, "AI abiline", "", [(other, False)], item.ai_reason),
+                ]
             drawn.append(
                 Row(
                     kind=self.key,
                     pk=item.pk,
-                    token=_token(keys, track, item.status, item.decided_at),
-                    group=(",".join(keys), track),
-                    group_title=areas or kind,
+                    token=_token(
+                        item.policy_area_keys, item.other_area_keys, item.status, item.decided_at
+                    ),
+                    group=(",".join(item.policy_area_keys), ",".join(item.other_area_keys)),
+                    group_title=" / ".join(filter(None, (own, other))) or "—",
                     group_url="",
-                    group_meta=kind if areas else "",
+                    group_meta="",
                     title=_named(item.matter),
                     title_url=_teema(item.matter),
                     meta=_joined(_name(item.matter.owner), item.matter.reporting_year),
-                    values=_joined(areas, kind),
-                    explanation=item.reason,
-                    places=_summary(item.matter),
-                    suggest=YES,
+                    values=own,
+                    explanation="" if other else item.ai_reason,
+                    places=places,
+                    suggest="" if other else YES,
                     changed=item.pk in changed,
-                    may_confirm=_offered(keys) or track in valdkond.OFFERED_TRACKS,
+                    may_confirm=_offered(item.policy_area_keys),
                     **self._said(item, accepted),
                 )
             )
         return drawn
 
     def lock(self, pk: Any) -> None:
-        ValdkondProposal.objects.select_for_update().filter(pk=pk).first()
+        # The Teema first, as `classification.accept` takes them (`app/matters/locks.py`).
+        found = ClassificationSuggestion.objects.filter(pk=pk).values_list("matter_id").first()
+        if found is not None:
+            lock_matter_for_write(found[0])
+        ClassificationSuggestion.objects.select_for_update().filter(pk=pk).first()
 
     def answer(self, user: Any, item: Any, row: Row, value: str, post: Any) -> None:
-        (valdkond.accept if value == YES else valdkond.dismiss)(item, actor=user)
+        if value != YES:
+            classification.dismiss(item, actor=user)
+            return
+        keys = item.policy_area_keys
+        if row.several:
+            wanted = str(post.get("allikas", "") or "")
+            if wanted not in (self.TITLE, self.HELPER):
+                raise DomainError(PICK_ONE)
+            keys = item.other_area_keys if wanted == self.HELPER else keys
+        # The sender is no part of this question, so it is not written unseen.
+        classification.accept(item, actor=user, areas=_areas_of(keys), sender=None)
 
     def undo(self, user: Any, item: Any) -> None:
-        valdkond.take_back(item, actor=user)
+        classification.take_back(item, actor=user)
 
     def save(self, user: Any, item: Any, row: Row, post: Any) -> None:
-        # Only the fields the Teema still lacks are offered; the other keeps its value.
-        areas_open = not item.matter.policy_areas.exists()
-        valdkond.edit(
-            item,
-            actor=user,
-            keys=_picked(post) if areas_open else item.policy_area_keys,
-            track=item.track if item.matter.track else str(post.get("menetlusliik", "")),
-        )
+        areas = _areas_of(_picked(post))
+        if not areas:
+            raise DomainError(PICK_ONE)
+        classification.edit(item, actor=user, areas=areas, sender=item.sender)
 
     def form(self, user: Any, item: Any, row: Row) -> dict[str, Any]:
-        return {
-            "areas": None
-            if item.matter.policy_areas.exists()
-            else _area_choices(item.policy_area_keys),
-            "tracks": None
-            if item.matter.track
-            else [(str(t), Track(t).label, t == item.track) for t in valdkond.OFFERED_TRACKS],
-        }
+        return {"areas": _area_choices(item.policy_area_keys)}
+
+
+def _areas_said(names: dict[str, str], keys: list[str]) -> str:
+    return ", ".join(names.get(key, key) for key in keys)
+
+
+def _areas_of(keys: list[str]) -> list[PolicyArea]:
+    by_key = {area.key: area for area in classification.offered_areas()}
+    return [by_key[key] for key in dict.fromkeys(keys) if key in by_key]
 
 
 def _picked(post: Any) -> list[str]:
@@ -541,76 +609,115 @@ def _area_choices(keys: list[str]) -> dict[str, Any]:
     }
 
 
-class Senders(Kind):
-    key = "saatja"
-    label = "Saatja ja valdkond"
-    stored = SuggestionKind.SENDER
-    order = ("sender__name", "policy_area_keys", "-matter__reporting_year", "pk")
+class Tracks(Kind):
+    """The AI helper's Menetlusliik, and nothing else (ADR 0283 §15)."""
+
+    key = "menetlusliik"
+    label = "Menetlusliik"
+    stored = SuggestionKind.VALDKOND
+    helper = Helper.VALDKOND
+    order: tuple[Any, ...] = ("track", "-matter__reporting_year", "pk")
 
     def visible(self, user: Any) -> QuerySet[Any]:
-        return ClassificationSuggestion.objects.filter(
+        return ValdkondProposal.objects.filter(
             matter__in=Matter.objects.visible_to(user)
-        ).select_related("matter__owner", "sender", "decided_by")
+        ).select_related("matter__owner", "sender", "decided_by", "sender_decided_by")
 
     def waiting(self, user: Any) -> QuerySet[Any]:
-        return self.visible(user).filter(status=SuggestionStatus.PENDING)
+        return valdkond.waiting_track(self.visible(user))
+
+    def _shown(self, item: Any) -> dict[str, Any]:
+        track = Track(item.track).label if item.track in Track.values else ""
+        return {
+            "token": _token(item.track, item.status, item.decided_at),
+            "group": (item.track,),
+            "group_title": track or "—",
+            "values": track,
+            "explanation": item.reason,
+            "may_confirm": item.track in valdkond.OFFERED_TRACKS,
+        }
 
     def _draw(self, user: Any, items: list[Any]) -> list[Row]:
-        names = _area_names()
         changed, accepted = self._history(items)
-        drawn = []
-        for item in items:
-            areas = ", ".join(names.get(key, key) for key in item.policy_area_keys)
-            sender = item.sender.name if item.sender else ""
-            drawn.append(
-                Row(
-                    kind=self.key,
-                    pk=item.pk,
-                    token=_token(
-                        item.policy_area_keys, item.sender_id, item.status, item.decided_at
-                    ),
-                    group=(str(item.sender_id or ""), ",".join(item.policy_area_keys)),
-                    group_title=sender or "Saatja teadmata",
-                    group_url="",
-                    group_meta=areas,
-                    title=_named(item.matter),
-                    title_url=_teema(item.matter),
-                    meta=_joined(_name(item.matter.owner), item.matter.reporting_year),
-                    values=_joined(sender or "Saatja teadmata", areas),
-                    places=_summary(item.matter),
-                    suggest=YES,
-                    changed=item.pk in changed,
-                    may_confirm=item.sender_id is not None or _offered(item.policy_area_keys),
-                    **self._said(item, accepted),
-                )
+        return [
+            Row(
+                kind=self.key,
+                pk=item.pk,
+                group_url="",
+                group_meta="",
+                title=_named(item.matter),
+                title_url=_teema(item.matter),
+                meta=_joined(_name(item.matter.owner), item.matter.reporting_year),
+                places=_summary(item.matter),
+                suggest=YES,
+                changed=item.pk in changed,
+                **self._shown(item),
+                **self._said(item, accepted),
             )
-        return drawn
+            for item in items
+        ]
 
     def lock(self, pk: Any) -> None:
-        # The Teema first, as `classification.accept` takes them (`app/matters/locks.py`).
-        found = ClassificationSuggestion.objects.filter(pk=pk).values_list("matter_id").first()
-        if found is not None:
-            lock_matter_for_write(found[0])
-        ClassificationSuggestion.objects.select_for_update().filter(pk=pk).first()
+        ValdkondProposal.objects.select_for_update().filter(pk=pk).first()
 
     def answer(self, user: Any, item: Any, row: Row, value: str, post: Any) -> None:
-        (classification.accept if value == YES else classification.dismiss)(item, actor=user)
+        (valdkond.accept if value == YES else valdkond.dismiss)(item, actor=user, track_only=True)
 
     def undo(self, user: Any, item: Any) -> None:
-        classification.take_back(item, actor=user)
+        valdkond.take_back(item, actor=user)
 
     def save(self, user: Any, item: Any, row: Row, post: Any) -> None:
-        by_key = {area.key: area for area in classification.offered_areas()}
-        wanted = uuid_or_none(str(post.get("saatja", "") or ""))
-        sender = next((o for o in self._senders(item) if o.pk == wanted), None)
-        classification.edit(
-            item,
-            actor=user,
-            areas=[by_key[key] for key in dict.fromkeys(_picked(post)) if key in by_key],
-            sender=sender,
-        )
+        valdkond.edit(item, actor=user, track=str(post.get("menetlusliik", "") or ""))
 
-    def _senders(self, item: Any) -> list[Organisation]:
+    def form(self, user: Any, item: Any, row: Row) -> dict[str, Any]:
+        return {
+            "tracks": [(str(t), Track(t).label, t == item.track) for t in valdkond.OFFERED_TRACKS]
+        }
+
+
+class Senders(Tracks):
+    """The sender the title review names, on a Teema that has none (ADR 0283 §15).
+
+    It stands on the same proposal as the Menetlusliik and is answered apart from it."""
+
+    key = "saatja"
+    label = "Saatja"
+    stored = SuggestionKind.SOURCE
+    order = ("sender__name", "-matter__reporting_year", "pk")
+    decided_order = ("-sender_decided_at", "pk")
+
+    def waiting(self, user: Any) -> QuerySet[Any]:
+        return valdkond.waiting_sender(self.visible(user))
+
+    def decided(self, user: Any) -> QuerySet[Any]:
+        return self.visible(user).filter(sender_decided_by__isnull=False)
+
+    def _decision(self, item: Any) -> tuple[str, Any, dt.datetime | None]:
+        return item.sender_status, item.sender_decided_by, item.sender_decided_at
+
+    def _shown(self, item: Any) -> dict[str, Any]:
+        name = item.sender.name if item.sender else ""
+        return {
+            "token": _token(item.sender_id, item.sender_status, item.sender_decided_at),
+            "group": (str(item.sender_id),),
+            "group_title": name or "—",
+            "values": name,
+        }
+
+    def answer(self, user: Any, item: Any, row: Row, value: str, post: Any) -> None:
+        (valdkond.accept_sender if value == YES else valdkond.dismiss_sender)(item, actor=user)
+
+    def undo(self, user: Any, item: Any) -> None:
+        valdkond.take_back_sender(item, actor=user)
+
+    def save(self, user: Any, item: Any, row: Row, post: Any) -> None:
+        wanted = uuid_or_none(str(post.get("saatja", "") or ""))
+        sender = next((o for o in self._offered(item) if o.pk == wanted), None)
+        if sender is None:
+            raise DomainError(PICK_SENDER)
+        valdkond.edit_sender(item, actor=user, sender=sender)
+
+    def _offered(self, item: Any) -> list[Organisation]:
         offered = classification.offered_senders()
         if item.sender is not None and item.sender not in offered:
             offered.insert(0, item.sender)
@@ -618,8 +725,7 @@ class Senders(Kind):
 
     def form(self, user: Any, item: Any, row: Row) -> dict[str, Any]:
         return {
-            "areas": _area_choices(item.policy_area_keys),
-            "senders": [(str(o.pk), o.name, o.pk == item.sender_id) for o in self._senders(item)],
+            "senders": [(str(o.pk), o.name, o.pk == item.sender_id) for o in self._offered(item)]
         }
 
 
@@ -698,7 +804,141 @@ class Surveys(Kind):
         }
 
 
-KINDS: tuple[Kind, ...] = (Outcomes(), Areas(), Senders(), Surveys())
+#: Before the name of the file a koda.ee page and the Teema share.
+SAME_FILE = "Sama fail"
+
+
+class News(Kind):
+    key = "uudised"
+    label = "Uudised ja ülevaated"
+    stored = SuggestionKind.NEWS
+    many = True
+    year_field = "published_on__year"
+    owner_field = "matters__owner"
+    order = ("-published_on", "title", "pk")
+
+    def visible(self, user: Any) -> QuerySet[Any]:
+        teemad = Prefetch("matters", Matter.objects.select_related("owner").order_by("pk"))
+        return news_match.visible_to(user).select_related("decided_by").prefetch_related(teemad)
+
+    def waiting(self, user: Any) -> QuerySet[Any]:
+        return news_match.waiting(self.visible(user))
+
+    def of_owner(self, rows: QuerySet[Any], owner: Any) -> QuerySet[Any]:
+        # An article on two Teemad of one lawyer is still one row.
+        return rows.filter(pk__in=NewsMatch.objects.filter(matters__owner=owner).values("pk"))
+
+    def _draw(self, user: Any, items: list[Any]) -> list[Row]:
+        changed, accepted = self._history(items)
+        drawn = []
+        for item in items:
+            teemad = list(item.matters.all())
+            year = str(item.published_on.year)
+            overview = news_match.kind_of(item) == WebsiteOverviewKind.OVERVIEW
+            drawn.append(
+                Row(
+                    kind=self.key,
+                    pk=item.pk,
+                    token=_token([m.pk for m in teemad], item.status, item.decided_at),
+                    group=(year,),
+                    group_title=year,
+                    group_url="",
+                    group_meta="",
+                    title=item.title,
+                    title_url=item.url,
+                    meta=_joined(
+                        WebsiteOverviewKind.OVERVIEW.label if overview else "",
+                        display_host(item.url).removeprefix("www."),
+                        _day(item.published_on),
+                        f"{SAME_FILE}: {item.same_file}" if item.same_file else "",
+                        # Why an overview was suggested is counted, not a model's word.
+                        item.reason if overview else "",
+                    ),
+                    explanation="" if overview else item.reason,
+                    places=[
+                        Place(str(m.pk), "Teema", "", [(_named(m), False)], text_url=_teema(m))
+                        for m in teemad
+                    ],
+                    suggest=YES,
+                    changed=item.pk in changed,
+                    **self._said(item, accepted),
+                )
+            )
+        return drawn
+
+    def lock(self, pk: Any) -> None:
+        news_match.lock(pk)
+
+    def answer(self, user: Any, item: Any, row: Row, value: str, post: Any) -> None:
+        if value != YES:
+            news_match.dismiss(item, actor=user)
+            return
+        teemad = list(item.matters.all())
+        if row.several:
+            wanted = set(post.getlist("teema")) if hasattr(post, "getlist") else set()
+            teemad = [matter for matter in teemad if str(matter.pk) in wanted]
+        news_match.accept(item, actor=user, matters=teemad)
+
+    def undo(self, user: Any, item: Any) -> None:
+        news_match.take_back(item, actor=user)
+
+    def save(self, user: Any, item: Any, row: Row, post: Any) -> None:
+        said = " ".join(str(post.get("teema", "") or "").split())
+        teemad = []
+        if row.several:
+            kept = set(post.getlist("alles"))
+            teemad = [matter for matter in item.matters.all() if str(matter.pk) in kept]
+        if said or not row.several:
+            named = _teema_named(user, said)
+            teemad += [named] if named not in teemad else []
+        news_match.edit(item, actor=user, matters=teemad)
+
+    def form(self, user: Any, item: Any, row: Row) -> dict[str, Any]:
+        teemad = list(item.matters.all())
+        if row.several:
+            # Each suggested Teema, to be left out one by one; the field takes one more.
+            return {
+                "teemad": [(str(matter.pk), _named(matter), True) for matter in teemad],
+                "teema_field": True,
+                "teema": "",
+            }
+        return {"teema_field": True, "teema": _named(teemad[0])}
+
+    def typed(self, form: dict[str, Any], post: Any) -> dict[str, Any]:
+        out = {**form, "teema": str(post.get("teema", "") or "")[:500]}
+        if "teemad" in form:
+            kept = set(post.getlist("alles"))
+            out["teemad"] = [(key, name, key in kept) for key, name, _on in form["teemad"]]
+        return out
+
+
+def teemad_like(user: Any, said: str) -> list[str]:
+    """The names «Muuda» offers while a Teema is typed: the header search's own ranking."""
+    if len(said.strip()) < 2:
+        return []
+    return [_named(found.matter) for found in search_matters(query=said, user=user, limit=10)]
+
+
+def _teema_named(user: Any, said: str) -> Matter:
+    """The Teema whose number, or number and title, was picked or typed."""
+    for query in dict.fromkeys((said.split(" ")[0], said)):
+        if not query:
+            continue
+        for found in search_matters(query=query, user=user, limit=20):
+            matter = found.matter
+            if said in (" ".join(_named(matter).split()), matter.display_reference):
+                return matter
+    raise DomainError(NOT_LISTED)
+
+
+KINDS: tuple[Kind, ...] = (
+    Outcomes(),
+    Areas(),
+    Tracks(),
+    Senders(),
+    Surveys(),
+    News(),
+)
 
 
 def kinds_on() -> list[Kind]:
@@ -761,6 +1001,8 @@ def _current(user: Any, kind: Kind, pk: Any, token: str, *, open_only: bool) -> 
 
 
 def _matter_id(item: Any) -> Any:
+    if isinstance(item, NewsMatch):
+        return item.matters.all()[0].pk
     holder: Any = item.engagement if isinstance(item, SurveyMatch) else item
     return holder.matter_id
 

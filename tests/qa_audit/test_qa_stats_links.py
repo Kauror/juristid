@@ -14,11 +14,7 @@
 
 from __future__ import annotations
 
-import html
-import re
-
 import pytest
-from django.urls import reverse
 
 from app.matters.enums import MatterOrigin, RecordMode
 from app.matters.models import Matter
@@ -67,32 +63,6 @@ def test_quality_queue_parity_holds_without_open_archive_rows(
     if queue is None:
         pytest.skip("queue empty in the shared world")
     assert register_total(client, queue.url) == queue.count
-
-
-_TABLE = re.compile(
-    r'<section class="ovsection" aria-labelledby="stat-(?P<key>[a-z_]+)-heading">(?P<body>.*?)</section>',  # noqa: E501
-    re.S,
-)
-_KOKKU = re.compile(r"kokku (\d+)")
-_ROW_VALUE = re.compile(r'<td class="table__date">(\d+)</td>')
-
-
-def _overview_tables(client, viewer) -> dict[str, tuple[int, list[int]]]:
-    client.force_login(viewer)
-    body = client.get(reverse("reporting:overview"), {"periood": "koik"}).content.decode()
-    tables = {}
-    for match in _TABLE.finditer(body):
-        section = html.unescape(match["body"])
-        tables[match["key"]] = (
-            int(_KOKKU.search(section).group(1)),
-            [int(v) for v in _ROW_VALUE.findall(section)],
-        )
-    return tables
-
-
-def test_menetlusliigid_rows_add_up_to_the_printed_total(client, world):
-    kokku, rows = _overview_tables(client, world.head)["matters_by_track"]
-    assert sum(rows) == kokku, (kokku, rows)
 
 
 def test_a_card_link_never_overrides_the_chip_its_count_used(client, world, reporting_context):

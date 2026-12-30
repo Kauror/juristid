@@ -337,7 +337,7 @@ def test_a_block_is_added_once_with_the_pages_filters_and_view(client, specialis
     assert client.post(reverse("reporting:board_add"), data, **SCRIPT).status_code == 204
     assert BoardTile.objects.count() == 1
     page = client.get(reverse("reporting:dashboard"), {"jurist": "Mari"}).content.decode()
-    assert f'href="{reverse(BOARD)}#plokk-{tile.pk}">Töölaual' in page
+    assert f'class="boardpen boardpen--on" href="{reverse(BOARD)}#plokk-{tile.pk}"' in page
     page = client.get(reverse("reporting:dashboard")).content.decode()
     assert f"#plokk-{tile.pk}" not in page, "the whole department's block is another one"
 
@@ -357,12 +357,13 @@ def test_an_unknown_block_is_refused(client, specialist, data):
     assert not BoardTile.objects.exists()
 
 
-def test_the_board_holds_twelve(client, specialist):
+def test_the_board_holds_twelve_that_are_not_small(client, specialist):
     client.force_login(specialist)
-    keys = _METRIC[: board.MAX_TILES + 1]
+    large = [key for key in _METRIC if not board_blocks.BLOCKS[key].is_number]
+    keys = large[: board.MAX_TILES + 1]
     for key in keys[:-1]:
         _put(specialist, key)
-    text = "Töölauale mahub 12 plokki. Eemalda mõni, et lisada uus."
+    text = "Suuremaid plokke mahub töölauale 12. Eemalda mõni, et teha ruumi."
     refused = client.post(reverse("reporting:board_add"), {"plokk": keys[-1]}, **SCRIPT)
     assert (refused.status_code, refused.content.decode()) == (409, text)
     page = client.post(reverse("reporting:board_add"), {"plokk": keys[-1]}, follow=True)
@@ -435,7 +436,7 @@ def test_restoring_the_blocks_defaults_leaves_the_board(client, specialist):
 def test_haldus_pages_offer_no_board_button(client, specialist):
     client.force_login(specialist)
     for route in ("reporting:quality", "reporting:definitions"):
-        assert "Lisa statistika töölauale" not in client.get(reverse(route)).content.decode()
+        assert "Lisa enda statistika lauale" not in client.get(reverse(route)).content.decode()
 
 
 # -- one's own figures -----------------------------------------------------------------
@@ -500,7 +501,7 @@ def test_a_figure_known_for_today_only_ignores_a_past_period(client, specialist)
 def test_the_cards_of_minu_statistika_go_to_the_board(client, specialist):
     client.force_login(specialist)
     page = client.get(reverse("matters:my_statistics")).content.decode()
-    assert page.count("Lisa statistika töölauale") == len(my_statistics.OWN)
+    assert page.count("data-board-add=") == len(my_statistics.OWN)
     # No filter and no person is taken from the request.
     data = {"plokk": "oma-saadetud", "jurist": "keegi", "vastutaja": "1"}
     assert client.post(reverse("reporting:board_add"), data, **SCRIPT).status_code == 204
@@ -508,7 +509,7 @@ def test_the_cards_of_minu_statistika_go_to_the_board(client, specialist):
     assert (tile.kind, tile.recipe, tile.person) == ("OWN", {}, specialist)
     page = client.get(reverse("matters:my_statistics")).content.decode()
     assert f"#plokk-{tile.pk}" in page
-    assert page.count("Lisa statistika töölauale") == len(my_statistics.OWN) - 1
+    assert page.count("data-board-add=") == len(my_statistics.OWN) - 1
 
 
 def test_the_settings_show_only_while_the_board_is_changed(client, specialist):

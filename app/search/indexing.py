@@ -488,6 +488,7 @@ def _recompute_vectors(documents: QuerySet[SearchDocument]) -> None:
             + SearchVector("identifiers", weight="B", config="estonian")
             + SearchVector("alias_text", weight="C", config="estonian")
             + SearchVector("people_text", weight="C", config="estonian")
+            + SearchVector("subject_text", weight="D", config="estonian")
             + SearchVector("body_text", weight="D", config="estonian")
         ),
         search_simple=(
@@ -495,6 +496,7 @@ def _recompute_vectors(documents: QuerySet[SearchDocument]) -> None:
             + SearchVector("identifiers", weight="B", config="simple")
             + SearchVector("alias_text", weight="C", config="simple")
             + SearchVector("people_text", weight="C", config="simple")
+            + SearchVector("subject_text", weight="D", config="simple")
             + SearchVector("body_text", weight="D", config="simple")
         ),
         search_title=SearchVector("title", weight="A", config="estonian"),
@@ -503,6 +505,7 @@ def _recompute_vectors(documents: QuerySet[SearchDocument]) -> None:
             + SearchVector(_folded("identifiers"), weight="B", config="simple")
             + SearchVector(_folded("alias_text"), weight="C", config="simple")
             + SearchVector(_folded("people_text"), weight="C", config="simple")
+            + SearchVector(_folded("subject_text"), weight="D", config="simple")
             + SearchVector(_folded("body_text"), weight="D", config="simple")
         ),
     )

@@ -5,9 +5,10 @@ came from (only opinions this reader may see). The model only points (owner, 20.
 under each proposal are the places it found at every stage, each with the source's passage,
 its short reason and its guess, drawn as ✓ or ✕ on the proposal's line of stages (owner,
 20.12.2026, mockup 3). The lawyer answers «Kas arvestati?» «Jah», «Osaliselt» or «Ei» with a
-note in their own words; the model's guess is the dashed answer. Answering saves the place
-shown as the proof by itself; only when the model found several different places does the
-lawyer choose one («Vali allikas»). The lawyer rewords («Muuda»), merges
+note in their own words; the model's guess is the dashed answer. «Kinnita» on a place gives the
+answer that place points to, «Jäta kõrvale» hides it (owner, 28.12.2026). Either way the place
+that shows the answer is kept with it, and nobody is asked for it. The lawyer rewords
+(«Muuda»), merges
 («Ühenda»), removes («Eemalda») and restores («Taasta») proposals and adds one the model
 missed («Lisa ettepanek»); `app.ai_helpers.ledger` does each and keeps its history. A chosen
 place of a proposal marked «Jah» or «Osaliselt» may be taken on as a `Töövõidu kandidaat`.
@@ -127,8 +128,8 @@ def _owners(user: Any, matter: Any) -> QuerySet[KodaProposal]:
 def _outcomes(proposals: QuerySet[KodaProposal]) -> QuerySet[ProposalOutcome]:
     """The current places of ``proposals``, never one a person set aside.
 
-    A place a lawyer chose («Vali allikas») stays shown when a later reading of the same
-    stage has replaced it as the current one: the lawyer's choice never disappears."""
+    A place kept with a lawyer's answer stays shown when a later reading of the same stage
+    has replaced it as the current one: what the answer rests on never disappears."""
     chosen = KodaProposal.objects.filter(pk__in=proposals.values("pk")).values("chosen_outcome")
     rows = (
         ProposalOutcome.objects.filter(proposal__in=proposals)
@@ -153,6 +154,8 @@ def _pointer(row: ProposalOutcome, chosen: Any) -> dict[str, Any]:
         "stage": row.stage_label or ProposalStage(row.stage).label,
         "guess": GUESS.get(str(row.outcome), GUESS[Outcome.INSUFFICIENT]),
         "step": STEP.get(str(row.outcome), "unclear"),
+        # What «Kinnita» on it answers; "" when the model could not tell.
+        "answer": str(SUGGEST.get(str(row.outcome), "")),
         "chosen": row.pk == chosen,
     }
 
@@ -195,11 +198,6 @@ def _places(rows: list[ProposalOutcome]) -> list[ProposalOutcome]:
     return [row for row in rows if row.outcome != Outcome.INSUFFICIENT]
 
 
-def _distinct(rows: list[ProposalOutcome]) -> int:
-    """How many different passages ``rows`` quote (the same text at two stages is one)."""
-    return len({_plain(row.quote) or str(row.pk) for row in rows})
-
-
 def _suggest(rows: list[ProposalOutcome]) -> str:
     """The answer the model's latest guess suggests, or "" when it could not tell."""
     for row in reversed(rows):
@@ -218,13 +216,15 @@ def _item(
 ) -> dict[str, Any]:
     passages = [m.quote for m in family if m.quote]
     pointers = [_pointer(row, proposal.chosen_outcome_id) for row in rows]
-    seen: list[str] = []
+    seen: list[tuple[str, str]] = []
     for pointer in pointers:
         quote = _plain(pointer["row"].quote)
-        # A later stage quoting the same passage is one line, unless it is the chosen place.
-        pointer["same"] = bool(quote) and quote in seen and not pointer["chosen"]
+        read = (quote, pointer["answer"])
+        # A later stage quoting the same passage is one line, unless it is the chosen place or
+        # is read differently: then it has its own «Kinnita».
+        pointer["same"] = bool(quote) and read in seen and not pointer["chosen"]
         if quote:
-            seen.append(quote)
+            seen.append(read)
         lead = passages[0] if passages else ""
         pointer["law"] = (
             shared(pointer["row"].quote, lead)
@@ -247,10 +247,8 @@ def _item(
         else None,
         "pointers": pointers,
         "suggest": _suggest(rows),
-        # The lawyer chooses a place when the model found different ones, or when an answer
-        # saved none (no place pointed the way the lawyer answered).
-        "several": _distinct(_places(rows)) > 1
-        or (bool(proposal.verdict) and proposal.chosen_outcome_id is None and bool(rows)),
+        # What the section's dot and the tab's number count (`_awaiting`).
+        "waits": not proposal.verdict and bool(_places(rows)),
         "victory": proposal.verdict in VICTORY_VERDICTS
         and proposal.chosen_outcome_id is not None
         and matter.is_open,
@@ -318,6 +316,7 @@ def section(user: Any, matter: Any) -> dict[str, Any]:
             "no": sum(1 for i in items if i["suggest"] == Verdict.NO),
             "reviewed": sum(1 for i in items if i["proposal"].verdict),
         },
+        "waiting": sum(1 for i in items if i["waits"]),
         "groups": ordered,
         "removed": removed,
         "verdicts": [(str(v), str(v.label)) for v in VERDICT_ORDER],
@@ -412,7 +411,7 @@ def runs_of(row: ProposalOutcome, asked: str) -> list[tuple[str, bool]]:
 
 @ai_teema.decider("arvestamine", Helper.OUTCOMES)
 def decide_outcome(user: Any, matter: Any, key: str, decision: str, post: Any) -> str:
-    """A place the model found: «Vali allikas», «Jäta kõrvale», «Lisa töövõidu kandidaadiks»."""
+    """A place the model found: «Kinnita», «Jäta kõrvale», «Lisa töövõidu kandidaadiks»."""
     row = (
         _outcomes(_owners(user, matter))
         .select_related("proposal__merged_into")
@@ -422,9 +421,12 @@ def decide_outcome(user: Any, matter: Any, key: str, decision: str, post: Any) -
     if row is None:
         raise Http404(NOT_HERE)
     proposal = row.proposal.merged_into or row.proposal
-    if decision == "vali":
-        ledger.choose_source(row, actor=user, proposal=proposal)
-        return "Allikas valitud."
+    if decision == "kinnita":
+        verdict = SUGGEST.get(str(row.outcome))
+        if verdict is None:
+            raise DomainError(UNKNOWN)
+        answer(user, matter, proposal, verdict=str(verdict), note=proposal.note, source=row)
+        return f"{ProposalStatus.ACCEPTED.label}."
     if decision == "jata":
         outcomes.decide(row, actor=user, accept=False)
         return f"{ProposalStatus.DISMISSED.label}."
@@ -441,22 +443,20 @@ def _agrees(row: ProposalOutcome, verdict: str) -> bool:
 
 
 def _proof(user: Any, matter: Any, proposal: KodaProposal) -> ProposalOutcome | None:
-    """The place an answer saves as its proof by itself: of the places whose guess points the
-    way the lawyer answered, the earliest, the one the tab shows in full (a later stage quoting
-    it is one line), when they all quote the same passage. None when a place is chosen
-    already, when no place agrees with the answer, or when they quote different passages:
-    then the lawyer chooses («Vali allikas»)."""
-    if proposal.chosen_outcome_id is not None:
-        return None
+    """The place an answer keeps as its proof: of the places whose guess points the way the
+    lawyer answered, the one of the latest stage, or the earliest that quotes the same passage
+    (the one the tab shows in full). None when no place agrees with the answer: «Jah» never
+    rests on a ✕ place."""
     family = _owners(user, matter).filter(Q(pk=proposal.pk) | Q(merged_into=proposal))
     order = {str(stage): place for place, stage in enumerate(STAGE_ORDER)}
     rows = sorted(
         (r for r in _places(list(_outcomes(family))) if _agrees(r, str(proposal.verdict))),
         key=lambda r: (order.get(str(r.stage), len(order)), r.created_at),
     )
-    if not rows or _distinct(rows) > 1:
+    if not rows:
         return None
-    return rows[0]
+    last = _plain(rows[-1].quote)
+    return next(row for row in rows if _plain(row.quote) == last)
 
 
 @transaction.atomic
@@ -470,11 +470,16 @@ def answer(
     source: ProposalOutcome | None = None,
 ) -> KodaProposal:
     """«Kas arvestati?» answered, on the Teema or in Haldus: the mark, and with it the place
-    that shows it: ``source`` when the person chose one, else `_proof`'s."""
+    that shows it: ``source`` when the person pointed at one, else the one kept already when it
+    agrees with the answer, else `_proof`'s. One that says the opposite is not kept."""
     marked = ledger.mark(proposal, actor=user, verdict=verdict, note=note)
-    place = source or _proof(user, matter, marked)
-    if place is not None:
-        ledger.choose_source(place, actor=user, proposal=marked)
+    kept = marked.chosen_outcome
+    if source is not None or kept is None or not _agrees(kept, str(marked.verdict)):
+        place = source or _proof(user, matter, marked)
+        if place is not None:
+            ledger.choose_source(place, actor=user, proposal=marked)
+        elif kept is not None:
+            ledger.clear_source(marked, actor=user)
     suggestions.clear_unsure(SuggestionKind.OUTCOME, marked.pk)
     return marked
 

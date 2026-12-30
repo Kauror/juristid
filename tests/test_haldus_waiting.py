@@ -19,7 +19,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from app.ai_helpers import ledger as ledger_service
-from app.ai_helpers import outcomes, outcomes_teema, switches
+from app.ai_helpers import outcomes, outcomes_teema, switches, valdkond
 from app.ai_helpers.enums import (
     Helper,
     Outcome,
@@ -44,6 +44,7 @@ from app.intelligence.models import MatterWorkVictory
 from app.matters.enums import EngagementKind
 from app.matters.models import MatterEngagement
 from app.organisations.models import OrganisationType
+from app.reporting import classification
 from app.reporting.models import ClassificationSuggestion, SuggestionStatus
 from app.taxonomy.models import PolicyArea
 from app.workflow.enums import Track
@@ -164,7 +165,7 @@ def test_a_kind_whose_helper_is_off_is_left_out(signed_in, opinion):
         Helper.OUTCOMES, enabled=False, matters=[], owners=[], batch_size=20, actor=None
     )
     page = _list(signed_in, liik="tulemus")
-    assert "Koja ettepanekud" not in page and "Valdkond ja menetlusliik" in page
+    assert "Koja ettepanekud" not in page and ">Saatja" in page
 
 
 def test_a_simulated_row_is_never_shown_in_production(signed_in, opinion, settings):
@@ -535,77 +536,306 @@ def _filed(matter: Any) -> tuple[list[str], str]:
     return sorted(matter.policy_areas.values_list("key", flat=True)), matter.track
 
 
-def test_valdkond_is_edited_confirmed_and_taken_back(signed_in, specialist, areas):
-    _press(
-        signed_in,
-        specialist,
-        "valdkond",
-        areas,
-        "salvesta",
-        valdkond=["energeetika", ""],
-        menetlusliik=Track.DOMESTIC,
-    )
-    areas.refresh_from_db()
-    assert (areas.policy_area_keys, areas.status) == (["energeetika"], ProposalStatus.PENDING)
+def test_valdkond_is_edited_confirmed_and_taken_back(signed_in, specialist, sender):
+    """The sender beside it is neither written nor lost."""
+    ministry = sender.sender
+    refused = _press(signed_in, specialist, "valdkond", sender, "salvesta", valdkond=[""])
+    assert "Vali valdkond." in refused.content.decode()
+    _press(signed_in, specialist, "valdkond", sender, "salvesta", valdkond=["energeetika", ""])
+    sender.refresh_from_db()
+    assert (sender.policy_area_keys, sender.status) == (["energeetika"], SuggestionStatus.PENDING)
     assert "Muudetud, ootab otsust" in _list(signed_in, liik="valdkond")
-    _press(signed_in, specialist, "valdkond", areas, "jah")
-    assert _filed(areas.matter) == (["energeetika"], Track.DOMESTIC)
-    _press(signed_in, specialist, "valdkond", areas, "tagasi")
-    areas.refresh_from_db()
-    assert areas.status == ProposalStatus.PENDING and _filed(areas.matter) == ([], "")
-    actions = SuggestionChange.objects.filter(item=areas.pk).values_list("action", flat=True)
+    _press(signed_in, specialist, "valdkond", sender, "jah")
+    assert _filed(sender.matter)[0] == ["energeetika"]
+    assert not sender.matter.source_organisations.exists()
+    _press(signed_in, specialist, "valdkond", sender, "tagasi")
+    sender.refresh_from_db()
+    assert sender.status == SuggestionStatus.PENDING and _filed(sender.matter)[0] == []
+    assert sender.sender == ministry
+    actions = SuggestionChange.objects.filter(item=sender.pk).values_list("action", flat=True)
     assert list(actions) == [SuggestionAction.EDIT, SuggestionAction.ACCEPT, SuggestionAction.UNDO]
 
 
-def test_take_back_never_removes_what_somebody_chose_since(signed_in, specialist, areas):
-    _press(signed_in, specialist, "valdkond", areas, "jah")
-    areas.matter.policy_areas.add(PolicyArea.objects.get(key="energeetika"))
-    said = _press(signed_in, specialist, "valdkond", areas, "tagasi").content.decode()
+def test_take_back_never_removes_what_somebody_chose_since(signed_in, specialist, sender):
+    _press(signed_in, specialist, "valdkond", sender, "jah")
+    sender.matter.policy_areas.add(PolicyArea.objects.get(key="energeetika"))
+    said = _press(signed_in, specialist, "valdkond", sender, "tagasi").content.decode()
     assert "Teemat on vahepeal muudetud" in said
-    assert _filed(areas.matter)[0] == ["energeetika", "maksud-ja-toll"]
+    assert _filed(sender.matter)[0] == ["energeetika", "maksud-ja-toll"]
 
 
-def test_only_the_missing_field_is_offered_and_the_other_keeps_its_value(
+def _propose(item, keys):
+    classification.propose(item.matter, keys=keys, reason="AI ütles nii.", confidence="m")
+    item.refresh_from_db()
+
+
+def test_two_different_suggestions_are_one_row_and_the_person_picks(signed_in, specialist, sender):
+    _propose(sender, ["energeetika"])
+    (row,) = _kind("valdkond").rows(
+        specialist, list(_kind("valdkond").listed(specialist, waiting.OPEN))
+    )
+    assert row.several and not row.tickable
+    page = _list(signed_in, liik="valdkond")
+    assert "Pealkirja järgi" in page and "AI abiline" in page and "data-dec-group" not in page
+    said = _press(signed_in, specialist, "valdkond", sender, "jah").content.decode()
+    assert "Vali valdkond." in said and _filed(sender.matter)[0] == []
+    _press(signed_in, specialist, "valdkond", sender, "jah", allikas="ai")
+    assert _filed(sender.matter)[0] == ["energeetika"]
+    _press(signed_in, specialist, "valdkond", sender, "tagasi")
+    _press(signed_in, specialist, "valdkond", sender, "jah", allikas="pealkiri")
+    assert _filed(sender.matter)[0] == ["maksud-ja-toll"]
+
+
+def test_changing_a_row_with_two_suggestions_leaves_one(signed_in, specialist, sender):
+    _propose(sender, ["energeetika"])
+    _press(signed_in, specialist, "valdkond", sender, "salvesta", valdkond=["maksud-ja-toll"])
+    row = _kind("valdkond").find(specialist, sender.pk)
+    assert row.tickable and row.changed
+
+
+def test_the_same_areas_twice_are_one_suggestion(specialist, sender):
+    _propose(sender, ["maksud-ja-toll"])
+    row = _kind("valdkond").find(specialist, sender.pk)
+    assert row.tickable and row.explanation == "AI ütles nii."
+
+
+def test_the_helper_asks_a_teema_the_title_review_never_named(specialist, areas):
+    classification.propose(areas.matter, keys=["energeetika"], reason="", confidence="l")
+    (item,) = _kind("valdkond").waiting(specialist)
+    assert item.matter == areas.matter and item.policy_area_keys == ["energeetika"]
+
+
+def test_an_answered_teema_is_asked_again_only_about_other_areas(signed_in, specialist, sender):
+    _press(signed_in, specialist, "valdkond", sender, "ei")
+    _propose(sender, ["maksud-ja-toll"])
+    assert sender.status == SuggestionStatus.DISMISSED
+    _propose(sender, ["energeetika"])
+    assert sender.status == SuggestionStatus.PENDING and sender.decided_by is None
+    kept = SuggestionChange.objects.filter(item=sender.pk).last()
+    assert kept.before["status"] == "DISMISSED" and kept.before["areas"] == ["maksud-ja-toll"]
+    _press(signed_in, specialist, "valdkond", sender, "jah")
+    _propose(sender, ["maksud-ja-toll"])
+    assert sender.status == SuggestionStatus.ACCEPTED
+
+
+def test_menetlusliik_leaves_the_valdkond_question_waiting(signed_in, specialist, areas):
+    classification.propose(areas.matter, keys=areas.policy_area_keys, reason="", confidence="h")
+    question = areas.matter.classification_suggestion
+    form = {"menetlusliik": Track.STRATEGY}
+    _press(signed_in, specialist, "menetlusliik", areas, "salvesta", **form)
+    page = _list(signed_in, liik="menetlusliik")
+    assert "Maksud" not in page
+    _press(signed_in, specialist, "menetlusliik", areas, "jah")
+    assert _filed(areas.matter) == ([], Track.STRATEGY)
+    assert list(_kind("valdkond").waiting(specialist)) == [question]
+    _press(signed_in, specialist, "menetlusliik", areas, "tagasi")
+    assert _filed(areas.matter) == ([], "")
+    _press(signed_in, specialist, "menetlusliik", areas, "ei")
+    assert list(_kind("valdkond").waiting(specialist)) == [question]
+
+
+def test_valdkond_leaves_the_menetlusliik_waiting_and_is_not_asked_on_the_teema(
     signed_in, specialist, areas
 ):
-    areas.matter.policy_areas.add(PolicyArea.objects.get(key="energeetika"))
-    url = reverse("haldus:waiting_row", kwargs={"kind": "valdkond", "pk": areas.pk})
-    form = signed_in.get(url, {"muuda": "1"}).content.decode()
-    assert 'name="menetlusliik"' in form and 'name="valdkond"' not in form
-    _press(signed_in, specialist, "valdkond", areas, "salvesta", menetlusliik=Track.DOMESTIC)
-    areas.refresh_from_db()
-    assert areas.policy_area_keys == ["maksud-ja-toll"]
+    classification.propose(areas.matter, keys=areas.policy_area_keys, reason="", confidence="h")
+    question = areas.matter.classification_suggestion
+    _press(signed_in, specialist, "valdkond", question, "ei")
+    assert list(_kind("menetlusliik").waiting(specialist)) == [areas]
+    (shown,) = valdkond.waiting(ValdkondProposal.objects.all())
+    assert valdkond.row_for(shown, {})["areas"] == []
+    valdkond.accept(shown, actor=specialist)
+    assert _filed(areas.matter) == ([], Track.DOMESTIC)
 
 
-def test_a_row_the_teema_no_longer_needs_says_so(signed_in, specialist, areas):
-    seen = _token(specialist, "valdkond", areas)
-    areas.matter.policy_areas.add(PolicyArea.objects.get(key="energeetika"))
-    areas.matter.track = Track.DOMESTIC
-    areas.matter.save()
-    said = _press(signed_in, specialist, "valdkond", areas, "jah", nahtud=seen).content.decode()
+def test_refusing_the_proposal_on_the_teema_refuses_its_areas_here(specialist, areas, sender):
+    classification.propose(areas.matter, keys=areas.policy_area_keys, reason="", confidence="h")
+    valdkond.dismiss(areas, actor=specialist)
+    assert areas.matter not in [q.matter for q in _kind("valdkond").waiting(specialist)]
+    # Beside the title review's own suggestion only the helper's half goes.
+    _propose(sender, ["energeetika"])
+    classification.refuse(sender.matter_id, ["energeetika"], actor=specialist)
+    assert _kind("valdkond").find(specialist, sender.pk).tickable
+
+
+@pytest.fixture
+def named(areas):
+    """A proposal that names a sender beside its Menetlusliik."""
+    areas.sender = factories.OrganisationFactory(name="Pakutud saatja")
+    areas.save()
+    return areas
+
+
+def _senders(item: Any) -> list[str]:
+    return [org.name for org in item.matter.source_organisations.all()]
+
+
+@pytest.mark.parametrize("first", ["jah", "ei"])
+def test_menetlusliik_and_saatja_are_answered_apart(signed_in, specialist, named, first):
+    """Either answer about one leaves the other as it was, and is taken back alone."""
+    assert "Pakutud saatja" not in _list(signed_in, liik="menetlusliik")
+    _press(signed_in, specialist, "menetlusliik", named, first)
+    track = Track.DOMESTIC if first == "jah" else ""
+    assert _filed(named.matter) == ([], track) and _senders(named) == []
+    assert list(_kind("saatja").waiting(specialist)) == [named]
+    _press(signed_in, specialist, "saatja", named, "jah")
+    assert _filed(named.matter) == ([], track) and _senders(named) == ["Pakutud saatja"]
+    _press(signed_in, specialist, "menetlusliik", named, "tagasi")
+    assert _filed(named.matter) == ([], "") and _senders(named) == ["Pakutud saatja"]
+    assert list(_kind("menetlusliik").waiting(specialist)) == [named]
+    _press(signed_in, specialist, "saatja", named, "tagasi")
+    assert _senders(named) == [] and list(_kind("saatja").waiting(specialist)) == [named]
+
+
+def test_a_refused_saatja_leaves_the_menetlusliik_waiting(signed_in, specialist, named):
+    _press(signed_in, specialist, "saatja", named, "ei")
+    assert not _kind("saatja").waiting(specialist).exists() and _senders(named) == []
+    assert list(_kind("menetlusliik").waiting(specialist)) == [named]
+    page = _list(signed_in, liik="saatja", olek="otsustatud")
+    assert "Käibemaks" in page and 'value="tagasi"' in page
+    assert "Käibemaks" not in _list(signed_in, liik="menetlusliik", olek="otsustatud")
+
+
+def test_a_wrong_saatja_is_changed_before_the_answer(signed_in, specialist, named):
+    ministry = factories.OrganisationFactory(name="Ministeerium", organisation_type="MINISTRY")
+    said = _press(signed_in, specialist, "saatja", named, "salvesta", saatja="")
+    assert "Vali saatja." in said.content.decode()
+    _press(signed_in, specialist, "saatja", named, "salvesta", saatja=str(ministry.pk))
+    page = _list(signed_in, liik="saatja")
+    assert "Ministeerium" in page and "Muudetud, ootab otsust" in page
+    _press(signed_in, specialist, "saatja", named, "jah")
+    assert _senders(named) == ["Ministeerium"]
+
+
+def test_one_saatja_is_confirmed_on_many_teemad(signed_in, specialist, named):
+    other = ValdkondProposal.objects.create(
+        matter=factories.MatterFactory(owner=specialist, track=""),
+        track=Track.STRATEGY,
+        sender=named.sender,
+        confidence="m",
+    )
+    picked = [f"{row.pk}:{_token(specialist, 'saatja', row)}" for row in (named, other)]
+    url = reverse("haldus:waiting_confirm", kwargs={"kind": "saatja"})
+    assert "Kinnitatud: 2." in signed_in.post(url, {"rida": picked}, **HTMX).content.decode()
+    assert _senders(named) == _senders(other) == ["Pakutud saatja"]
+    assert _kind("menetlusliik").waiting(specialist).count() == 2
+
+
+def test_not_sure_about_the_saatja_says_nothing_about_the_menetlusliik(
+    signed_in, specialist, named
+):
+    _press(signed_in, specialist, "saatja", named, "pole-kindel")
+    assert not _kind("saatja").listed(specialist, waiting.OPEN).exists()
+    assert list(_kind("menetlusliik").listed(specialist, waiting.OPEN)) == [named]
+
+
+def test_a_sender_the_teema_has_is_neither_asked_nor_replaced(signed_in, specialist, named):
+    seen = _token(specialist, "saatja", named)
+    ours = factories.OrganisationFactory(name="Oma saatja")
+    named.matter.source_organisations.add(ours)
+    assert not _kind("saatja").waiting(specialist).exists()
+    said = _press(signed_in, specialist, "saatja", named, "jah", nahtud=seen).content.decode()
+    assert "See ettepanek ei oota enam otsust." in said
+    assert _senders(named) == ["Oma saatja"]
+
+
+def test_take_back_leaves_a_saatja_chosen_since(signed_in, specialist, named):
+    _press(signed_in, specialist, "saatja", named, "jah")
+    named.matter.source_organisations.add(factories.OrganisationFactory(name="Lisatud"))
+    said = _press(signed_in, specialist, "saatja", named, "tagasi").content.decode()
+    assert "Teemat on vahepeal muudetud" in said and len(_senders(named)) == 2
+
+
+def test_a_joined_answer_from_before_is_taken_back_whole(signed_in, specialist, named):
+    """Until 29.12.2026 «Jah» about the Menetlusliik wrote the sender with it."""
+    _press(signed_in, specialist, "menetlusliik", named, "jah")
+    named.matter.source_organisations.add(named.sender)
+    change = SuggestionChange.objects.get(item=named.pk)
+    change.after = {**change.after, "sender": str(named.sender_id)}
+    change.save()
+    _press(signed_in, specialist, "menetlusliik", named, "tagasi")
+    assert _filed(named.matter) == ([], "") and _senders(named) == []
+
+
+@pytest.mark.parametrize(("key", "name"), [("valdkond", "sender"), ("menetlusliik", "areas")])
+def test_a_row_the_teema_no_longer_needs_says_so(signed_in, specialist, request, key, name):
+    item = request.getfixturevalue(name)
+    seen = _token(specialist, key, item)
+    item.matter.policy_areas.add(PolicyArea.objects.get(key="energeetika"))
+    item.matter.track = Track.DOMESTIC
+    item.matter.save()
+    said = _press(signed_in, specialist, key, item, "jah", nahtud=seen).content.decode()
     assert "See ettepanek ei oota enam otsust." in said
 
 
-def test_sender_is_edited_confirmed_and_taken_back(signed_in, specialist, sender):
-    matter = sender.matter
-    matter.policy_areas.add(PolicyArea.objects.get(key="energeetika"))
-    _press(signed_in, specialist, "saatja", sender, "salvesta", valdkond="maksud-ja-toll")
-    sender.refresh_from_db()
-    assert (sender.sender, sender.status) == (None, SuggestionStatus.PENDING)
-    _press(
-        signed_in,
-        specialist,
-        "saatja",
-        sender,
-        "salvesta",
-        valdkond="maksud-ja-toll",
-        saatja=str(factories.OrganisationFactory(organisation_type="MINISTRY").pk),
+def test_a_whole_valdkond_is_confirmed_in_one_go(signed_in, specialist):
+    rows = [
+        ClassificationSuggestion.objects.create(
+            matter=factories.MatterFactory(owner=specialist),
+            policy_area_keys=["maksud-ja-toll"],
+            confidence="h",
+            source="test",
+        )
+        for _ in range(30)
+    ]
+    picked = [f"{row.pk}:{_token(specialist, 'valdkond', row)}" for row in rows]
+    url = reverse("haldus:waiting_confirm", kwargs={"kind": "valdkond"})
+    said = signed_in.post(url, {"rida": picked}, **HTMX).content.decode()
+    assert "Kinnitatud: 30." in said
+    assert not _kind("valdkond").waiting(specialist).exists()
+
+
+def test_what_waited_before_the_two_lists_is_moved(specialist, areas, sender):
+    """Migration ai_helpers/0018, on the rows as the earlier version left them."""
+    import importlib
+
+    from django.apps import apps
+
+    both = ValdkondProposal.objects.create(
+        matter=sender.matter,
+        policy_area_keys=["energeetika"],
+        track=Track.DOMESTIC,
+        confidence="m",
+        reason="AI",
     )
-    _press(signed_in, specialist, "saatja", sender, "jah")
-    assert _filed(matter)[0] == ["energeetika", "maksud-ja-toll"]
-    assert matter.source_organisations.count() == 1
-    _press(signed_in, specialist, "saatja", sender, "tagasi")
-    assert _filed(matter)[0] == ["energeetika"] and not matter.source_organisations.exists()
+    refused = ClassificationSuggestion.objects.create(
+        matter=factories.MatterFactory(owner=specialist, track=""),
+        policy_area_keys=["maksud-ja-toll"],
+        confidence="h",
+        source="test",
+    )
+    classification.dismiss(refused, actor=specialist)
+    ValdkondProposal.objects.create(
+        matter=refused.matter, policy_area_keys=["energeetika"], confidence="m"
+    )
+    sender.matter.track = ""
+    sender.matter.save()
+    moved = importlib.import_module("app.ai_helpers.migrations.0018_areas_asked_once")
+    for _ in range(2):  # a second run changes nothing
+        moved.gather(apps, None)
+        for row in (sender, both, refused):
+            row.refresh_from_db()
+        assert areas.matter.classification_suggestion.policy_area_keys == ["maksud-ja-toll"]
+        assert sender.other_area_keys == ["energeetika"] and both.sender == sender.sender
+        assert refused.status == "PENDING" and refused.policy_area_keys == ["energeetika"]
+        assert SuggestionChange.objects.filter(item=refused.pk).count() == 2
+        assert _kind("valdkond").waiting(specialist).count() == 3
+
+
+def test_the_move_is_made_by_the_migration_itself(specialist, areas, sender):
+    """`ai_helpers/0018` through the executor: back takes nothing away, forward asks once."""
+    from tests.test_ai_helpers_switches import _migrate_switches_to
+
+    ValdkondProposal.objects.create(
+        matter=sender.matter, policy_area_keys=["energeetika"], confidence="m", reason="AI"
+    )
+    try:
+        _migrate_switches_to(("ai_helpers", "0017_sender_beside_the_track"))
+        assert ClassificationSuggestion.objects.count() == 1
+    finally:
+        _migrate_switches_to(("ai_helpers", "0018_areas_asked_once"))
+    sender.refresh_from_db()
+    assert sender.other_area_keys == ["energeetika"]
+    assert areas.matter.classification_suggestion.policy_area_keys == ["maksud-ja-toll"]
 
 
 def test_survey_link_is_filled_moved_and_taken_back(signed_in, specialist, survey):
@@ -626,7 +856,7 @@ def test_survey_link_is_filled_moved_and_taken_back(signed_in, specialist, surve
 
 
 @pytest.mark.parametrize(
-    ("key", "name"), [("valdkond", "areas"), ("saatja", "sender"), ("kysimustik", "survey")]
+    ("key", "name"), [("menetlusliik", "areas"), ("valdkond", "sender"), ("kysimustik", "survey")]
 )
 def test_no_writes_nothing_and_can_be_taken_back(signed_in, specialist, request, key, name):
     item = request.getfixturevalue(name)
@@ -641,9 +871,9 @@ def test_no_writes_nothing_and_can_be_taken_back(signed_in, specialist, request,
 
 
 def test_an_acceptance_without_a_recorded_history_is_not_offered_back(signed_in, specialist, areas):
-    _press(signed_in, specialist, "valdkond", areas, "jah")
+    _press(signed_in, specialist, "menetlusliik", areas, "jah")
     SuggestionChange.objects.all().delete()
-    page = _list(signed_in, liik="valdkond", olek="otsustatud")
+    page = _list(signed_in, liik="menetlusliik", olek="otsustatud")
     assert "Käibemaks" in page and 'value="tagasi"' not in page
 
 
@@ -658,6 +888,15 @@ def test_the_filters_narrow_the_list(signed_in, specialist, other_specialist, op
     assert "Pikendada" not in _list(signed_in, jurist=str(other_specialist.pk))
     assert "Pikendada" not in _list(signed_in, pakub="NO")
     _list(signed_in, liik="x", olek="x", aasta="x", jurist="x", pakub="x", leht="x")
+
+
+def test_a_filter_stays_on_offer_when_nothing_is_left_under_it(
+    signed_in, other_specialist, opinion
+):
+    _yes(opinion)
+    page = _list(signed_in, aasta="2001", jurist=str(other_specialist.pk))
+    assert '<option value="2001" selected>2001</option>' in page
+    assert f'<option value="{other_specialist.pk}" selected>' in page
 
 
 def test_without_htmx_the_press_returns_to_the_same_list(signed_in, specialist, opinion):
@@ -684,9 +923,15 @@ def test_unknown_kinds_rows_and_answers_are_refused(signed_in, specialist, opini
 
 
 def test_every_kind_offers_its_edit_form_and_every_answer_names_a_real_row(
-    signed_in, specialist, opinion, areas, sender, survey
+    signed_in, specialist, opinion, named, sender, survey
 ):
-    items = {"tulemus": _yes(opinion), "valdkond": areas, "saatja": sender, "kysimustik": survey}
+    items = {
+        "tulemus": _yes(opinion),
+        "valdkond": sender,
+        "menetlusliik": named,
+        "saatja": named,
+        "kysimustik": survey,
+    }
     for key, item in items.items():
         page = _list(signed_in, liik=key)
         assert f'id="dec-{item.pk}"' in page and "data-dec-pick" in page
@@ -749,3 +994,42 @@ def test_estonian_days_are_written_short():
     assert waiting._days(day(2025, 12, 28), day(2026, 1, 5)) == "28.12.2025–5.1.2026"
     assert waiting._days(day(2026, 2, 3), None) == "3.2.2026"
     assert re.fullmatch(r"1\xa0670", waiting.thousands(1670))
+
+
+def test_the_next_page_starts_where_the_answered_rows_left_it(signed_in, specialist, opinion):
+    rows = [_yes(opinion, text=f"Ettepanek number {n:02d}") for n in range(60)]
+    seen = [row for row in rows if f"dec-{row.pk}" in _list(signed_in, liik="tulemus")]
+    assert len(seen) == 25
+    for row in seen[:10]:
+        _press(signed_in, specialist, "tulemus", row, "YES")
+    left = [row for row in rows if row not in seen]
+    pages = [_list(signed_in, liik="tulemus", leht=str(n), nihe="10") for n in (2, 3)]
+    assert [sum(f"dec-{row.pk}" in page for row in left) for page in pages] == [25, 10]
+    assert "Leht 3 / 3" in pages[1] and "nihe=10&amp;leht=2" in pages[1]
+    # A made-up number is no error, and the list's own first page is the first again.
+    _list(signed_in, liik="tulemus", leht="9", nihe="999999999")
+    first = _list(signed_in, liik="tulemus", nihe="10")
+    assert sum(f"dec-{row.pk}" in first for row in seen[10:]) == 15
+
+
+def test_a_refused_save_keeps_what_was_typed(signed_in, specialist, opinion):
+    row = _yes(opinion)
+    place = row.outcomes.get()
+    typed = {
+        "tekst": "Uus sõnastus",
+        "markus": "Minu märkus",
+        f"selgitus-{place.pk}": "Minu põhjus",
+    }
+    shown = _token(specialist, "tulemus", row)
+    ledger_service.edit(row, actor=specialist, text="Kolleegi sõnastus")
+    said = _press(signed_in, specialist, "tulemus", row, "salvesta", nahtud=shown, **typed)
+    body = said.content.decode()
+    assert waiting.CHANGED in body and "Kolleegi sõnastus" in body
+    assert all(text in body for text in typed.values()) and "Salvesta" in body
+    # Answered by a colleague meanwhile: the words stay to be copied, nothing is to be saved.
+    shown = _token(specialist, "tulemus", row)
+    _press(signed_in, specialist, "tulemus", row, "YES")
+    said = _press(signed_in, specialist, "tulemus", row, "salvesta", nahtud=shown, **typed)
+    body = said.content.decode()
+    assert waiting.ANSWERED in body and all(text in body for text in typed.values())
+    assert "Salvesta" not in body and "Loobu" in body

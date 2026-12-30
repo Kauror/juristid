@@ -173,3 +173,38 @@ again, the same letter does not bring it back, not even when its deadline
 changes; another letter does. A letter from before the night's window whose opinion date has
 passed brings nothing back (it tells nobody either). A draft that became a Teema or joined one
 is not touched. No schema change: the invitation already keeps the row it was put on.
+
+## Amendment 2026-12-27 — unrelated to one Teema is not known to all (owner's decision)
+
+§2 left out every document the per-Teema watch had found, also one the model called unrelated to
+that Teema: a new draft a broad title search came upon was then shown nowhere. Such a document may
+now become a candidate. It still counts as a Teema's own when any Teema's finding of it is not
+«Ei puutu», is not judged yet, or was put on the Teema by a person whatever the model said.
+
+## Amendment 2026-12-28 — a draft a Teema already covers leaves the list (owner's request)
+
+§2 compared a paper with the Teemad only on the night it arrived. A Teema that came later, from
+Lovable or from a lawyer, left its draft on the list beside it. Now the whole list is compared
+every night, after the registers are read and before the model and the bell, and again when «Uus
+teema» is saved (`app/register_watch/already_teema.py`).
+
+**Only a certain match with exactly one open, unrestricted, non-TEST Teema counts:** the same
+Riigikogu number in both titles; a bill of the draft already tied to the Teema; or the same full
+name (endings, covering words, spaces and brackets aside, or the draft's own quoted name) with the
+Teema received within 30 days of one of the draft's papers. Many drafts amend one law under one
+name, so there the topic in brackets must agree as well. A draft with a number is never matched by
+name, and the model's suggestion counts for nothing. Doubt leaves the row on the list.
+
+**What the Teema gets:** the draft's register addresses as `Menetluse link`s (at most five, marked
+«lisatud automaatselt» as in ADR 0244) and its bill, never one a person removed. A Teema a lawyer
+files here also gets its sender, if the box was left empty. Nothing else: not the received date
+(the registers' first day differs from it in most cases), title, deadline or owner. The Lovable
+synchronisation writes none of these and is unchanged.
+
+**Undone by a person.** The draft is `ATTACHED` with nobody as its decider and `auto_match` holding
+the reason and the ids written. It stands under «Juba teemana olemas» while its Teema is open; «Too
+tagasi» takes those links and ties off, lists the draft again and never matches it by itself again.
+When the Teema is deleted, the draft returns.
+
+§4's sender was the ministry whose register showed the paper first, which is the letter's receiver.
+It is now the one sender the first incoming letters name, the Riigikogu for a bill, else left empty.

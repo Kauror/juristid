@@ -20,7 +20,7 @@ BOARD = "/minu-asjad/statistika/"
 EDIT = f"{BOARD}?muuda=1"
 BLOCKS = (
     "Välja saadetud arvamused kuude lõikes",
-    "Teemasid perioodil",
+    "Teemad adressaadi järgi",
     "Teemad menetlusliigi järgi",
     "Saadetud arvamused eelmise aasta sama ajaga",
 )
@@ -93,11 +93,18 @@ def _clear(page, base_url: str) -> None:
     expect(page.get_by_text("Töölaual ei ole veel midagi.")).to_be_visible()
 
 
+def _add_with_the_pen(page, name: str) -> None:
+    """The small pen on a block opens «Lisa enda statistika lauale»; pressing that adds it."""
+    form = page.locator(f'form[data-board-label="{name}"]')
+    page.locator("[data-board-pen]").filter(has=form).locator("summary").click()
+    form.get_by_role("button", name="Lisa enda statistika lauale", exact=True).click()
+
+
 def test_a_block_goes_to_the_board_from_its_own_page(page, base_url):
     sign_in(page, base_url, SANDRA)
     _clear(page, base_url)
     page.goto(f"{base_url}/statistika/")
-    page.get_by_role("button", name=re.compile(f"^Lisa statistika.*{BLOCKS[0]}$")).click()
+    _add_with_the_pen(page, BLOCKS[0])
     link = page.get_by_role("link", name=re.compile(f"^Töölaual.*{BLOCKS[0]}$"))
     expect(link).to_be_focused()
     link.click()
@@ -322,7 +329,7 @@ def test_a_figure_of_minu_statistika_goes_to_the_board(page, base_url):
     sign_in(page, base_url, SANDRA)
     _clear(page, base_url)
     page.goto(f"{base_url}/minu-asjad/statistika/arvud/")
-    page.get_by_role("button", name=re.compile("^Lisa statistika.*Tähtaja ületanud$")).click()
+    _add_with_the_pen(page, "Tähtaja ületanud")
     link = page.get_by_role("link", name=re.compile("^Töölaual.*Tähtaja ületanud$"))
     expect(link).to_be_focused()
     link.click()

@@ -61,6 +61,8 @@ PERIOD_ALL = "koik"
 #: Spans a «Küsi» question can be about; a tile on the board keeps them (docs/adr/0281 §13).
 PERIOD_THREE_MONTHS = "3kuud"
 PERIOD_SIX_MONTHS = "6kuud"
+#: The last full week, Monday to Sunday: a number on the board can have it (docs/adr/0281 §19).
+PERIOD_LAST_WEEK = "eelminenadal"
 #: The value «Vali periood» submits; its two days arrive as `alates` and `kuni`
 #: and are read into one ``YYYY-MM-DD..YYYY-MM-DD`` key (`from_request`).
 PERIOD_CHOSEN = "vali"
@@ -201,6 +203,13 @@ def twelve_months(today: date) -> Period:
     return replace(day_period(first, today), key=PERIOD_TWELVE_MONTHS, label="Viimased 12 kuud")
 
 
+def last_week(today: date) -> Period:
+    """The last full week, Monday to Sunday: 21.–27.12.2026 on every day of the week after it."""
+    monday = today - timedelta(days=today.weekday() + 7)
+    week = day_period(monday, monday + timedelta(days=6))
+    return replace(week, key=PERIOD_LAST_WEEK, label="Eelmine nädal")
+
+
 def period_options(today: date) -> list[Period]:
     """The quick choices every Statistika tab offers, resolved against today.
 
@@ -226,6 +235,7 @@ def _named_periods(today: date) -> dict[str, Period]:
     for key, months in ((PERIOD_THREE_MONTHS, 3), (PERIOD_SIX_MONTHS, 6)):
         first = _months_back(today, months) + timedelta(days=1)
         named[key] = replace(day_period(first, today), key=key, label=f"Viimased {months} kuud")
+    named[PERIOD_LAST_WEEK] = last_week(today)
     return named
 
 

@@ -5,8 +5,10 @@ One multi-valued register dimension in Täpsem otsing (owner's brief of 2026-11-
 Checkboxes rather than `<select multiple>`: a lawyer should not have to know
 Ctrl-click to choose two stages. Ticked values are alternatives (OR); the
 different groups narrow each other (AND) — register_filters.MULTI_VALUE_PARAMS.
-Nothing ticked means the dimension is not narrowed. «Määramata» (`puudub`) is
-one of the values, never «kõik».
+Nothing ticked means the dimension is not narrowed, and a group that has
+«Määramata» says so with «Kõik» first (owner, 28.12.2026). «Kõik» sends nothing:
+it has no name, and js/ux.js lets it clear the group. «Määramata» (`puudub`) is
+one of the values, never «kõik», and stands last.
 
 Each box repeats the parameter (`?hetkeseis=a&hetkeseis=b`), so a link written
 before, with one value, still reads the same. Draft until «Filtreeri» is
@@ -18,8 +20,8 @@ pressed: the form is a plain GET and nothing here changes the list by itself.
   <div class="choicegroup__options{% if inline %} choicegroup__options--inline{% endif %}">
     {% if missing %}
       <label class="checkline">
-        <input type="checkbox" name="{{ name }}" value="puudub" {% if "puudub" in chosen %}checked{% endif %}>
-        Määramata
+        <input type="checkbox" data-choice-all {% if not chosen %}checked{% endif %}>
+        Kõik
       </label>
     {% endif %}
     {% for value, text in options %}
@@ -41,5 +43,11 @@ pressed: the form is a plain GET and nothing here changes the list by itself.
         </label>
       {% endif %}{% endwith %}{% endif %}
     {% endfor %}
+    {% if missing %}
+      <label class="checkline">
+        <input type="checkbox" name="{{ name }}" value="puudub" {% if "puudub" in chosen %}checked{% endif %}>
+        Määramata
+      </label>
+    {% endif %}
   </div>
 </fieldset>

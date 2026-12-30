@@ -178,6 +178,13 @@ class OpinionFact:
         return SOURCE_LABELS.get(self.source, self.source)
 
     @property
+    def from_archive(self) -> bool:
+        """A Postipoiss letter or the register's imported history, not Juristid's own record."""
+        return self.source == SOURCE_IMPORTED or (
+            self.source == SOURCE_SUBMISSION and self.channel == POSTIPOISS_CHANNEL
+        )
+
+    @property
     def submission_id(self) -> str:
         """The registered `Koja arvamus` behind a source-1 fact, for a link to it."""
         kind, _, identity = self.record_id.partition(":")

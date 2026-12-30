@@ -47,6 +47,7 @@ from __future__ import annotations
 import datetime as dt
 import hashlib
 import logging
+import uuid as uuid_module
 from collections.abc import Collection
 from dataclasses import dataclass, replace
 from typing import Any
@@ -520,6 +521,14 @@ def _decisions(matter: Any) -> dict[str, FindingDecision]:
     }
 
 
+def _file_url(document: str) -> str:
+    """Where the opinion a position was read from is, or "" when it is not a Riigikogu file."""
+    try:
+        return client.file_url(uuid_module.UUID(document))
+    except ValueError:
+        return ""
+
+
 def teema_bills(matter: Any) -> list[dict[str, Any]]:
     """Per bill this Teema follows: its latest analysis and the positions not set aside,
     grouped by issue, each with its fingerprint and decision."""
@@ -537,6 +546,7 @@ def teema_bills(matter: Any) -> list[dict[str, Any]]:
             issues[-1]["positions"].append(
                 {
                     "position": position,
+                    "url": _file_url(str(position.get("document") or "")),
                     "fingerprint": fingerprint,
                     "confirmed": decision is not None,
                 }
@@ -549,13 +559,23 @@ def teema_bills(matter: Any) -> list[dict[str, Any]]:
 
 @ai_teema.section(Helper.POSITIONS)
 def section(user: Any, matter: Any) -> dict[str, Any]:
-    return {"template": "matters/_ai_positions.html", "bills": teema_bills(matter)}
+    bills = teema_bills(matter)
+    return {
+        "template": "matters/_ai_positions.html",
+        "bills": bills,
+        "waiting": _waiting(bills)[0],
+    }
+
+
+def _waiting(bills: list[dict[str, Any]]) -> tuple[int, bool]:
+    """How many positions wait for a decision, and whether there is any at all."""
+    rows = [p for b in bills for i in b["issues"] for p in i["positions"]]
+    return sum(1 for p in rows if not p["confirmed"]), bool(rows)
 
 
 @ai_teema.badge(Helper.POSITIONS)
 def badge(user: Any, matter: Any) -> tuple[int, bool]:
-    rows = [p for b in teema_bills(matter) for i in b["issues"] for p in i["positions"]]
-    return sum(1 for p in rows if not p["confirmed"]), bool(rows)
+    return _waiting(teema_bills(matter))
 
 
 @ai_teema.decider(SLUG, Helper.POSITIONS)

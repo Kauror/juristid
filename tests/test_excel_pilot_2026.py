@@ -14,7 +14,6 @@ import pytest
 from django.db import IntegrityError, transaction
 from django.utils import timezone
 
-from app.legacy_import.register_semantics import is_terminal_status
 from app.submissions.enums import SentAtPrecision, SubmissionStatus
 from app.submissions.models import Submission
 from app.workflow.enums import Disposition
@@ -49,8 +48,6 @@ def test_the_departments_current_status_labels_resolve():
         mapping = resolve_legacy_status(label)
         assert mapping is not None and mapping.stage is not None, label
         assert mapping.stage.key == key
-    assert is_terminal_status("rohkem ei tegele")
-    assert is_terminal_status("Rohkem ei tegele ")
     historical = resolve_legacy_status("rohkem pole tegevusi plaanis")
     assert historical.stage is None and historical.disposition == Disposition.MONITORING_STOPPED
 

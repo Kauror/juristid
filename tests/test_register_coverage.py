@@ -15,6 +15,7 @@ from app.notifications import acknowledgement, feed, inbox
 from app.register_watch import candidates, coverage, phrases, views, watch
 from app.register_watch.models import (
     RegisterAlert,
+    RegisterNoteSeen,
     RegisterState,
     TargetOrigin,
     WatchSource,
@@ -65,8 +66,8 @@ def _teema(owner, ministry: str, title: str = "Jäätmeseaduse muutmise eelnõu"
     return matter
 
 
-def _page(client, matter) -> str:
-    return client.get(reverse("matters:matter_detail", kwargs={"pk": matter.pk})).content.decode()
+def _page(client, matter, tab: str = "matter_detail") -> str:
+    return client.get(reverse(f"matters:{tab}", kwargs={"pk": matter.pk})).content.decode()
 
 
 # -- counting the nights -----------------------------------------------------------
@@ -249,8 +250,12 @@ def test_a_teema_of_a_never_read_ministry_says_so(client, specialist, ministry, 
     # No word to look for its draft by in Riigi Teataja either (ADR 0277).
     matter = _teema(specialist, ministry, "Määruse eelnõu")
     client.force_login(specialist)
-    body = _page(client, matter)
-    assert 'data-register-note="unread"' in body
+    # On «Registritest» only (28.12.2026).
+    for elsewhere in ("matter_detail", "matter_documents"):
+        assert "dokumendiregistrit ei saa automaatselt lugeda" not in _page(
+            client, matter, elsewhere
+        )
+    body = _page(client, matter, "matter_registers")
     assert "<strong>Seda teemat registrist automaatselt ei uuendata.</strong>" in body
     assert f"{whose} dokumendiregistrit ei saa automaatselt lugeda." in body
     assert f'href="{coverage.UNREAD_REGISTERS[ministry]}"' in body
@@ -286,6 +291,7 @@ def test_a_failing_register_is_said_on_its_ministrys_teemad_only(client, special
     assert 'data-register-note="failing"' in body
     assert "<strong>Registri kontroll ebaõnnestus.</strong>" in body
     assert f"{KLIM_SENTENCE}" in body
+    assert "data-register-note" not in _page(client, ours, "matter_documents")
     assert "data-register-note" not in _page(client, other)
 
     tab = client.get(reverse("matters:matter_registers", kwargs={"pk": ours.pk})).content.decode()
@@ -422,3 +428,40 @@ def test_the_server_alarm_names_the_register():
     assert not row.ok
     assert row.label == "Register reading: Kliimaministeeriumi dokumendiregister"
     assert http.OUT_OF_TIME not in row.detail
+
+
+def test_each_person_is_told_of_a_failing_register_once(client, specialist, department_head):
+    """Owner, 28.12.2026: gone once the person has seen it or pressed ×, for that person and
+    that Teema only; a register that is read and fails anew is said again."""
+    ours = _teema(specialist, "Kliimaministeerium")
+    other = _teema(specialist, "Kliimaministeerium", "Looduskaitseseaduse muutmise eelnõu")
+    _fail(3)
+    client.force_login(specialist)
+    body = _page(client, ours)
+    assert 'aria-label="Sulge"' in body and "intersect once" in body
+    # Reading the page writes nothing by itself: the browser says when it was on the screen.
+    assert not RegisterNoteSeen.objects.exists()
+    seen = reverse("matters:register_note_seen", kwargs={"pk": ours.pk})
+    # A failure that is not the present one is not kept.
+    client.post(seen, {"allikas": KLIM, "alates": "2020-01-01"}, headers={"HX-Request": "true"})
+    assert not RegisterNoteSeen.objects.exists()
+    for _ in range(2):
+        answer = client.post(
+            seen, {"allikas": KLIM, "alates": DAY.isoformat()}, headers={"HX-Request": "true"}
+        )
+        assert answer.status_code == 200
+    assert RegisterNoteSeen.objects.count() == 1
+    assert "data-register-note" not in _page(client, ours)
+    assert "data-register-note" in _page(client, other)
+    tab = client.get(reverse("matters:matter_registers", kwargs={"pk": ours.pk})).content.decode()
+    assert KLIM_SENTENCE in tab
+    client.force_login(department_head)
+    assert "data-register-note" in _page(client, ours)
+    # Without a script × is a button that comes back to the Teema.
+    answer = client.post(seen, {"allikas": KLIM, "alates": DAY.isoformat()})
+    assert answer.status_code == 302 and "data-register-note" not in _page(client, ours)
+
+    _night(DAY + dt.timedelta(days=3))
+    for night in range(4, 7):
+        _night(DAY + dt.timedelta(days=night), KLIM_REGISTER="ei vasta")
+    assert "data-register-note" in _page(client, ours)

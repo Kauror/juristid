@@ -160,8 +160,6 @@ def _rows(
             ReminderRow(
                 reminder=reminder,
                 matter_title=matter.title,
-                # The section anchor of the Teema page's «Jõustumine» block
-                # (templates/intelligence/partials/matter_sections.html).
                 matter_url=reverse("matters:matter_detail", kwargs={"pk": matter.pk})
                 + "#joustumine",
                 description=record.description,

@@ -35,7 +35,12 @@ from django.http import (
 from django.shortcuts import redirect, render
 from django.urls import reverse
 from django.utils import timezone
-from django.views.decorators.http import require_GET, require_http_methods, require_safe
+from django.views.decorators.http import (
+    require_GET,
+    require_http_methods,
+    require_POST,
+    require_safe,
+)
 
 from app.ai_helpers import teema as ai_teema
 from app.ai_helpers.enums import Helper
@@ -126,6 +131,24 @@ def matter_registers(request: HttpRequest, pk: Any) -> HttpResponse:
     context["tab"] = "registrid"
     context["nav_active"] = "teemad"
     return render(request, "matters/matter_registers.html", context)
+
+
+@require_POST
+@login_required
+def register_note_seen(request: HttpRequest, pk: Any) -> HttpResponse:
+    """The Teema's page showed this person a failing register, or they pressed ×."""
+    from app.register_watch import coverage
+
+    matter = get_visible_matter(request, pk)
+    coverage.mark_seen(
+        request.user,
+        matter,
+        str(request.POST.get("allikas", "")),
+        str(request.POST.get("alates", "")),
+    )
+    if request.headers.get("HX-Request"):
+        return HttpResponse("")
+    return HttpResponseRedirect(reverse("matters:matter_detail", kwargs={"pk": matter.pk}))
 
 
 @login_required

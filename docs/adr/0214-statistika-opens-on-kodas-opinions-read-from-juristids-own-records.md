@@ -245,6 +245,8 @@ correction and no re-import: each rule governs what is recorded from r104 on.
 5. **Labels (FUNB-02 remainder).** A registered opinion that is a Postipoiss letter
    (`channel = "Postipoiss"`) reads «Postipoissi ajalooline kiri», and a registered row in
    «Välja saadetud arvamused» links to its opinion on the Teema. Counts unchanged.
+   **Amended 2026-12-28 (owner):** the list no longer writes «Postipoissi ajalooline kiri» or
+   «Registri ajalugu (imporditud)» on a row; the CSV still names the record.
 6. **§4 — attribution labelled (J-04 option A).** Unchanged rules; Osakond's Meeskond says under
    the table that ARVAMUSI VÄLJA counts by the Teema's current owner, the Minu asjad foldout says
    the same, and Minu statistika's ⓘ says a later hand-over does not move its figure.
@@ -264,3 +266,23 @@ the MCP write tool, and enforcing `earliest_reliable_period` in `selectors.base`
   earlier side began on 31.12.2025).
 - **`NEW_NATIVE_MATTERS_YOY_CHANGE` answers `INSUFFICIENT_DATA`** until Teemad have been created in
   Juristid all through the earlier period, and `get_metric` gives no comparison without a value.
+
+## Amendment 2026-12-29 — «Seis» ends, its column stands on Ülevaade; «Kokku» rows; fewer filters
+
+Owner, 29.12.2026 (feedback given in the application, and his answer that the column stands there for every period).
+Amends §1.
+
+- **The tab «Seis» is gone.** Its right-hand column («Praegu», «Aruandlus <aasta>», «Inimesed», «Laadi CSV») stands
+  beside Ülevaade's tiles and first month panel, whatever the period (`opinion_views.side_column`,
+  `templates/reporting/_side_column.html`; under 1100 px it follows them). The populations, definitions and links are
+  the ones it had: «Praegu» is today, «Aruandlus» this calendar year, «Inimesed» the page's period, all narrowed by the
+  page's person. A person who left before Juristid has no account to ask the register's lists for, so no column.
+- Its strip of four figures and its tables are not carried over: Ülevaade, Teemad and Tegevus hold those counts.
+- `/statistika/seis/` (`reporting:overview`) redirects to Ülevaade with the period and the person it can show.
+- **«Kokku» is the last row** of the act-type, Valdkond and sender tables and of the two month tables, when there is
+  more than one row. In the first three it is the period's own figures (the tiles), never the rows added up, because a
+  Teema may stand in two rows; shares and days are the period's share and median. In the month tables it is the sum.
+- The titles «Kui palju aega vastamiseks anti» and «Saadetud ja saatmata jäetud» are now «Aega vastamiseks» and
+  «Saadetud ja saatmata».
+- The filter panel offers no «Kirje liik», «Päritolu» or «Silt» on Teemad and Tegevus; Haldus's data pages keep the first
+  two. A link that carries one still narrows, and its chip still removes it.

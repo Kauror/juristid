@@ -1,0 +1,7 @@
+{% comment %}The tick on an unread inbox item: `item.read_url`, back to `tagasi`; in place on Minu asjad.{% endcomment %}
+<form method="post" action="{{ item.read_url }}"{% if tagasi == "minu_asjad" %} hx-post="{{ item.read_url }}" hx-target="#notif-sidebar" hx-swap="innerHTML"{% endif %}>
+  {% csrf_token %}
+  <input type="hidden" name="tagasi" value="{{ tagasi }}">
+  <button type="submit" class="notificon" title="Märgi loetuks"
+          aria-label="Märgi loetuks: {{ item.title }}"><svg class="notificon__svg" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg></button>
+</form>

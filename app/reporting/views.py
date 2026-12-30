@@ -25,16 +25,14 @@ from urllib.parse import urlencode
 from django.contrib.auth.decorators import login_required
 from django.core.paginator import Paginator
 from django.http import Http404, HttpRequest, HttpResponse, StreamingHttpResponse
-from django.shortcuts import render
+from django.shortcuts import redirect, render
 from django.urls import reverse
-from django.utils import timezone
 from django.views.decorators.http import require_safe
 
 from app.accounts.naming import name_among
 from app.audit.access import record_export
-from app.core.decorators import viewer_for
 from app.core.request_params import digits_or_none
-from app.reporting import charts, exports, filters, overview_strip, period_bar, services
+from app.reporting import charts, exports, filters, period_bar, services
 from app.reporting import context as reporting_context
 from app.reporting import metric_catalogue as metric_keys
 from app.reporting.context import ReportingContext
@@ -53,26 +51,6 @@ from app.workflow.dates import year_from
 
 PAGE_SIZE = 50
 
-#: The metrics the overview strip and rail read. Existing catalogued
-#: definitions, read for their value and their own drill-through — not a second
-#: arithmetic taken beside them (app/reporting/overview_strip.py).
-OVERVIEW_STRIP_METRICS = [
-    metric_keys.ACTIVE_FULL_MATTERS,
-    metric_keys.NEW_NATIVE_FULL_MATTERS,
-    metric_keys.SUBMISSIONS_SENT,
-]
-
-
-def compute_many_by_key(keys: list[str], context: ReportingContext) -> dict[str, MetricResult]:
-    """The same results ``compute_many`` returns, addressable by key.
-
-    The strip names the figures it wants rather than depending on list order,
-    which is what stops a metric added to the group above silently shifting
-    every caption down one.
-    """
-    return {key: services.compute(key, context) for key in keys}
-
-
 #: The tab strip, in reading order: what happened, about what, by whom, out of
 #: what material, and where the data falls short.
 #: Renamed by the v2 design, which names five tabs — Ülevaade, Teemad, Tegevus,
@@ -85,7 +63,6 @@ def compute_many_by_key(keys: list[str], context: ReportingContext) -> dict[str,
 #: the others rather than an action.
 TABS: tuple[tuple[str, str, str], ...] = (
     ("arvamused", "Ülevaade", "reporting:dashboard"),
-    ("ulevaade", "Seis", "reporting:overview"),
     ("teemad", "Teemad", "reporting:matters"),
     ("tegevus", "Tegevus", "reporting:activity"),
 )
@@ -194,35 +171,6 @@ def _bars(results: list[MetricResult]) -> list[dict[str, Any]]:
     return [item for item in items if item["bars"]]
 
 
-def _tables(results: list[MetricResult]) -> list[dict[str, Any]]:
-    """Each Ülevaade table with the «kokku» its rows are read against.
-
-    A table whose rows include the unknown bucket — «Menetlusliik määramata»,
-    «Klassifitseerimata» — covers its whole population, so «kokku» is the
-    population and not the metric's value, which counts the classified rows
-    only. Printing the value made «kokku 4» sit above rows adding up to 12
-    (QA-STATS-07). Nothing is recomputed: both numbers are the selector's.
-
-    ``overlapping`` says when a Matter can sit in more than one row (a Matter
-    in two policy areas is in both), so rows adding up to more than «kokku»
-    is stated rather than left to look like an error.
-    """
-    tables = []
-    for result in results:
-        if not result.segments:
-            continue  # nothing for this period (KO 17.12.2026)
-        covers_population = any(segment.is_unknown for segment in result.segments)
-        total = result.population_count if covers_population else result.value
-        tables.append(
-            {
-                "result": result,
-                "total": total,
-                "overlapping": sum(segment.value for segment in result.segments) > total,
-            }
-        )
-    return tables
-
-
 def _trends(results: list[MetricResult]) -> list[dict[str, Any]]:
     items: list[dict[str, Any]] = []
     for result in results:
@@ -276,61 +224,17 @@ def _matrices(results: list[MetricResult]) -> list[dict[str, Any]]:
 @require_safe
 @login_required
 def overview(request: HttpRequest) -> HttpResponse:
-    """Ülevaade — counts and tables, and nothing that has to be interpreted.
+    """«Seis», a tab until 29.12.2026: its address opens Ülevaade, which holds its column.
 
-    The v2 design took the charts off this page. What replaced them is the same
-    catalogued metrics read as tables: `Uued teemad kuude lõikes`, `Teemad
-    valdkonniti` and `Menetlusliigid` are three existing metric results whose
-    segments each carry the list they counted, printed as rows instead of bars
-    (02-EKRAANID §E).
-
-    Beside them, two columns of plain counts and a foldout that says what the
-    words mean. No chart, no target, no comparison with a colleague.
+    The period and the person of an old link go along where Ülevaade can show them.
     """
+    query: dict[str, str] = {}
     context = reporting_context.from_request(request)
-    viewer = viewer_for(request)
-    today = timezone.localdate()
-
-    cards = compute_many_by_key(OVERVIEW_STRIP_METRICS, context)
-    tables = [
-        services.compute(metric_keys.NEW_NATIVE_FULL_MATTERS_BY_MONTH, context),
-        services.compute(metric_keys.MATTERS_BY_POLICY_AREA, context),
-        services.compute(metric_keys.MATTERS_BY_TRACK, context),
-    ]
-    period_label = "kõik aastad" if context.period.is_all else context.period.label
-    # «Aruandlus <this year>» counts this year whatever the page period is
-    # (owner decision D2, QA-STATS-01): the same catalogued metric, read over
-    # the heading's year with every other filter kept. On the default period
-    # that is the strip's own result, so nothing is computed twice.
-    this_year = reporting_context.Period(str(today.year), str(today.year), today.year, today.year)
-    if (context.period.start_year, context.period.end_year) == (today.year, today.year):
-        reporting_year = cards
-    else:
-        reporting_year = compute_many_by_key(
-            [metric_keys.SUBMISSIONS_SENT], context.with_period(this_year)
-        )
-
-    # The strip and the rail both print «teemat töövõiduga» this year: one
-    # count for both (2026-10-28 audit, D-02).
-    victory = overview_strip.victory_figure(viewer, today, context=context)
-
-    return render(
-        request,
-        "reporting/overview.html",
-        {
-            **_shell(request, context, "ulevaade"),
-            "seis": overview_strip.strip(
-                cards, viewer, today, period_label, context=context, victory=victory
-            ),
-            "tables": _tables(tables),
-            "rail": overview_strip.rail(
-                viewer, today, reporting_year, context=context, victory=victory
-            ),
-            "people": services.compute(metric_keys.MATTERS_BY_OWNER, context),
-            "people_period": period_label,
-            "export_url": exports.export_url(context, "teemad"),
-        },
-    )
+    if request.GET.get(reporting_context.PARAM_PERIOD):
+        query |= sent_opinions.period_params(context) or {}
+    if context.owner_id:
+        query["jurist"] = f"u:{context.owner_id}"
+    return redirect(reverse("reporting:dashboard") + (f"?{urlencode(query)}" if query else ""))
 
 
 @require_safe

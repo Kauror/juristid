@@ -2,7 +2,8 @@
 
 - F-02: «1 teema», «1 vaste» — the singular when the count is one.
 - F-03: a closed row's «Puudub — teema on suletud» and «Määra» are quiet.
-- F-04: an imported Teema's first row says «Imporditud …», not «Teema loodud».
+- F-04: a Teema from OneNote says «Imporditud …», not «Teema loodud»; one from the
+  register has no such row (owner, 28.12.2026).
 - F-05 / R23-01: a well-formed day that does not exist says why.
 - F-08: the closed banner names the work status the badge shows.
 - R6-02: a refused edit lists only values a reader can tell apart.
@@ -25,6 +26,8 @@ import pytest
 from django.urls import reverse
 from django.utils import timezone
 
+from app.audit.enums import ChangeEventType
+from app.audit.services import record_change_event
 from app.core.dates import impossible_date_message
 from app.core.widgets import EstonianDateField
 from app.matters.enums import MatterOrigin
@@ -91,19 +94,38 @@ def test_a_closed_row_is_quiet(client, department_head):
     assert "table__missing table__missing--settled" in html
 
 
-def test_an_imported_teema_says_imported(department_head):
+def _creation_rows(origin, user) -> list[str]:
     matter = create_matter(
         title="Mereteenistuse seadus",
-        origin=MatterOrigin.LEGACY_IMPORT,
+        origin=origin,
         assign_reference=False,
         provenance={"source": "TEST_FIXTURE"},
     )
+    items, _ = matter_timeline(matter=matter, user=user)
+    return [i.milestone.what for i in items if i.milestone]
+
+
+def test_the_register_import_is_not_a_row(department_head):
+    """Owner, 28.12.2026: «we do not need to show the import from registry»."""
+    assert _creation_rows(MatterOrigin.LEGACY_IMPORT, department_head) == []
+
+
+def test_a_teema_from_onenote_says_imported(department_head):
+    assert _creation_rows(MatterOrigin.LEGACY_ONENOTE, department_head) == [
+        "Imporditud OneNote'ist"
+    ]
+
+
+def test_a_creation_event_with_no_origin_keeps_its_row(department_head):
+    """An absent `origin` is not the register's."""
+    matter = factories.MatterFactory(owner=department_head)
+    record_change_event(
+        event_type=ChangeEventType.MATTER_CREATED, matter=matter, actor=department_head
+    )
 
     items, _ = matter_timeline(matter=matter, user=department_head)
-    whats = [i.milestone.what for i in items if i.milestone]
 
-    assert "Imporditud registrist" in whats
-    assert "Teema loodud" not in whats
+    assert "Teema loodud" in [i.milestone.what for i in items if i.milestone]
 
 
 def test_a_native_teema_still_says_created(department_head):

@@ -13,6 +13,10 @@ Deletions that each had no schedule of their own, and one record:
   access events stay (`app.mcp_writes.retention`).
 * **Old sign-in state** (the same decision): one-time links and counters of failed attempts,
   90 days out of use. A lockout still in force stays (`app.accounts.cleanup`).
+* **Pictures on comments** (docs/adr/0263 §5): of a comment closed more than 180 days ago. The
+  comment and its text stay (`app.feedback` registers this part itself).
+* **Used one-time marks of saved forms** (docs/adr/0135): older than 90 days. A mark only stops the
+  same drawn form from being saved twice (`app.matters.save_marks`).
 * **Lovable comparison** (13.12.2026): one full stored-reading comparison
   (`manage.py lovable_parity --record`) after the night's synchronisation, so Haldus →
   «Lovable'i võrdlus» always has one from the last night. Read-only towards Lovable and the
@@ -20,9 +24,18 @@ Deletions that each had no schedule of their own, and one record:
   that Haldus row, not here; this step fails only if the comparison could not be made, and
   says «skipped» when no reading is stored to compare.
 
+* **New koda.ee news** (docs/adr/0283 §10): articles that carry a Teema's own file become
+  suggestions on «Ootab otsust» (``koda_news_suggested``). Off unless `KODA_NEWS_CHECK`; its app
+  registers it (`app.core.extensions`). Stops by itself after three minutes. Deletes nothing;
+  a dry run reads nothing.
+* **New koda.ee overviews** (docs/adr/0283 §13): the same for the «Hetkel käsil» pages, by the
+  file or by likeness (``koda_overviews_suggested``), under the same switch.
+
 Each part runs on its own: one that fails does not stop the other, and the step is FAILED if
-either failed (exit 1), never reported as success. ``--outcome-json`` ends with one machine line
-of counts for `app.core.nightly_outcome`; no row content is ever printed. Running it twice
+either failed (exit 1), never reported as success. A part that could not read somebody else's
+server is named under ``unread`` instead; `app.core.nightly_outcome` counts the nights.
+``--outcome-json`` ends with one machine line of counts for `app.core.nightly_outcome`; no row
+content is ever printed. Running it twice
 deletes nothing the second time. ``--dry-run`` counts only.
 """
 
@@ -35,6 +48,8 @@ from typing import Any
 
 from django.core.management.base import BaseCommand
 from django.utils import timezone
+
+from app.core import extensions
 
 logger = logging.getLogger(__name__)
 
@@ -93,27 +108,38 @@ def purge_sign_ins(*, dry_run: bool = False, now: dt.datetime | None = None) -> 
     return cleanup.purge_expired(now=now, dry_run=dry_run)
 
 
+def purge_save_marks(*, dry_run: bool = False, now: dt.datetime | None = None) -> int:
+    from app.matters import save_marks
+
+    return save_marks.purge_expired(now=now, dry_run=dry_run)
+
+
 PARTS = (
     ("mcp_calls_deleted", purge_mcp_calls),
     ("sessions_deleted", clear_expired_sessions),
     ("failures_deleted", purge_failures),
     ("connections_deleted", purge_connections),
     ("sign_ins_deleted", purge_sign_ins),
+    ("save_marks_deleted", purge_save_marks),
     ("lovable_parity_recorded", record_lovable_parity),
 )
 
 
 def run(*, dry_run: bool = False, now: dt.datetime | None = None) -> dict[str, Any]:
-    """Every part, each on its own; the counts and which part failed or had nothing to work on
-    (by name, never a message)."""
-    counts: dict[str, Any] = {"dry_run": dry_run, "failed": [], "skipped": []}
-    for key, part in PARTS:
+    """Every part, each on its own; the counts and which part failed, had nothing to work on or
+    could not read its source (by name, never a message)."""
+    counts: dict[str, Any] = {"dry_run": dry_run, "failed": [], "skipped": [], "unread": []}
+    for key, part in (*PARTS, *extensions.nightly_parts()):
         name = key.rsplit("_", 1)[0]
         try:
             done = part(dry_run=dry_run, now=now)
             counts[key] = done or 0
             if done is None:
                 counts["skipped"].append(name)
+        except extensions.OutsideUnavailable:
+            logger.warning("nightly maintenance: %s could not read its source", name)
+            counts[key] = 0
+            counts["unread"].append(name)
         except Exception as exc:  # recorded by name and type; the step is FAILED, never silent
             logger.error("nightly maintenance: %s failed: %s", name, type(exc).__name__)
             counts[key] = 0
@@ -124,8 +150,8 @@ def run(*, dry_run: bool = False, now: dt.datetime | None = None) -> dict[str, A
 
 class Command(BaseCommand):
     help = (
-        "Delete log rows, old connection and sign-in state past their retention, and expired "
-        "sessions (nightly)."
+        "Delete log rows, old connection and sign-in state, pictures of closed comments and "
+        "used save marks past their retention, and expired sessions (nightly)."
     )
 
     def add_arguments(self, parser: Any) -> None:
@@ -144,11 +170,17 @@ class Command(BaseCommand):
             f"{counts.get('failures_deleted', 0)} failure row(s) past retention and "
             f"{counts.get('sessions_deleted', 0)} expired session(s), "
             f"{counts.get('connections_deleted', 0)} old connection row(s) and "
-            f"{counts.get('sign_ins_deleted', 0)} old sign-in row(s); recorded "
-            f"{counts.get('lovable_parity_recorded', 0)} Lovable comparison(s)."
+            f"{counts.get('sign_ins_deleted', 0)} old sign-in row(s), "
+            f"{counts.get('pictures_deleted', 0)} picture(s) of closed comments and "
+            f"{counts.get('save_marks_deleted', 0)} used save mark(s); recorded "
+            f"{counts.get('lovable_parity_recorded', 0)} Lovable comparison(s); suggested "
+            f"{counts.get('koda_news_suggested', 0)} koda.ee article(s) and "
+            f"{counts.get('koda_overviews_suggested', 0)} overview(s)."
         )
         if counts["skipped"]:
             self.stdout.write("Skipped, nothing to work on: " + ", ".join(counts["skipped"]))
+        if counts["unread"]:
+            self.stderr.write("UNREAD: " + ", ".join(counts["unread"]))
         if counts["failed"]:
             self.stderr.write("FAILED: " + ", ".join(counts["failed"]))
         if options["outcome_json"]:

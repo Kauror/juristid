@@ -132,7 +132,7 @@ def counted_reads(monkeypatch) -> list[bool]:
 
 @pytest.mark.parametrize(
     "path",
-    ["/statistika/", "/statistika/?jurist={jurist}", "/statistika/seis/", "/statistika/tegevus/"],
+    ["/statistika/", "/statistika/?jurist={jurist}", "/statistika/tegevus/"],
 )
 def test_a_second_statistika_get_reads_no_opinion_facts(client, monkeypatch, no_id_limit, path):
     corpus = search_corpus.build()

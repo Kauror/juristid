@@ -22,7 +22,7 @@ from app.reporting.report_builder import views as report_views
 
 urlpatterns = [
     # The first page since 2026-11-16: Koda's opinions, from Juristid's own
-    # records. The counts-and-tables page it replaced there is «Seis».
+    # records. «Seis», the page it replaced there, opens it too since 2026-12-29.
     path("", opinion_views.dashboard, name="dashboard"),
     path("arvamused-valja/", opinion_views.opinion_rows, name="opinion_rows"),
     # The proposals a figure of «Koja ettepanekute arvestamine» counted (ADR 0264).
@@ -45,6 +45,7 @@ urlpatterns = [
     path("toolaud/soovitused/peida/", board_views.hide_suggestion, name="board_hide_suggestion"),
     path("toolaud/soovitused/uuesti/", board_views.show_suggestions, name="board_show_suggestions"),
     path("toolaud/periood/", board_views.set_period, name="board_period"),
+    path("toolaud/reas/", board_views.set_row_size, name="board_row_size"),
     path("toolaud/<uuid:pk>/", board_views.tile_body, name="board_tile"),
     path("toolaud/<uuid:pk>/nimi/", board_views.rename, name="board_rename"),
     path("toolaud/<uuid:pk>/laius/", board_views.resize, name="board_resize"),

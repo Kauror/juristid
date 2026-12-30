@@ -319,7 +319,7 @@ def test_statistika_reads_the_work_model_once(client, counting, persona, request
     """The strip's two `?too=` rows used to read it once each (AUD-003)."""
     client.force_login(request.getfixturevalue(persona))
 
-    assert client.get(reverse("reporting:overview")).status_code == 200
+    assert client.get(reverse("reporting:dashboard")).status_code == 200
     assert sum(counting) == 1
 
 

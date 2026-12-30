@@ -102,6 +102,7 @@ urlpatterns = [
     ),
     # -- Ootab otsust: every prepared suggestion waiting for a person (docs/adr/0283) --
     path("ootab-otsust/", waiting_views.waiting_list, name="waiting"),
+    path("ootab-otsust/teemad/", waiting_views.teemad, name="waiting_teemad"),
     path("ootab-otsust/<str:kind>/kinnita/", waiting_views.confirm, name="waiting_confirm"),
     path("ootab-otsust/<str:kind>/<uuid:pk>/", waiting_views.row, name="waiting_row"),
     path("ai-abilised/<str:helper>/", ai_helpers_views.save, name="ai_helpers_save"),

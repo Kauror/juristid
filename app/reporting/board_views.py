@@ -111,6 +111,7 @@ def show(request: HttpRequest) -> HttpResponse:
     settings = board.settings_for(request.user)
     context = ctx.from_params(viewer_for(request), {ctx.PARAM_PERIOD: settings.period}, today=today)
     tiles = board.tiles(request.user)
+    small = sum(tile.width == board_blocks.SMALL for tile in tiles)
     own = [tile.pk for tile in tiles if _is_own(tile)]
     standing = {tile.key for tile in tiles if not tile.recipe and not tile.source}
     offered = board_blocks.offered(context)
@@ -124,16 +125,22 @@ def show(request: HttpRequest) -> HttpResponse:
             "period_bar": _period_bar(context),
             # An empty board has nothing to show but what can be added to it.
             "editing": request.GET.get(PARAM_EDIT) == "1" or not tiles,
+            "row_size": settings.row_size,
+            "row_sizes": board.ROW_SIZES,
             "tiles": [
                 {
                     "tile": tile,
+                    "is_number": board.is_number(tile),
+                    # The small ones and those below them each have a first and a last.
+                    "first": place in (0, small),
+                    "last": place in (small - 1, len(tiles) - 1),
                     "label": _label(tile),
                     "title": tile.title or _label(tile),
                     "period": tile_period.menu(tile, request.user, today),
                     "brings": own[1:] if own[:1] == [tile.pk] else [],
                     "is_brought": tile.pk in own[1:],
                 }
-                for tile in tiles
+                for place, tile in enumerate(tiles)
             ],
             "suggestions": [
                 {"key": key, "name": name, "rows": not board_blocks.BLOCKS[key].is_own}
@@ -203,7 +210,7 @@ def tile_body(request: HttpRequest, pk: uuid.UUID) -> HttpResponse:
             bounded_statement_timeout(board_reading.STATEMENT_TIMEOUT_MS),
         ):
             person, today = viewer_for(request), timezone.localdate()
-            own: board_reading.OwnCards = {}
+            own = board_reading.own_figures([tile, *brought], person, period, today)
             drawn = [
                 _draw(
                     request,
@@ -288,7 +295,7 @@ def suggestions(request: HttpRequest) -> HttpResponse:
 @login_required
 @require_POST
 def add(request: HttpRequest) -> HttpResponse:
-    """«Lisa statistika töölauale» on a block, and a choice in the board's «Lisa plokk»."""
+    """«Lisa enda statistika lauale» on a block, and a choice in the board's «Lisa plokk»."""
     params = {key: str(value) for key, value in request.POST.items()}
     try:
         block = board_blocks.get(params.get("plokk", ""))
@@ -317,17 +324,22 @@ def add(request: HttpRequest) -> HttpResponse:
 
 
 def added(request: HttpRequest, make: Callable[[], tuple[BoardTile, bool]]) -> HttpResponse:
-    """The answer to a press of «Lisa statistika töölauale», wherever the button stands."""
+    """The answer to a press of «Lisa enda statistika lauale», wherever the button stands."""
     try:
         tile, _new = make()
-    except board.BoardFull:
-        if _scripted(request):
-            return HttpResponse(board.FULL_TEXT, status=409, content_type="text/plain")
-        messages.error(request, board.FULL_TEXT)
-        return redirect(_editing_url())
+    except board.BoardFull as full:
+        return _no_room(request, full)
     if _scripted(request):
         return HttpResponse(status=204)
     return redirect(_editing_url(tile.pk, new=True))
+
+
+def _no_room(request: HttpRequest, full: board.BoardFull) -> HttpResponse:
+    """The sentence of the full part; without a script on top of the page, where it is seen."""
+    if _scripted(request):
+        return HttpResponse(str(full), status=409, content_type="text/plain")
+    messages.error(request, str(full))
+    return redirect(_editing_url())
 
 
 def _change(request: HttpRequest, pk: uuid.UUID, apply: Callable[[], bool]) -> HttpResponse:
@@ -335,6 +347,8 @@ def _change(request: HttpRequest, pk: uuid.UUID, apply: Callable[[], bool]) -> H
         found = apply()
     except board.Refused:
         return HttpResponseBadRequest("Tundmatu valik.")
+    except board.BoardFull as full:
+        return _no_room(request, full)
     if not found:
         raise Http404("Tundmatu plokk.")
     if _scripted(request):
@@ -358,11 +372,25 @@ def resize(request: HttpRequest, pk: uuid.UUID) -> HttpResponse:
 
 @login_required
 @require_POST
+def set_row_size(request: HttpRequest) -> HttpResponse:
+    """How many small tiles stand in one row."""
+    try:
+        board.set_row_size(request.user, str(request.POST.get("reas", "")))
+    except board.Refused:
+        return HttpResponseBadRequest("Tundmatu valik.")
+    if _scripted(request):
+        return HttpResponse(status=204)
+    return redirect(_editing_url())
+
+
+@login_required
+@require_POST
 def move(request: HttpRequest, pk: uuid.UUID) -> HttpResponse:
     """One step up or down from the menu, or to the place the tile was dragged to."""
     if "enne" in request.POST:
         other = str(request.POST["enne"])
-        return _change(request, pk, lambda: board.move_before(request.user, pk, other))
+        width = str(request.POST.get("laius", ""))
+        return _change(request, pk, lambda: board.move_before(request.user, pk, other, width))
     step = str(request.POST.get("suund", ""))
     return _change(request, pk, lambda: board.move(request.user, pk, step))
 

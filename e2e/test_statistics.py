@@ -28,9 +28,8 @@ from e2e.conftest import ADMIN, MARTIN, READER, SANDRA, go_to, sign_in, sign_out
 pytestmark = pytest.mark.e2e
 
 
-def open_statistics(page, base_url: str, tab: str = "seis/", period: str = "koik") -> None:
-    """A catalogue tab of Statistika; by default «Seis», the counts page that was
-    the first page until 2026-11-16 (docs/adr/0214 moved it to `/statistika/seis/`)."""
+def open_statistics(page, base_url: str, tab: str = "teemad/", period: str = "koik") -> None:
+    """A catalogue tab of Statistika; by default «Teemad»."""
     page.goto(f"{base_url}/statistika/{tab}?periood={period}")
     page.wait_for_load_state("networkidle")
 
@@ -56,8 +55,12 @@ def test_statistika_is_a_destination_of_its_own(page, base_url, screenshots):
     # unscoped lookup matches both — which is Playwright telling us the two
     # surfaces really are distinct, exactly as intended.
     tabs = page.get_by_label("Statistika vaated")
-    for tab in ("Ülevaade", "Seis", "Teemad", "Tegevus"):
+    for tab in ("Ülevaade", "Teemad", "Tegevus"):
         expect(tabs.get_by_role("link", name=tab, exact=True)).to_be_visible()
+    # «Seis» ended on 29.12.2026; its counts stand at the right of this page.
+    expect(tabs.get_by_role("link", name="Seis", exact=True)).to_have_count(0)
+    side = page.locator("aside.statside__rail")
+    expect(side.get_by_role("heading", name="Praegu", exact=True)).to_be_visible()
     # The data pages live under Haldus (owner, 2026-11-17 and again 2026-12-22).
     expect(tabs.get_by_role("link", name="Andmekvaliteet", exact=True)).to_have_count(0)
 
@@ -419,45 +422,36 @@ def test_a_submission_number_reaches_the_submission_list(page, base_url):
 # ---------------------------------------------------------------------------
 
 
-def test_the_landing_page_answers_its_questions_in_order(page, base_url, screenshots):
-    """A strip, three tables, and a column of counts beside them.
+def test_the_counts_stand_at_the_right_of_the_first_figures(page, base_url, screenshots):
+    """What was the right-hand column of «Seis» (KO 29.12.2026), beside the tiles, not under them.
 
-    The v2 design took the charts off this page: every number that was a bar is
-    a row now, and every row still opens the records it counted. Order still
-    matters — how many are there, then by month, then by subject, then by kind
-    (02-EKRAANID §E).
+    A row either opens the records it counted or is no link; it never offers an empty
+    destination: `[href]` matches href="" too, so the value is asserted, not its presence.
     """
     sign_in(page, base_url, MARTIN)
-    open_statistics(page, base_url)
+    page.set_viewport_size({"width": 1440, "height": 900})
+    open_statistics(page, base_url, "", period="kaesolev")
 
-    expect(page.locator(".seis .seis__figure").first).to_be_visible()
-    assert page.locator("svg.trend").count() == 0
-    assert page.locator(".barchart").count() == 0
+    side = page.locator("aside.statside__rail")
+    headings = [text.strip().lower() for text in side.locator("h2").all_inner_texts()]
+    assert headings[0] == "praegu"
+    assert headings[1].startswith("aruandlus ")
+    assert headings[2].startswith("inimesed · ")
 
-    headings = page.locator(".ovbody__main h2.ovsection__title")
-    rendered = [headings.nth(i).inner_text().strip().lower() for i in range(headings.count())]
-    assert rendered == [
-        "eelnõude töölaual loodud uued teemad kuude kaupa",
-        "teemad valdkondade järgi",
-        "teemad menetlusliigi järgi",
-    ]
-
-    # A figure either opens the rows it counted or offers nothing at all. It
-    # never offers an empty destination: `[href]` matches href="" too, so the
-    # equality this test used to assert was satisfied by the very defect it was
-    # written to catch — /statistika/ was serving `<a href="">` for «teemat kõik
-    # aastad», which is measured on the arrival date and so cannot open the
-    # register's reporting-year list (app/reporting/selectors/activity.py,
-    # `new_native_full_matters`). Asserted on the value now, not on the
-    # attribute's presence.
-    links = page.locator(".seis .seis__figure[href]")
+    links = side.locator("a.railrow")
     assert links.count() >= 1
     for index in range(links.count()):
-        assert links.nth(index).get_attribute("href"), (
-            "a figure links to nowhere; a linkless figure is a <span>"
-        )
-    assert page.locator('.seis .seis__figure[href=""]').count() == 0
+        assert links.nth(index).get_attribute("href"), "a row links to nowhere"
+
+    column, tile = side.bounding_box(), page.locator(".stattile").first.bounding_box()
+    assert column is not None and tile is not None
+    assert column["x"] >= tile["x"] + tile["width"]
+    assert abs(column["y"] - tile["y"]) <= 24
     screenshots(page, "statistika-ulevaade-2")
+
+    page.set_viewport_size({"width": 390, "height": 844})
+    open_statistics(page, base_url, "", period="kaesolev")
+    assert page.evaluate("document.scrollingElement.scrollWidth") <= 390
 
 
 def test_the_two_long_trends_start_in_different_years(page, base_url):

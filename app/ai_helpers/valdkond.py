@@ -17,9 +17,9 @@ from __future__ import annotations
 
 import functools
 import logging
-from collections.abc import Iterable, Sequence
+from collections.abc import Sequence
 from operator import itemgetter
-from typing import Any
+from typing import Any, Protocol
 
 from django.db import transaction
 from django.db.models import Count, Exists, OuterRef, Q, QuerySet
@@ -30,8 +30,9 @@ from app.ai_helpers.enums import Helper, ProposalStatus, SuggestionAction, Sugge
 from app.ai_helpers.models import HelperSwitch, ValdkondProposal
 from app.core import prompt_data
 from app.core.errors import DomainError
-from app.matters.matter_edit_services import change_track, set_policy_areas
+from app.matters.matter_edit_services import change_track, set_organisations, set_policy_areas
 from app.matters.models import Matter
+from app.organisations.models import Organisation
 from app.register_watch import ai_call, outbound
 from app.taxonomy.vocabulary import selectable_policy_areas
 from app.workflow.enums import Track
@@ -47,6 +48,33 @@ CONFIDENCE = {"h": "kindel", "m": "tõenäoline", "l": "oletus"}
 OFFERED_TRACKS = tuple(t for t in Track.values if t != Track.KODA_INITIATIVE)
 ALREADY = "See ettepanek on juba otsustatud."
 NOTHING = "Ettepanekus pole midagi, mida teemale lisada."
+
+
+class AreaQuestion(Protocol):
+    """Where a Teema's Valdkond is asked, this helper's areas with it (docs/adr/0283 §14).
+
+    `app.reporting.classification`, which passes itself in when the app starts: it stands on
+    this package, so this package does not import it."""
+
+    def answered(self, matter_id: Any) -> QuerySet[Any]: ...
+
+    def sender_of(self, matter: Matter) -> Organisation | None: ...
+
+    def propose(self, matter: Matter, *, keys: list[str], reason: str, confidence: str) -> None: ...
+
+    def refuse(self, matter_id: Any, keys: list[str], *, actor: Any) -> None: ...
+
+
+_asked_at: list[AreaQuestion] = []
+
+
+def ask_areas_at(question: AreaQuestion) -> None:
+    _asked_at[:] = [question]
+
+
+def _question() -> AreaQuestion:
+    return _asked_at[0]
+
 
 SYSTEM = """You help the legal department of the Estonian Chamber of Commerce and Industry \
 (Eesti Kaubandus-Tööstuskoda) file its topics (Teemad). For each topic given between <topic> \
@@ -96,14 +124,26 @@ def eligible(switch: HelperSwitch) -> QuerySet[Matter]:
 def waiting(rows: QuerySet[ValdkondProposal]) -> QuerySet[ValdkondProposal]:
     """The proposals a person has yet to decide: undecided, for a field the Teema still lacks.
 
-    Each row carries ``has_areas``, which `missing` reads."""
+    Each row carries ``has_areas``, which `missing` reads: the Teema has its areas, or they
+    were answered under «Valdkond» on Haldus → «Ootab otsust» (docs/adr/0283 §14)."""
     areas = Matter.policy_areas.through.objects.filter(matter_id=OuterRef("matter_id"))
     return (
         rows.filter(status=ProposalStatus.PENDING)
-        .annotate(has_areas=Exists(areas))
+        .annotate(has_areas=Exists(areas) | Exists(_question().answered(OuterRef("matter_id"))))
         .filter(Q(has_areas=False) & ~Q(policy_area_keys=[]) | Q(matter__track="") & ~Q(track=""))
         .select_related("matter")
     )
+
+
+def waiting_track(rows: QuerySet[ValdkondProposal]) -> QuerySet[ValdkondProposal]:
+    """The proposals whose Menetlusliik waits: their areas are asked under «Valdkond»."""
+    return rows.filter(status=ProposalStatus.PENDING, matter__track="").exclude(track="")
+
+
+def waiting_sender(rows: QuerySet[ValdkondProposal]) -> QuerySet[ValdkondProposal]:
+    """The proposals whose sender waits: on a Teema that has none, whatever became of the rest."""
+    senders = Matter.source_organisations.through.objects.filter(matter_id=OuterRef("matter_id"))
+    return rows.filter(~Exists(senders), sender__isnull=False, sender_status=ProposalStatus.PENDING)
 
 
 def missing(
@@ -176,16 +216,19 @@ def _store(
     if confidence not in CONFIDENCE:
         confidence = "l"
     status = ProposalStatus.PENDING if (keys or track) else ProposalStatus.REJECTED
+    reason = ai_call.clean_line(row.get("reason"))[:500]
     ValdkondProposal.objects.create(
         matter=matter,
         policy_area_keys=keys,
         track=track,
+        sender=_question().sender_of(matter) if track else None,
         confidence=confidence,
-        reason=ai_call.clean_line(row.get("reason"))[:500],
+        reason=reason,
         status=status,
         rejected_why="" if keys or track else "mudel ei pakkunud loendist midagi",
         model=model,
     )
+    _question().propose(matter, keys=keys, reason=reason, confidence=confidence)
     return status
 
 
@@ -240,14 +283,20 @@ def run(switch: HelperSwitch, limit: int, dry_run: bool, client: Any = None) -> 
 
 
 @transaction.atomic
-def accept(proposal: ValdkondProposal, *, actor: Any) -> ValdkondProposal:
-    """Add the proposed areas and set the Menetlusliik, each where none is set, as ``actor``."""
+def accept(proposal: ValdkondProposal, *, actor: Any, track_only: bool = False) -> ValdkondProposal:
+    """Add the proposed areas and set the Menetlusliik, each where none is set, as ``actor``.
+
+    ``track_only`` is «Menetlusliik» on Haldus → «Ootab otsust»: the areas keep waiting under
+    «Valdkond» and the sender under «Saatja» (docs/adr/0283 §14, §15)."""
     locked = ValdkondProposal.objects.select_for_update().get(pk=proposal.pk)
     if locked.status != ProposalStatus.PENDING:
         raise DomainError(ALREADY)
     matter = Matter.objects.select_for_update().get(pk=locked.matter_id)
     by_key = {area.key: area for area in selectable_policy_areas()}
-    keys, track = missing(locked, matter, has_areas=matter.policy_areas.exists())
+    has_areas = (
+        track_only or matter.policy_areas.exists() or _question().answered(matter.pk).exists()
+    )
+    keys, track = missing(locked, matter, has_areas=has_areas)
     chosen = [by_key[key] for key in keys if key in by_key]
     if track not in OFFERED_TRACKS:
         track = ""
@@ -273,27 +322,20 @@ def accept(proposal: ValdkondProposal, *, actor: Any) -> ValdkondProposal:
 
 
 @transaction.atomic
-def edit(
-    proposal: ValdkondProposal, *, actor: Any, keys: Iterable[str], track: str
-) -> ValdkondProposal:
-    """«Muuda»: other areas or another Menetlusliik in the proposal, which keeps waiting.
+def edit(proposal: ValdkondProposal, *, actor: Any, track: str) -> ValdkondProposal:
+    """«Muuda»: another Menetlusliik in the proposal, which keeps waiting.
 
-    Only what the offered lists hold; the model's own values stay in the history."""
+    Only what the offered list holds; the model's own value stays in the history."""
     locked = ValdkondProposal.objects.select_for_update().get(pk=proposal.pk)
     if locked.status != ProposalStatus.PENDING:
         raise DomainError(ALREADY)
-    offered = {area.key for area in selectable_policy_areas()}
-    chosen = [key for key in dict.fromkeys(keys) if key in offered]
-    kept = track if track in OFFERED_TRACKS else ""
-    if not chosen and not kept:
+    if track not in OFFERED_TRACKS:
         raise DomainError(NOTHING)
-    before = {"areas": list(locked.policy_area_keys), "track": locked.track}
-    after = {"areas": chosen, "track": kept}
-    if before == after:
+    if track == locked.track:
         return locked
-    locked.policy_area_keys = chosen
-    locked.track = kept
-    locked.save(update_fields=["policy_area_keys", "track", "updated_at"])
+    before, after = {"track": locked.track}, {"track": track}
+    locked.track = track
+    locked.save(update_fields=["track", "updated_at"])
     suggestions.log(
         SuggestionKind.VALDKOND,
         locked.pk,
@@ -322,12 +364,21 @@ def take_back(proposal: ValdkondProposal, *, actor: Any) -> ValdkondProposal:
         areas = list(wrote.after.get("areas") or [])
         track = str(wrote.after.get("track") or "")
         held = sorted(str(pk) for pk in matter.policy_areas.values_list("pk", flat=True))
-        if (areas and held != areas) or (track and matter.track != track):
+        # Until 29.12.2026 one answer here could write the sender too.
+        sender = str(wrote.after.get("sender") or "")
+        senders = [str(pk) for pk in matter.source_organisations.values_list("pk", flat=True)]
+        if (
+            (areas and held != areas)
+            or (track and matter.track != track)
+            or (sender and senders != [sender])
+        ):
             raise DomainError(suggestions.CHANGED_SINCE)
         if areas:
             set_policy_areas(matter=matter, policy_areas=[], actor=actor)
         if track:
             change_track(matter=matter, track="", actor=actor)
+        if sender:
+            set_organisations(matter=matter, source_organisations=[], actor=actor)
     was = locked.status
     locked.status = ProposalStatus.PENDING
     locked.decided_by = None
@@ -345,7 +396,10 @@ def take_back(proposal: ValdkondProposal, *, actor: Any) -> ValdkondProposal:
 
 
 @transaction.atomic
-def dismiss(proposal: ValdkondProposal, *, actor: Any) -> ValdkondProposal:
+def dismiss(
+    proposal: ValdkondProposal, *, actor: Any, track_only: bool = False
+) -> ValdkondProposal:
+    """Refuse the proposal. With ``track_only`` its areas keep waiting under «Valdkond»."""
     locked = ValdkondProposal.objects.select_for_update().get(pk=proposal.pk)
     if locked.status != ProposalStatus.PENDING:
         raise DomainError(ALREADY)
@@ -356,7 +410,88 @@ def dismiss(proposal: ValdkondProposal, *, actor: Any) -> ValdkondProposal:
     suggestions.log(
         SuggestionKind.VALDKOND, locked.pk, locked.matter_id, SuggestionAction.DISMISS, actor
     )
+    if not track_only:
+        _question().refuse(locked.matter_id, locked.policy_area_keys, actor=actor)
     return locked
+
+
+def _sender_locked(proposal: ValdkondProposal, *states: str) -> ValdkondProposal:
+    locked = ValdkondProposal.objects.select_for_update().get(pk=proposal.pk)
+    if locked.sender_status not in states:
+        waits = locked.sender_status == ProposalStatus.PENDING
+        raise DomainError(suggestions.NOT_DECIDED if waits else ALREADY)
+    return locked
+
+
+def _sender_answered(
+    locked: ValdkondProposal, status: str, action: str, *, actor: Any, **said: Any
+) -> ValdkondProposal:
+    waits = status == ProposalStatus.PENDING
+    locked.sender_status = status
+    locked.sender_decided_by = None if waits else actor
+    locked.sender_decided_at = None if waits else timezone.now()
+    locked.save(
+        update_fields=["sender_status", "sender_decided_by", "sender_decided_at", "updated_at"]
+    )
+    suggestions.log(SuggestionKind.SOURCE, locked.pk, locked.matter_id, action, actor, **said)
+    return locked
+
+
+@transaction.atomic
+def accept_sender(proposal: ValdkondProposal, *, actor: Any) -> ValdkondProposal:
+    """Write the proposed sender, and nothing else, on a Teema that has none (0283 §15)."""
+    locked = _sender_locked(proposal, ProposalStatus.PENDING)
+    matter = Matter.objects.select_for_update().get(pk=locked.matter_id)
+    if locked.sender is None or matter.source_organisations.exists():
+        raise DomainError(NOTHING)
+    set_organisations(matter=matter, source_organisations=[locked.sender], actor=actor)
+    after = {"sender": str(locked.sender_id)}
+    return _sender_answered(
+        locked, ProposalStatus.ACCEPTED, SuggestionAction.ACCEPT, actor=actor, after=after
+    )
+
+
+@transaction.atomic
+def dismiss_sender(proposal: ValdkondProposal, *, actor: Any) -> ValdkondProposal:
+    locked = _sender_locked(proposal, ProposalStatus.PENDING)
+    return _sender_answered(locked, ProposalStatus.DISMISSED, SuggestionAction.DISMISS, actor=actor)
+
+
+@transaction.atomic
+def edit_sender(proposal: ValdkondProposal, *, actor: Any, sender: Organisation) -> None:
+    """«Muuda»: another sender in the proposal, which keeps waiting."""
+    locked = _sender_locked(proposal, ProposalStatus.PENDING)
+    if sender.pk == locked.sender_id:
+        return
+    before, after = {"sender": str(locked.sender_id or "")}, {"sender": str(sender.pk)}
+    locked.sender = sender
+    locked.save(update_fields=["sender", "updated_at"])
+    suggestions.log(
+        SuggestionKind.SOURCE,
+        locked.pk,
+        locked.matter_id,
+        SuggestionAction.EDIT,
+        actor,
+        before,
+        after,
+    )
+
+
+@transaction.atomic
+def take_back_sender(proposal: ValdkondProposal, *, actor: Any) -> ValdkondProposal:
+    """«Võta tagasi»: the sender waits again, and leaves a Teema that still has only it."""
+    locked = _sender_locked(proposal, ProposalStatus.ACCEPTED, ProposalStatus.DISMISSED)
+    was = locked.sender_status
+    if was == ProposalStatus.ACCEPTED:
+        wrote = suggestions.last_acceptance(SuggestionKind.SOURCE, locked.pk)
+        matter = Matter.objects.select_for_update().get(pk=locked.matter_id)
+        held = [str(pk) for pk in matter.source_organisations.values_list("pk", flat=True)]
+        if wrote is None or held != [wrote.after["sender"]]:
+            raise DomainError(suggestions.CHANGED_SINCE)
+        set_organisations(matter=matter, source_organisations=[], actor=actor)
+    return _sender_answered(
+        locked, ProposalStatus.PENDING, SuggestionAction.UNDO, actor=actor, before={"status": was}
+    )
 
 
 @runner.panel(Helper.VALDKOND)

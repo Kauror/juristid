@@ -711,11 +711,11 @@ def _without_column(request: HttpRequest) -> bool:
     return _on_documents_tab(request) or _on_registers_tab(request) or _on_ai_tab(request)
 
 
-def register_notes(matter: Matter) -> list[Any]:
-    """What the page says when this Teema's register is not being read."""
+def register_notes(user: Any, matter: Matter) -> list[Any]:
+    """The failing registers of this Teema that ``user`` has not seen said yet."""
     from app.register_watch import coverage
 
-    return coverage.notes(matter)
+    return coverage.unseen(user, matter)
 
 
 def register_waiting_count(user: Any, matter: Matter) -> int:
@@ -837,6 +837,13 @@ def _header_context(request: HttpRequest, matter: Matter) -> dict[str, Any]:
     # readers below (a no-op where the overview has prefetched it already).
     stages = list(stages_including(matter.stage))
     prefetch_related_objects([matter], "legal_instruments")
+    ended = functools.cache(lambda: ended_deadlines(matter, request.user))
+    response_deadline = selectors.response_deadline_of(matter, request.user)
+    opinion_lines = opinion_rail(matter, viewer=request.user)
+    opinion_rail_deadline = _opinion_rail_deadline(matter, request.user)
+    # `KOJA ARVAMUS` prints its deadline only where it lists no file, and a file
+    # may stand there with no send recorded: then it states neither.
+    stated_above = opinion_rail_deadline is not None and not opinion_lines
     return {
         "matter": matter,
         # A closure from Lovable held for Juristid-only work (TL-02): asked only
@@ -896,9 +903,9 @@ def _header_context(request: HttpRequest, matter: Matter) -> dict[str, Any]:
         # The `Registritest` tab's badge: documents the register watch found and
         # nobody has decided yet (docs/adr/0217). One count, none when closed.
         "register_waiting": register_waiting_count(request.user, matter),
-        # Its ministry's register is not read, or keeps failing (docs/adr/0278).
+        # Its register keeps failing (docs/adr/0278).
         # Callable: asked only where `matter_banner.html` is drawn.
-        "register_notes": functools.cache(lambda: register_notes(matter)),
+        "register_notes": functools.cache(lambda: register_notes(request.user, matter)),
         # The «AI» tab (owner, 16.12.2026): None draws no tab; otherwise the
         # number of findings waiting. One query while every helper is off.
         "ai_waiting": ai_teema.tab_badge(request.user, matter, ai_teema.switched_on(request)),
@@ -969,14 +976,24 @@ def _header_context(request: HttpRequest, matter: Matter) -> dict[str, Any]:
         # whichever `MatterImportantDate` happens to be nearest
         # (TEEMA_TARGET_SPEC §B, docs/adr/0074 §2). The work model answers that
         # broader question for the surfaces that ask it (`work_items`).
-        "response_deadline": selectors.response_deadline_of(matter, request.user),
+        "response_deadline": response_deadline,
+        # What `ARVAMUSE TÄHTAJAD` states: the deadline still owed, unless
+        # `KOJA ARVAMUS` just above it already does.
+        "rail_deadline": (
+            response_deadline
+            if response_deadline and not response_deadline.settled and not stated_above
+            else None
+        ),
         # The deadline's history and the form's choices. Callables, cached, so
         # only a surface that draws them pays: the header asks for the last
-        # ended one when no deadline is current, the rail lists them all, and
-        # the editor offers the sent opinions to a writer
+        # ended one when no deadline is current, the rail for those whose answer
+        # was withdrawn, and the editor offers the sent opinions to a writer
         # (`app/matters/response_deadlines.py`).
         "deadline_revision": deadline_revision(matter),
-        "ended_deadlines": functools.cache(lambda: ended_deadlines(matter, request.user)),
+        "ended_deadlines": ended,
+        "deadlines_to_review": functools.cache(
+            lambda: [row for row in ended() if row.needs_review]
+        ),
         "answerable_submissions": functools.cache(
             lambda: answerable_submissions(matter, request.user) if can_write else []
         ),
@@ -1012,13 +1029,26 @@ def _header_context(request: HttpRequest, matter: Matter) -> dict[str, Any]:
         # The rail renders on every Matter surface, so what the rail reads is
         # read here rather than three times over. Each opinion file with the
         # send that tells it apart and its working documents (docs/adr/0129 §9).
-        "opinion_rail": opinion_rail(matter, viewer=request.user),
+        "opinion_rail": opinion_lines,
         # `KOJA ARVAMUS` states the `Arvamuse tähtaeg` until Koda has sent an
         # opinion on this file, and never after — a later request's deadline
         # is the header's and the process strip's (owner's round, 2026-10-07).
-        "opinion_rail_deadline": _opinion_rail_deadline(matter, request.user),
+        "opinion_rail_deadline": opinion_rail_deadline,
         "today": timezone.localdate(),
     }
+
+
+def _opinion_cards_out_of_band(request: HttpRequest, context: dict[str, Any]) -> str:
+    """`KOJA ARVAMUS` and `ARVAMUSE TÄHTAJAD`, for a save that does not redraw the rail.
+
+    ``context`` is `_header_context`'s. Both cards are always on the page, the
+    second as a hidden place when it has nothing to say, so each swap lands.
+    """
+    context = {**context, "rail_out_of_band": True}
+    return "".join(
+        render_to_string(f"matters/partials/{card}.html", context, request=request)
+        for card in ("opinion_rail", "response_deadline_rail")
+    )
 
 
 def _reopen_context(

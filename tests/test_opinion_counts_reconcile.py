@@ -249,6 +249,11 @@ def test_every_surface_counts_the_same_sent_opinions(client, world, settings):
         {"periood": "vali", "alates": year_start.isoformat(), "kuni": today.isoformat()},
     )
     assert len(listing.context["rows"]) == year
+    # The list names neither archive (owner, 28.12.2026); the CSV below still does.
+    shown = listing.content.decode()
+    assert opinions.POSTIPOISS_LABEL not in shown
+    assert opinions.SOURCE_LABELS[opinions.SOURCE_IMPORTED] not in shown
+    assert opinions.SOURCE_LABELS[opinions.SOURCE_SUBMISSION] in shown
 
     # Tegevus's CSV lists what its «Saadetud arvamusi» card counts.
     exported = client.get(
@@ -363,7 +368,6 @@ def builds(monkeypatch):
         ("matters:my_week_records", {"naitaja": "saadetud"}),
         ("reporting:dashboard", {}),
         ("reporting:opinion_rows", {}),
-        ("reporting:overview", {}),
         ("reporting:activity", {}),
     ],
 )

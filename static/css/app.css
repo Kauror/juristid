@@ -1356,8 +1356,7 @@ p.formnote {
   margin-right: var(--spacing-1);
 }
 
-/* Which date a Dokumendid row prints (docs/adr/0206): «lisatud OneNote'i» under
- * a OneNote file's day, «Lisamise kuupäev teadmata» in place of one. */
+/* A Dokumendid row whose day is not known (docs/adr/0206): «Lisamise kuupäev teadmata». */
 .table__date .datebasis {
   display: block;
   color: var(--text-muted);
@@ -2155,6 +2154,34 @@ th[aria-sort="descending"] .colhead__mark::after {
 .banner--hold {
   border-left-color: var(--status-warning);
   flex-wrap: wrap;
+}
+
+/* The small × of a register's warning, in the corner whatever the text's length. */
+.banner[data-register-note] {
+  flex-wrap: nowrap;
+}
+
+.banner__close {
+  appearance: none;
+  min-width: var(--target-min);
+  min-height: var(--target-min);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  font: inherit;
+  font-size: var(--typography-size-lg);
+  line-height: 1;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.banner__close:hover {
+  color: var(--text-primary);
+}
+
+.banner__close:focus-visible {
+  outline: var(--focus-ring-width) solid var(--focus-ring);
+  outline-offset: 2px;
 }
 
 /* ====================================================================
@@ -4368,7 +4395,7 @@ a.barchart__row:hover {
   text-decoration: underline;
 }
 
-/* Seis: the CSV at the foot of the right-hand column. */
+/* Ülevaade: the CSV at the foot of the right-hand column. */
 .statspage__railaction {
   margin: 0;
   border-bottom: 0;
@@ -4660,18 +4687,6 @@ a.barchart__row:hover {
   margin-top: var(--spacing-2);
   padding: 0;
   border: 0;
-}
-
-/* The add and edit controls inside a fact section.
- *
- * `disclosure--inline` drops the border and the padding but keeps the raised
- * background it inherits from `.disclosure`, which under a list of quiet rows
- * reads as a full-width bar — heavier than the "+ Lisa …" links the sibling
- * sections use, and directly below three of them. Scoped here rather than
- * changed on the modifier itself, which `Uus teema` also uses and where the
- * background is doing no harm (Agent-F brief 34, 37). */
-.factsection .disclosure--inline {
-  background: none;
 }
 
 /* -- the file area --------------------------------------------------------- *
@@ -5028,28 +5043,6 @@ a.barchart__row:hover {
 /* ---------------------------------------------------------------------------
    Stage 2G — structured Matter facts
    -------------------------------------------------------------------------- */
-
-.factsection {
-  border-top: 1px solid var(--border-subtle);
-  padding-top: var(--spacing-3);
-  margin-top: var(--spacing-4);
-}
-
-.factsection__head {
-  display: flex;
-  align-items: center;
-  gap: var(--spacing-2);
-  flex-wrap: wrap;
-}
-
-/* An empty fact section is one line, beside its own heading. Three of them
-   stacked as boxes took a third of the first screen of a Matter to say that
-   nothing had been recorded yet. */
-
-
-.factsection__head > .sectionlabel + .button {
-  margin-left: auto;
-}
 
 .factlist {
   list-style: none;
@@ -8357,66 +8350,6 @@ button.opinionmenu__item {
   }
 }
 
-/* An add form open inside the Teema page, under the section its record joins.
-
-   Indented and ruled on the left so the form reads as belonging to the section
-   above it rather than as a new section of its own — the same relationship the
-   composer's own disclosures have to the composer (docs/adr/0065). */
-.factslot {
-  margin-top: var(--spacing-3);
-  padding-left: var(--spacing-3);
-  border-left: 2px solid var(--border-subtle);
-}
-
-.factslot__heading {
-  margin: 0 0 var(--spacing-2);
-  padding-left: 0;
-}
-
-/* `.form` is the full-width page form; inside a fact section it is one column
-   of labelled controls beside a list, at the width `.stackform` already
-   established for the row forms next to it. */
-.factslot__form {
-  max-width: 34rem;
-}
-
-/* The empty state has no section for the form to sit inside — it opens under
-   the row of chips — so there it is a page row of its own and takes the gutter
-   every other row on Teema takes. */
-.factsections > .factslot {
-  margin-top: 0;
-  padding: var(--spacing-3) var(--spacing-8) var(--spacing-35);
-  border-left: 0;
-  border-bottom: 1px solid var(--border-subtle);
-}
-
-/* The empty case for the structured facts: one quiet row of add affordances,
-   in place of three headings each announcing that nothing exists. */
-.addrow {
-  display: flex;
-  align-items: center;
-  gap: var(--spacing-35);
-  flex-wrap: wrap;
-  padding: var(--spacing-3) var(--spacing-8);
-  border-bottom: 1px solid var(--border-subtle);
-}
-
-/* The fact sections are rows on the Teema page like everything else, not cards
-   floating in a gutter.
-
-   Two selectors for one rule: `app.intelligence` wraps its three sections in
-   `.factsections` so it has something to swap when an inline add form opens or
-   closes, and a direct-child selector stopped reaching them the day that
-   wrapper appeared (docs/adr/0065). Named rather than loosened to a descendant
-   selector, which would also claim `Seotud materjalid`' own `.factsection`
-   wherever it happened to be nested. */
-.teemamain > .factsection,
-.teemamain > .factsections > .factsection {
-  padding: var(--spacing-35) var(--spacing-8);
-  border-bottom: 1px solid var(--border-subtle);
-  gap: var(--spacing-2);
-}
-
 /* Banners are rows on the Teema page, so they align with everything else in the
    stack rather than sitting inside a gutter that no longer exists. */
 .teemamain > .banner {
@@ -9522,6 +9455,7 @@ button.opinionmenu__item {
 /* ---- foldouts: a disclosure that is not a card --------------------------------------------------- */
 
 .foldout__trigger {
+  min-height: var(--target-min);
   list-style: none;
   cursor: pointer;
   display: flex;
@@ -9971,7 +9905,7 @@ button.opinionmenu__item {
 
 .areatable__head {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 84px 84px 108px 128px;
+  grid-template-columns: minmax(0, 1fr) 84px 84px 108px;
   gap: var(--spacing-25);
   padding: 6px var(--spacing-3);
   border-bottom: 1px solid var(--border-default);
@@ -10015,7 +9949,7 @@ button.opinionmenu__item {
   list-style: none;
   cursor: pointer;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 84px 84px 108px 128px;
+  grid-template-columns: minmax(0, 1fr) 84px 84px 108px;
   gap: var(--spacing-25);
   align-items: center;
   padding: 8px var(--spacing-3);
@@ -10050,18 +9984,6 @@ button.opinionmenu__item {
 
 .arearow[open] .arearow__caret::before {
   content: "\25BE";
-}
-
-.arearow__owners {
-  display: flex;
-  align-items: center;
-  gap: 3px;
-}
-
-.arearow__unowned {
-  font-size: var(--typography-size-meta);
-  color: var(--status-warning);
-  text-decoration: none;
 }
 
 .arearow__body {
@@ -10113,10 +10035,6 @@ button.opinionmenu__item {
   text-align: left;
   font-variant-numeric: tabular-nums;
   color: var(--text-secondary);
-}
-
-.arealine__date--overdue {
-  color: var(--status-danger);
 }
 
 .badge--quiet {
@@ -10227,7 +10145,7 @@ button.opinionmenu__item {
 
   .areatable__head,
   .arearow__summary {
-    min-width: 640px;
+    min-width: 512px;
   }
 
   /* The rows are grids of fixed cells; below this width they become two lines
@@ -11575,7 +11493,6 @@ section:has(.pw-more[open]) tbody.uxextra {
  * 11px uppercase section labels, a 14px sentence-case timeline title with a
  * caret before it, and rail labels of a third weight (handoff §10). */
 
-.teemamain .factsection__head .sectionlabel,
 .teemamain .accordion--timeline .accordion__title,
 .teema .rail .railcard__label {
   font-size: var(--typography-size-meta);
@@ -11584,15 +11501,6 @@ section:has(.pw-more[open]) tbody.uxextra {
   line-height: 1.2;
   text-transform: uppercase;
   color: var(--text-secondary);
-}
-
-/* How far off a dated fact is, beside the date it is counting from. Rendered by
- * `intelligence/partials/important_date_row.html`, which the structured-fact
- * fragment still serves. */
-.factrow__dist {
-  font-weight: var(--typography-weight-regular);
-  color: var(--text-muted);
-  font-variant-numeric: tabular-nums;
 }
 
 /* -- LISA TEEMALE: a stable choice bar, and one form under it ---------------
@@ -12854,9 +12762,8 @@ section:has(.pw-more[open]) tbody.uxextra {
   grid-auto-flow: column;
   /* No column narrower than the longest word of its name (a name never breaks
      inside a word), and otherwise equal shares: nine items fit at 768px, more
-     than fit scroll the strip itself. The one-line date and fact lines do not
-     widen a column (`contain: inline-size` below); they take what it has and
-     are cut with an ellipsis. */
+     than fit scroll the strip itself. A popover's trigger, the date and its ⓘ,
+     counts too, so neither is cut. */
   grid-auto-columns: minmax(min-content, 1fr);
   overflow-x: auto;
   list-style: none;
@@ -13213,10 +13120,9 @@ section:has(.pw-more[open]) tbody.uxextra {
   vertical-align: middle;
 }
 
-/* One line per fact under the name (a commencement under Jõustumine, a note
- * under an estimate) cut with an ellipsis rather than wrapped. The whole text
- * is the popover's (UX-001); a wrap here is what pushed the neighbours' dates
- * out of line. */
+/* A date under Jõustumine, one line per commencement. What it is about is the
+ * popover's (UX-001); a wrap here is what pushed the neighbours' dates out of
+ * line. */
 #teema-vaade-wrap .tl-step__note {
   display: block;
   max-width: 100%;
@@ -13234,7 +13140,6 @@ section:has(.pw-more[open]) tbody.uxextra {
   align-self: stretch;
   max-width: 100%;
   min-width: 0;
-  contain: inline-size;
 }
 
 /* A line outside a popover takes its column's width and no more. */
@@ -13247,7 +13152,6 @@ section:has(.pw-more[open]) tbody.uxextra {
 /* The last item's column is as wide as its lines (`fit-content(320px)` on the
  * strip, legal_process.html), so its lines count towards that width and are
  * cut only past it. */
-#teema-vaade-wrap .tl-step:last-child > .tl-step__more,
 #teema-vaade-wrap .tl-step:last-child > .tl-step__date,
 #teema-vaade-wrap .tl-step:last-child > .tl-step__note {
   contain: none;
@@ -13256,7 +13160,10 @@ section:has(.pw-more[open]) tbody.uxextra {
 /* As wide as its words, not as its column, so the popover anchors at the text
  * that opened it (`data-uxfloat="fit-start"`). */
 #teema-vaade-wrap .tl-step__sum {
-  display: inline-block;
+  display: inline-grid;
+  align-items: center;
+  column-gap: var(--spacing-1);
+  min-width: 24px;
   max-width: 100%;
   vertical-align: top;
   list-style: none;
@@ -13265,6 +13172,17 @@ section:has(.pw-more[open]) tbody.uxextra {
   /* A full-size target; the step line keeps its height. */
   padding-block: 5px;
   margin-block: -5px;
+}
+
+/* The dates one under another, the ⓘ after the first. */
+#teema-vaade-wrap .tl-step__sum > .uxicon {
+  grid-area: 1 / 2;
+  color: var(--text-muted);
+}
+
+#teema-vaade-wrap .tl-step__sum:hover > .uxicon,
+#teema-vaade-wrap .tl-step__more[open] > .tl-step__sum > .uxicon {
+  color: var(--text-primary);
 }
 
 #teema-vaade-wrap .tl-step__sum::-webkit-details-marker {
@@ -13628,6 +13546,45 @@ section:has(.pw-more[open]) tbody.uxextra {
   #teema-vaade-wrap .uxtl__item:not(.uxtl__item--open) .uxtl__ms-body > :not(.uxtl__head, .uxtl__editform),
   #teema-vaade-wrap .uxtl__item:not(.uxtl__item--open) .uxtl__ms-body > .uxtl__editform > :not(.uxtl__ms),
   #teema-vaade-wrap .uxtl__item:not(.uxtl__item--open) .uxtl__head > .uxtl__editactions {
+    display: none;
+  }
+
+  /* **«Arvamus välja» alone keeps its file** (owner, 28.12.2026): the letter
+   * that went out opens from the closed line, after the date, without opening
+   * the row first. The open row's own links, laid on the line and lifted above
+   * the toggle; the ⓘ, the group's label and the working documents stay behind
+   * it. */
+  #teema-vaade-wrap .uxtl__item--opinion:not(.uxtl__item--open) .uxtl__body {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    column-gap: 10px;
+  }
+
+  #teema-vaade-wrap .uxtl__item--opinion:not(.uxtl__item--open) .uxtl__body > .uxtl__fileline {
+    display: inline-flex;
+  }
+
+  #teema-vaade-wrap .uxtl__item--opinion:not(.uxtl__item--open) .uxtl__body > .uxtl__filegroup--sent {
+    display: contents;
+  }
+
+  #teema-vaade-wrap .uxtl__item--opinion:not(.uxtl__item--open) .uxtl__body .uxtl__fileline {
+    position: relative;
+    z-index: 1;
+    align-items: baseline;
+    margin-right: 0;
+  }
+
+  /* On the filename's baseline rather than the glyph's, so the name stands
+   * level with the date and the line keeps every closed row's height. */
+  #teema-vaade-wrap .uxtl__item--opinion:not(.uxtl__item--open) .uxtl__body .uxtl__file {
+    align-items: baseline;
+    margin-top: 0;
+  }
+
+  #teema-vaade-wrap .uxtl__item--opinion:not(.uxtl__item--open) .uxtl__body .uxtl__fileinfo,
+  #teema-vaade-wrap .uxtl__item--opinion:not(.uxtl__item--open) .uxtl__body .uxtl__filegrouplabel {
     display: none;
   }
 }
@@ -14066,6 +14023,20 @@ section:has(.pw-more[open]) tbody.uxextra {
     width: 8px;
     height: auto;
     flex-direction: column;
+  }
+
+  /* An item with several dots is tall enough for them: at most 8 a phase, and
+     the last phase's join the ones before it (rail_events.py). */
+  #teema-vaade-wrap .tl-step__act {
+    flex: none;
+  }
+
+  #teema-vaade-wrap .tl-step:has(.tl-step__act:nth-child(4)) {
+    min-height: 120px;
+  }
+
+  #teema-vaade-wrap .tl-step:has(.tl-step__act:nth-child(9)) {
+    min-height: 200px;
   }
 
   }
@@ -17837,6 +17808,31 @@ a.jcal__daynum {
   min-width: 13rem;
 }
 
+/* The counts that stood on «Seis» (KO 29.12.2026): beside the first figures only,
+   so the panels below keep the page's width. */
+.statside {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 300px;
+  gap: var(--spacing-5);
+  align-items: start;
+}
+
+.statside__main {
+  min-width: 0;
+}
+
+.statside__rail {
+  background: var(--surface-rail);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-sm);
+}
+
+@media (max-width: 1100px) {
+  .statside {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 .stattiles {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
@@ -18381,7 +18377,7 @@ a.statcol:hover .statcol__value {
   right: var(--spacing-2);
 }
 
-/* «Lisa statistika töölauale» and the hint under the number: one row, two where it is narrow. */
+/* The pen and the hint under the number: one row, two where it is narrow. */
 .mystats__foot {
   display: flex;
   flex-wrap: wrap;
@@ -18671,6 +18667,16 @@ a.statcol:hover .statcol__value {
   border-bottom: 0;
 }
 
+/* «Kokku», the last row (KO 29.12.2026). */
+.stattable tfoot th,
+.stattable tfoot td,
+.statview__pane .data-table tfoot th,
+.statview__pane .data-table tfoot td {
+  border-top: 2px solid var(--border-strong);
+  border-bottom: 0;
+  font-weight: var(--typography-weight-semibold);
+}
+
 .stattable .stattable__num {
   text-align: right;
   white-space: nowrap;
@@ -18824,6 +18830,11 @@ a.statpanel__note {
   border-bottom: 1px solid var(--border-subtle);
 }
 
+/* A row that holds text and at most two buttons (the Teema's «AI» tab): the text takes the width. */
+.classify__row--text {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
 .classify__topic {
   display: flex;
   flex-direction: column;
@@ -18880,6 +18891,7 @@ a.statpanel__note {
 
 @media (max-width: 900px) {
   .classify__row,
+  .classify__row--text,
   .classify__form {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -19259,6 +19271,17 @@ a.statpanel__note {
 
 .aifold__summary::-webkit-details-marker {
   display: none;
+}
+
+/* Something in the section waits for a decision (owner, 28.12.2026). */
+.aidot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-left: var(--spacing-2);
+  border-radius: var(--radius-circle);
+  background: var(--accent-primary);
+  vertical-align: middle;
 }
 
 .aifold__summary::after {
@@ -20287,8 +20310,7 @@ a.statpanel__note {
 .searchgroup {
   display: flex;
   flex-direction: column;
-  gap: var(--spacing-1);
-  padding: var(--spacing-3);
+  padding: var(--spacing-05) var(--spacing-3);
   border-block-end: 1px solid var(--border-subtle);
 }
 
@@ -20319,6 +20341,8 @@ details[open] > .searchgroup__summary .searchgroup__head::before {
 }
 
 .searchgroup__count {
+  min-width: 1.5em;
+  text-align: end;
   font-size: var(--typography-size-meta);
   color: var(--text-secondary);
 }
@@ -20330,6 +20354,83 @@ details[open] > .searchgroup__summary .searchgroup__head::before {
   gap: var(--spacing-2);
   color: inherit;
   text-decoration: none;
+}
+
+/* One line per Teema (KO 28.12.2026: «the sections take huge amount of room»):
+   the title, who and what next, then the state, each in its own column so the
+   rows read down the page. Narrower, who and what next takes a second line. */
+.searchgroup__badges {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--spacing-1) var(--spacing-2);
+}
+
+.searchgroup__head > .result__why {
+  order: 1;
+  flex: 1 0 100%;
+}
+
+@media (min-width: 75rem) {
+  .searchgroup__head {
+    flex-wrap: nowrap;
+  }
+
+  .searchgroup__head > .result__why {
+    order: 0;
+    flex: 0 0 24rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .searchgroup__badges {
+    flex: 0 0 19rem;
+  }
+}
+
+/* «Täpsem otsing» on the search page: a button at the end of the bar; once
+   open it takes a line of its own, the filters beside the button. */
+.searchadvanced {
+  min-width: 0;
+}
+
+.searchadvanced[open] {
+  display: flex;
+  flex: 1 0 100%;
+  align-items: flex-start;
+  gap: var(--spacing-3);
+}
+
+.searchadvanced > summary {
+  flex: none;
+}
+
+.searchadvanced::details-content {
+  flex: 1;
+  min-width: 0;
+}
+
+.searchadvanced__body {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--spacing-2) var(--spacing-3);
+}
+
+@media (max-width: 40rem) {
+  .searchadvanced[open] {
+    display: block;
+  }
+
+  .searchadvanced__body {
+    margin-block-start: var(--spacing-2);
+  }
+
+  .searchadvanced__body [role="group"] {
+    flex-wrap: wrap;
+  }
 }
 
 .searchgroup__head a.result__title {
@@ -20444,6 +20545,88 @@ details[open] > .searchgroup__summary .searchgroup__head::before {
   text-decoration-thickness: 2px;
 }
 
+/* A sentence's sources: a number after it, and the list under the answer. */
+.kusi__answer .kusi__mark {
+  font-size: var(--typography-size-meta);
+  font-weight: var(--typography-weight-semibold);
+  margin-left: 0.15em;
+}
+
+.kusi__answer .kusi__gone {
+  font-size: var(--typography-size-meta);
+  color: var(--text-muted);
+}
+
+.kusi__sources {
+  border-top: 1px solid var(--border-subtle);
+  padding-top: var(--spacing-3);
+}
+
+.kusi__sources h3 {
+  font-size: var(--typography-size-base);
+  margin: 0 0 var(--spacing-2);
+}
+
+.kusi__sources ol {
+  display: grid;
+  gap: var(--spacing-3);
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.kusi__sources li {
+  display: grid;
+  grid-template-columns: 1.6rem minmax(0, 1fr);
+  max-width: 100ch;
+}
+
+.kusi__n {
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.kusi__src {
+  align-items: baseline;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--spacing-1) var(--spacing-3);
+}
+
+.kusi__src a {
+  color: var(--accent-link);
+  font-weight: var(--typography-weight-medium);
+  overflow-wrap: anywhere;
+  text-underline-offset: 0.18em;
+}
+
+.kusi__sources blockquote {
+  color: var(--text-secondary);
+  line-height: 1.55;
+  margin: var(--spacing-1) 0 0;
+  overflow-wrap: anywhere;
+}
+
+/* Koda's opinions on the subject that were found and not read. */
+.kusi__unread p {
+  margin: 0 0 var(--spacing-1);
+}
+
+.kusi__unread ul {
+  display: grid;
+  gap: var(--spacing-1);
+  list-style: none;
+  margin: 0;
+  max-width: 100ch;
+  padding: 0;
+}
+
+.kusi__unread a {
+  color: var(--accent-link);
+  overflow-wrap: anywhere;
+  text-underline-offset: 0.18em;
+}
+
 /* -- While the answer is being made (owner, 18.12.2026) -- */
 
 .kusi__thinking {
@@ -20541,13 +20724,26 @@ details[open] > .searchgroup__summary .searchgroup__head::before {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .kusi__pulse span,
   .kusi__skeleton span {
     animation: none;
   }
 
+  /* Still visibly at work, by a fade alone: nothing moves or changes size. */
   .kusi__pulse span {
-    opacity: 0.8;
+    animation-duration: 1.2s !important; /* over the page's own reduced-motion rule */
+    animation-name: kusi-fade;
+  }
+}
+
+@keyframes kusi-fade {
+  0%,
+  80%,
+  100% {
+    opacity: 0.25;
+  }
+
+  40% {
+    opacity: 1;
   }
 }
 
@@ -21120,16 +21316,46 @@ svg[data-stretch] {
 
 /* ---- «Minu statistika töölaud» (docs/adr/0281) ------------------------------------------------ */
 
-/* «Lisa statistika töölauale» in a block's tools: a text link, quieter than the block's title. */
-.boardadd__form {
+/* The pen in a block's tools; filled once the block stands on the board (owner, 28.12.2026). */
+.boardpen {
   display: inline-flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: var(--spacing-1) var(--spacing-2);
-  margin: 0;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: var(--radius-sm);
+  color: var(--text-muted);
 }
 
+.boardpen:hover {
+  color: var(--text-primary);
+  background: var(--surface-hover);
+}
+
+.boardpen--on,
+.boardpen--on:hover {
+  color: var(--accent-link);
+}
+
+.boardpen--on path {
+  fill: currentColor;
+}
+
+.boardpen__body {
+  width: max-content;
+  padding: var(--spacing-1);
+}
+
+.kusi__pen {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: var(--spacing-1);
+}
+
+/* A suggestion's buttons on the board: quiet text links. */
 .boardadd {
+  min-width: var(--target-min);
+  min-height: var(--target-min);
   appearance: none;
   border: 0;
   padding: 0;
@@ -21156,6 +21382,7 @@ svg[data-stretch] {
 }
 
 .boardadd:focus-visible,
+.boardpen:focus-visible,
 .board__tool:focus-visible,
 .board__retry:focus-visible {
   outline: var(--focus-ring-width) solid var(--focus-ring);
@@ -21363,45 +21590,108 @@ button.rangepicker__item.is-active {
 }
 
 .board {
-  --board-columns: 3; /* stat-board.js reads it */
+  --board-columns: 3; /* stat-board.js reads both */
+  --board-row: 4; /* the small tiles in one row */
+  --board-gutter: var(--spacing-4);
   position: relative;
   display: grid;
-  grid-template-columns: repeat(var(--board-columns), minmax(0, 1fr));
-  gap: var(--spacing-4);
+  /* Thirds, quarters and fifths are all whole columns of these; the room between two tiles is
+     the tile's own margin, and the last one's falls outside the board. */
+  grid-template-columns: repeat(60, minmax(0, 1fr));
   align-items: start;
+  margin-right: calc(var(--board-gutter) * -1);
+}
+
+@media (min-width: 1101px) {
+  .board[data-row="5"] {
+    --board-row: 5;
+  }
 }
 
 .board__tile {
+  grid-column-end: span calc(60 / var(--board-columns));
   min-width: 0;
+  margin: 0 var(--board-gutter) var(--board-gutter) 0;
   background: var(--surface-raised);
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-card);
   scroll-margin: var(--spacing-8) 0;
 }
 
+.board__tile[data-width="0"] {
+  grid-column-end: span calc(60 / var(--board-row));
+  align-self: stretch;
+}
+
+.board__tile[data-width="0"] + .board__tile:not([data-width="0"]) {
+  grid-column-start: 1;
+}
+
 .board__tile[data-width="2"] {
-  grid-column: span 2;
+  grid-column-end: span 40;
 }
 
 .board__tile[data-width="3"] {
-  grid-column: span 3;
+  grid-column-end: span 60;
 }
 
 /* With the script each tile spans as many 8px rows as it needs (stat-board.js); the tile's
    own background fills what a stretched one is given. */
 .board--placed {
   grid-auto-rows: 8px;
-  row-gap: 0;
 }
 
 .board--placed .board__tile {
   align-self: stretch;
-  margin-bottom: var(--spacing-4);
 }
 
 .board__card {
+  position: relative;
   container-type: inline-size;
   padding: var(--spacing-4);
+}
+
+.board__tile[data-width="0"] .board__card {
+  padding: var(--spacing-3);
+}
+
+.board__tile[data-width="0"] .board__head {
+  margin-bottom: 0;
+}
+
+/* Two in a row on a phone: the name under its tools, not beside them. */
+@container (max-width: 200px) {
+  #board-page[data-editing] .board__tile[data-width="0"] .board__head {
+    flex-wrap: wrap;
+  }
+
+  #board-page[data-editing] .board__tile[data-width="0"] .board__title {
+    order: 1;
+    flex: 1 0 100%;
+  }
+}
+
+/* The period a number has of its own, over the number. */
+.board__ownspan {
+  margin: 0;
+  font-size: var(--typography-size-meta);
+  font-weight: var(--typography-weight-semibold);
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.board__rowsize {
+  align-items: center;
+}
+
+.board__rowlabel {
+  padding: 0 var(--spacing-2);
+  font-size: var(--typography-size-meta);
+  color: var(--text-secondary);
+}
+
+#board-page:not(:has(.board__tile[data-width="0"])) .board__rowsize {
+  display: none;
 }
 
 .board__head {
@@ -21532,6 +21822,10 @@ button.rangepicker__item.is-active {
   min-height: 160px;
 }
 
+.board__tile[data-width="0"] .board__body:empty {
+  min-height: 72px;
+}
+
 .board__drawing > .metric__value,
 .board__drawing > .metric__unavailable {
   display: inline-block;
@@ -21550,13 +21844,28 @@ button.rangepicker__item.is-active {
   margin-bottom: var(--spacing-3);
 }
 
+/* The ⓘ in the block's corner; while the board is being changed its menu stands there. */
+.board__about {
+  position: absolute;
+  top: var(--spacing-4);
+  right: var(--spacing-4);
+}
+
+.board__tile[data-width="0"] .board__about {
+  top: var(--spacing-3);
+  right: var(--spacing-3);
+}
+
+#board-page[data-editing] .board__about {
+  display: none;
+}
+
+#board-page:not([data-editing]) .board__head {
+  padding-right: 24px;
+}
+
 .board__foot {
-  display: flex;
-  align-items: center;
-  gap: var(--spacing-1);
-  margin-top: var(--spacing-3);
-  font-size: var(--typography-size-meta-sm);
-  color: var(--text-muted);
+  color: var(--text-secondary);
   font-variant-numeric: tabular-nums;
 }
 
@@ -21585,24 +21894,27 @@ button.rangepicker__item.is-active {
 @media (max-width: 1100px) {
   .board {
     --board-columns: 2;
+    --board-row: 3;
   }
 
-  .board__tile[data-width="3"] {
-    grid-column: span 2;
+  .board__tile[data-width="2"] {
+    grid-column-end: span 60;
   }
 }
 
-/* One column in the saved order; the widths mean nothing here. */
+/* One column in the saved order, under the small ones two by two. Of the widths only small or
+   not small means something here. */
 @media (max-width: 720px) {
   .board {
     --board-columns: 1;
+    --board-row: 2;
+    --board-gutter: var(--spacing-3); /* the page has no more beside it */
   }
 
-  .board__tile[data-width] {
-    grid-column: auto;
-  }
-
-  .board__widths {
+  #board-page .board__rowsize,
+  .board__tile:not([data-number]) .board__widths,
+  .board__widths [value="2"],
+  .board__widths [value="3"] {
     display: none;
   }
 }

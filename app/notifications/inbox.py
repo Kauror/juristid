@@ -512,35 +512,44 @@ def _register_items(user: Any) -> list[InboxItem]:
 CANDIDATES_LABEL = "Monitooring"
 
 
-def _monitooring_note(candidates: int, agendas: int) -> str:
+def _monitooring_note(candidates: int, agendas: int, invitations: int) -> str:
     parts = []
     if candidates:
         parts.append("1 uus eelnõu" if candidates == 1 else f"{candidates} uut eelnõu")
     if agendas:
         parts.append("valitsuse päevakord" if agendas == 1 else f"{agendas} valitsuse päevakorda")
+    if invitations:
+        parts.append("1 uus kutse" if invitations == 1 else f"{invitations} uut kutset")
     return ", ".join(parts)
 
 
 def candidates_item(row: Any, *, state: str = STATE_UNREAD, can_unread: bool = False) -> InboxItem:
     """Monitooring's notice: new drafts on «Uued eelnõud», a Government agenda on
-    «Valitsuse info» (docs/adr/0218 §7, 0219). It opens the section that has news."""
+    «Valitsuse info», an invitation to koda on «Riigikogu» (docs/adr/0218 §7, 0219,
+    0225 §7). It opens the section that has news: the drafts first, then the agenda."""
     unread = state == STATE_UNREAD
     day = timezone.localtime(row.updated_at).date()
     agendas = getattr(row, "agendas", 0) or 0
-    only_agenda = agendas and not row.candidates
+    invitations = getattr(row, "invitations", 0) or 0
+    if row.candidates or not (agendas or invitations):
+        title, page = "Uued eelnõud", "candidates"
+    elif agendas:
+        title, page = "Valitsuse info", "agendas"
+    else:
+        title, page = "Riigikogu kutsed", "riigikogu"
     return InboxItem(
         type=TYPE_CANDIDATES,
         kind=INFO,
-        title="Valitsuse info" if only_agenda else "Uued eelnõud",
+        title=title,
         label=CANDIDATES_LABEL,
         date=day,
         date_label=format_estonian_date(day),
-        url=reverse("register_watch:agendas" if only_agenda else "register_watch:candidates"),
+        url=reverse(f"register_watch:{page}"),
         is_unread=unread,
         pk=row.pk,
         section=SECTION_INFO,
         can_read=unread,
-        note=_monitooring_note(row.candidates, agendas),
+        note=_monitooring_note(row.candidates, agendas, invitations),
         at=row.created_at,
         state=state,
         can_unread=can_unread,

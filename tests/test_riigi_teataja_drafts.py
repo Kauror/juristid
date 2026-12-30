@@ -376,15 +376,14 @@ def test_the_tab_says_the_stages_are_read_and_the_letters_are_not(client, specia
 
     assert note in client.get(tab).content.decode()
     watch.ensure_targets(matter)
-    for url in (page, tab):
-        body = client.get(url).content.decode()
-        assert note in body and coverage.UNREAD_REGISTERS["Siseministeerium"] in body
+    assert note in client.get(tab).content.decode()
+    # On «Registritest» only (28.12.2026).
+    assert note not in client.get(page).content.decode()
 
     WatchTarget.objects.create(
         matter=matter, source=WatchSource.RIIGIKOGU, identifier="u", origin="LINKED"
     )
     assert views.WATCHED_LINE in client.get(tab).content.decode()
-    assert "data-register-note" not in client.get(page).content.decode()
 
 
 @pytest.fixture

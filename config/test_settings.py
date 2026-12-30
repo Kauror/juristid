@@ -90,6 +90,7 @@ REQUIRE_PERSISTENT_STORES = False
 APPLICATION_ENVIRONMENT = "test"
 # The suite never contacts koda.ee; a test that needs a title patches the fetch.
 PUBLICATION_TITLE_FETCH = False
+KODA_NEWS_CHECK = False
 REGISTER_WATCH_FETCH = False
 REGISTER_WATCH_AI = False
 REGISTER_SWEEP = False
@@ -172,6 +173,7 @@ STORAGES = {
 # tests/test_local_auth_lifecycle.py exercises the background path on its own.
 ACCOUNT_EMAIL_IN_BACKGROUND = False
 AI_HELPERS_IN_BACKGROUND = False
+STATS_CHAT_IN_BACKGROUND = False
 LOCAL_AUTH_ARGON2_TIME_COST = 1
 LOCAL_AUTH_ARGON2_MEMORY_KIB = 1024
 LOCAL_AUTH_ARGON2_PARALLELISM = 1

@@ -405,8 +405,8 @@ def list_rows(context: ReportingContext, **filters: Any) -> QuerySet[Submission]
 
     Ordered on three keys because this list is paginated, and an OFFSET slice
     only returns each row once if the ordering is total. `sent_at` is nowhere
-    near unique — the archive import writes a whole day's letters at one anchor
-    time (`opinion_apply._write_one_submission`) — so `-sent_at` alone left the
+    near unique — the archive import wrote a whole day's letters at one anchor
+    time — so `-sent_at` alone left the
     tied rows in whatever order the planner produced, and a reader paging
     through them could see one row twice and another not at all.
 

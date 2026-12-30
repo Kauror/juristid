@@ -64,6 +64,8 @@ class PanelViews:
     heading: str = ""
     columns: tuple[str, ...] = ()
     rows: tuple[TableRow, ...] = ()
+    #: The table's last row, «Kokku»: one sum per column; empty where columns do not add up.
+    sums: tuple[str, ...] = ()
     bars: tuple[charts.Bar, ...] = ()
     donut: charts.Donut | None = None
     grouped: charts.Grouped | None = None
@@ -143,6 +145,13 @@ def _table(
     return columns, rows
 
 
+def _sums(series: Sequence[chart_spec.Series]) -> tuple[str, ...]:
+    """Each column's sum, for a table of counts with more than one row."""
+    if not series or len(series[0].values) < 2:
+        return ()
+    return tuple(str(sum(_whole(value) or 0 for value in item.values)) for item in series)
+
+
 def _segments(
     spec: chart_spec.ChartSpec, series: chart_spec.Series, url: CellUrl
 ) -> tuple[Segment, ...]:
@@ -199,7 +208,8 @@ def monthly(spec: chart_spec.ChartSpec, url: CellUrl = _no_url) -> PanelViews:
         else None
     )
     lines = _in_slots(_lines(matrix), drawn) if many else _lines(matrix)
-    columns, rows = _table(spec, [*spec.series, totals] if many else [totals], url)
+    tabled = [*spec.series, totals] if many else [totals]
+    columns, rows = _table(spec, tabled, url)
     return PanelViews(
         key=f"ulevaade-{spec.key}",
         views=_keys(
@@ -212,6 +222,7 @@ def monthly(spec: chart_spec.ChartSpec, url: CellUrl = _no_url) -> PanelViews:
         heading=spec.category_heading,
         columns=columns,
         rows=rows,
+        sums=_sums(tabled),
         grouped=grouped,
         lines=lines,
         # The panel's head already names each lawyer in their colour.
@@ -233,6 +244,7 @@ def paired(spec: chart_spec.ChartSpec) -> PanelViews:
         heading=spec.category_heading,
         columns=columns,
         rows=rows,
+        sums=_sums(spec.series),
         lines=lines,
         legend=(),
     )
@@ -267,7 +279,7 @@ def grouping(spec: chart_spec.ChartSpec, url: CellUrl = _no_url) -> PanelViews:
 
 
 def share(spec: chart_spec.ChartSpec) -> PanelViews:
-    """A split of one whole («Kui palju aega anti», «Saadetud ja saatmata»):
+    """A split of one whole («Aega vastamiseks», «Saadetud ja saatmata»):
     the split bar it had, also as bars and as a ring."""
     if spec.empty:
         return PanelViews(key=f"ulevaade-{spec.key}")

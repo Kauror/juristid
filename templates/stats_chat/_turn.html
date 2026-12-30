@@ -1,0 +1,122 @@
+{% with q=turn.question card=turn.card %}
+<section class="card kusi" id="k-{{ q.pk }}" aria-labelledby="k-{{ q.pk }}-kysimus">
+  <div class="kusi__head">
+    <h2 class="kusi__question" id="k-{{ q.pk }}-kysimus">{{ q.text }}</h2>
+    {% if q.status == "ANSWERED" and turn.tables %}
+      <a class="button button--secondary button--tiny" href="{% url 'stats_chat:answer_xlsx' pk=q.pk %}">Laadi vastus Excelisse</a>
+    {% endif %}
+  </div>
+  {% if q.status == "RUNNING" %}
+  {% comment %}
+  Asked again every two seconds until the answer is there; the reply then puts the answer
+  in this card's place and brings the form back.
+  {% endcomment %}
+  <div hx-get="{% url 'stats_chat:state' pk=q.pk %}" hx-trigger="every 2s" hx-target="closest section" hx-swap="outerHTML" class="kusi__answer" aria-live="polite" aria-busy="true">
+    <div class="kusi__thinking" role="status">
+      <span class="kusi__pulse" aria-hidden="true"><span></span><span></span><span></span></span>
+      <span>Koostan vastust</span>
+      <span class="kusi__elapsed" data-kusi-elapsed="{{ turn.elapsed }}" aria-hidden="true"></span>
+    </div>
+    <div class="kusi__skeleton" aria-hidden="true"><span></span><span></span><span></span></div>
+  </div>
+  {% elif q.status == "REFUSED" or q.status == "FAILED" %}
+    <p class="notice notice--warning" role="status">{% if q.status == "FAILED" %}Vastust ei õnnestunud koostada. Proovi uuesti või sõnasta küsimus teisiti.{% else %}{{ q.reason }}{% endif %}</p>
+  {% else %}
+    {% if card.points %}
+    <div class="kusi__answer">
+      {% for paragraph in card.paragraphs %}
+        <p{% if paragraph.kind == "gone" %} class="kusi__gone"{% endif %}>{% for point in paragraph.points %}{{ point.text }}{% for number in point.sources %}<a class="kusi__mark" href="#k-{{ q.pk }}-a{{ number }}" aria-label="Allikas {{ number }}">[{{ number }}]</a>{% endfor %}{% if not forloop.last %} {% endif %}{% endfor %}</p>
+      {% endfor %}
+    </div>
+    {% else %}
+    <div class="kusi__answer">{% for paragraph in turn.answer %}<p>{{ paragraph }}</p>{% endfor %}</div>
+    {% endif %}
+    {% if card.read_to_the_limit %}<p class="kusi__hint">Lugesin {{ card.read_to_the_limit }} {% if card.read_to_the_limit == 1 %}dokumendi{% else %}dokumenti{% endif %}, rohkem ühe küsimuse jaoks ei mahtunud. Küsi kitsamalt, näiteks ühe aasta või Teema kohta.</p>{% endif %}
+    {% if card.left_out == 1 %}<p class="kusi__hint">Üks lause jäi näitamata, sest selle allikat ei leitud.</p>{% elif card.left_out %}<p class="kusi__hint">{{ card.left_out }} lauset jäi näitamata, sest nende allikat ei leitud.</p>{% endif %}
+    {% if card.sources %}
+    <div class="kusi__sources">
+      <h3>Allikad</h3>
+      <ol>
+        {% for source in card.sources %}
+          <li id="k-{{ q.pk }}-a{{ source.number }}">
+            <span class="kusi__n">{{ source.number }}</span>
+            <div>
+              <div class="kusi__src">
+                {% if source.url %}<a href="{{ source.url }}">{{ source.name }}</a>{% else %}<span>{{ source.name }}</span>{% endif %}
+                {% if source.where %}<span class="kusi__hint">{{ source.where }}</span>{% endif %}
+                {% if source.part %}<span class="kusi__hint">{{ source.part }}</span>{% endif %}
+                {% if source.label %}<span class="{% if source.confirmed %}badge badge--success{% else %}badge badge--warning{% endif %}">{{ source.label }}</span>{% endif %}
+              </div>
+              <blockquote>«{{ source.quote }}»</blockquote>
+            </div>
+          </li>
+        {% endfor %}
+      </ol>
+    </div>
+    {% endif %}
+    {% if card.unread %}
+    <div class="kusi__unread">
+      <p>{{ card.unread_title }}</p>
+      <ul>
+        {% for row in card.unread.rows %}<li><a href="{{ row.url }}">{{ row.title }}</a> <span class="kusi__hint">{{ row.day|date:"j.n.Y" }}</span></li>{% endfor %}
+        {% if card.unread.more %}<li class="kusi__hint">ja veel {{ card.unread.more }}</li>{% endif %}
+      </ul>
+    </div>
+    {% endif %}
+    {% if card.disclaimer %}<p class="kusi__hint">{{ card.disclaimer }}</p>{% endif %}
+    {% if turn.unverified %}
+      <p class="notice notice--warning" role="status">Neid arve ei leidu tööriistade tulemustes, kontrolli tabelist: {{ turn.unverified|join:", " }}</p>
+    {% endif %}
+    {% if card.suggestion %}<p class="kusi__hint">Võid küsida näiteks: {{ card.suggestion }}</p>{% endif %}
+    <div class="kusi__tables">
+    {% for table in turn.tables %}
+      <figure class="chart kusi__table{% if table.bars %} kusi__table--drawn{% endif %}" aria-labelledby="k-{{ q.pk }}-t{{ table.index }}">
+        <div class="chart__head">
+          <h3 class="chart__title" id="k-{{ q.pk }}-t{{ table.index }}">{{ table.title|default:"Tabel" }}{% if table.truncated %} <span class="kusi__hint">(esimesed 200 rida)</span>{% endif %}</h3>
+          <span class="kusi__downloads">
+            <a class="button button--quiet button--tiny" href="{% url 'stats_chat:table_xlsx' pk=q.pk index=table.index %}">Excel</a>
+            <a class="button button--quiet button--tiny" href="{% url 'stats_chat:table_csv' pk=q.pk index=table.index %}">CSV</a>
+          </span>
+        </div>
+        {% if table.bars %}
+          {% include "reporting/_read_bars.html" with bars=table.bars %}
+        {% endif %}
+        {% include "reporting/_read_rows.html" %}
+        {% if table.tile or table.may_pin %}<div class="kusi__pen">{% url 'matters:my_board' as board_url %}{% url 'stats_chat:pin' pk=q.pk index=table.index as pin_url %}{% include "reporting/_board_pen.html" with action=pin_url fields=None tile=table.tile label=table.title|default:"Tabel" %}</div>{% endif %}
+      </figure>
+    {% endfor %}
+    </div>
+    {% for why in card.dropped %}<p class="kusi__hint">Üks tabel jäi näitamata: {{ why }}.</p>{% endfor %}
+    <div class="kusi__foot">
+    {% if card.definition or turn.steps is not None %}
+    <details class="kusi__how">
+      <summary>Kuidas see arvutati</summary>
+      {% if card.definition %}<p>{{ card.definition }}</p>{% endif %}
+      {% if turn.steps is not None %}
+        <div class="kusi__trace">
+          {% if turn.steps %}
+            <ol>
+              {% for step in turn.steps %}
+                <li><code>{{ step.tool }}</code>{% if step.arguments %} ({{ step.arguments }}){% endif %} — {% if step.outcome == "ok" %}vastas{% else %}ei vastanud: {{ step.error }}{% endif %}, {{ step.duration_ms }} ms</li>
+              {% endfor %}
+            </ol>
+          {% else %}
+            <p class="kusi__hint">Tööriistu ei kasutatud.</p>
+          {% endif %}
+          <p class="kusi__hint">Mudel {{ q.model|default:"—" }}, päringuid {{ q.rounds }}.{% if q.status == "FAILED" and q.reason %} Viga: {{ q.reason }}{% endif %}</p>
+        </div>
+      {% endif %}
+    </details>
+    {% endif %}
+    <form class="kusi__feedback" method="post" action="{% url 'stats_chat:feedback' pk=q.pk %}">
+      {% csrf_token %}
+      {% if q.feedback %}<span class="kusi__hint">Sinu hinnang: {{ q.get_feedback_display }}{% if q.feedback_note %} · {{ q.feedback_note }}{% endif %}</span>{% endif %}
+      <label class="kusi__hint" for="markus-{{ q.pk }}">Märkus</label>
+      <input class="field__input kusi__note" id="markus-{{ q.pk }}" type="text" name="markus" maxlength="{{ note_max }}" value="{{ q.feedback_note }}">
+      <button type="submit" name="hinnang" value="{{ feedback.USEFUL }}" class="button button--secondary button--tiny">Oli kasulik</button>
+      <button type="submit" name="hinnang" value="{{ feedback.WRONG }}" class="button button--secondary button--tiny">Vale vastus</button>
+    </form>
+    </div>
+  {% endif %}
+</section>
+{% endwith %}

@@ -191,6 +191,7 @@ async def call_tool(
     request = core._request_of(ctx)
     budgets = _current_budgets
     outcome = "error"
+    repeated = False  # a refusal right after another: the first one is in the log
     count: int | None = None
     try:
         if not is_enabled() or budgets is None:
@@ -199,6 +200,7 @@ async def call_tool(
         over = budgets.overall.admit("anonymous")
         if over is not None:
             outcome = "rate_limited"
+            repeated = not over.first
             return core._error(refusal_text(over), meta=refusal_meta(over))
         if spec.name == "get_recent_activity" and arguments.get("scope") in (None, "mine"):
             # A personal desk read by the shared account is empty, and «nothing happened»
@@ -218,21 +220,22 @@ async def call_tool(
         outcome = "error"
         return core._error(core.FAILED_TEXT)
     finally:
-        duration = round((time.monotonic() - started) * 1000)
-        core._record_call(request, None, spec.name, outcome, duration, count, arguments, True)
-        call_log.info(
-            "mcp_tool_call %s",
-            json.dumps(
-                {
-                    "tool": spec.name,
-                    "anonymous": True,
-                    "outcome": outcome,
-                    "duration_ms": duration,
-                    "result_count": count,
-                },
-                sort_keys=True,
-            ),
-        )
+        if not repeated:
+            duration = round((time.monotonic() - started) * 1000)
+            core._record_call(request, None, spec.name, outcome, duration, count, arguments, True)
+            call_log.info(
+                "mcp_tool_call %s",
+                json.dumps(
+                    {
+                        "tool": spec.name,
+                        "anonymous": True,
+                        "outcome": outcome,
+                        "duration_ms": duration,
+                        "result_count": count,
+                    },
+                    sort_keys=True,
+                ),
+            )
 
 
 #: Read tools never built for the anonymous endpoint: what colleagues wrote about the

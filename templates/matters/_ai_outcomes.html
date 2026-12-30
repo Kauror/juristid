@@ -5,9 +5,10 @@ lawyer decides. A count of proposals, the model's ✓ and ✕ and those a lawyer
 then koda's proposals grouped under the sent opinion they came from. Each proposal has its
 line of stages (✓ / ✕ / –), koda's words beside the law's text with the words they share
 marked, the model's one-sentence reason, and the same text at a later stage as one line.
-The lawyer answers «Kas arvestati?» «Jah» / «Osaliselt» / «Ei» (the model's guess dashed);
-the answer saves the place shown as the proof, and only several different places ask for
-«Vali allikas». «Muuda», «Eemalda», «Lisa ettepanek», «Ühenda» and «Taasta» as before.
+The lawyer answers «Kas arvestati?» «Jah» / «Osaliselt» / «Ei» (the model's guess dashed), or
+presses «Kinnita» on a place, which gives the answer that place points to (owner, 28.12.2026);
+the place that shows the answer is kept with it without asking.
+«Muuda», «Eemalda», «Lisa ettepanek», «Ühenda» and «Taasta» as before.
 {% endcomment %}
 {% if ai_may_decide %}
 <form id="uhenda-ettepanekud" method="post" action="{% url 'matters:matter_ai_decide_key' pk=matter.pk helper='ettepanek' %}">
@@ -85,10 +86,11 @@ the answer saves the place shown as the proof, and only several different places
       <span class="ledger__label">{{ o.stage }}{% if row.source_url %} <a href="{{ row.source_url }}" rel="noopener" target="_blank">{{ row.source_title|default:row.source_url }}</a>{% endif %}</span>
       {% if row.mocked %}<span class="rkanalysis__label">Näidis: mudeli vastus on simuleeritud.</span>{% endif %}
       {% if row.quote %}<p class="ledger__text">{% for text, hit in o.law %}{% if hit %}<mark class="ledger__hit">{{ text }}</mark>{% else %}{{ text }}{% endif %}{% if not forloop.last %} {% endif %}{% endfor %}</p>{% endif %}
-      {% if ai_may_decide %}{% if item.several or not o.chosen %}
+      {% if p.verdict %}{% if o.chosen %}<p class="regwatch__meta">Kinnitatud</p>{% endif %}
+      {% elif ai_may_decide %}{% if o.answer or not o.chosen %}
       <form class="classify__form classify__form--inline" method="post" action="{% url 'matters:matter_ai_decide_key' pk=matter.pk helper='arvestamine' %}">
         {% csrf_token %}<input type="hidden" name="leid" value="{{ row.pk }}">
-        {% if item.several %}<button type="submit" name="otsus" value="vali" class="button button--tiny {% if o.chosen %}button--primary{% else %}button--secondary{% endif %}" aria-pressed="{% if o.chosen %}true{% else %}false{% endif %}">Vali allikas</button>{% endif %}
+        {% if o.answer %}<button type="submit" name="otsus" value="kinnita" class="button button--primary button--tiny">Kinnita</button>{% endif %}
         {% if not o.chosen %}<button type="submit" name="otsus" value="jata" class="button button--quiet button--tiny">Jäta kõrvale</button>{% endif %}
       </form>
       {% endif %}{% endif %}
