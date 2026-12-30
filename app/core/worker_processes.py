@@ -29,6 +29,7 @@ import os
 import signal
 import subprocess
 import sys
+import tempfile
 import time
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
@@ -62,7 +63,8 @@ HELPERS: dict[str, Helper] = {
     ),
 }
 
-STATE_DIR = Path("/tmp/juristid-worker")  # noqa: S108 - the container's own tmpfs
+#: In the container /tmp, its own tmpfs; the host monitor reads it there.
+STATE_DIR = Path(tempfile.gettempdir()) / "juristid-worker"
 
 #: Up this long, a helper has started; the failures before that are forgotten.
 SETTLED_SECONDS = 60.0

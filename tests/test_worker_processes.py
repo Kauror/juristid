@@ -107,6 +107,12 @@ def test_three_failed_starts_in_a_row_are_a_fault(tmp_path) -> None:
     assert worker_processes.failing("another", state_dir=tmp_path)
 
 
+def test_the_monitor_reads_where_the_parent_writes() -> None:
+    monitor = (ROOT / "scripts/deploy/juristid-monitor.sh").read_text(encoding="utf-8")
+    assert f"\nWORKER_STATE=/tmp/{worker_processes.STATE_DIR.name}\n" in monitor
+    assert f"\nWORKER_FAILING_AFTER={worker_processes.FAILING_AFTER}\n" in monitor
+
+
 def test_the_parent_never_loads_django() -> None:
     code = "import sys, app.core.worker_processes; sys.exit('django' in sys.modules)"
     assert subprocess.run([sys.executable, "-c", code], cwd=ROOT, check=False).returncode == 0  # noqa: S603
