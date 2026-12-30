@@ -431,3 +431,16 @@ as an authorisation is how an access policy ends up never being written.
 
 **Where the secrets and the tunnel credential are kept.** That is DR1-C, still
 open, in [`RECOVERY.md`](RECOVERY.md) under *What is not yet fixed*.
+
+## Time for the database to stop
+
+The release that brings `stop_grace_period: 120s` **changes `db`'s definition**, so a plain `up -d` recreates `db`.
+Release it only together with an announced database maintenance step: backup first, then recreate `db` alone
+(`up -d --no-deps db`), wait for healthy, and only then replace the application services. No data and no setting of
+PostgreSQL changes.
+
+The old container is still stopped with the old ten seconds, so stop it by hand first:
+`docker stop -t 120 juristid-main-db`. After the maintenance
+`docker inspect --format '{{.Config.StopTimeout}}' juristid-main-db` says `120`.
+
+Rollback: the previous release's `compose.yml` recreates `db` with Docker's ten seconds.

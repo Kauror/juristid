@@ -202,7 +202,7 @@ import json, sys
 db = json.load(open(sys.argv[1]))["services"]["db"]
 main = json.load(open(sys.argv[2]))["services"]["db"]
 print(json.dumps({"services": {"db": {k: db[k] for k in ("image", "command", "volumes", "cap_drop", "cap_add",
-                                                "security_opt", "pids_limit", "mem_limit", "memswap_limit", "shm_size", "read_only", "tmpfs")
+                                                "security_opt", "pids_limit", "mem_limit", "memswap_limit", "shm_size", "read_only", "tmpfs", "stop_grace_period")
                                       if k in db and db[k] != main.get(k)}}}))
 PY
   h_main_set="$(docker compose -p juristid-main -f "$W/compose-main.yml" -f "$W/compose-main-db-settings.json" config --hash db 2> /dev/null | awk '{print $2}')"
@@ -214,7 +214,7 @@ PY
     ok P "db's definition equals production's except its image ($img_new): an announced maintenance step (ADR 0179)"
   elif [ -n "$h_main_set" ] && [ "$h_main_set" = "$h_new" ]; then
     DB_IMAGE_MOVES=1
-    ok P "db's definition equals production's except its image, command, mounts, shared memory and hardening: an announced maintenance step (ADR 0257, 0258; speed review 2026-12-15)"
+    ok P "db's definition equals production's except its image, command, mounts, shared memory, hardening and time to stop: an announced maintenance step (ADR 0257, 0258; speed review 2026-12-15; OPERATOR.md)"
   else
     bad P "db's definition differs from origin/main ($h_main vs $h_new): the release would recreate db"
   fi

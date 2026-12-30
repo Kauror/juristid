@@ -27,6 +27,11 @@ def test_web_has_time_to_finish_what_is_under_way():
     assert int(web["stop_grace_period"].removesuffix("s")) > 30
 
 
+def test_the_database_has_time_to_write_everything_out():
+    db = yaml.safe_load(_text("deploy/unraid-main/compose.yml"))["services"]["db"]
+    assert int(db["stop_grace_period"].removesuffix("s")) >= 60
+
+
 def test_the_kit_writes_its_journal_as_soon_as_a_migration_is_applied():
     script = _text("ops/kit/d2-migrate.sh")
     loop = script[script.index('while [ "$#" -gt 0 ]') :]

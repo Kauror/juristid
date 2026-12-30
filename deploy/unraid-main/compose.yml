@@ -204,6 +204,10 @@ services:
         -c log_connections=authorization
         -c log_disconnections=on
     restart: unless-stopped
+    # PostgreSQL ends the sessions and writes everything out before it stops. Docker kills it
+    # after 10 s by default, and the next start then has to recover from the log first.
+    # Changing this recreates `db` (OPERATOR.md, «Time for the database to stop»).
+    stop_grace_period: 120s
     logging: *bounded-logs
     # Hardened (security audit H-02, docs/adr/0258). The entrypoint starts as root only to give
     # the data and log directories to postgres and step down with gosu: these five capabilities

@@ -802,9 +802,13 @@ def test_the_check_does_not_pass_over_the_writer(
 # db's and tunnel's DEFINITIONS moved 2026-12-22 (update watch #796): the postgres:18 rebuild
 # 5bf055c7 (still 18.7) and cloudflared 2026.12.2. A maintenance step: the release that carries
 # them recreates both right after its backup.
+#
+# db's DEFINITION moved 2026-12-27 (owner): `stop_grace_period: 120s`. A maintenance step: it is
+# released only with the next announced database maintenance (OPERATOR.md, «Time for the database
+# to stop»).
 
 PINNED_DEFINITIONS = {
-    "db": "95dccf411e0146b341f1b7974d691be9226aa549e729e3dcd58926cf231cbc6f",
+    "db": "19a1cccf3e2984642d76cb3a60fa1d7c76e40ac970bd102685984d0c9e0996c7",
     "tunnel": "1592600128e5fd5dad1dd0f4d2e5cc9bec51130118c97b0fcf76300e6b2c0720",
 }
 
