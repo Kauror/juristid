@@ -379,7 +379,7 @@ def test_a_file_inside_a_note_reads_under_it_and_draws_no_document_row(normal_ma
     ]
     assert note.historical_note.page_files_count == 1
     first = note.historical_note.direct_files[0]
-    assert first.document_url == f"/dokumendid/{versions['kiri'].document_id}/"
+    assert first.document_url == f"/dokumendid/{versions['kiri'].document_id}/?paneel=andmed"
     assert str(versions["kiri"].pk) in first.open_url
     assert first.added_display == "12.03.2024"
     assert note.historical_note.source_ref == f"{CAPTURE} · plokid 0–2"
