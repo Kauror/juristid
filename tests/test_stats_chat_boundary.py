@@ -1,7 +1,7 @@
 """«Küsi andmetelt» is an add-on: nothing outside it imports it (docs/adr/0260 §7).
 
 The core may name it only by string (the installed app, the URL include, the Haldus item
-and the Statistika tab hook), so deleting ``app/stats_chat`` and those lines leaves a
+and the top-menu hook), so deleting ``app/stats_chat`` and those lines leaves a
 working application. This test is what keeps that true.
 """
 

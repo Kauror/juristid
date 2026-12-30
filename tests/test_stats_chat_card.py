@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import csv
 import io
+import re
 import uuid
 from decimal import Decimal
 from typing import Any
@@ -254,21 +255,45 @@ def test_feedback_is_stored_on_ones_own_question_only(client, on):
     assert (question.feedback, question.feedback_note) == (Feedback.WRONG, "arv on vale")
 
 
-# -- the tab -----------------------------------------------------------------------------
+# -- the menu link -----------------------------------------------------------------------------
 
 
 @pytest.mark.django_db
-def test_the_kusi_tab_shows_on_statistika_only_for_who_may_ask(client, settings):
+def test_kusi_is_in_the_menu_only_for_who_may_ask(client, settings):
     user, outsider = factories.UserFactory(), factories.UserFactory()
-    ask_url = reverse("stats_chat:ask")
+    link = f'href="{reverse("stats_chat:ask")}"'
+    pages = [reverse("matters:matter_list"), reverse("reporting:dashboard")]
+
+    def seen() -> list[int]:
+        return [client.get(page).content.decode().count(link) for page in pages]
+
     client.force_login(user)
-    assert f'href="{ask_url}"' not in client.get(reverse("reporting:dashboard")).content.decode()
+    assert seen() == [0, 0]
 
     settings.STATS_CHAT_ENABLED = True
     _allow(user)
-    assert f'href="{ask_url}"' in client.get(reverse("reporting:dashboard")).content.decode()
+    # Once on Statistika too: the menu's link, and no tab beside it.
+    assert seen() == [1, 1]
     client.force_login(outsider)
-    assert f'href="{ask_url}"' not in client.get(reverse("reporting:dashboard")).content.decode()
+    assert seen() == [0, 0]
+
+
+@pytest.mark.django_db
+def test_kusi_is_the_menus_last_link_and_the_current_one_on_its_own_page(client, settings):
+    settings.STATS_CHAT_ENABLED = True
+    head = factories.DepartmentHeadFactory()
+    _allow(head)
+    client.force_login(head)
+
+    html = client.get(reverse("stats_chat:ask")).content.decode()
+
+    menu = html.split('<nav class="topnav"', 1)[1].split("</nav>", 1)[0]
+    links = re.findall(r"<a\b([^>]*)>([^<]+)</a>", menu)
+    assert [label for _, label in links][-2:] == ["Monitooring", "Küsi"]
+    assert [label for attrs, label in links if 'aria-current="page"' in attrs] == ["Küsi"]
+    assert "Statistika vaated" not in html
+    assert '<h1 class="pagehead__title">Küsi andmetelt</h1>' in html
+    assert "<title>Küsi — eelnõude töölaud</title>" in html
 
 
 # -- Haldus ------------------------------------------------------------------------------

@@ -25,7 +25,7 @@ from django.utils import timezone
 from django.views.decorators.http import require_safe
 
 from app.core.decorators import viewer_for
-from app.core.extensions import statistika_tabs
+from app.core.extensions import menu_links
 from app.matters.continuation_lines import continuation_lines
 from app.matters.models import Matter
 from app.matters.register_filters import COMMENCEMENT_LABELS, OPINION_LABELS, VICTORY_LABELS
@@ -87,16 +87,16 @@ def looks_like_question(query: str) -> bool:
 def _ask_url(request: HttpRequest, query: str) -> str:
     """«Küsi andmetelt: …», for a question, to whoever sees «Küsi»; else "".
 
-    The Statistika «Küsi» tab's own check, read from the add-on registry
+    The menu's «Küsi» link's own check, read from the add-on registry
     (`app.core.extensions`, docs/adr/0260 §7: the core never imports the
     add-on), asked only for a question, so any other search pays nothing.
     """
     if not query or not looks_like_question(query):
         return ""
-    tab = next((tab for tab in statistika_tabs(request) if tab.key == "kusi"), None)
-    if tab is None:
+    link = next((link for link in menu_links(request) if link.key == "kusi"), None)
+    if link is None:
         return ""
-    return f"{reverse(tab.url_name)}?{urlencode({'kysimus': query})}"
+    return f"{reverse(link.url_name)}?{urlencode({'kysimus': query})}"
 
 
 @require_safe

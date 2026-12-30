@@ -2,14 +2,14 @@
 {% block title %}Küsi andmetelt · Haldus — {{ application_name|lower }}{% endblock %}
 
 {% comment %}
-  Haldus → «Küsi andmetelt» (docs/adr/0260): who may ask on Statistika, the limits, this month's
+  Haldus → «Küsi andmetelt» (docs/adr/0260): who may ask, the limits, this month's
   spend against the cap, and the questions asked. Shown only while the module is on.
 {% endcomment %}
 
 {% block haldus_content %}
   <section class="panel" aria-labelledby="kusi-rule">
     <h2 class="acctsection__title" id="kusi-rule">Kuidas see töötab</h2>
-    <p class="regwatch__meta">Statistika vahelehel «Küsi» saab küsida andmete kohta tavalise lausega. Mudel vastab samade lugemistööriistadega, mida kasutab ChatGPT ühendus, küsija enda õigustega; tabelid ja joonised võetakse tööriistade tulemustest, mudel neid arve ei kirjuta. Iga päring läheb lehele <a href="{% url 'haldus:ai_usage' %}">AI kasutus</a>.</p>
+    <p class="regwatch__meta">Lehel «Küsi» saab küsida andmete kohta tavalise lausega. Mudel vastab samade lugemistööriistadega, mida kasutab ChatGPT ühendus, küsija enda õigustega; tabelid ja joonised võetakse tööriistade tulemustest, mudel neid arve ei kirjuta. Iga päring läheb lehele <a href="{% url 'haldus:ai_usage' %}">AI kasutus</a>.</p>
     <p class="regwatch__meta">Mudeli võti: {% if key_set %}seadistatud{% else %}<strong>puudub</strong> — ühtegi küsimust ei saadeta enne, kui võti on veebikonteineri seadetes{% endif %}. Selle kuu kulu: {{ spend.known_eur|floatformat:2 }} € / {{ settings.monthly_cap_eur }} €{% if spend.unpriced %} · hind puudub mudelil {{ spend.unpriced|join:", " }}{% endif %}.</p>
   </section>
 

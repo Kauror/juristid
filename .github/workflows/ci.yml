@@ -1071,6 +1071,9 @@ jobs:
       POSTGRES_HOST: localhost
       POSTGRES_PORT: "5432"
       POSTGRES_SSLMODE: disable
+      # «Küsi» on, for e2e/test_kusi_in_the_menu.py (docs/adr/0260). Nobody may
+      # ask until that test says so, and there is no key, so nothing is sent.
+      JURISTID_STATS_CHAT: "1"
       # A second server per shard, same database, running the shared gate. The
       # persona switcher exists only in that mode — the routes 404 in the other
       # two — and converting the whole browser suite to type a password before

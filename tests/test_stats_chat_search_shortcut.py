@@ -1,7 +1,7 @@
 """«Küsi andmetelt: …» above the search results (KO 17.12.2026).
 
 A query that reads as a question is offered to «Küsi andmetelt» with the
-question filled in — only to whoever sees «Küsi» on Statistika, by the same
+question filled in — only to whoever sees «Küsi» in the menu, by the same
 check (`app.stats_chat.access.may_ask`).
 
 Every record here is synthetic.

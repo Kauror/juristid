@@ -58,6 +58,8 @@ changes = [
   "Minu tähtajad: kuupäeva juures ei korrata enam «täna», «homme» ega «9 päeva pärast». Möödunud tähtaja juures on tabelis endiselt kirjas, mitu päeva see on möödas.",
   # KO 30.12.2026 (joonis A: «A, alpha … Go ahead.»). Rea tekst ootab KO kinnitust. Kuupäev = paigalduse päev; tõsta õigesse kirjesse, kui see on hiljem.
   "Minu tähtajad: arvud on ülal ühel real, kalender on väiksem ja valitud päeva loetelu laiem.",
+  # KO 30.12.2026 (joonis «Küsi ülamenüüs»: «Let's add it there»; ADR 0260 muudatus 30.12). Rea tekst ootab KO kinnitust. Kuupäev = paigalduse päev; tõsta õigesse kirjesse, kui see on hiljem.
+  "«Küsi» on nüüd ülamenüüs igal lehel, mitte enam Statistika all.",
 ]
 
 [[day]]

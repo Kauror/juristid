@@ -158,14 +158,18 @@ a.railcard__add {
     gap: var(--spacing-1);
   }
 
+  /* Six links («Monitooring» and «Küsi» are not everyone's) hold one line at
+     393px with this gap; a narrower phone takes two lines (app.css wraps). */
   .topnav {
     order: 3;
     flex: 1 1 100%;
     min-height: 36px;
+    gap: 0 var(--spacing-25);
   }
 
   .topnav__wide {
     min-height: 36px;
+    gap: 0 var(--spacing-25);
   }
 
   .searchfield {

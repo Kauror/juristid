@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}Küsi · Statistika — {{ application_name|lower }}{% endblock %}
+{% block title %}Küsi — {{ application_name|lower }}{% endblock %}
 
 {% comment %}
 «Küsi andmetelt» (docs/adr/0260): a question in plain language, answered from the same
@@ -11,13 +11,10 @@ it was counted, and the tool steps are for a technical administrator only (owner
 
 {% block content %}
 <div class="page">
-  {% include "reporting/_tabs.html" with band=1 %}
-  <h1 class="visually-hidden">Küsi andmetelt</h1>
-  {% if turns %}
   <div class="pagehead">
-    <div class="pagehead__actions"><a class="button button--secondary" href="{% url 'stats_chat:ask' %}">Uus vestlus</a></div>
+    <h1 class="pagehead__title">Küsi andmetelt</h1>
+    {% if turns %}<div class="pagehead__actions"><a class="button button--secondary" href="{% url 'stats_chat:ask' %}">Uus vestlus</a></div>{% endif %}
   </div>
-  {% endif %}
 
   {% for turn in turns %}
     {% include "stats_chat/_turn.html" %}
