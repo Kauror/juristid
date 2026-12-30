@@ -2,7 +2,7 @@
 
     python manage.py check_intake_staging
 
-The healthcheck of the `intake-sweeper` service and the operator's one-line
+The question `check_worker` asks of the `intake-sweeper` helper and the operator's one-line
 question (docs/adr/0177). Exit 0 means staging is converging and has room; exit
 1 means a stale session has waited longer than
 ``INTAKE_STAGING_SWEEP_STALE_SECONDS`` — the sweeper has stopped, keeps failing,

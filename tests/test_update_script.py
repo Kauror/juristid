@@ -39,7 +39,7 @@ BASH = shutil.which("bash") or "bash"
 NOON = 1798200000  # 25.12.2026 12:00 UTC
 NEW_TAG, OLD_TAG = "a" * 12, OLD[:12]
 ARCHIVE = gzip.compress(b"not really an image", mtime=0)
-RUNNING = ("batch-parser", "mcp", "notifications", "web")
+RUNNING = ("batch-parser", "mcp", "web", "worker")
 
 pytestmark = needs_tools
 

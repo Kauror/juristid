@@ -787,3 +787,6 @@ run any rebuild on production.
 > path as the worker (`freshness.rebuild_and_discharge`). It used to rebuild and
 > leave every debt row in place, so freshness stayed red after a correct manual
 > repair (ENG-085).
+
+> **Amended by ADR 0284 (2026-12-30).** Where the search refresh worker runs: a process of its own in the
+> shared `worker` container, no longer a container of its own. What it does is unchanged.

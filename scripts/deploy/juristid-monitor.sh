@@ -345,7 +345,7 @@ container_name() {
 #: nightly document reads unread. Watched like the other application services
 #: (running and not unhealthy) and never restarted by the monitor.
 expected_containers() {
-  printf '%s\n' db web intake-reader searchindex intake-sweeper notifications tunnel
+  printf '%s\n' db web intake-reader worker tunnel
   printf '%s\n' intake-parser batch-parser
   if [ "$MONITOR_MCP_PROFILE_ON" = 1 ]; then
     printf '%s\n' mcp mcp-writer mcp-tunnel
@@ -422,7 +422,7 @@ check_scanner_watched() {
 #: runs only when its live process holds the host lock; a journal alone is an interrupted one.
 #: The two hours count from the attempt's own folder, so resuming does not start them again.
 UPDATE_QUIET_SECONDS=7200
-UPDATED_SERVICES=" web intake-reader searchindex intake-sweeper notifications intake-parser batch-parser mcp mcp-writer file-scanner "
+UPDATED_SERVICES=" web intake-reader worker intake-parser batch-parser mcp mcp-writer file-scanner "
 update_is_running() {
   local state="$MONITOR_DATA_ROOT/update" owner pid stamp began now
   [ -f "$state/journal" ] && [ ! -e "$state/NEEDS-A-PERSON" ] || return 1
@@ -524,6 +524,31 @@ check_intake_reader() {
   fi
 }
 
+#: The three helpers inside `worker` (app/core/worker_processes.py, docs/adr/0284). Docker
+#: sees one container, so a helper that keeps ending would be said by nobody: their parent
+#: starts it again and the container stays up. It leaves one line per helper, «<state>
+#: <failures in a row>»; this reads them and starts nothing. Whether the work itself is done
+#: is `check_worker`'s question, asked by the container's own healthcheck. No line says
+#: nothing here: the container has just started, or `containers` tells that it is down.
+WORKER_STATE=/tmp/juristid-worker
+WORKER_FAILING_AFTER=3
+check_worker() {
+  local lines helper state failures down=""
+  if update_is_running; then return 0; fi
+  # shellcheck disable=SC2016 # $1 is the container's shell's
+  lines="$(docker exec "$(container_name worker)" sh -c 'cd "$1" && for f in *; do echo "$f $(cat "$f")"; done' sh "$WORKER_STATE" 2>/dev/null </dev/null || true)"
+  [ -n "$lines" ] || return 0
+  while read -r helper state failures; do
+    [[ "$failures" =~ ^[0-9]+$ ]] || continue
+    [ "$failures" -lt "$WORKER_FAILING_AFTER" ] || down="$down $helper($state, $failures failed starts)"
+  done <<<"$lines"
+  if [ -n "$down" ]; then
+    report worker CRIT "a helper in the worker container does not stay up:$down. The others go on. See deploy/unraid-main/README.md, Everyday operations."
+  else
+    report worker ok "the helpers in the worker container stay up"
+  fi
+}
+
 check_space() {
   local tree free worst="" severity=ok
   for tree in "$MONITOR_DATA_ROOT" "$MONITOR_BACKUP_ROOT"; do
@@ -544,7 +569,7 @@ check_space() {
 
 #: The application containers whose logs are kept. The parsers' lines are
 #: metadata only (`parser child mime=… seconds=… peak_rss_mb=…`, PARSER-ISOLATION.md).
-APP_LOG_SERVICES="web intake-reader searchindex intake-sweeper notifications mcp mcp-writer intake-parser batch-parser file-scanner"
+APP_LOG_SERVICES="web intake-reader worker mcp mcp-writer intake-parser batch-parser file-scanner"
 
 #: Append each application container's log since the last collection to
 #: `<service>-<UTC day>.log` under MONITOR_APP_LOG_DIR, with Docker's own
@@ -770,7 +795,7 @@ check_status() {
 #: The database roles of every ordinary application process (PR #792 review,
 #: P3-02; app/core/db_roles.py role_state). Each container is asked about its
 #: OWN connection (`database_roles --status` under `docker exec`, so with the
-#: service's own environment and process role), web and the four workers alike:
+#: service's own environment and process role), web and the two workers alike:
 #:
 #:   pre-cutover   the bootstrap superuser: the known state the owner tracks
 #:                 (juristid.W059) until the roles are split — ok, no alert;
@@ -784,7 +809,7 @@ check_status() {
 #: Names, counts and the problem text only (roles and tables, never a value).
 check_db_roles() {
   local service output status state states="" drift="" unread=""
-  for service in web intake-reader searchindex intake-sweeper notifications; do
+  for service in web intake-reader worker; do
     output="$(docker exec "$(container_name "$service")" python manage.py database_roles --status 2>&1 </dev/null)" && status=0 || status=$?
     state="$(printf '%s\n' "$output" | sed -n 's/^STATE \([a-z-]*\) .*/\1/p' | head -n 1)"
     if [ -z "$state" ]; then
@@ -1183,6 +1208,7 @@ case "$TIER" in
     check_healthz
     check_database
     check_intake_reader
+    check_worker
     check_space
     collect_logs
     heartbeat

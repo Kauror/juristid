@@ -46,7 +46,7 @@ back independently.
 belongs to.** The query chokepoint reads only rows carrying the current
 `INDEX_VERSION`, so a release that changes it leaves the whole existing corpus
 ineligible the moment it starts serving. Nothing converges that on its own: the
-`searchindex` worker discharges `SearchRebuildDebt`, every row of which is
+`searchindex` helper of `worker` discharges `SearchRebuildDebt`, every row of which is
 written by a *vocabulary edit*, and a deploy is not one — so the worker is
 healthy, `check_search_freshness` is clear, and search answers nothing. All
 three are true together and none of them is lying. `check_search_integrity`
@@ -170,9 +170,9 @@ takes to notice.
 Renaming an Organisation or a Tag changes what every record naming them
 projects, and it still deliberately triggers no fan-out — but since ADR 0041 it
 no longer triggers *nothing*: the rename records a durable obligation in its own
-transaction and the `searchindex` service discharges it with a full rebuild,
+transaction and the `searchindex` helper of `worker` discharges it with a full rebuild,
 built beside the index in use and swapped in whole (ADR 0118). `check_search_freshness` is the one-line question ("is anything owed,
-and has it been owed too long"), and is the container's healthcheck.
+and has it been owed too long"), and is part of that container's healthcheck.
 `check_search_integrity` reports the same debt in context and consumes none of
 it. If the debt is old, the first thing to check is whether
 `run_search_refresh_worker` is running; `rebuild_search_index` remains the

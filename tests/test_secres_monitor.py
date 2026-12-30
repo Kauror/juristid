@@ -53,6 +53,7 @@ case "$1 $2" in
         exit 0 ;;
     esac
     exit 0 ;;
+  "exec juristid-main-worker") printf '%s\n' "${STUB_WORKER_STATE:-}"; exit 0 ;;
   "exec "*) exit "${STUB_PG_ISREADY:-0}" ;;
   "logs "*) printf '%s\n' "${STUB_LOG_LINES:-}"; exit 0 ;;
   "compose "*)
@@ -258,7 +259,7 @@ def test_every_notification_is_recorded_with_the_notifiers_exit_status(world: di
     assert _run(world, "--tier", "fast").returncode == 0
     assert _sent_log(world) == []  # a healthy run sends nothing and records nothing
 
-    assert _run(world, "--tier", "fast", STUB_DOWN="notifications").returncode == 0
+    assert _run(world, "--tier", "fast", STUB_DOWN="worker").returncode == 0
     assert _run(world, "--tier", "fast", STUB_NOTIFY_RC="3").returncode == 0
     lines = _sent_log(world)
     assert [line.split(" ", 1)[1] for line in lines] == [
@@ -266,29 +267,43 @@ def test_every_notification_is_recorded_with_the_notifiers_exit_status(world: di
         "recovered containers notify_rc=3",
     ]
     assert all(line[:4].isdigit() and line[19] == "Z" for line in lines)
-    assert "notifications(exited" not in "".join(lines)  # never the message itself
+    assert "worker(exited" not in "".join(lines)  # never the message itself
 
 
 def test_a_dry_run_records_no_notification(world: dict) -> None:
-    assert _run(world, "--tier", "fast", "--dry-run", STUB_DOWN="notifications").returncode == 0
+    assert _run(world, "--tier", "fast", "--dry-run", STUB_DOWN="worker").returncode == 0
     assert _sent_log(world) == []
 
 
 def test_a_dead_container_is_sent_once_and_its_recovery_once(world: dict) -> None:
-    first = _run(world, "--tier", "fast", STUB_DOWN="notifications")
+    first = _run(world, "--tier", "fast", STUB_DOWN="worker")
     assert first.returncode == 0, first.stderr
-    second = _run(world, "--tier", "fast", STUB_DOWN="notifications")
+    second = _run(world, "--tier", "fast", STUB_DOWN="worker")
     assert second.returncode == 0
     sent = _sent(world)
     assert len(sent) == 1, sent
     assert sent[0].startswith("alert | CRIT containers | ")
-    assert "notifications(exited" in sent[0]
+    assert "worker(exited" in sent[0]
 
     third = _run(world, "--tier", "fast")
     assert third.returncode == 0
     sent = _sent(world)
     assert len(sent) == 2, sent
     assert sent[1].startswith("normal | recovered containers | ")
+
+
+def test_a_helper_that_does_not_stay_up_is_critical_though_its_container_runs(world: dict) -> None:
+    """docs/adr/0284: the parent starts it again, so Docker sees nothing wrong."""
+    well = "searchindex running 0\nintake-sweeper starting 2\nnotifications running 0"
+    _run(world, "--tier", "fast", STUB_WORKER_STATE=well)
+    assert _sent(world) == []
+    ended = well.replace("intake-sweeper starting 2", "intake-sweeper waiting 3")
+    _run(world, "--tier", "fast", STUB_WORKER_STATE=ended)
+    (sent,) = _sent(world)
+    assert "intake-sweeper(waiting, 3 failed starts)" in sent
+    assert "searchindex" not in sent and "notifications" not in sent
+    _run(world, "--tier", "fast", STUB_WORKER_STATE=well)
+    assert len(_sent(world)) == 2  # and its recovery
 
 
 def test_the_mcp_trio_is_expected_only_while_the_profile_is_on(world: dict) -> None:
@@ -377,7 +392,7 @@ def update(world: dict, tmp_path: Path):
         process.wait()
 
 
-CLOSED = "web intake-reader searchindex intake-sweeper notifications intake-parser batch-parser"
+CLOSED = "web intake-reader worker intake-parser batch-parser"
 
 
 def test_a_running_update_is_no_alarm(world: dict, update) -> None:

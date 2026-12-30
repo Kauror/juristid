@@ -500,7 +500,7 @@ services:
     # stopped — and waiting half an hour to say so would outlast the form.
     #
     # Every probe here is a full Django start: a second of one core at full
-    # clock. Every 30 s across six workers that kept the host out of deep idle
+    # clock. Every 30 s across the workers that kept the host out of deep idle
     # (Tctl sawtooth, idle power 10 W -> 15 W on the host), so the probes run
     # every 6 h and nothing restarts a container on their word. The host monitor
     # reads the time of the same mark every 15 minutes, without starting Django
@@ -554,7 +554,7 @@ services:
       # Read-only because that is the whole of what this process does with
       # them. Staging bytes are written by the upload view and deleted by
       # `consume_session` after `Loo teema`, both in `web`, and swept by
-      # `intake-sweeper` (docs/adr/0177). Nothing on this side needs
+      # the sweeper in `worker` (docs/adr/0177). Nothing on this side needs
       # to change the source it is reading, so nothing on this side is given
       # the ability to.
       - pending_uploads:/app/pending-uploads:ro
@@ -606,129 +606,56 @@ services:
     volumes:
       - parser_batch_socket:/run/juristid-parser
 
-  # Search freshness: what keeps the index current after a vocabulary change.
+  # The three small background helpers, in one container (docs/adr/0284). Each is a process
+  # of its own, started and kept up by `app.core.worker_processes`: one that ends is started
+  # again without the others, and one that hangs holds up nobody.
   #
-  # An Organisation rename, an alias edit, a Tag or PolicyArea rename changes
-  # the indexed text of every record naming them — thousands of rows from one
-  # small admin form. That is deliberately not fanned out inside the request;
-  # instead the mutation records a durable obligation in its own transaction and
-  # this loop discharges it with an atomic full rebuild
-  # (app/search/freshness.py, docs/adr/0041).
+  # * `searchindex` rebuilds the search index after a rename. An Organisation, Tag or
+  #   PolicyArea rename changes the indexed text of thousands of rows; the change records a
+  #   durable obligation in its own transaction and this pays it off with one atomic rebuild
+  #   (app/search/freshness.py, docs/adr/0041). Without it search still answers, from the
+  #   previous complete index, until an operator runs `rebuild_search_index`.
+  # * `intake-sweeper` deletes `Uus teema` staging nobody will ask for again, every
+  #   INTAKE_STAGING_SWEEP_INTERVAL_SECONDS and bounded per run (docs/adr/0177). An
+  #   unfinished form survives until its own expiry.
+  # * `notifications` reconciles the commencement reminders and deadline notices every 600 s
+  #   and takes the daily snapshot (docs/adr/0188, 0159). Idempotent, advisory-locked.
   #
-  # A container rather than a cron entry, and not for want of trying the simpler
-  # thing: this host's cron is generated from the flash drive and editing it can
-  # take Unraid's own mover and parity jobs with it, which the test stack's
-  # README says in as many words. The master specification names a management
-  # command from the application image for exactly this job (§24.3).
+  # A container rather than cron entries: this host's cron is generated from the flash drive,
+  # and editing it can take Unraid's own mover and parity jobs with it.
   #
-  # Without this service the stack still works and search still converges — an
-  # operator runs `rebuild_search_index` when `check_search_integrity` says a
-  # rebuild is owed, which is what happened before SEARCH-001. What is lost is
-  # that somebody has to notice.
-  searchindex:
+  # **It mounts the staging volume and nothing else**, read-write because deleting there is
+  # the sweeper's job: no evidence, no derivatives, no corpus. The intake reader is not in
+  # here, because it mounts the same files read-only on purpose.
+  worker:
     image: juristid-main-web:${JURISTID_IMAGE_TAG:-local}
-    container_name: juristid-main-searchindex
+    container_name: juristid-main-worker
     restart: unless-stopped
     logging: *bounded-logs
-    # Read-only root filesystem (security audit H-02, docs/adr/0258): it writes only its heartbeat
-    # and Python's temporary files, both under /tmp.
+    # Read-only root filesystem (security audit H-02, docs/adr/0258): it writes only the three
+    # helpers' states and Python's temporary files, both under /tmp.
     read_only: true
     tmpfs:
       - /tmp:size=64m,mode=1777
-    mem_limit: 768m
-    memswap_limit: 768m
-    # Convergence, not liveness: the probe asks whether anything has been owed
-    # too long, which is the failure that reaches a reader. A stopped worker
-    # with nothing owed is green here and correctly so — the index is complete —
-    # and goes red within SEARCH_REBUILD_DEBT_STALE_SECONDS of the first change
-    # it fails to pick up (app/search/management/commands/check_search_freshness.py).
+    # About 400 MB at rest. At the ceiling the kernel ends the largest process, which is the
+    # helper that grew, and only that one is started again.
+    mem_limit: 1536m
+    memswap_limit: 1536m
+    # Every helper's own question, all three asked each time (check_worker): is a rebuild owed
+    # for too long, has stale staging waited too long or is it full, is a reminder missing.
+    # Convergence, not liveness; whether a helper stays up the host monitor reads every 15
+    # minutes, without starting Django (juristid-monitor.sh, check_worker).
     healthcheck:
-      test: ["CMD", "python", "manage.py", "check_search_freshness", "--quiet"]
+      test: ["CMD", "python", "manage.py", "check_worker", "--quiet"]
       interval: 6h
-      timeout: 15s
+      timeout: 45s
       start_period: 300s
       start_interval: 5s
       retries: 3
     command:
       - python
-      - manage.py
-      - run_search_refresh_worker
-    env_file:
-      - ${JURISTID_ENV_FILE:-/mnt/user/appdata/juristid-main/config/juristid.env}
-    environment:
-      <<: *db-env
-      SEED_DEV_DATA: "0"
-      # As on every other service in this file: `config/test_safety.py` refuses
-      # to run the test suite in a process that inherits this marker.
-      JURISTID_RUNTIME: deployed
-      # As on `web`: the process role is the service's, not juristid.env's.
-      JURISTID_PROCESS_ROLE: worker
-    depends_on:
-      db:
-        condition: service_healthy
-    # No evidence, derivative or source mounts. This process rebuilds a
-    # projection out of PostgreSQL and reads no file the application stores;
-    # giving it the evidence tree would widen what a compromised container can
-    # reach for no benefit.
-    # The hardening the MCP services already run with (security review
-    # 2026-10-29, D-01): no capability, no privilege gain through a setuid
-    # binary, a bounded process table. The same image already runs this way as
-    # `mcp`. The memory limit and the read-only root are above.
-    security_opt:
-      - no-new-privileges:true
-    cap_drop:
-      - ALL
-    pids_limit: 128
-    networks:
-      - internal
-
-  # The `Uus teema` staging sweeper (docs/adr/0177, csf_3942255b466a4e213b958b16).
-  #
-  # Deletes staging nobody will ask for again — forms past their expiry and
-  # the files of forms a Teema has consumed (their spent-token rows stay for
-  # INTAKE_FORM_TOKEN_RETENTION_SECONDS, docs/adr/0112) — every INTAKE_STAGING_SWEEP_INTERVAL_SECONDS,
-  # bounded per run by INTAKE_STAGING_SWEEP_MAX_SESSIONS and
-  # INTAKE_STAGING_SWEEP_MAX_BYTES. An unfinished form survives until its own
-  # expiry. Before this it was `prune_intake_staging` run by hand, which nothing
-  # scheduled, so the volume below was bounded by an operator's memory.
-  #
-  # A container rather than a cron entry, for the reason `searchindex` gives:
-  # this host's cron is generated from the flash drive. Its own container
-  # rather than a turn of the intake reader's loop, because the reader mounts
-  # the staged files read-only on purpose and deleting them needs write access.
-  #
-  # **It mounts the staging volume and nothing else.** No evidence, no
-  # derivatives, no corpus: the immutable evidence tree is not reachable from
-  # this process at all, and inside the volume the sweep follows no symbolic
-  # link and refuses a session whose tree is not what it wrote.
-  #
-  # Convergence, not liveness, like `searchindex`: the probe is red when a stale
-  # session has waited longer than INTAKE_STAGING_SWEEP_STALE_SECONDS, or when
-  # staging is full or the volume is short of INTAKE_STAGING_MIN_FREE_BYTES.
-  intake-sweeper:
-    image: juristid-main-web:${JURISTID_IMAGE_TAG:-local}
-    container_name: juristid-main-intake-sweeper
-    restart: unless-stopped
-    logging: *bounded-logs
-    # Read-only root filesystem (security audit H-02, docs/adr/0258): it writes only its heartbeat
-    # and Python's temporary files, both under /tmp.
-    read_only: true
-    tmpfs:
-      - /tmp:size=64m,mode=1777
-    mem_limit: 768m
-    memswap_limit: 768m
-    healthcheck:
-      test: ["CMD", "python", "manage.py", "check_intake_staging", "--quiet"]
-      interval: 6h
-      timeout: 15s
-      start_period: 300s
-      start_interval: 5s
-      retries: 3
-    command:
-      - python
-      - manage.py
-      - prune_intake_staging
-      - --loop
+      - -m
+      - app.core.worker_processes
     env_file:
       - ${JURISTID_ENV_FILE:-/mnt/user/appdata/juristid-main/config/juristid.env}
     environment:
@@ -743,12 +670,11 @@ services:
       db:
         condition: service_healthy
     volumes:
-      # READ-WRITE, because deleting is what this process is for.
+      # READ-WRITE, because deleting is what the sweeper is for.
       - pending_uploads:/app/pending-uploads
     # The hardening the MCP services already run with (security review
     # 2026-10-29, D-01): no capability, no privilege gain through a setuid
-    # binary, a bounded process table. The same image already runs this way as
-    # `mcp`. The memory limit and the read-only root are above.
+    # binary, a bounded process table.
     security_opt:
       - no-new-privileges:true
     cap_drop:
@@ -870,59 +796,6 @@ services:
     networks:
       - scanner
       - scanner_updates
-
-  # «Kontrolli jõustumist» (docs/adr/0188): one idempotent, advisory-locked
-  # reconcile of the commencement reminders every 600 s. The same shape as the
-  # intake sweeper: no host cron, no mounts, nothing published. If it is not
-  # running, no new reminder appears and nothing else is affected.
-  notifications:
-    image: juristid-main-web:${JURISTID_IMAGE_TAG:-local}
-    container_name: juristid-main-notifications
-    restart: unless-stopped
-    logging: *bounded-logs
-    # Read-only root filesystem (security audit H-02, docs/adr/0258): it writes only its heartbeat
-    # and Python's temporary files, both under /tmp.
-    read_only: true
-    tmpfs:
-      - /tmp:size=64m,mode=1777
-    mem_limit: 768m
-    memswap_limit: 768m
-    healthcheck:
-      test: ["CMD", "python", "manage.py", "generate_commencement_reminders", "--check", "--quiet"]
-      interval: 6h
-      timeout: 30s
-      start_period: 300s
-      start_interval: 5s
-      retries: 3
-    command:
-      - python
-      - manage.py
-      - generate_commencement_reminders
-      - --loop
-    env_file:
-      - ${JURISTID_ENV_FILE:-/mnt/user/appdata/juristid-main/config/juristid.env}
-    environment:
-      <<: *db-env
-      SEED_DEV_DATA: "0"
-      # As on every other service in this file: `config/test_safety.py` refuses
-      # to run the test suite in a process that inherits this marker.
-      JURISTID_RUNTIME: deployed
-      # As on `web`: the process role is the service's, not juristid.env's.
-      JURISTID_PROCESS_ROLE: worker
-    depends_on:
-      db:
-        condition: service_healthy
-    # The hardening the MCP services already run with (security review
-    # 2026-10-29, D-01): no capability, no privilege gain through a setuid
-    # binary, a bounded process table. The same image already runs this way as
-    # `mcp`. The memory limit and the read-only root are above.
-    security_opt:
-      - no-new-privileges:true
-    cap_drop:
-      - ALL
-    pids_limit: 128
-    networks:
-      - internal
 
   # The migration process once the database roles are split (juristid.W059,
   # app/core/db_roles.py, deploy/unraid-main/DATABASE-ROLE-CUTOVER.md).
@@ -1409,7 +1282,7 @@ volumes:
   # ClamAV's signatures. Downloaded again when lost; not data, not backed up.
   clamav_signatures_debian:
 
-  # Temporary upload bytes, shared by `web`, `intake-reader` and `intake-sweeper`
+  # Temporary upload bytes, shared by `web`, `intake-reader` and `worker`
   # and by nothing else.
   #
   # Deliberately left for Compose to name. A volume declared like this becomes
@@ -1423,7 +1296,7 @@ volumes:
   # not backed up, not in the recovery fingerprint. `juristid-backup.sh` does
   # not know about it and must not learn. It may outlive a container
   # replacement, which is convenient and means nothing — what bounds this data
-  # is expiry, the staging quotas and the `intake-sweeper` service (docs/adr/0177),
+  # is expiry, the staging quotas and the sweeper in `worker` (docs/adr/0177),
   # not the lifetime of a container
   # (deploy/unraid-main/RECOVERY.md, docs/adr/0064).
   pending_uploads:

@@ -487,7 +487,7 @@ def test_every_production_up_that_starts_the_application_says_no_build(runbook: 
     application = {
         name for name, service in compose["services"].items() if service.get("image") == web_image
     }
-    assert {"web", "intake-reader", "searchindex"} <= application
+    assert {"web", "intake-reader", "worker"} <= application
 
     for line in _lines_that_start_the_application(runbook, application):
         assert "--no-build" in line.split(), (

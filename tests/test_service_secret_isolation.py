@@ -347,7 +347,7 @@ def test_the_application_services_still_read_the_environment_file(
     compose: dict[str, Any],
 ) -> None:
     """The isolation narrowed `db`, not the application, which needs every key."""
-    for name in ("web", "intake-reader", "searchindex"):
+    for name in ("web", "intake-reader", "worker"):
         assert compose["services"][name]["env_file"] == [
             "${JURISTID_ENV_FILE:-/mnt/user/appdata/juristid-main/config/juristid.env}"
         ], name
@@ -679,7 +679,7 @@ def test_mcp_holds_no_writer_database_credential(
     environment = services["mcp"]["environment"]
     assert environment["POSTGRES_PASSWORD"] == mcp_files.mcp["POSTGRES_PASSWORD"]
     assert environment["MCP_WRITE_GATEWAY_URL"] == "http://10.213.250.10:8002"
-    for name in ("web", "intake-reader", "searchindex", "intake-sweeper", "notifications"):
+    for name in ("web", "intake-reader", "worker"):
         assert "MCP_WRITE_GATEWAY_KEY" not in services[name].get("environment", {}), name
 
 

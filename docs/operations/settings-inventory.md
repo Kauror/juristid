@@ -261,7 +261,7 @@ Where a service reads its environment: `web`, `worker` and the nightly jobs read
 | `INTAKE_STAGING_MIN_FREE_BYTES` | int | `1073741824` |  | operational | — | `INTAKE_STAGING_MIN_FREE_BYTES` | Free space the staging volume must still have *after* the file is written (`shutil.disk_usage` on PENDING_UPLOAD_ROOT). |
 | `INTAKE_STAGING_SWEEP_INTERVAL_SECONDS` | int | `900` |  | operational | — | `INTAKE_STAGING_SWEEP_INTERVAL_SECONDS` | — |
 | `INTAKE_STAGING_SWEEP_MAX_BYTES` | int | `computed` |  | operational | — | `INTAKE_STAGING_SWEEP_MAX_BYTES` | — |
-| `INTAKE_STAGING_SWEEP_MAX_SESSIONS` | int | `500` |  | operational | — | `INTAKE_STAGING_SWEEP_MAX_SESSIONS` | The scheduled sweep of expired and consumed staging (`prune_intake_staging loop`, the `intake-sweeper` service). |
+| `INTAKE_STAGING_SWEEP_MAX_SESSIONS` | int | `500` |  | operational | — | `INTAKE_STAGING_SWEEP_MAX_SESSIONS` | The scheduled sweep of expired and consumed staging (`prune_intake_staging loop`, the `intake-sweeper` helper). |
 | `INTAKE_STAGING_SWEEP_STALE_SECONDS` | int | `3600` |  | operational | — | `INTAKE_STAGING_SWEEP_STALE_SECONDS` | — |
 | `LEGACY_SOURCE_ROOT` | text | `computed` |  | operational | — | `LEGACY_SOURCE_ROOT` | — |
 | `MALWARE_SCANNER_BACKEND` | text | `'none'` |  | operational | `deploy/unraid-main/.env.example` | `MALWARE_SCANNER_BACKEND` | The background virus check (docs/adr/0270): which scanner the `file-scanner` service asks. |

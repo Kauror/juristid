@@ -644,13 +644,11 @@ def test_the_identity_guard_derives_exactly_this_stacks_application_services() -
         "file-scanner",
         "intake-parser",
         "intake-reader",
-        "intake-sweeper",
         "mcp",
         "mcp-writer",
         "migrate",
-        "notifications",
-        "searchindex",
         "web",
+        "worker",
     ]
 
 
