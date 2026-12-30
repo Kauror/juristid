@@ -56,8 +56,10 @@ changes = [
   "Haldus → «Registrite jälgimine»: kui öine kontroll jäi poolikuks, on nüüd kirjas, milline register jäi lugemata või kas vastamata jättis AI.",
   # KO 30.12.2026 («We already know that it's täna … Let's remove this.»). Rida kinnitatud 30.12.2026. Kuupäev = paigalduse päev; tõsta õigesse kirjesse, kui see on hiljem.
   "Minu tähtajad: kuupäeva juures ei korrata enam «täna», «homme» ega «9 päeva pärast». Möödunud tähtaja juures on tabelis endiselt kirjas, mitu päeva see on möödas.",
-  # KO 30.12.2026 (joonis A: «A, alpha … Go ahead.»). Rea tekst ootab KO kinnitust. Kuupäev = paigalduse päev; tõsta õigesse kirjesse, kui see on hiljem.
+  # KO 30.12.2026 (joonis A: «A, alpha … Go ahead.»). Rida kinnitatud 30.12.2026 («You can ship the minu tähtajad»). Kuupäev = paigalduse päev; tõsta õigesse kirjesse, kui see on hiljem.
   "Minu tähtajad: arvud on ülal ühel real, kalender on väiksem ja valitud päeva loetelu laiem.",
+  # 30.12.2026 (sama mis Minu tähtajad). Rea tekst ootab KO kinnitust. Kuupäev = paigalduse päev; tõsta õigesse kirjesse, kui see on hiljem.
+  "Minu jõustumised: ka siin ei korrata kuupäeva juures enam «täna», «homme» ega «9 päeva pärast».",
 ]
 
 [[day]]
