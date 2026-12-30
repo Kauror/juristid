@@ -79,7 +79,8 @@ def _rows(request: HttpRequest, scans: list[FileScan]) -> list[ScanRow]:
 
     def row(version: DocumentVersion) -> FileRow:
         if version.document_id in seen:
-            url = reverse("documents:document_detail", args=[version.document_id])
+            address = reverse("documents:document_detail", args=[version.document_id])
+            url = f"{address}?paneel=andmed"
             return FileRow(version.original_filename, version.created_at, url)
         _stem, dot, extension = version.original_filename.rpartition(".")
         return FileRow(f"Fail (.{extension.lower()})" if dot else "Fail", version.created_at)

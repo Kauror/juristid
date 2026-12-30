@@ -374,11 +374,12 @@ def test_a_restricted_documents_thumbnail_is_served_to_a_reader_not_to_an_outsid
     )
 
     assert client.get(f"/dokumendid/pisipilt/{thumbnail.pk}/").status_code == 200
-    assert client.get(f"/dokumendid/{version.document_id}/").status_code == 200
+    assert client.get(f"/dokumendid/{version.document_id}/paneel/").status_code == 200
 
     client.force_login(administrator)
     assert client.get(f"/dokumendid/pisipilt/{thumbnail.pk}/").status_code == 404
     assert client.get(f"/dokumendid/{version.document_id}/").status_code == 404
+    assert client.get(f"/dokumendid/{version.document_id}/paneel/").status_code == 404
 
 
 def test_provenance_names_every_file_to_a_reader_and_none_to_an_outsider(
@@ -405,21 +406,22 @@ def test_provenance_names_every_file_to_a_reader_and_none_to_an_outsider(
     client.force_login(reader)
 
     Document.objects.filter(pk=hidden.document_id).update(visibility_override=Visibility.RESTRICTED)
-    assert client.get(f"/dokumendid/{hidden.document_id}/").status_code == 200
-    body = client.get(f"/dokumendid/{email_version.document_id}/").content.decode()
+    assert client.get(f"/dokumendid/{hidden.document_id}/paneel/").status_code == 200
+    body = client.get(f"/dokumendid/{email_version.document_id}/paneel/").content.decode()
     assert hidden.original_filename in body
     assert shown.original_filename in body
 
     Document.objects.filter(pk=email_version.document_id).update(
         visibility_override=Visibility.RESTRICTED
     )
-    body = client.get(f"/dokumendid/{shown.document_id}/").content.decode()
+    body = client.get(f"/dokumendid/{shown.document_id}/paneel/").content.decode()
     # The attachment's own provenance note and the link to its message both stay.
     assert "See fail oli manus number" in body
-    assert f'href="/dokumendid/{email_version.document_id}/"' in body
+    assert f'href="/dokumendid/{email_version.document_id}/?paneel=andmed"' in body
 
     client.force_login(administrator)
     for document_id in (hidden.document_id, shown.document_id, email_version.document_id):
-        response = client.get(f"/dokumendid/{document_id}/")
-        assert response.status_code == 404
-        assert hidden.original_filename not in response.content.decode()
+        for address in (f"/dokumendid/{document_id}/", f"/dokumendid/{document_id}/paneel/"):
+            response = client.get(address)
+            assert response.status_code == 404
+            assert hidden.original_filename not in response.content.decode()

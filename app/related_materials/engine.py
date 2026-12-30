@@ -86,7 +86,7 @@ from app.search.models import SearchSourceKind
 from app.search.services import WordSimilarity, visible_documents
 from app.submissions.enums import SubmissionStatus
 from app.submissions.models import Submission
-from app.submissions.opinions import opinions_url
+from app.submissions.opinions import opinion_card_url
 from app.taxonomy.legal_instruments import OTHER_LEGAL_INSTRUMENT_KEYS
 from app.taxonomy.models import LegalInstrumentType, PolicyArea
 
@@ -862,11 +862,9 @@ def _submission_suggestion(
         ),
         score=score,
         reasons=tuple(reasons[:MAX_REASONS]),
-        # Dokumendid, filtered to this Matter's opinions. The per-Matter
-        # Arvamused page it used to open is a compatibility redirect now
-        # (docs/adr/0061), and linking it would cost a redirect to arrive
-        # in the same place. One function owns `?roll=`.
-        open_url=opinions_url(matter),
+        # The other Teema at its «Koja arvamus» card (docs/adr/0061, amendment
+        # of 2026-12-30). One function owns the address.
+        open_url=opinion_card_url(matter),
         is_dismissed=dismissed,
     )
 

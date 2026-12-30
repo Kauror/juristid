@@ -364,13 +364,13 @@ def test_direct_files_each_carry_title_filename_day_comment_and_bytes():
     entries = row.all("li", "uxtl__histfile")
     assert len(entries) == 2
     first, second = entries
-    # The title opens the file; the ⓘ after it opens the document page
+    # The title opens the file; the ⓘ after it opens its details
     # (owner, 2026-12-16).
     assert first.one("a", "uxtl__file").attrs["href"] == "/dokumendid/1/ava/"
     assert first.one("a", "uxtl__file").words() == "Näidiseelnõu lisa 1"
     info = first.one("a", "uxtl__histinfo")
     assert info.attrs["href"] == "/dokumendid/1/"
-    assert info.attrs["title"] == "Dokumendi leht"
+    assert info.attrs["title"] == "Dokumendi andmed"
     assert first.one(cls="uxtl__histfilename").words() == "NAIDIS_LISA_1.pdf"
     assert "lisatud OneNote'i" not in first.words()
     assert first.one(cls="uxtl__histcomment").words() == (

@@ -104,7 +104,7 @@ class HistoricalFile:
 
     title: str
     original_filename: str
-    #: The Document's own page (`documents:document_detail`).
+    #: The Document's own address, its panel open (`app.matters.timeline.document_info`).
     document_url: str
     #: The file itself: opened in a new tab where it may be, else downloaded
     #: (`app.documents.inline.file_link`).
@@ -120,6 +120,8 @@ class HistoricalFile:
     #: **Extension** (not in the first contract): the `DocumentVersion` the links
     #: point at, so a caller can tell two files apart without parsing a URL.
     version_id: Any = None
+    #: The fragment the ⓘ opens in place (`documents:document_panel`).
+    panel_url: str = ""
 
 
 @dataclass(frozen=True)

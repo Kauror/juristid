@@ -1,5 +1,5 @@
 """An e-mail filed on Uus teema is filed as «Algne e-kiri» (ENG-066) — read on the
-document's own page since Dokumendid lost its Roll column (2026-10-07).
+document's details since Dokumendid lost its Roll column (2026-10-07).
 
 The role is the one piece of classification the ordinary workflow shows about
 an incoming file: the Dokumendid table prints it beside the filename. It used
@@ -70,18 +70,18 @@ def document_row(page, filename: str):
 
 
 def role_of(page, filename: str) -> str:
-    """The role a document is filed under, read on its own page.
+    """The role a document is filed under, read in its panel.
 
     Dokumendid no longer prints a role column (owner's round, 2026-10-07); the
-    document's page still states it, and the row links there from `⋯`.
+    document's panel still states it, and the row's ⓘ opens it.
     """
     href = document_row(page, filename).locator("a.doctable__info").get_attribute("href")
-    assert href, f"no document page link on the {filename} row"
+    assert href, f"no document details link on the {filename} row"
     body = page.context.new_page()
     try:
         body.goto(href if href.startswith("http") else page.url.split("/teemad/")[0] + href)
         body.wait_for_load_state("networkidle")
-        return body.locator("body").inner_text()
+        return body.locator(".docpanel .dochead__meta").inner_text()
     finally:
         body.close()
 

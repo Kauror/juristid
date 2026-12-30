@@ -1599,7 +1599,7 @@ def _opinion_file(submission: Any) -> dict[str, Any] | None:
         return None
     return {
         "id": ids.format_source_id(ids.DOCUMENT, document.pk),
-        "url": links.document_url(document.pk),
+        "url": links.document_url(document),
     }
 
 
@@ -2618,7 +2618,7 @@ def matter_documents(user: Any, matter: str, *, page: int = 1) -> dict[str, Any]
                 "text_available": has_text,
                 "fragment_count": count,
                 "fetch_id": ids.format_source_id(ids.DOCUMENT, document.pk) if has_text else None,
-                "url": links.document_url(document.pk),
+                "url": links.document_url(document),
             }
         )
     return {
@@ -3809,7 +3809,7 @@ def _no_text(document: Any, source_id: str) -> dict[str, Any]:
         "id": source_id,
         "title": _clip(_child_heading(document.matter, "Dokument", document.title), TITLE_CHARS),
         "text": explanation,
-        "url": links.document_url(document.pk),
+        "url": links.document_url(document),
         "metadata": {
             **_document_metadata(document, None),
             "text_available": False,
@@ -3855,7 +3855,7 @@ def _fetch_document(user: Any, source: ids.SourceId) -> dict[str, Any]:
         "id": source_id,
         "title": _clip(_child_heading(document.matter, "Dokument", document.title), TITLE_CHARS),
         "text": text,
-        "url": links.document_url(document.pk),
+        "url": links.document_url(document),
         "metadata": {**_document_metadata(document, derivative), **bounds},
     }
 
@@ -3907,7 +3907,7 @@ def _fetch_fragment(user: Any, source: ids.SourceId) -> dict[str, Any]:
             TITLE_CHARS,
         ),
         "text": text,
-        "url": links.document_url(document.pk),
+        "url": links.document_url(document),
         "metadata": {
             **_document_metadata(document, derivative),
             "locator": fragment.locator_label or None,

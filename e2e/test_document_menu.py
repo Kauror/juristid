@@ -177,7 +177,8 @@ def test_opening_the_menu_moves_nothing_and_stays_on_screen(page, base_url, tmp_
             _toggle_placed(page, menu, trigger)
             expect(panel).to_be_visible()
             expect(panel.locator("summary", has_text="Muuda nime")).to_be_visible()
-            expect(panel.get_by_role("link", name="Dokumendi leht")).to_be_visible()
+            for command in ("Muuda dokumenti", "Dokumendi andmed"):
+                expect(panel.get_by_role("link", name=command)).to_be_visible()
             # A menu first: the title box waits for `Muuda nime`.
             expect(panel.locator("input[name=title]")).to_be_hidden()
 

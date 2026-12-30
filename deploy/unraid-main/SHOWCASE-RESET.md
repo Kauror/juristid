@@ -59,7 +59,7 @@ deploy/unraid-main/compose.yml"` from the repo root.
 
 1. **Write smoke on the old world** (it is about to be discarded, so the
    smoke may write): the release round's smoke script, TEST data only.
-2. **Hold the writers:** `$C stop web intake-reader searchindex intake-sweeper notifications`
+2. **Hold the writers:** `$C stop web intake-reader worker`
    (db and tunnel stay up). Where AI access is set up, also `$C stop mcp-tunnel mcp mcp-writer`:
    `mcp-writer` writes and both hold connections to `juristid`, which the rename below
    refuses. Start them again only by `docs/mcp/OPERATIONS.md`, after the last check.
@@ -98,7 +98,7 @@ deploy/unraid-main/compose.yml"` from the repo root.
    `deployment_readiness` (expect `shared_gate`, real data yes, debug off),
    `check_evidence_integrity --verify-sha`, counts (7 Matters, all TEST,
    1 RESTRICTED, 0 REAL).
-10. **Serve:** `$C up -d --no-build --no-deps web intake-reader searchindex intake-sweeper notifications`
+10. **Serve:** `$C up -d --no-build --no-deps web intake-reader worker`
     (dry-run first; db and tunnel must not move), then the ordinary
     post-flight: healthz revision, gate page, persona list, pages, search.
 11. **Last verification is read-only.** No write smoke against the seeded
@@ -107,9 +107,9 @@ deploy/unraid-main/compose.yml"` from the repo root.
 
 ## Rollback
 
-`$C stop web intake-reader searchindex intake-sweeper notifications`; rename the fresh database aside and
+`$C stop web intake-reader worker`; rename the fresh database aside and
 the old one back; move the evidence trees back; `up -d --no-build --no-deps
-web intake-reader searchindex intake-sweeper notifications`. The dedicated backup set from step 3 is the
+web intake-reader worker`. The dedicated backup set from step 3 is the
 second line of defence; `juristid-restore.sh` is the third.
 
 ## Notes

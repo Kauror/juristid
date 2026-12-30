@@ -397,17 +397,15 @@ def test_an_upload_is_filed_under_its_tallinn_year(
 def test_the_document_page_states_the_onenote_day_beside_the_copy_time(years, client, specialist):
     client.force_login(specialist)
     dated = Document.objects.get(matter=years, title="y2021.pdf")
-    html = client.get(
-        reverse("documents:document_detail", kwargs={"pk": dated.pk})
-    ).content.decode()
-    card = html.split('id="originaal-heading"', 1)[1].split("Dokumendi andmed", 1)[0]
+    html = client.get(reverse("documents:document_panel", kwargs={"pk": dated.pk})).content.decode()
+    card = html.split('id="dokumendi-andmed"', 1)[1]
     assert "Lisatud OneNote'i</dt><dd>1.1.2021 00:30" in card
     assert "kopeeriti OneNote'ist" in card
     undated = Document.objects.get(matter=years, title="teadmata.pdf")
     html = client.get(
-        reverse("documents:document_detail", kwargs={"pk": undated.pk})
+        reverse("documents:document_panel", kwargs={"pk": undated.pk})
     ).content.decode()
-    card = html.split('id="originaal-heading"', 1)[1].split("Dokumendi andmed", 1)[0]
+    card = html.split('id="dokumendi-andmed"', 1)[1]
     assert "Lisamise kuupäev teadmata" in card
 
 

@@ -178,7 +178,7 @@ def test_a_pdf_uploaded_through_saabunud_becomes_searchable_by_its_contents(
     title_link = row.locator(".table__title a.doctable__info")
     expect(title_link).to_be_visible()
     page.goto(f"{base_url}{title_link.get_attribute('href')}")
-    expect(page.get_by_role("heading", name="Originaal")).to_be_visible()
+    expect(page.get_by_role("dialog", name="Dokument")).to_be_visible()
     expect(page.get_by_text("Muutumatu tõend", exact=False)).to_be_visible()
     expect(page.locator(".card--derived")).to_have_count(0)
     # A plain heading and a primary action beside it (2026-10-26).
@@ -201,12 +201,13 @@ def test_a_pdf_uploaded_through_saabunud_becomes_searchable_by_its_contents(
     expect(result.locator("mark").first).to_be_visible()
     screenshots(page, "23-otsing-dokumendist")
 
-    # Clicking lands on the document, not merely on the matter. The document
-    # page is the original and its versions since the v2 design — the derived
-    # preview it used to end on is gone (02-EKRAANID §G).
+    # Clicking lands on the document's own row in the Teema's Dokumendid, not
+    # merely on the matter (owner, 2026-12-30).
     result.click()
-    expect(page.get_by_role("heading", name="Originaal")).to_be_visible()
-    expect(page.get_by_role("heading", name="katse-eelnou.pdf")).to_be_visible()
+    expect(page).to_have_url(re.compile(r"/dokumendid/\?dokument=([0-9a-f-]{36})#dokument-\1$"))
+    arrived = page.locator("tr:target")
+    expect(arrived).to_contain_text("katse-eelnou.pdf")
+    expect(arrived).to_be_in_viewport()
 
 
 def test_a_restricted_document_is_invisible_to_a_reader(page, base_url, synthetic_pdf) -> None:
@@ -315,7 +316,7 @@ def test_an_email_shows_its_sender_and_its_attachments(
     # — the worker above ran and the derivative exists — and what the page still
     # says about the message is what this asserts: the immutable original with
     # its checksum, and what came inside it.
-    expect(page.get_by_role("heading", name="Originaal")).to_be_visible()
+    expect(page.get_by_role("dialog", name="Dokument")).to_be_visible()
     expect(page.locator(".card--derived")).to_have_count(0)
     # A message cannot be previewed: «Laadi alla» is its primary action.
     heading = page.get_by_role("heading", name="kooskolastus.eml")
@@ -328,5 +329,5 @@ def test_an_email_shows_its_sender_and_its_attachments(
     # «Dokumendi andmed» since the owner's review of 2026-10-26.
     open_disclosure(page.locator("#dokumendi-andmed"))
     expect(page.get_by_role("heading", name="Selle kirja manused")).to_be_visible()
-    expect(page.get_by_text("lisa-1.pdf").first).to_be_visible()
+    expect(page.locator(".docpanel").get_by_text("lisa-1.pdf").first).to_be_visible()
     screenshots(page, "24-kirja-originaal")

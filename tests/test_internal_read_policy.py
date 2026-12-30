@@ -424,7 +424,7 @@ def _urls(world: dict[str, Any]) -> dict[str, str]:
         "attachment_download": reverse("documents:download", kwargs={"pk": world["attachment"].pk}),
         "attachment_open": reverse("documents:open", kwargs={"pk": world["attachment"].pk}),
         "attachment_detail": reverse(
-            "documents:document_detail", kwargs={"pk": world["attachment"].document_id}
+            "documents:document_panel", kwargs={"pk": world["attachment"].document_id}
         ),
         "thumbnail": reverse("documents:thumbnail", kwargs={"pk": world["thumbnail"].pk}),
         "source_page": reverse("legacy_import:source_page", kwargs={"pk": world["source_link"].pk}),

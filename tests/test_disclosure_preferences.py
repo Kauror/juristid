@@ -22,7 +22,7 @@ pytestmark = pytest.mark.django_db
 SAVE = "accounts:save_disclosure"
 RESET = "accounts:reset_disclosures"
 OPEN_BY_DEFAULT = "my_work.recent_activity"
-CLOSED_BY_DEFAULT = "document.data"
+CLOSED_BY_DEFAULT = "riigikogu.mentions"
 
 
 def _rows(person) -> dict[str, bool]:

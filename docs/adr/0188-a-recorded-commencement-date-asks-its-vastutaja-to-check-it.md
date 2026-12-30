@@ -182,3 +182,6 @@ Owner's brief of 2026-11-02 (notifications/filters/exports/reports package). Pro
   - Osakond's «Jõustumise kontroll — vastutaja puudub» summary is the department's open work and is **not** filtered by anybody's personal state.
 - **`CommencementReminder.status = OPEN` is no longer a measure of unchecked commencements.** With «Kontrollitud» and «Sulge…» retired and reading/postponing personal, nothing closes a prompt in ordinary use, so open rows accumulate by design. No metric, count or statistic may be built on that status alone; the open-reminder population is meaningful only as each person's own inbox (live re-validation, personal state applied).
 - **The row is two lines**: the Teema title (link to `#joustumine`) and «Jõustumise kuupäev 26.10.2026 · kuupäev on möödunud» (or «täna», «homme», «N päeva pärast»). The commencement's description, the official source link, the closed badge and the owner line are no longer repeated in the item; they are on the Teema page. The type label «Kontrolli jõustumist» stays because the list mixes kinds.
+
+> **Amended by ADR 0284 (2026-12-30).** Where the reminder loop runs: a process of its own in the
+> shared `worker` container, no longer a container of its own. What it does is unchanged.

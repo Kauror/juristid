@@ -272,7 +272,7 @@ def test_evidence_and_working_references_look_like_opposites(page, base_url):
     row = page.locator(".doctable tbody tr").first
     expect(row).to_contain_text("eelnou.pdf")
     # No role on the row since 2026-10-07 (owner's round); it is stored and on
-    # the document's own page.
+    # the document's details.
     expect(row).not_to_contain_text("Saabunud ametlik dokument")
 
     # A SharePoint reference is not evidence, and does not look like it.

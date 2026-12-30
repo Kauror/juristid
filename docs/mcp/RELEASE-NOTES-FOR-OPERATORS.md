@@ -112,7 +112,7 @@ and restricted runtime key on Platform; the two environment files, root's and
 600; the three web lines; the running release named in the shell; preflight;
 
 ```bash
-docker compose -p juristid-main -f deploy/unraid-main/compose.yml up -d --no-build --no-deps web intake-reader searchindex intake-sweeper notifications mcp
+docker compose -p juristid-main -f deploy/unraid-main/compose.yml up -d --no-build --no-deps web intake-reader worker mcp
 ```
 
 once both are healthy and `check_mcp_server` passes,

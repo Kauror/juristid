@@ -115,8 +115,8 @@
 }
 
 /* E-04 (prepared on fix/aud-w4 at 6d0f3290, folded in here): the source
- * page's cards carry one padding and what is inside starts at it, as
- * `.docpage .card` does — before, the text, the fact grid and the tables sat
+ * page's cards carry one padding and what is inside starts at it —
+ * before, the text, the fact grid and the tables sat
  * flush against the card's edge while the label and note were indented by
  * their own paddings. */
 .sourcepage .card {

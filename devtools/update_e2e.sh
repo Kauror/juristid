@@ -77,7 +77,7 @@ export COMPOSE_ENV_FILES="$CFG/compose.env"
 COMPOSE_FILE=$HOST/deploy/unraid-main/compose.yml
 C() { docker compose -p juristid-main -f "$COMPOSE_FILE" "$@"; }
 SQ() { docker exec -i juristid-main-db psql -X -At -v ON_ERROR_STOP=1 -U juristid -d "${2:-juristid}" -c "$1" </dev/null; }
-SERVICES="web searchindex notifications intake-reader intake-parser"
+SERVICES="web worker intake-reader intake-parser"
 
 # -- the versions ----------------------------------------------------------------------------------------------------------
 
@@ -354,7 +354,7 @@ CURL
   check "the app shows it as published" test "$(published)" = "DONE  true"
 
   # One service on another image than the one that was installed: nothing may be published.
-  JURISTID_IMAGE_TAG="$(tag old)" C up -d --no-build --no-deps notifications >>"$OUT/start.log" 2>&1
+  JURISTID_IMAGE_TAG="$(tag old)" C up -d --no-build --no-deps worker >>"$OUT/start.log" 2>&1
   rm -f "$STATE/publish/looked"; publish_tick
   check "with one service on another version nothing is offered" test "$(SQ "SELECT jsonb_typeof(content->'offer') FROM version_update_publishingoffer")" = null
   check "what is published can be taken back all the same" in_app "from app.version_update import publishing

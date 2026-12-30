@@ -135,3 +135,44 @@ def test_the_default_page_does_not_load_every_document(client, specialist, dense
     ]
     assert evidence_reads, reads
     assert all(f"LIMIT {DOCUMENT_PAGE_SIZE}" in sql for sql in evidence_reads), evidence_reads
+
+
+def test_a_link_to_a_file_past_the_first_page_draws_its_row(client, specialist, dense):
+    client.force_login(specialist)
+    oldest = _expected_evidence(dense)[-1]
+    assert f'id="dokument-{oldest}"' not in _page(client, dense).content.decode()
+    response = _page(client, dense, dokument=str(oldest))
+    assert f'id="dokument-{oldest}"' in response.content.decode()
+    assert response.context["evidence_hidden"] == 0
+
+
+def test_a_link_to_a_file_already_listed_keeps_the_short_list(client, specialist, dense):
+    client.force_login(specialist)
+    newest = _expected_evidence(dense)[0]
+    response = _page(client, dense, dokument=str(newest))
+    assert response.context["evidence_hidden"] == EVIDENCE - DOCUMENT_PAGE_SIZE
+
+
+@pytest.mark.parametrize("value", ["", "ei-ole-id", "01a1a2d6-2370-778a-aee8-149bc728a2da"])
+def test_a_link_naming_no_file_here_changes_nothing(client, specialist, dense, value):
+    client.force_login(specialist)
+    response = _page(client, dense, dokument=value)
+    assert response.status_code == 200
+    assert response.context["evidence_hidden"] == EVIDENCE - DOCUMENT_PAGE_SIZE
+
+
+def test_a_file_of_another_teema_changes_nothing(client, specialist, dense):
+    client.force_login(specialist)
+    other = factories.DocumentFactory(matter=factories.MatterFactory(owner=specialist))
+    response = _page(client, dense, dokument=str(other.pk))
+    assert response.context["evidence_hidden"] == EVIDENCE - DOCUMENT_PAGE_SIZE
+    assert str(other.pk) not in response.content.decode()
+
+
+def test_a_link_to_a_sharepoint_reference_opens_its_block(client, specialist, dense):
+    client.force_login(specialist)
+    working = Document.objects.filter(matter=dense).exclude(sharepoint_item_id="").first()
+    assert not _page(client, dense).context["working_linked"]
+    response = _page(client, dense, dokument=str(working.pk))
+    assert response.context["working_linked"]
+    assert f'id="dokument-{working.pk}"' in response.content.decode()

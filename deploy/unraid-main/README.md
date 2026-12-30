@@ -9,7 +9,7 @@ to it, in one system. This is the environment that holds the real thing.
 | Auth mode | `shared_gate` (temporary; see below) |
 | Public URL | `https://juristid.orgusaar.ee` — behind the shared gate |
 | Compose project | `juristid-main` |
-| Containers | `juristid-main-web`, `juristid-main-db`, `juristid-main-intake-reader`, `juristid-main-intake-parser`, `juristid-main-batch-parser` (ADR 0230, `PARSER-ISOLATION.md`), `juristid-main-searchindex`, `juristid-main-intake-sweeper`, `juristid-main-notifications`, `juristid-main-tunnel` |
+| Containers | `juristid-main-web`, `juristid-main-db`, `juristid-main-intake-reader`, `juristid-main-intake-parser`, `juristid-main-batch-parser` (ADR 0230, `PARSER-ISOLATION.md`), `juristid-main-worker` (three helpers, ADR 0284), `juristid-main-tunnel` |
 | Network | `juristid-main-internal` (its own bridge) |
 | Appdata | `/mnt/user/appdata/juristid-main/` |
 | Evidence | `…/evidence` — **back this up** |
@@ -180,7 +180,7 @@ Edit `JURISTID_SHARED_GATE_PASSWORD` in the host's environment file and
 **recreate** the application services with the running release's exports:
 
 ```bash
-docker compose -p juristid-main -f deploy/unraid-main/compose.yml up -d --no-build --no-deps web intake-parser batch-parser intake-reader searchindex intake-sweeper notifications
+docker compose -p juristid-main -f deploy/unraid-main/compose.yml up -d --no-build --no-deps web intake-parser batch-parser intake-reader worker
 ```
 
 Not `docker compose restart`: a restart keeps the container's original
@@ -472,11 +472,24 @@ The legacy source pages and source references they stored remain.
 docker compose -p juristid-main -f deploy/unraid-main/compose.yml ps
 docker compose -p juristid-main -f deploy/unraid-main/compose.yml logs -f web
 docker compose -p juristid-main -f deploy/unraid-main/compose.yml logs -f intake-reader
-docker compose -p juristid-main -f deploy/unraid-main/compose.yml logs -f searchindex
+docker compose -p juristid-main -f deploy/unraid-main/compose.yml logs -f worker
 docker compose -p juristid-main -f deploy/unraid-main/compose.yml restart web
 ```
 
-`searchindex` is the search freshness worker. It sleeps until a canonical change
+`worker` holds three small helpers, each a process of its own (ADR 0284):
+`searchindex`, `intake-sweeper` (RECOVERY.md) and `notifications` (ADR 0188).
+One that ends is started again by itself, and the other two do not notice. Their
+lines share one log. To ask all three whether their work is done, or one of them
+by name:
+
+```bash
+docker compose -p juristid-main -f deploy/unraid-main/compose.yml exec -T worker python manage.py check_worker
+```
+
+The monitor says so (`worker`) when one of them does not stay up: read the log
+for why. `restart worker` starts all three afresh and is safe at any time.
+
+`searchindex` is the search freshness helper. It sleeps until a canonical change
 owes the index a rebuild — an Organisation rename, an alias edit, a Tag or
 PolicyArea rename, a person's display name — and then performs one atomic full
 rebuild (ADR 0041). Nothing is owed most of the time, so an empty log is the
@@ -1126,12 +1139,11 @@ docker compose -p juristid-main -f deploy/unraid-main/compose.yml up -d --no-bui
 
 If it would recreate `db` or `tunnel`, name the services that run the release
 image instead — every one of them, read off `compose.yml` (today `web`,
-`intake-parser`, `batch-parser`, `intake-reader`, `searchindex`, `intake-sweeper` and
-`notifications`), so none is left on the
+`intake-parser`, `batch-parser`, `intake-reader` and `worker`), so none is left on the
 old image:
 
 ```bash
-docker compose -p juristid-main -f deploy/unraid-main/compose.yml up -d --no-build --no-deps web intake-parser batch-parser intake-reader searchindex intake-sweeper notifications
+docker compose -p juristid-main -f deploy/unraid-main/compose.yml up -d --no-build --no-deps web intake-parser batch-parser intake-reader worker
 ```
 
 `--no-build` is not decoration. `compose.yml` has a `build:` stanza, and a plain
@@ -1139,9 +1151,23 @@ docker compose -p juristid-main -f deploy/unraid-main/compose.yml up -d --no-bui
 happen — would build the image on this host, silently, from whatever the
 checkout holds. With `--no-build` the same mistake is an error naming the
 missing image, which is the honest outcome. Unqualified when the dry run allows
-it: `web`, `intake-reader`, `searchindex`, `intake-sweeper` and `notifications` all run the
+it: `web`, `intake-reader` and `worker` all run the
 release image and all move together, and a fourth application service added later moves with them
 without anybody editing a list.
+
+**Once, at the release that brings ADR 0284:** the three containers `worker`
+replaces are no longer in `compose.yml`, so Compose neither stops nor replaces
+them, and they would go on running the previous release beside it. Remove them
+before the line above; nothing is stored in them:
+
+```bash
+docker rm -f juristid-main-searchindex juristid-main-intake-sweeper juristid-main-notifications
+```
+
+Going back over that release is the reverse: check out the previous release's
+`compose.yml` first, `docker rm -f juristid-main-worker`, then start its services.
+The previous image has no `worker` in it, so the new file with the old tag does
+not work.
 
 **The one exception is AI access.** `mcp`, the read-only MCP server ChatGPT
 reaches (docs/adr/0185), runs the release image too, but it is behind the `mcp`
@@ -1393,8 +1419,8 @@ can take words back out of a stored vector, so the only safe answer is to stop
 reading the row. Search then returns too little and the reader can tell, rather
 than returning something they should not see and cannot.
 
-**Why nothing does it for you.** `searchindex` is running by now — step 9's
-replacement started it with the other application services, and it needs no separate
+**Why nothing does it for you.** The `searchindex` helper is running by now — step 9's
+replacement started `worker` with the other application services, and it needs no separate
 command. But what it consumes is `SearchRebuildDebt`, and every row in that
 table is recorded by a *vocabulary edit*: an Organisation renamed, an alias
 changed, a Tag or a PolicyArea renamed, a person's display name changed
@@ -1450,8 +1476,8 @@ docker compose -p juristid-main -f deploy/unraid-main/compose.yml exec -T web py
 docker compose -p juristid-main -f deploy/unraid-main/compose.yml ps
 ```
 
-Nothing should be owed, and `ps` should show `juristid-main-searchindex`
-running beside the other five (and, where AI access is on, `ps mcp mcp-tunnel
+Nothing should be owed, and `ps` should show `juristid-main-worker`
+running beside the others (and, where AI access is on, `ps mcp mcp-tunnel
 mcp-writer` — named, because they are behind a profile — shows those healthy as
 well; `mcp-writer` only where AI writes are on).
 From here on the worker keeps the index fresh on

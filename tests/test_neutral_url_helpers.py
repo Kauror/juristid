@@ -35,7 +35,7 @@ from app.matters.models import (
     MatterExternalPosition,
     MatterProceduralLink,
 )
-from app.submissions.opinions import OPINION_ROLE_FILTER, opinions_url
+from app.submissions.opinions import OPINION_ROLE_FILTER, opinion_card_url, opinions_url
 from tests.code_names import matter_form_files, matter_view_files
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -100,6 +100,7 @@ def test_opinions_url_is_built_beside_its_filter():
 
     assert opinions_url(matter) == page
     assert opinions_url(matter, anchor="dokument-1") == f"{page}#dokument-1"
+    assert opinion_card_url(matter) == f"/teemad/{matter.pk}/#koja-arvamus"
 
 
 def test_the_views_name_is_the_same_function():

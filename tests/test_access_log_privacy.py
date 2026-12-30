@@ -195,7 +195,7 @@ def test_every_long_lived_container_keeps_a_bounded_log(stack):
     """
     services = _compose(STACKS[stack])["services"]
     long_lived = {name: service for name, service in services.items() if service.get("restart")}
-    assert {"db", "web", "intake-reader", "searchindex", "tunnel"} <= set(long_lived)
+    assert {"db", "web", "intake-reader", "worker", "tunnel"} <= set(long_lived)
 
     for name, service in long_lived.items():
         logging_config = service.get("logging")

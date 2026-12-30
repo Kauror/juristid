@@ -34,6 +34,7 @@ from app.core.errors import DomainError
 from app.documents.enums import DocumentRole
 from app.documents.links import DocumentLink
 from app.documents.models import Document, DocumentVersion
+from app.documents.panel import list_path
 from app.documents.services import (
     DOCUMENT_UNDER_LEGAL_HOLD,
     KEPT_OPINION_EVIDENCE,
@@ -604,9 +605,7 @@ def test_a_new_version_is_a_new_immutable_version_and_becomes_current(signed_in,
     )
 
     assert response.status_code == 302
-    assert response["Location"] == reverse(
-        "documents:document_detail", kwargs={"pk": plain_document.pk}
-    )
+    assert response["Location"] == list_path(plain_document)
     plain_document.refresh_from_db()
     assert Document.objects.filter(matter=plain_document.matter).count() == 1
     assert plain_document.current_version.version_number == 2
@@ -624,7 +623,7 @@ def test_a_new_version_is_a_new_immutable_version_and_becomes_current(signed_in,
         object_id=plain_document.current_version.pk,
     ).exists()
 
-    page = signed_in.get(reverse("documents:document_detail", kwargs={"pk": plain_document.pk}))
+    page = signed_in.get(reverse("documents:document_panel", kwargs={"pk": plain_document.pk}))
     body = page.content.decode()
     assert "Versioonid" in body and "vale.pdf" in body and "parandus.pdf" in body
 
@@ -800,7 +799,7 @@ def test_the_page_offers_the_three_corrections_and_explains_a_refusal(
     signed_in, specialist, organisation, capture_evidence, plain_document
 ):
     body = signed_in.get(
-        reverse("documents:document_detail", kwargs={"pk": plain_document.pk})
+        reverse("documents:document_panel", kwargs={"pk": plain_document.pk})
     ).content.decode()
     assert "Muuda dokumenti" in body
     assert reverse("documents:add_version", kwargs={"pk": plain_document.pk}) in body
@@ -812,7 +811,7 @@ def test_the_page_offers_the_three_corrections_and_explains_a_refusal(
     )
     letter = submission.final_version.document
     body = signed_in.get(
-        reverse("documents:document_detail", kwargs={"pk": letter.pk})
+        reverse("documents:document_panel", kwargs={"pk": letter.pk})
     ).content.decode()
     assert "kustuta \narvamus" in body or "kustuta arvamus" in body
     assert reverse("documents:remove", kwargs={"pk": letter.pk}) not in body
@@ -821,7 +820,7 @@ def test_the_page_offers_the_three_corrections_and_explains_a_refusal(
 
 def test_a_reader_is_offered_no_correction(client, reader, plain_document):
     client.force_login(reader)
-    response = client.get(reverse("documents:document_detail", kwargs={"pk": plain_document.pk}))
+    response = client.get(reverse("documents:document_panel", kwargs={"pk": plain_document.pk}))
 
     assert "Muuda dokumenti" not in response.content.decode()
     assert client.post(

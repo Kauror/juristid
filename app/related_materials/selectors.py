@@ -34,7 +34,7 @@ from app.matters.continuations import EarlierStage, continuations_for, historica
 from app.matters.models import Matter
 from app.related_materials.models import MatterBackgroundMaterial, MatterRelation
 from app.submissions.models import Submission
-from app.submissions.opinions import opinions_url
+from app.submissions.opinions import opinion_card_url
 
 
 @dataclass(frozen=True)
@@ -143,9 +143,9 @@ def _background_item(row: MatterBackgroundMaterial) -> BackgroundItem:
             recipient=", ".join(
                 sorted(organisation.name for organisation in submission.recipients.all())
             ),
-            # Dokumendid filtered to opinions, not the retired per-Matter
-            # Arvamused page, which is only a redirect now (docs/adr/0061).
-            open_url=opinions_url(source),
+            # The «Koja arvamus» card of the Teema it was sent for
+            # (docs/adr/0061, amendment of 2026-12-30).
+            open_url=opinion_card_url(source),
         )
     binary = row.archive_binary
     if binary is None:  # pragma: no cover - the database constraint forbids it

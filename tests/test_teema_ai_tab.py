@@ -175,7 +175,8 @@ def test_chatgpt_gets_the_ai_note_and_the_opinion_file(specialist, settings):
     facts = readers._submission(submission, summary_by_ai=bool(koda_said.ai_written([submission])))
     assert facts["summary_written_by_ai"] is True
     assert facts["summary_note"] == readers.AI_SUMMARY_NOTE
-    assert facts["opinion_file"]["url"].endswith(str(submission.final_version.document_id) + "/")
+    document_id = submission.final_version.document_id
+    assert facts["opinion_file"]["url"].endswith(f"?dokument={document_id}#dokument-{document_id}")
 
 
 def test_a_decided_finding_says_so_instead_of_failing(client, specialist):

@@ -51,6 +51,7 @@ from app.core.decorators import business_write_required
 from app.core.errors import DomainError
 from app.core.request_params import bounded_int
 from app.core.text import folded_contains
+from app.documents import panel as document_panel
 from app.documents.enums import DocumentRole
 from app.documents.filenames import NFC
 from app.documents.models import Document
@@ -581,6 +582,14 @@ def _mark_duplicate_names(documents: Sequence[Any]) -> None:
             document.duplicate_hint = mark if marks.count(mark) == 1 else f"{mark} · {index}."
 
 
+def _linked_document(request: HttpRequest) -> uuid.UUID | None:
+    """The document a link to Dokumendid names (`?dokument=`), or ``None`` when garbled."""
+    try:
+        return uuid.UUID((request.GET.get("dokument") or "").strip())
+    except ValueError:
+        return None
+
+
 @require_safe
 @login_required
 def matter_documents(request: HttpRequest, pk: Any) -> HttpResponse:
@@ -607,7 +616,7 @@ def matter_documents(request: HttpRequest, pk: Any) -> HttpResponse:
     and `Maht` went the same way as the mechanics above, and the per-version
     prefetch went with them: nothing on this page reads a document's history any
     more, so asking for every version of every row was a query bought for a cell
-    that is not rendered. The history is on the document's own page, which loads
+    that is not rendered. The history is in the document's panel, which loads
     it for the one document a reader is looking at.
     """
     matter = get_visible_matter(request, pk)
@@ -696,6 +705,28 @@ def matter_documents(request: HttpRequest, pk: Any) -> HttpResponse:
     show_all = request.GET.get("koik") == "1"
     evidence_total = evidence.count()
     visible_evidence = list(evidence if show_all else evidence[:DOCUMENT_PAGE_SIZE])
+    # `?dokument=` — a link to one file's row (`app.search.links.document_path`).
+    # A file past the first page has no row to arrive at, so the whole list is
+    # drawn. Looked for in `evidence`, which is already the reader's own scope:
+    # an identifier they may not see changes nothing on the page.
+    linked = _linked_document(request)
+    if (
+        linked is not None
+        and not show_all
+        and linked not in {row.pk for row in visible_evidence}
+        and evidence.filter(pk=linked).exists()
+    ):
+        visible_evidence = list(evidence)
+
+    # `&paneel=` draws that file's panel already open beside the list: where the
+    # ways into it lead without script, and where a refused correction returns
+    # with its reason (`app/documents/panel.py`). Read in the same scope.
+    part = request.GET.get(document_panel.PANEL_PARAM, "")
+    opened = (
+        every_document.filter(pk=linked).first()
+        if linked is not None and part in document_panel.PARTS
+        else None
+    )
 
     # `Seotud kirje` — the record each file on this page was captured with, from
     # the explicit links and nothing else, read once for the page and through
@@ -757,6 +788,11 @@ def matter_documents(request: HttpRequest, pk: Any) -> HttpResponse:
             "evidence_total": evidence_total,
             "evidence_hidden": max(evidence_total - len(visible_evidence), 0),
             "working_documents": working,
+            "panel_html": (
+                document_panel.render_panel(request, opened, part=part) if opened else ""
+            ),
+            "panel_close_url": document_panel.list_path(opened) if opened else "",
+            "working_linked": linked is not None and linked in {row.pk for row in working},
             "document_roles": _role_filter_choices(),
             "upload_roles": _upload_role_choices(),
             # Only the years this Matter actually has files from. A dropdown

@@ -461,7 +461,7 @@ def surfaces(world) -> list[str]:
         reverse("matters:matter_documents", kwargs={"pk": first.pk}) + f"?otsi={HIDDEN_PHRASE}",
         reverse("matters:matter_position", kwargs={"pk": first.pk}),
         reverse("related_materials:section", kwargs={"pk": first.pk}),
-        reverse("documents:document_detail", kwargs={"pk": world["document"].pk}),
+        reverse("documents:document_panel", kwargs={"pk": world["document"].pk}),
         # The Matter the restricted children are filed under.
         reverse("matters:matter_detail", kwargs={"pk": host.pk}),
         reverse("matters:timeline_page", kwargs={"pk": host.pk}),
@@ -636,6 +636,7 @@ def _crafted_routes(hidden) -> list[tuple[str, dict[str, object]]]:
         ("related_materials:section", {"pk": matter.pk}),
         ("related_materials:picker", {"pk": matter.pk}),
         ("documents:document_detail", {"pk": hidden["document"].pk}),
+        ("documents:document_panel", {"pk": hidden["document"].pk}),
         ("documents:download", {"pk": hidden["version"].pk}),
         ("documents:open", {"pk": hidden["version"].pk}),
         ("documents:thumbnail", {"pk": hidden["version"].pk}),
