@@ -2,8 +2,8 @@
 
 An add-on (`app.stats_chat`, docs/adr/0260) registers here from its `AppConfig.ready()`;
 the core only reads the registry. With the add-on removed the registry is empty and the
-page is what it was. Two kinds of entry: a tab on the Statistika strip, and a part of the
-nightly maintenance step.
+page is what it was. Two kinds of entry: a link in the top menu, and a part of the nightly
+maintenance step.
 """
 
 from __future__ import annotations
@@ -17,11 +17,12 @@ logger = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True)
-class Tab:
+class MenuLink:
+    #: Also the page's `nav_active`, which marks the link current.
     key: str
     label: str
     url_name: str
-    #: Whether this request's person sees the tab; the add-on decides.
+    #: Whether this request's person sees the link; the add-on decides.
     visible: Callable[[Any], bool]
 
 
@@ -44,21 +45,28 @@ def nightly_parts() -> tuple[tuple[str, NightlyPart], ...]:
     return tuple(_NIGHTLY_PARTS.items())
 
 
-_STATISTIKA_TABS: dict[str, Tab] = {}
+_MENU_LINKS: dict[str, MenuLink] = {}
 
 
-def register_statistika_tab(tab: Tab) -> None:
-    _STATISTIKA_TABS[tab.key] = tab
+def register_menu_link(link: MenuLink) -> None:
+    _MENU_LINKS[link.key] = link
 
 
-def statistika_tabs(request: Any) -> list[Tab]:
-    """The registered tabs this request may see; a tab whose check fails is left out."""
-    shown: list[Tab] = []
-    for tab in _STATISTIKA_TABS.values():
+def menu_links(request: Any) -> list[MenuLink]:
+    """The registered links this request may see; a link whose check fails is left out.
+
+    Kept on the request: the search page asks before the menu does, and pays once.
+    """
+    kept: list[MenuLink] | None = getattr(request, "_menu_links", None)
+    if kept is not None:
+        return kept
+    shown: list[MenuLink] = []
+    for link in _MENU_LINKS.values():
         try:
-            if tab.visible(request):
-                shown.append(tab)
+            if link.visible(request):
+                shown.append(link)
         except Exception:  # an add-on's failure never breaks the core page
-            logger.exception("add-on tab %s: visibility check failed", tab.key)
+            logger.exception("add-on menu link %s: visibility check failed", link.key)
             continue
+    request._menu_links = shown
     return shown

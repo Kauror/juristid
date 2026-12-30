@@ -24,7 +24,7 @@ rest.
 
 `app/stats_chat` holds everything: three tables, the routes under `/statistika/kusi/`, its templates, its settings and
 its tests. Nothing outside it imports it (`tests/test_stats_chat_boundary.py`). The core names it only by string: the
-installed app, the URL include, the Haldus item and the Statistika tab hook (§7).
+installed app, the URL include, the Haldus item and the menu hook (§7; a Statistika tab until 30.12.2026).
 
 ### §2 Who may ask, and with which tools
 
@@ -102,7 +102,7 @@ is added, since that is the day the change becomes visible to its readers.
 2. Delete `app/stats_chat/`, `templates/stats_chat/`, `tests/test_stats_chat*.py`.
 3. Remove `"app.stats_chat"` from `LOCAL_APPS`, the `statistika/kusi/` include from `config/urls.py`, the module's
    lines in `tests/test_business_write_boundary.py` and the Haldus item (`app/haldus/sections.py`,
-   `kusi_andmetelt`). The Statistika tab hook (`app/core/extensions.py`, `reporting/_extra_tabs.html`) may stay: with
+   `kusi_andmetelt`). The top-menu hook (`app/core/extensions.py`, `components/topnav_secondary.html`) may stay: with
    nothing registered it draws nothing.
 4. Drop the three tables with `migrate stats_chat zero` *before* step 2, or leave them: nothing reads them.
 5. The `stats_chat` ledger service stays as a choice so past ledger rows keep their name.
@@ -311,3 +311,16 @@ A question whose answer failed stands in the box again, as one refused by a limi
 
 ChatGPT's connection has no personal account (ADR 0253) and cannot know who asks. Its instructions already tell it to
 ask for the name and use that.
+
+## Amendment 30.12.2026: «Küsi» is in the top menu
+
+The owner chose the place from a drawing (30.12.2026: «Let's add it there»). «Küsi» is the last link of the top menu, on
+every page, for whoever may ask. It is no longer a tab of Statistika, and its page has no Statistika tabs above it; the
+page's heading «Küsi andmetelt», read only by a screen reader before, is shown instead.
+
+- **The address stays** `/statistika/kusi/`, so links and saved conversations work as before.
+- **The hook moved.** `app.core.extensions` offers a menu link in place of the Statistika tab, which had no other user.
+  The core still imports nothing of the module.
+- **Cost.** Every full page now asks `may_ask` for a signed-in person: one or two small reads while the module is on,
+  none while it is off.
+- **On a phone** the links stand closer together, so all six hold one line at 393 points; a narrower one takes two.

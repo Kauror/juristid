@@ -1,4 +1,4 @@
-"""Statistika → «Küsi»: the box, the conversation, the person's history, and the Haldus page
+"""«Küsi» in the top menu: the box, the conversation, the person's history, and the Haldus page
 (docs/adr/0260 §2–§5).
 
 Every route is a 404 for anybody who may not ask, and for everybody while the module is
@@ -40,16 +40,6 @@ HISTORY_SIZE = 30
 
 def _conversation_url(conversation: Any) -> str:
     return reverse("stats_chat:ask") + "?" + urlencode({PARAM_CONVERSATION: str(conversation)})
-
-
-def _statistika_tabs() -> list[dict[str, Any]]:
-    """Statistika's own tabs; «Küsi» itself is added by the strip's add-on hook."""
-    from app.reporting.views import TABS
-
-    return [
-        {"key": key, "label": label, "url": reverse(route), "active": False}
-        for key, label, route in TABS
-    ]
 
 
 def _asker(request: HttpRequest) -> Any:
@@ -162,8 +152,7 @@ def ask_page(request: HttpRequest) -> HttpResponse:
             # to be sent or changed; nothing is asked until it is.
             "prefill": (request.GET.get("kysimus") or unanswered)[:QUESTION_MAX],
             "note_max": NOTE_MAX,
-            "tab_links": _statistika_tabs(),
-            "nav_active": "statistika",
+            "nav_active": "kusi",
             "feedback": Feedback,
         },
     )

@@ -66,6 +66,14 @@ and the two sections that were genuinely the head's are decided on the page
    {% if nav_active == 'monitooring' %}aria-current="page"{% endif %}
    href="{% url 'register_watch:home' %}">Monitooring</a>{% endif %}
 {% comment %}
+  An add-on's own link, last: «Küsi», for whoever may ask (docs/adr/0260, app/core/extensions.py).
+  Nothing is drawn while the add-on is off or this person is not in its audience.
+{% endcomment %}
+{% load extensions %}{% extra_menu_links as extra_links %}
+{% for link in extra_links %}<a class="topnav__link {% if nav_active == link.key %}is-active{% endif %}"
+   {% if nav_active == link.key %}aria-current="page"{% endif %}
+   href="{% url link.url_name %}">{{ link.label }}</a>{% endfor %}
+{% comment %}
   The held opinion archive is deliberately *not* a destination of its own here.
 
   It was, and the bar then offered two answers to one question: «Arvamused» and

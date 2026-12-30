@@ -1,7 +1,7 @@
 """«Küsi andmetelt: …» above the search results (KO 17.12.2026).
 
 A query that reads as a question is offered to «Küsi andmetelt» with the
-question filled in — only to whoever sees «Küsi» on Statistika, by the same
+question filled in — only to whoever sees «Küsi» in the menu, by the same
 check (`app.stats_chat.access.may_ask`).
 
 Every record here is synthetic.
@@ -123,8 +123,8 @@ def test_the_kusi_page_starts_with_the_question_filled_in(kusi_on, client, speci
     assert f">{QUESTION}</textarea>" in html
 
 
-def test_only_a_question_pays_for_the_kusi_check(kusi_on, client, specialist):
-    """A plain search stays within the page's budget; a question adds `may_ask`'s reads."""
+def test_a_question_costs_no_more_reads_than_a_plain_search(kusi_on, client, specialist):
+    """The menu asks `may_ask` once a page; the line above the results reuses its answer."""
     _allow(specialist)
     factories.MatterFactory(title="Sünteetiline arvamus pakendiseaduse kohta")
     client.force_login(specialist)
@@ -135,9 +135,9 @@ def test_only_a_question_pays_for_the_kusi_check(kusi_on, client, specialist):
         response = client.get(SEARCH, {"q": "mis arvamus?"})
 
     assert response.context["ask_url"]
-    assert len(reads(plain)) <= SEARCH_QUERY_BUDGET
-    # The settings row and «is this person listed»: nothing per result.
-    assert len(reads(question)) - len(reads(plain)) <= 2
+    # The menu's own: the settings row and «is this person listed».
+    assert len(reads(plain)) <= SEARCH_QUERY_BUDGET + 2
+    assert len(reads(question)) <= len(reads(plain))
 
 
 @pytest.mark.parametrize(
