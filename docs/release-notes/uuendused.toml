@@ -53,6 +53,12 @@ basis = "deployment"
 changes = [
   # KO 30.12.2026 («Let's go for the register watch failing.»): ADR 0217 ja 0218 muudatused 30.12. Ridade tekst ootab KO kinnitust. Kuupäev = paigalduse päev; tõsta õigesse kirjesse, kui see on hiljem.
   "Kui ministeeriumi dokumendiregister öösel korraks ei vasta, proovib Juristid seda samal ööl veel üks kord lugeda.",
+  # KO 30.12.2026 («keep what's unique, drop the full page as destination»): ADR 0061 muudatus 30.12, lingid avavad teema. Rida kinnitatud 30.12.2026 («yes to all 3»). Kuupäev = paigalduse päev; tõsta õigesse kirjesse, kui see on hiljem.
+  "Lingid ChatGPT ja «Küsi» vastustes ning otsingus avavad nüüd teema õige koha: arvamus avaneb jaotises «Koja arvamus» ja fail oma real teema dokumentide loetelus.",
+  # KO 30.12.2026 («the 3-dot version. Yes, this is the one we want to go with»): ADR 0120 muudatus 30.12, dokumendi paneel. Rida kinnitatud 30.12.2026 («yes to all 3»). Kuupäev = paigalduse päev; tõsta õigesse kirjesse, kui see on hiljem.
+  "Dokumendi muutmine ja andmed avanevad nüüd teema dokumentide loetelu kõrval: rea menüüs «⋯» on «Muuda dokumenti» ja «Dokumendi andmed».",
+  # Sama otsus: ADR 0120 muudatus 30.12, dokumendi eraldi leht kaob. Rida kinnitatud 30.12.2026 («yes to all 3»). Kuupäev = paigalduse päev; tõsta õigesse kirjesse, kui see on hiljem.
+  "Dokumendil ei ole enam eraldi lehte: vana link viib faili reale teema dokumentide loetelus ja jaotises «Tegevused» avab ⓘ faili andmed sealsamas.",
   "Haldus → «Registrite jälgimine»: kui öine kontroll jäi poolikuks, on nüüd kirjas, milline register jäi lugemata või kas vastamata jättis AI.",
   # KO 30.12.2026 («We already know that it's täna … Let's remove this.»). Rida kinnitatud 30.12.2026. Kuupäev = paigalduse päev; tõsta õigesse kirjesse, kui see on hiljem.
   "Minu tähtajad: kuupäeva juures ei korrata enam «täna», «homme» ega «9 päeva pärast». Möödunud tähtaja juures on tabelis endiselt kirjas, mitu päeva see on möödas.",

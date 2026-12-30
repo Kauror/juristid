@@ -94,11 +94,14 @@ def test_an_open_file_shows_type_size_and_its_data_page(signed_in, kaik_file):
     (detail,) = line.find("uxtl__filedetail")
     assert detail.text().startswith("· PDF · ")
     (info,) = line.find("uxtl__fileinfo")
-    assert info.attrs["href"] == reverse(
-        "documents:document_detail", kwargs={"pk": version.document_id}
+    names = {"pk": version.document_id}
+    assert (
+        info.attrs["href"] == f"{reverse('documents:document_detail', kwargs=names)}?paneel=andmed"
     )
-    assert info.text() == "Dokumendi leht"
-    assert info.attrs["title"] == "Dokumendi leht"
+    panel = reverse("documents:document_panel", kwargs=names)
+    assert info.attrs["data-docpanel"].startswith(panel)
+    assert info.text() == "Dokumendi andmed"
+    assert info.attrs["title"] == "Dokumendi andmed"
 
 
 def test_two_files_of_one_name_and_size_keep_their_ordinal():

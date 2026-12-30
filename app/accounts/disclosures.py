@@ -73,8 +73,6 @@ DISCLOSURES: dict[str, Disclosure] = {
         # Teema → Dokumendid.
         Disclosure("matter_documents.working", False, "Teema · Dokumendid · SharePointi viited"),
         Disclosure("matter_documents.archive", False, "Teema · Dokumendid · Seotud arhiivikirjad"),
-        # Dokument.
-        Disclosure("document.data", False, "Dokument · Dokumendi andmed"),
         # Statistika. One key per *kind* of explanation rather than per chart.
         # The definitions («Kuidas arvutatakse?», «Mida need arvud tähendavad»)
         # left this list on 2026-12-16: they are ⓘ popovers now, closed on

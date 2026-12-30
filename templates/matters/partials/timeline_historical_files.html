@@ -7,7 +7,7 @@ The caller supplies `files` (a sequence of
 
 Each file reads as the record and the bytes it is (owner, 2026-12-16): its
 title opens the file itself (in a new tab where it may be, else a download),
-and a small ⓘ after it opens the document's own page. Then its original
+and a small ⓘ after it opens the document's details in the panel. Then its original
 filename where that differs from the title, the structural comment OneNote held
 beside it, and «lisatud enne praeguse lehe loomist» when its OneNote time is
 older than the page it is on now (`app.matters.timeline.ONENOTE_PREDATES_PAGE`).
@@ -23,7 +23,7 @@ held, not something to act on.
     {% for file in files %}
       <li class="uxtl__histfile">
         <a class="uxtl__file" href="{{ file.open_url|default:file.document_url }}">{{ file.title }}</a>
-        {% if file.open_url %}<a class="uxtl__icon uxtl__histinfo" href="{{ file.document_url }}" title="Dokumendi leht">{% include "matters/partials/action_icon.html" with name="info" %}<span class="visually-hidden">Dokumendi leht — {{ file.title }}</span></a>{% endif %}
+        {% if file.open_url %}<a class="uxtl__icon uxtl__histinfo" href="{{ file.document_url }}" data-docpanel="{{ file.panel_url }}" title="Dokumendi andmed">{% include "matters/partials/action_icon.html" with name="info" %}<span class="visually-hidden">Dokumendi andmed — {{ file.title }}</span></a>{% endif %}
         {% if file.original_filename and file.original_filename != file.title or file.predates_page %}
           <span class="uxtl__histfilemeta">
             {% if file.original_filename and file.original_filename != file.title %}<span class="uxtl__histfilename">{{ file.original_filename }}</span>{% endif %}

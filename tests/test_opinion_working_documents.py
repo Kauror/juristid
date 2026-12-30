@@ -795,9 +795,9 @@ def test_the_owner_sees_the_working_document_everywhere(
     assert download in teema
     assert (
         download in dokumendid
-        or reverse("documents:document_detail", kwargs={"pk": document.pk}) in dokumendid
+        or reverse("documents:document_panel", kwargs={"pk": document.pk}) in dokumendid
     )
-    detail = signed_in.get(reverse("documents:document_detail", kwargs={"pk": document.pk}))
+    detail = signed_in.get(reverse("documents:document_panel", kwargs={"pk": document.pk}))
     assert detail.status_code == 200
     assert signed_in.get(download).status_code == 200
 

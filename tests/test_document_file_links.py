@@ -25,6 +25,7 @@ from app.documents.enums import DocumentRole
 from app.documents.inline import file_link, file_link_for
 from app.documents.services import add_evidence_version, create_document
 from app.matters.timeline import ChronologyFile
+from app.search.links import document_path
 from tests import factories
 from tests import synthetic_corpus as corpus
 
@@ -185,7 +186,7 @@ def test_the_chronology_opens_a_pdf_in_a_new_tab_and_downloads_a_word_file(
 def test_the_document_page_names_open_download_and_copy_link(signed_in, two_files):
     pdf, docx = two_files
 
-    page = signed_in.get(reverse("documents:document_detail", kwargs={"pk": pdf.document_id}))
+    page = signed_in.get(reverse("documents:document_panel", kwargs={"pk": pdf.document_id}))
     html = page.content.decode()
     open_url = reverse("documents:open", kwargs={"pk": pdf.pk})
     download_url = reverse("documents:download", kwargs={"pk": pdf.pk})
@@ -201,10 +202,10 @@ def test_the_document_page_names_open_download_and_copy_link(signed_in, two_file
         and 'aria-label="Kopeeri link: kaaskiri.pdf"' in actions
     )
     # The heading is plain text now: the action is the way to the file.
-    heading = html[html.index('class="dochead__title"') :]
-    assert open_url not in heading[: heading.index("</h1>")]
+    heading = html[html.index('id="docpanel-title"') :]
+    assert open_url not in heading[: heading.index("</h3>")]
 
-    page = signed_in.get(reverse("documents:document_detail", kwargs={"pk": docx.document_id}))
+    page = signed_in.get(reverse("documents:document_panel", kwargs={"pk": docx.document_id}))
     html = page.content.decode()
     download_url = reverse("documents:download", kwargs={"pk": docx.pk})
     actions = html[html.index('aria-label="Faili toimingud"') :]
@@ -229,7 +230,7 @@ def test_the_version_list_links_each_version_by_the_same_rule(signed_in, two_fil
     )
 
     html = signed_in.get(
-        reverse("documents:document_detail", kwargs={"pk": pdf.document_id})
+        reverse("documents:document_panel", kwargs={"pk": pdf.document_id})
     ).content.decode()
     table = html[html.index('id="versioonid-heading"') :]
     rows = {a["text"].split(" — ")[0].strip(): a for a in _anchors(table).anchors}
@@ -362,9 +363,9 @@ def test_a_document_result_offers_its_file_beside_the_row_not_inside_it(
     assert files["Laadi alla otsing.docx"]["href"] == reverse(
         "documents:download", kwargs={"pk": docx.pk}
     )
-    # The row itself still opens the document's own page.
+    # The row itself opens the file's row on the Teema's Dokumendid (owner, 2026-12-30).
     results = [a["href"] for a in parsed.anchors if a.get("class") == "result"]
-    assert reverse("documents:document_detail", kwargs={"pk": pdf.document_id}) in results
+    assert document_path(normal_matter.pk, pdf.document_id) in results
 
 
 @pytest.mark.django_db
@@ -498,11 +499,11 @@ def test_only_a_link_that_opens_a_new_tab_says_so(signed_in, normal_matter, two_
     assert 'aria-label="Ava eelnou.docx"' in listing
 
     detail = signed_in.get(
-        reverse("documents:document_detail", kwargs={"pk": docx.document_id})
+        reverse("documents:document_panel", kwargs={"pk": docx.document_id})
     ).content.decode()
     assert NEW_TAB_NOTE not in detail
     detail = signed_in.get(
-        reverse("documents:document_detail", kwargs={"pk": pdf.document_id})
+        reverse("documents:document_panel", kwargs={"pk": pdf.document_id})
     ).content.decode()
     # Only «Ava fail» now: the heading is plain text (Dokumendid round, 2026-10-26).
     assert detail.count(NEW_TAB_NOTE) == 1

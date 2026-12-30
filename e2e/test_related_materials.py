@@ -157,9 +157,8 @@ def test_an_earlier_opinion_becomes_background_and_stays_where_it_was(page, base
     expect(card.locator(".relatedcard__label")).to_have_text("Varasem arvamus")
     expect(card.locator(".relatedcard__reasons")).to_contain_text("Sama õigusakt: pakendiseadus")
     source_href = card.locator(".relatedcard__title").get_attribute("href") or ""
-    # Dokumendid filtered to opinions, not the retired per-Matter Arvamused
-    # page, which is only a compatibility redirect now (docs/adr/0061).
-    assert re.search(r"/teemad/[0-9a-f-]{36}/dokumendid/\?roll=arvamus$", source_href), source_href
+    # The other Teema at its «Koja arvamus» card (docs/adr/0061).
+    assert re.search(r"/teemad/[0-9a-f-]{36}/#koja-arvamus$", source_href), source_href
 
     card.get_by_role("button", name=re.compile(r"^Lisa ")).click()
 

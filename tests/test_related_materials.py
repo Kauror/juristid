@@ -74,7 +74,7 @@ from app.related_materials.selectors import related_materials_for
 from app.search.models import SearchDocument
 from app.submissions.enums import SubmissionStatus
 from app.submissions.models import Submission
-from app.submissions.opinions import opinions_url
+from app.submissions.opinions import opinion_card_url
 from app.workflow.enums import Disposition, Track
 from tests import factories
 from tests.refusals import refused
@@ -339,7 +339,7 @@ def test_background_selection_leaves_the_submission_exactly_as_it_was(specialist
     items = related_materials_for(current, specialist).background
     assert [item.title for item in items] == ["Koja arvamus pakendiseaduse muutmise kohta"]
     assert items[0].source_reference == "2024_912"
-    assert items[0].open_url == opinions_url(source)
+    assert items[0].open_url == opinion_card_url(source)
 
 
 def test_a_matters_own_opinion_is_not_its_background(specialist):
@@ -752,7 +752,7 @@ def test_a_sent_opinion_on_another_matter_is_offered_as_background(specialist):
     assert item.label == "Varasem arvamus"
     assert item.source_reference == "2024_955"
     assert "Sama õigusakt: pakendiseadus" in item.reasons
-    assert item.open_url == opinions_url(source)
+    assert item.open_url == opinion_card_url(source)
 
 
 def test_a_restricted_opinion_is_offered_to_a_reader_and_never_to_an_outsider(

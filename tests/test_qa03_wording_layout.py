@@ -182,11 +182,11 @@ def test_the_evidence_card_names_a_later_version(client, specialist, capture_evi
     client.force_login(specialist)
 
     html = client.get(
-        reverse("documents:document_detail", kwargs={"pk": first.document_id})
+        reverse("documents:document_panel", kwargs={"pk": first.document_id})
     ).content.decode()
 
-    assert "Praegune versioon (v2)" in html
-    assert ">Originaal</h2>" not in html
+    assert "Versioon 2 / 2" in html
+    assert "<dt>Versioon</dt><dd>2 / 2</dd>" in html
 
 
 def test_the_sent_opinion_export_writes_the_full_name(client, department_head, capture_evidence):

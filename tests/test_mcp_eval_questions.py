@@ -486,7 +486,10 @@ def test_the_long_document_is_read_whole_page_by_page(world, mcp):
         part = mcp.ok("fetch", {"id": next_id})
         parts += 1
         assert len(part["text"]) <= settings.MCP_FETCH_MAX_CHARS
-        assert part["url"] == f"{w.ORIGIN}/dokumendid/{document.pk}/"
+        assert part["url"] == (
+            f"{w.ORIGIN}/teemad/{document.matter_id}/dokumendid/"
+            f"?dokument={document.pk}#dokument-{document.pk}"
+        )
         metadata = part["metadata"]
         pieces = w.document_pieces(part["text"])
         assert metadata["first_locator"] == pieces[0][0]
@@ -589,8 +592,9 @@ def _every_answer(world: w.EvalWorld, mcp: w.Mcp) -> list[tuple[str, dict[str, A
 
 
 URL_PATH = re.compile(
-    r"^/(teemad/[0-9a-f-]{36}/(dokumendid/(\?roll=arvamus)?)?(#sissekanne-[0-9a-f-]{36})?"
-    r"|dokumendid/[0-9a-f-]{36}/|ajalugu/[0-9a-f-]{36}/)$"
+    r"^/(teemad/[0-9a-f-]{36}/(#sissekanne-[0-9a-f-]{36}|#koja-arvamus)?"
+    r"|teemad/[0-9a-f-]{36}/dokumendid/(\?dokument=([0-9a-f-]{36})#dokument-\4)?"
+    r"|ajalugu/[0-9a-f-]{36}/)$"
 )
 
 

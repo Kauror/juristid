@@ -181,7 +181,7 @@ def test_dokumendid_offers_muuda_and_shows_the_new_title(signed_in, normal_matte
     # The filename still reads under the title, as the list already showed it.
     assert "skaneeritud_0412_final_v3.pdf" in after
     detail = signed_in.get(
-        reverse("documents:document_detail", kwargs={"pk": document.pk})
+        reverse("documents:document_panel", kwargs={"pk": document.pk})
     ).content.decode()
     assert "Liidu vastus eelnõule" in detail
 

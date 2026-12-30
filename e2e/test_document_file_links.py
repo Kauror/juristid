@@ -2,7 +2,7 @@
 
 - a previewable file's «Ava» opens a new tab on the inline route, and a Word
   file's «Ava» saves it — decided by `app/documents/inline.py`;
-- «Kopeeri link» on the document's page puts the absolute address of that exact
+- «Kopeeri link» in the document's panel puts the absolute address of that exact
   version on the clipboard;
 - Dokumendid's «Lae dokument» takes one dropped file, keeps its `Roll` and
   `Pealkiri`, and a second drop replaces the first;
@@ -91,7 +91,7 @@ def test_copy_link_puts_the_versions_absolute_address_on_the_clipboard(page, bas
     _upload(page, url, "kiri.pdf", "application/pdf", PDF, "Ministeeriumi kiri")
     _documents(page, url)
     # Inside the row's closed `⋯` menu: followed by its address, not clicked.
-    detail = page.locator("a.opinionmenu__item", has_text="Dokumendi leht").first
+    detail = page.locator("a.opinionmenu__item", has_text="Dokumendi andmed").first
     page.goto(f"{base_url}{detail.get_attribute('href')}")
     page.wait_for_load_state("networkidle")
 
@@ -124,7 +124,7 @@ def test_copy_link_shows_the_address_when_the_clipboard_refuses(page, base_url):
     url = create_matter(page, base_url, unique_title("Kopeeri link keeldub"))
     _upload(page, url, "keeld.pdf", "application/pdf", PDF, "Keelatud kiri")
     _documents(page, url)
-    detail = page.locator("a.opinionmenu__item", has_text="Dokumendi leht").first
+    detail = page.locator("a.opinionmenu__item", has_text="Dokumendi andmed").first
     page.goto(f"{base_url}{detail.get_attribute('href')}")
     page.wait_for_load_state("networkidle")
     page.evaluate(
@@ -140,7 +140,8 @@ def test_copy_link_shows_the_address_when_the_clipboard_refuses(page, base_url):
         dialog.dismiss()
 
     page.on("dialog", answer)
-    button = page.locator("button[data-copy-href]")
+    # The panel's own: the row's `⋯` behind it has a «Kopeeri link» too.
+    button = page.locator(".docpanel button[data-copy-href]")
     expected = button.evaluate("b => new URL(b.dataset.copyHref, document.baseURI).href")
     button.click()
 
@@ -193,5 +194,5 @@ def test_search_offers_the_file_beside_its_result(page, base_url):
     expect(file).to_have_attribute("target", "_blank")
     expect(file).to_have_attribute("href", re.compile(r"/ava/$"))
     expect(row.locator("a.result")).to_have_attribute(
-        "href", re.compile(r"^/dokumendid/[0-9a-f-]{36}/$")
+        "href", re.compile(r"^/teemad/[0-9a-f-]{36}/dokumendid/\?dokument=[0-9a-f-]{36}#dokument-")
     )
