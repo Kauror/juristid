@@ -25,6 +25,7 @@ from app.documents.enums import DocumentRole
 from app.documents.inline import file_link, file_link_for
 from app.documents.services import add_evidence_version, create_document
 from app.matters.timeline import ChronologyFile
+from app.search.links import document_path
 from tests import factories
 from tests import synthetic_corpus as corpus
 
@@ -362,9 +363,9 @@ def test_a_document_result_offers_its_file_beside_the_row_not_inside_it(
     assert files["Laadi alla otsing.docx"]["href"] == reverse(
         "documents:download", kwargs={"pk": docx.pk}
     )
-    # The row itself still opens the document's own page.
+    # The row itself opens the file's row on the Teema's Dokumendid (owner, 2026-12-30).
     results = [a["href"] for a in parsed.anchors if a.get("class") == "result"]
-    assert reverse("documents:document_detail", kwargs={"pk": pdf.document_id}) in results
+    assert document_path(normal_matter.pk, pdf.document_id) in results
 
 
 @pytest.mark.django_db

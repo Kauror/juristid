@@ -201,12 +201,13 @@ def test_a_pdf_uploaded_through_saabunud_becomes_searchable_by_its_contents(
     expect(result.locator("mark").first).to_be_visible()
     screenshots(page, "23-otsing-dokumendist")
 
-    # Clicking lands on the document, not merely on the matter. The document
-    # page is the original and its versions since the v2 design — the derived
-    # preview it used to end on is gone (02-EKRAANID §G).
+    # Clicking lands on the document's own row in the Teema's Dokumendid, not
+    # merely on the matter (owner, 2026-12-30).
     result.click()
-    expect(page.get_by_role("heading", name="Originaal")).to_be_visible()
-    expect(page.get_by_role("heading", name="katse-eelnou.pdf")).to_be_visible()
+    expect(page).to_have_url(re.compile(r"/dokumendid/\?dokument=([0-9a-f-]{36})#dokument-\1$"))
+    arrived = page.locator("tr:target")
+    expect(arrived).to_contain_text("katse-eelnou.pdf")
+    expect(arrived).to_be_in_viewport()
 
 
 def test_a_restricted_document_is_invisible_to_a_reader(page, base_url, synthetic_pdf) -> None:

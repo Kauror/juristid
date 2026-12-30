@@ -193,5 +193,5 @@ def test_search_offers_the_file_beside_its_result(page, base_url):
     expect(file).to_have_attribute("target", "_blank")
     expect(file).to_have_attribute("href", re.compile(r"/ava/$"))
     expect(row.locator("a.result")).to_have_attribute(
-        "href", re.compile(r"^/dokumendid/[0-9a-f-]{36}/$")
+        "href", re.compile(r"^/teemad/[0-9a-f-]{36}/dokumendid/\?dokument=[0-9a-f-]{36}#dokument-")
     )
