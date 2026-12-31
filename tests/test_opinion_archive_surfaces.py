@@ -207,6 +207,20 @@ def test_a_letter_is_not_put_off_from_the_queue(client, administrator, break_gla
     assert row.state == OpinionCandidateState.PENDING
 
 
+def test_a_letter_put_off_earlier_can_still_be_decided(
+    client, administrator, break_glass, normal_matter
+):
+    batch, item = catalogue()
+    row = candidate(batch, item, matter=normal_matter, state=OpinionCandidateState.DEFERRED)
+    client.force_login(administrator)
+    url = reverse("legacy_import:opinion_decide", args=[row.pk])
+    page = client.get(reverse("legacy_import:opinion_queue"), {"olek": "DEFERRED"})
+    assert url in page.content.decode()
+    client.post(url, {"decision": "link"})
+    row.refresh_from_db()
+    assert row.state == OpinionCandidateState.LINKED
+
+
 def test_the_queue_offers_no_confirmation_of_a_sending(
     client, administrator, break_glass, normal_matter
 ):

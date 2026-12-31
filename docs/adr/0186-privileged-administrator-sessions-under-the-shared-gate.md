@@ -340,5 +340,5 @@ gear icon) changes how Haldus is reached, not what it authorizes.
 
 KO, 31.12.2026: «let's fix them all», on a check of every button's name and effect.
 
-Behind the shared password the buttons that send a link are hidden, since none is ever sent. «Kinnita ja saada kutse»
-stays on one account only: a pending one that may administer, whose approval `issue_administrator_link` needs first.
+Behind the shared password the buttons that send a link are hidden, since none is ever sent. One
+stays, as «Kinnita»: on a pending account that may administer, whose approval `issue_administrator_link` needs first.

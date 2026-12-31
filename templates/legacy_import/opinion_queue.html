@@ -139,7 +139,8 @@
             </p>
           {% endif %}
 
-          {% if candidate.state == "PENDING" %}
+          {# A letter put off while «Lükka edasi» was here is still undecided: found by «Olek», decided like any other. #}
+          {% if candidate.state == "PENDING" or candidate.state == "DEFERRED" %}
             <form class="reviewcard__actions" method="post"
                   action="{% url 'legacy_import:opinion_decide' pk=candidate.pk %}">
               {% csrf_token %}

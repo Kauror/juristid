@@ -184,15 +184,17 @@ def decide(request: HttpRequest, pk: Any) -> HttpResponse:
         elif action == "vastus":
             answer = str(request.POST.get("vastus", ""))
             undecided = invitation.review == InvitationReview.NEW
-            responses.settle(
-                invitation,
-                actor=request.user,
-                answer=answer,
-                note=str(request.POST.get("markus", "")),
-            )
-            if undecided:
-                # Saying how it was answered settles the invitation too.
-                invitations.no_action(invitation, actor=request.user)
+            with transaction.atomic():
+                responses.settle(
+                    invitation,
+                    actor=request.user,
+                    answer=answer,
+                    note=str(request.POST.get("markus", "")),
+                )
+                if undecided:
+                    # Saying how it was answered settles the invitation too: every choice is
+                    # an answer given, or a decision not to give one (`PERSON_CHOICES`).
+                    invitations.no_action(invitation, actor=request.user)
             messages.success(request, f"Märgitud: {ResponseCheck(answer).label}.")
         else:
             raise DomainError("Tundmatu otsus.")

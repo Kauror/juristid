@@ -495,6 +495,7 @@ def _context(request: HttpRequest, person: User, form: AccountForm | None = None
         }
         for capability in capabilities.ALL_CAPABILITIES
     ]
+    sends_links = current_mode() == AuthMode.LOCAL_PASSWORD
     return {
         "person": person,
         "form": form,
@@ -511,7 +512,8 @@ def _context(request: HttpRequest, person: User, form: AccountForm | None = None
         # Behind the shared password no link is ever sent, so the buttons that send one wait for
         # personal sign-in. One stays: approving an account with administrative power, which the
         # operator's `issue_administrator_link` needs first (docs/adr/0186).
-        "sends_links": current_mode() == AuthMode.LOCAL_PASSWORD,
+        "sends_links": sends_links,
+        "approve_label": "Kinnita ja saada kutse" if sends_links else "Kinnita",
         "approves_for_operator": admin_session.is_available()
         and admin_session.may_receive_administrator_link(person),
         "history": _history(person),

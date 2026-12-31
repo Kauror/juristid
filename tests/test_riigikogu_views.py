@@ -379,6 +379,27 @@ def test_an_invitation_whose_answer_needs_checking_asks_for_it_at_once(client, w
     assert invitation.review == InvitationReview.NO_ACTION  # one press settles it
 
 
+def test_an_answer_is_not_kept_when_the_invitation_cannot_be_settled(client, world, monkeypatch):
+    from app.core.errors import DomainError
+    from app.riigikogu import invitations
+    from app.riigikogu.enums import ResponseCheck
+
+    invitation = Invitation.objects.filter(review=InvitationReview.NEW).first()
+    Invitation.objects.filter(pk=invitation.pk).update(response=ResponseCheck.NEEDS_CHECK)
+
+    def refuse(*args, **kwargs):
+        raise DomainError("ei")
+
+    monkeypatch.setattr(invitations, "no_action", refuse)
+    client.force_login(world["head"])
+    client.post(
+        reverse("register_watch:riigikogu_decide", kwargs={"pk": invitation.pk}),
+        {"otsus": "vastus", "vastus": ResponseCheck.OPINION.value},
+    )
+    invitation.refresh_from_db()
+    assert invitation.response == ResponseCheck.NEEDS_CHECK
+
+
 def test_a_closed_teema_offers_nothing_on_an_invitation(client, world):
     from app.matters.enums import RecordMode
     from app.matters.models import Matter

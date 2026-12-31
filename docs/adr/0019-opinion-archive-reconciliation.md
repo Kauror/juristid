@@ -195,4 +195,4 @@ KO, 31.12.2026: «let's fix them all», on a check of every button's name and ef
 
 «Seo teemaga» in «Arvamuste ülevaatus» also makes the archive's own link between the letter and the Teema
 (`opinion_links.link_matter`, REVIEWED). Until now it only marked the row. «Lükka edasi» is gone; rows put off earlier keep
-their state and are still found by the filter.
+their state, are found with «Olek» «Edasi lükatud», and have the decision buttons there.
