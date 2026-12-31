@@ -238,7 +238,7 @@ def offered_areas() -> list[PolicyArea]:
 #: Confirming a proposal that would write nothing is refused, not recorded as done
 #: (QA26-DATA-02): its area is no longer offered and it names no sender.
 NOTHING_TO_CONFIRM = (
-    "Ettepanekus pole midagi kinnitada: vali valdkond või saatja, või jäta ettepanek vahele."
+    "Ettepanekus pole midagi kinnitada: vali valdkond või saatja, või lükka ettepanek tagasi."
 )
 
 

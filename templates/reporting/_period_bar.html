@@ -2,8 +2,10 @@
 The Statistika filter bar, one for every tab (KO 18.12.2026, app/reporting/period_bar.py):
 the shared quick periods, «Vali aasta», «Vali periood», and at the far end the
 person. `bar` is a `period_bar.PeriodBar`. A tab's own actions follow it in the
-same row (`statbar__actions`). Every choice is a link or a GET form.
+same row (`statbar__actions`). The Haldus pages (`in_haldus`) have no period: none of their
+figures follow one. Every choice is a link or a GET form.
 {% endcomment %}
+{% if not in_haldus %}
 <nav class="statbar__group" aria-label="Periood">
   {% for choice in bar.quick %}
     <a class="statchip{% if choice.active %} is-active{% endif %}"
@@ -39,6 +41,7 @@ same row (`statbar__actions`). Every choice is a link or a GET form.
     </form>
   </details>
 </nav>
+{% endif %}
 <span class="statbar__spacer"></span>
 {% if bar.people %}
   <details class="rangepicker" data-uxpopover>

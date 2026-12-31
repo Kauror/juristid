@@ -609,6 +609,11 @@ def test_only_the_chosen_place_of_a_proposal_marked_yes_becomes_a_work_victory_c
     assert "Komisjon arvestas." in victory.detail
     assert "See on mudeli simuleeritud näidis." in victory.detail
 
+    # A second press makes no second one, and the button is gone (KO 31.12.2026).
+    again = _post(client, matter, "arvestamine", reading.pk, "toovoit")
+    assert again.status_code == 302 and MatterWorkVictory.objects.count() == 1
+    assert "Lisa töövõidu kandidaadiks" not in _section(client, matter)
+
     # Another place of the same proposal is not the chosen one.
     with refused(outcomes_teema.NOT_CONFIRMED):
         outcomes_teema.decide_outcome(

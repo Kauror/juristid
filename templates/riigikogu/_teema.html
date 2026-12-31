@@ -34,8 +34,10 @@ labelled as such, and a «Näidis» when the model was simulated. `parliament` i
 
   {% if parliament.invitations or parliament.amendment_deadlines %}
     <h4 class="rkteema__head">Kutsed ja tähtajad</h4>
+    {# On a closed Teema these would be refused: Monitooring is where such an invitation is decided. #}
+    {% if can_write_business_content and matter.is_open %}{% firstof True as may_answer %}{% endif %}
     <ul class="regwatch__list">
-      {% for row in parliament.invitations %}{% include "riigikogu/_invitation.html" with row=row from_teema=True can_act=can_write_business_content %}{% endfor %}
+      {% for row in parliament.invitations %}{% include "riigikogu/_invitation.html" with row=row from_teema=True can_act=may_answer %}{% endfor %}
       {% for deadline in parliament.amendment_deadlines %}
         <li class="regwatch__row">
           <span class="regwatch__date">{{ deadline.due_on|date:"j.n.Y"|default:"—" }}{% if deadline.due_time %}<span class="rkinv__time"> kell {{ deadline.due_time|time:"H:i" }}</span>{% endif %}</span>

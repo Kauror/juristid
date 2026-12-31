@@ -45,3 +45,12 @@ the Teema, actual work in Minu asjad.
 - A lawyer sees what the Riigikogu asks of koda on the Teema itself, and the head sees it
   across Teemad, without a second record of either.
 - Visual baselines for the new section are to be generated from CI's visual job.
+
+## Amendment, 2026-12-31: buttons say what they do
+
+KO, 31.12.2026: «let's fix them all», on a check of every button's name and effect.
+
+- An invitation whose answer needs checking shows «Märgi, kuidas vastati» at once, in place of «Märgi loetuks», which left
+  it in the list. Answering it also settles an invitation nobody had decided on.
+- A closed Teema's «Registritest» offers no action on an invitation, and Monitooring offers «Lisa tähtajana» only on an
+  open Teema: both were refused.

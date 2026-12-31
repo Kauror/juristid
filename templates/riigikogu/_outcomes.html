@@ -18,7 +18,7 @@ influence. A person may propose a `Töövõidu kandidaat`; only a person confirm
           {% if row.explanation %}<span class="regwatch__note">{{ row.explanation }}</span>{% endif %}
           {% if row.counter %}<span class="rkinv__changed">Vastu räägib: {{ row.counter }}</span>{% endif %}
         </div>
-        {% if can_write_business_content and matter.is_open and row.outcome != "NOT_REFLECTED" and row.outcome != "INSUFFICIENT" %}
+        {% if can_write_business_content and matter.is_open and row.outcome != "NOT_REFLECTED" and row.outcome != "INSUFFICIENT" and row.proposal|slice:":500" not in parliament.victories %}
           <form class="regwatch__actions" method="post" action="{% url 'register_watch:riigikogu_victory' pk=analysis.pk index=forloop.counter0 %}">
             {% csrf_token %}<input type="hidden" name="teema_id" value="{{ matter.pk }}">
             <button type="submit" class="button button--secondary button--tiny">Lisa töövõidu kandidaadiks</button>

@@ -53,3 +53,10 @@ never held either fact, and only 23 imported opinions name an addressee.
 - New Teemad get no proposal from the title review (the AI helper of ADR 0255 may
   make one, §7); their sender and Valdkond are set on the Teema
   page as before.
+
+## Amendment, 2026-12-31: buttons say what they do
+
+KO, 31.12.2026: «let's fix them all», on a check of every button's name and effect.
+
+The button that turns a proposal down is «Lükka tagasi», not «Jäta vahele»: the decision is final and the proposal does
+not come back.

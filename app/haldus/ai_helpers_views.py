@@ -143,7 +143,8 @@ def _actor_user(request: HttpRequest) -> User:
 def _card(helper: str, owners: list[User]) -> dict[str, Any]:
     switch = switches.switch_for(helper)
     saved = switch.pk is not None
-    panel = runner.PANELS.get(helper)
+    make_panel = runner.PANELS.get(helper)
+    panel = make_panel() if make_panel is not None else None
     return {
         "key": helper,
         "label": Helper(helper).label,
@@ -156,7 +157,9 @@ def _card(helper: str, owners: list[User]) -> dict[str, Any]:
         "changes": list(switch.changes.select_related("actor")[:5]) if saved else [],
         "built": helper in runner.RUNNERS,
         "run": background.shown(helper),
-        "panel": panel() if panel is not None else None,
+        "panel": panel,
+        # Without the LimeSurvey login here only the nightly job can run its helper.
+        "runs_here": panel is None or panel.get("runs_here", True),
         "owners": owners,
     }
 

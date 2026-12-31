@@ -139,12 +139,12 @@ def test_a_tile_moves_and_widens_and_stays_so(board):
     menu = tile.locator(".board__menu > summary")
     menu.focus()
     page.keyboard.press("Enter")
-    tile.get_by_role("button", name="Liiguta üles").press("Enter")
+    tile.get_by_role("button", name="Liiguta ettepoole").press("Enter")
     expect(page.locator(".board__title").first).to_have_text(BLOCKS[1])
     expect(menu).to_be_focused()
 
     menu.press("Enter")
-    expect(tile.get_by_role("button", name="Liiguta üles")).to_be_disabled()
+    expect(tile.get_by_role("button", name="Liiguta ettepoole")).to_be_disabled()
     tile.get_by_role("button", name="3/3").click()
     expect(tile.get_by_role("button", name="3/3")).to_have_attribute("aria-pressed", "true")
     page.reload()
@@ -254,7 +254,7 @@ def test_a_saved_change_is_never_sent_twice(board):
     tile = _tile(page, BLOCKS[0])
     tile.locator(".board__menu > summary").click()
     with page.expect_navigation():
-        tile.get_by_role("button", name="Liiguta alla").click()
+        tile.get_by_role("button", name="Liiguta tahapoole").click()
     _loaded(page)
     assert sent == [204]
     assert _names(page) == [BLOCKS[1], BLOCKS[0], *BLOCKS[2:]]
@@ -275,7 +275,7 @@ def test_a_tile_taken_off_in_another_window_leaves_this_one_too(board, base_url)
     here = _tile(page, BLOCKS[0])
     here.locator(".board__menu > summary").click()
     with page.expect_navigation():
-        here.get_by_role("button", name="Liiguta alla").click()
+        here.get_by_role("button", name="Liiguta tahapoole").click()
     _loaded(page)
     assert page.url.endswith(EDIT) and _names(page) == [*BLOCKS[1:]]
 
@@ -319,7 +319,7 @@ def test_a_page_that_cannot_follow_a_saved_change_is_read_again(board):
     tile.evaluate("e => { e.after = () => { throw new Error('x'); }; e.before = e.after; }")
     tile.locator(".board__menu > summary").click()
     with page.expect_navigation():
-        tile.get_by_role("button", name="Liiguta alla").click()
+        tile.get_by_role("button", name="Liiguta tahapoole").click()
     _loaded(page)
     assert len(sent) == 1
     assert _names(page) == [BLOCKS[1], BLOCKS[0], *BLOCKS[2:]]

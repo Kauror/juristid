@@ -25,7 +25,12 @@ from app.legacy_import.opinion_archive import (
     OpinionArchiveItem,
     OpinionMatchCandidate,
 )
-from app.legacy_import.opinion_enums import OpinionCandidateState, OpinionMatchClass
+from app.legacy_import.opinion_binary import OpinionArchiveBinary, OpinionArchiveMatterLink
+from app.legacy_import.opinion_enums import (
+    ArchiveLinkBasis,
+    OpinionCandidateState,
+    OpinionMatchClass,
+)
 from app.reporting import metric_catalogue as keys
 from app.reporting.services import compute
 from app.submissions.enums import (
@@ -165,6 +170,15 @@ def test_linking_records_the_matter_without_claiming_the_letter_was_sent(
     client, administrator, break_glass, normal_matter
 ):
     batch, item = catalogue()
+    item.binary = OpinionArchiveBinary.objects.create(
+        sha256=item.sha256,
+        size_bytes=item.size_bytes,
+        mime_type="application/pdf",
+        storage_key=f"synthetic/{item.sha256}",
+        source_archive_sha256="a" * 64,
+        materialized_at=batch.started_at,
+    )
+    item.save()
     row = candidate(batch, item, matter=normal_matter)
     client.force_login(administrator)
 
@@ -176,6 +190,35 @@ def test_linking_records_the_matter_without_claiming_the_letter_was_sent(
     assert row.state == OpinionCandidateState.LINKED
     assert row.review_approves_submission is False
     assert row.decided_by_id == administrator.pk
+    # The letter is tied to the Teema, as «Seo teemaga» on its own page does (KO 31.12.2026).
+    (link,) = OpinionArchiveMatterLink.objects.filter(binary=item.binary)
+    assert link.matter == normal_matter and link.linked_by == administrator
+    assert link.basis == ArchiveLinkBasis.REVIEWED and link.candidate == row
+
+
+def test_a_letter_is_not_put_off_from_the_queue(client, administrator, break_glass, normal_matter):
+    """«Lükka edasi» hid the letter until somebody filtered for it (KO 31.12.2026)."""
+    batch, item = catalogue()
+    row = candidate(batch, item, matter=normal_matter)
+    client.force_login(administrator)
+    assert "Lükka edasi" not in client.get(reverse("legacy_import:opinion_queue")).content.decode()
+    client.post(reverse("legacy_import:opinion_decide", args=[row.pk]), {"decision": "defer"})
+    row.refresh_from_db()
+    assert row.state == OpinionCandidateState.PENDING
+
+
+def test_a_letter_put_off_earlier_can_still_be_decided(
+    client, administrator, break_glass, normal_matter
+):
+    batch, item = catalogue()
+    row = candidate(batch, item, matter=normal_matter, state=OpinionCandidateState.DEFERRED)
+    client.force_login(administrator)
+    url = reverse("legacy_import:opinion_decide", args=[row.pk])
+    page = client.get(reverse("legacy_import:opinion_queue"), {"olek": "DEFERRED"})
+    assert url in page.content.decode()
+    client.post(url, {"decision": "link"})
+    row.refresh_from_db()
+    assert row.state == OpinionCandidateState.LINKED
 
 
 def test_the_queue_offers_no_confirmation_of_a_sending(

@@ -308,9 +308,15 @@ def test_the_page_says_the_helper_runs_at_night_when_only_the_host_has_the_login
     full_admin()
     verified(client, tech, code)
     _night("SUCCEEDED_NO_NEW")
+    _on()
     html = client.get(reverse("haldus:ai_helpers")).content.decode()
     assert "ei ole seadistatud" not in html
     assert "on öise töö käes" in html
+    # No button that could not work here (KO 31.12.2026).
+    run = reverse("haldus:ai_helpers_run", kwargs={"helper": Helper.SURVEY_MATCH})
+    assert run not in html
+    settings.LIMESURVEY_USER = settings.LIMESURVEY_PASSWORD = "synthetic"  # noqa: S105
+    assert run in client.get(reverse("haldus:ai_helpers")).content.decode()
 
 
 def test_run_now_without_the_login_here_runs_nothing_and_says_when_it_runs(

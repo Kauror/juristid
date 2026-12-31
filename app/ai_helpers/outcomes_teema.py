@@ -51,6 +51,7 @@ NOT_HERE = "Seda leidu sellel teemal ei ole."
 UNKNOWN = "Tundmatu otsus."
 #: Owner-facing refusal of «Lisa töövõidu kandidaadiks» on a place not chosen for a proposal
 #: marked «Jah» or «Osaliselt».
+VICTORY_ADDED = "Töövõidu kandidaat lisatud. Kinnitab inimene lehel Haldus → Osakonna töökorraldus."
 NOT_CONFIRMED = "Töövõidu kandidaadiks saab lisada ainult kinnitatud tulemuse."
 #: The marks a proposal may have for its chosen place to become a `Töövõidu kandidaat`.
 VICTORY_VERDICTS = (Verdict.YES, Verdict.PARTLY)
@@ -213,6 +214,7 @@ def _item(
     *,
     merged: list[KodaProposal],
     matter: Any,
+    has_victory: bool,
 ) -> dict[str, Any]:
     passages = [m.quote for m in family if m.quote]
     pointers = [_pointer(row, proposal.chosen_outcome_id) for row in rows]
@@ -251,7 +253,8 @@ def _item(
         "waits": not proposal.verdict and bool(_places(rows)),
         "victory": proposal.verdict in VICTORY_VERDICTS
         and proposal.chosen_outcome_id is not None
-        and matter.is_open,
+        and matter.is_open
+        and not has_victory,
     }
 
 
@@ -282,6 +285,7 @@ def section(user: Any, matter: Any) -> dict[str, Any]:
     groups: dict[Any, dict[str, Any]] = {
         pk: {"opinion": opinion, "proposals": []} for pk, opinion in opinions.items()
     }
+    taken = ledger.with_victory(owners)
     for proposal in owners:
         if proposal.status != ProposalStatus.ACCEPTED:
             continue
@@ -291,7 +295,14 @@ def section(user: Any, matter: Any) -> dict[str, Any]:
             key=lambda r: (order.get(str(r.stage), len(order)), r.created_at),
         )
         groups[proposal.submission_id]["proposals"].append(
-            _item(proposal, family, rows, merged=merged.get(proposal.pk, []), matter=matter)
+            _item(
+                proposal,
+                family,
+                rows,
+                merged=merged.get(proposal.pk, []),
+                matter=matter,
+                has_victory=proposal.pk in taken,
+            )
         )
     ordered = sorted(
         groups.values(),
@@ -489,13 +500,15 @@ def _victory(row: ProposalOutcome, *, proposal: KodaProposal, matter: Any, actor
     """«Lisa töövõidu kandidaadiks», as `riigikogu.views.propose_victory` does it."""
     from app.intelligence.services import add_work_victory_candidate
 
-    proposal.refresh_from_db()
+    proposal = KodaProposal.objects.select_for_update().get(pk=proposal.pk)
     if (
         proposal.status != ProposalStatus.ACCEPTED
         or proposal.verdict not in VICTORY_VERDICTS
         or proposal.chosen_outcome_id != row.pk
     ):
         raise DomainError(NOT_CONFIRMED)
+    if ledger.with_victory([proposal]):
+        return VICTORY_ADDED  # pressed twice: the first press made it
     level = LEVEL.get(str(row.evidence_level), "tõendeid napib")
     if row.evidence_level == EvidenceLevel.DIRECT and row.stage != ProposalStage.READING:
         level = "otsene tõend"  # not the committee's list: the ministry's table or the act
@@ -511,7 +524,7 @@ def _victory(row: ProposalOutcome, *, proposal: KodaProposal, matter: Any, actor
         source_text=row.quote[:2000],
     )
     ledger.note_victory(proposal, actor=actor, victory=made)
-    return "Töövõidu kandidaat lisatud. Kinnitab inimene teema lehel."
+    return VICTORY_ADDED
 
 
 @ai_teema.decider("ettepanek", Helper.OUTCOMES)

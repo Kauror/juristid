@@ -35,3 +35,10 @@ reader who wanted a quarter could not ask for one there.
 - A figure over «1.1.2026–31.3.2026» on Teemad and the same days on Ülevaade now answer for the same days.
 - A span of days that ends inside a register year counts Teemad that arrived then, whatever year the register filed
   them under; the ⓘ definitions keep naming the register year, which is what whole-year periods still read.
+
+## Amendment, 2026-12-31: buttons say what they do
+
+KO, 31.12.2026: «let's fix them all», on a check of every button's name and effect.
+
+Ajalugu, Andmekvaliteet and Definitsioonid (Haldus) have no period: none of their figures follow one, so a choice changed
+the heading alone. The person and «+ Filter» stay on the first two, whose figures they narrow; Definitsioonid has neither.

@@ -250,12 +250,12 @@ def test_a_reviewer_may_still_correct_their_own_earlier_answer(
     client.force_login(grant_to(administrator))
     client.post(
         reverse("legacy_import:opinion_decide", kwargs={"pk": candidate.pk}),
-        {"decision": "defer"},
+        {"decision": "duplicate"},
         follow=True,
     )
 
     candidate.refresh_from_db()
-    assert candidate.state == OpinionCandidateState.DEFERRED
+    assert candidate.state == OpinionCandidateState.DUPLICATE
 
 
 def test_a_pending_candidate_is_still_decidable(

@@ -195,3 +195,12 @@ Owner's comments of 28.12.2026.
 22. **The tile's explanation is behind ⓘ** in its corner: the period with the time of the figures, and the definition.
     A number's own period (§19) stays in sight, because without it the number would be read wrongly. ⓘ is away while
     the board is being changed, when the tile's menu stands there.
+
+## Amendment, 2026-12-31: buttons say what they do
+
+KO, 31.12.2026: «let's fix them all», on a check of every button's name and effect.
+
+23. «Liiguta üles» and «Liiguta alla» are now **«Liiguta ettepoole» and «Liiguta tahapoole»**: they change the place in
+    the reading order, which is often sideways on the page.
+24. **«Plokke reas» is shown only where its two answers look different**: with a small tile on the board, as before, on a page
+    wide enough for five.

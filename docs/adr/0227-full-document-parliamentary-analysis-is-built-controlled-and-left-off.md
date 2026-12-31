@@ -69,3 +69,11 @@ this decision to be prepared, not taken.
 - The prototype is reviewable on fictional data (`manage.py seed_riigikogu_demo`) without
   any external processing.
 - Approval of this ADR is a precondition for any live analysis.
+
+## Amendment, 2026-12-31: buttons say what they do
+
+KO, 31.12.2026: «let's fix them all», on a check of every button's name and effect.
+
+A `Töövõidu kandidaat` is made once from a proposal: the button goes when the candidate stands (neither removed nor turned
+down), here and in the ledger of ADR 0264, and a second press adds nothing. The message names the page where a person
+confirms it, Haldus → Osakonna töökorraldus.

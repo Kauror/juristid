@@ -29,8 +29,8 @@ without a script; a tile just added opens with it.
             <button type="submit" class="statview__button" form="board-form" formaction="{{ resize_url }}" name="laius" value="3" data-board-act="laius" aria-pressed="{% if tile.width == 3 %}true{% else %}false{% endif %}">3/3</button>
           </div>
           {% if item.period %}{% include "reporting/_board_tile_period.html" with period=item.period %}{% endif %}
-          <button type="submit" class="opinionmenu__item" form="board-form" formaction="{{ move_url }}" name="suund" value="ette" data-board-act="suund"{% if first %} disabled{% endif %}>Liiguta üles</button>
-          <button type="submit" class="opinionmenu__item" form="board-form" formaction="{{ move_url }}" name="suund" value="taha" data-board-act="suund"{% if last %} disabled{% endif %}>Liiguta alla</button>
+          <button type="submit" class="opinionmenu__item" form="board-form" formaction="{{ move_url }}" name="suund" value="ette" data-board-act="suund"{% if first %} disabled{% endif %}>Liiguta ettepoole</button>
+          <button type="submit" class="opinionmenu__item" form="board-form" formaction="{{ move_url }}" name="suund" value="taha" data-board-act="suund"{% if last %} disabled{% endif %}>Liiguta tahapoole</button>
           <button type="submit" class="opinionmenu__item" form="board-form" formaction="{% url 'reporting:board_remove' tile.pk %}" data-board-act="eemalda">Eemalda töölaualt</button>
           {% if tile.asked_on %}
             <details class="board__how">

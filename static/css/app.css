@@ -21893,6 +21893,11 @@ button.rangepicker__item.is-active {
   .board__tile[data-width="2"] {
     grid-column-end: span 60;
   }
+
+  /* Three in a row here, whichever of its two answers is chosen. */
+  #board-page .board__rowsize {
+    display: none;
+  }
 }
 
 /* One column in the saved order, under the small ones two by two. Of the widths only small or
@@ -21904,7 +21909,6 @@ button.rangepicker__item.is-active {
     --board-gutter: var(--spacing-3); /* the page has no more beside it */
   }
 
-  #board-page .board__rowsize,
   .board__tile:not([data-number]) .board__widths,
   .board__widths [value="2"],
   .board__widths [value="3"] {

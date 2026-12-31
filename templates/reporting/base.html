@@ -24,15 +24,14 @@ item rather than another tab on the dashboard (Stage-2E brief 6).
   {% if in_haldus %}
   <div class="pagehead">
     <h1 class="pagehead__title">Statistika</h1>
-    <span class="pagehead__context">
-      {% if reporting.period.is_all %}Kõik aastad{% else %}{{ reporting.period.label }}{% endif %}
-    </span>
   </div>
   {% else %}
   <h1 class="visually-hidden">Statistika · {% if reporting.period.is_all %}Kõik aastad{% else %}{{ reporting.period.label }}{% endif %}</h1>
   {% endif %}
   {% if in_haldus %}{% include "reporting/_tabs.html" %}{% endif %}
 
+  {# The Haldus pages count the whole register: no period, and nothing to narrow on Definitsioonid. #}
+  {% if active_tab != "definitsioonid" %}
   <div class="filters">
     {% comment %}
       One filter bar on every Statistika tab, Ülevaade included (KO 18.12.2026,
@@ -154,6 +153,7 @@ item rather than another tab on the dashboard (Stage-2E brief 6).
     </div>
 
   </div>
+  {% endif %}
 
   {% block statistics %}{% endblock %}
   {% if in_haldus %}</div></div>{% endif %}

@@ -188,3 +188,11 @@ No letter, file, proposal, opinion or table changes, and there is no migration. 
 
 The rules of matching in ADR 0023 (second pass) and ADR 0055 describe how the existing proposals came about. They no longer
 run. The loader's rows in ADR 0184 no longer apply.
+
+## Amendment, 2026-12-31: buttons say what they do
+
+KO, 31.12.2026: «let's fix them all», on a check of every button's name and effect.
+
+«Seo teemaga» in «Arvamuste ülevaatus» also makes the archive's own link between the letter and the Teema
+(`opinion_links.link_matter`, REVIEWED). Until now it only marked the row. «Lükka edasi» is gone; rows put off earlier keep
+their state, are found with «Olek» «Edasi lükatud», and have the decision buttons there.
