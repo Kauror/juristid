@@ -326,7 +326,10 @@ PAGE_BUDGETS = [
     # +1 (QA-04, R14-01): the calendar's roadmap `Jõustumine` estimates, one read
     # with the viewer's visible records as its subquery — fixed, whatever the rows.
     # +1 (24.12.2026): the strip's count of this week's Teemad, as above.
-    ("/osakond/?vaade=valdkonniti", 37),  # L-158 +1
+    # +1 (31.12.2026): the newest Teemad of every area are two reads where the first area's
+    # were one (28.12.2026) — fixed, whatever the areas hold. Seen only from a Thursday on,
+    # when the count above is asked too.
+    ("/osakond/?vaade=valdkonniti", 38),  # L-158 +1
     # PK-09 / PERF-07: the extraction cards read one grouped count of the
     # visible versions (was one COUNT per card) and the file-type bars one
     # conditional aggregate (was a COUNT and a SUM per type). Measured 37 / 38

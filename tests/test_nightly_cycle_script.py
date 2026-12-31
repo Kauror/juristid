@@ -1386,7 +1386,7 @@ def test_every_container_step_runs_under_its_budget_and_is_checked_gone(host) ->
         "maintenance": 480,
         "documents": 1800,
         "survey-stats": 1080,
-        "ai-helpers": 1500,
+        "ai-helpers": 2400,
     }
     for step, seconds in budgets.items():
         line = runs[step]

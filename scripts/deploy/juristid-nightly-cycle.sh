@@ -185,7 +185,7 @@ STEPS=(
   "maintenance|maintenance|-|after lovable|docker exec --env-file $WATCH_ENV $WEB python -m app.core.nightly_bounded run --step maintenance --seconds 480 -- nightly_maintenance --outcome-json >> $APPDATA/maintenance.log"
   "documents|documents|-|after lovable|docker exec --env-file $WATCH_ENV $WEB python -m app.core.nightly_bounded run --step documents --seconds 1800 -- nightly_read_documents --outcome-json >> $APPDATA/documents.log"
   "survey-stats|ecb|-|after ecb-fx|docker exec --env-file $WATCH_ENV $WEB python -m app.core.nightly_bounded run --step survey-stats --seconds 1080 -- fetch_survey_stats --outcome-json >> $APPDATA/survey-stats.log"
-  "ai-helpers|documents|-|after documents|docker exec --env-file $WATCH_ENV $WEB python -m app.core.nightly_bounded run --step ai-helpers --seconds 1500 -- run_ai_helpers --nightly --outcome-json >> $APPDATA/ai-helpers.log"
+  "ai-helpers|documents|-|after documents|docker exec --env-file $WATCH_ENV $WEB python -m app.core.nightly_bounded run --step ai-helpers --seconds 2400 -- run_ai_helpers --nightly --outcome-json >> $APPDATA/ai-helpers.log"
 )
 
 # The step's execution budget in seconds (ADR 0231; app.core.nightly_schedule.EXECUTION_BUDGET).
@@ -200,7 +200,7 @@ step_budget() {
     maintenance) seconds=480 ;;
     documents) seconds=1800 ;;
     survey-stats) seconds=1080 ;;
-    ai-helpers) seconds=1500 ;;
+    ai-helpers) seconds=2400 ;;
     *) seconds=0 ;;
   esac
   echo $((seconds / BUDGET_SCALE))

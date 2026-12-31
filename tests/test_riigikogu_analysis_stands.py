@@ -73,3 +73,16 @@ def test_an_interrupted_request_is_recorded_as_interrupted(monkeypatch):
         _ask_real(monkeypatch, FakeClient(stop), 100.0)
     assert AiOperation.objects.get().outcome == Outcome.INTERRUPTED
     assert not Analysis.objects.filter(status=AnalysisStatus.DONE).exists()
+
+
+def test_a_long_answer_has_the_room_and_the_time_it_needs(monkeypatch):
+    client, timeouts = FakeClient(fail=RuntimeError("boom")), []
+    monkeypatch.setattr(http, "remaining", lambda: None)
+    monkeypatch.setattr(
+        ai_call, "make_client", lambda timeout, rec=None: timeouts.append(timeout) or client
+    )
+    model = analysis.AnthropicModel(service="ai_helper_positions", authorised=True)
+    analysis.run(AnalysisType.VERSION_CHANGES, _sources("a"), model=model, authorised=True)
+    [request] = client.requests
+    assert request["max_tokens"] == analysis.MAX_TOKENS > 8_000
+    assert timeouts == [analysis.TIMEOUT] and analysis.TIMEOUT > ai_call.SWEEP_TIMEOUT
