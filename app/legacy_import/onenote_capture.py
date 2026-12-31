@@ -253,6 +253,10 @@ class PageMatter:
     matter_id: str
     lovable_source_id: str
     reference: str
+    #: The page's GUID before OneNote moved it, when the Teema's link still names
+    #: that one. Read by the text import only (`onenote_page_texts`); a capture
+    #: whose link names another page stays refused.
+    earlier_page_guid: str = ""
 
 
 @dataclass(frozen=True)
@@ -367,8 +371,19 @@ def _safe_relative(name: str) -> PurePosixPath:
     return path
 
 
-def load_capture(root: Path, *, verify_all_bytes: bool = False) -> Capture:
-    """Open a sealed capture, refusing anything the seal does not vouch for.
+@dataclass(frozen=True)
+class SealedPackage:
+    """A sealed directory whose tree, manifest and ``SHA256SUMS`` agree with its seal."""
+
+    root: Path
+    manifest: dict[str, Any]
+    manifest_sha256: str
+    sums_sha256: str
+    listed: dict[str, str]
+
+
+def open_sealed(root: Path, *, schema: str, verify_all_bytes: bool = False) -> SealedPackage:
+    """Open a sealed package of one ``schema``, refusing what the seal does not vouch for.
 
     The seal pins ``SHA256SUMS``, which pins every file. ``verify_all_bytes``
     re-hashes every listed file (``validate``); otherwise each page file and
@@ -412,8 +427,15 @@ def load_capture(root: Path, *, verify_all_bytes: bool = False) -> Capture:
             if _sha256_file(root / name) != digest:
                 raise CaptureError(f"{name} does not match SHA256SUMS")
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-    if manifest.get("schema") != SCHEMA:
+    if manifest.get("schema") != schema:
         raise CaptureError(f"unsupported capture schema {manifest.get('schema')!r}")
+    return SealedPackage(root, manifest, manifest_sha, seal["sha256sums_sha256"], listed)
+
+
+def load_capture(root: Path, *, verify_all_bytes: bool = False) -> Capture:
+    """Open a sealed capture (`open_sealed`) and read its pages and file occurrences."""
+    sealed = open_sealed(root, schema=SCHEMA, verify_all_bytes=verify_all_bytes)
+    manifest, listed = sealed.manifest, sealed.listed
     pages = [_page(raw, listed) for raw in manifest["pages"]]
     occurrences_by_page: dict[str, list[Occurrence]] = {}
     for raw in manifest["occurrences"]:
@@ -425,11 +447,11 @@ def load_capture(root: Path, *, verify_all_bytes: bool = False) -> Capture:
     if occurrences_by_page:
         raise CaptureError(f"occurrences name unknown pages: {sorted(occurrences_by_page)[:3]}")
     capture = Capture(
-        root=root,
+        root=sealed.root,
         capture_id=str(manifest["capture_id"]),
         package=str(manifest.get("package", "")),
-        manifest_sha256=manifest_sha,
-        sums_sha256=seal["sha256sums_sha256"],
+        manifest_sha256=sealed.manifest_sha256,
+        sums_sha256=sealed.sums_sha256,
         counts=dict(manifest["counts"]),
         pages=pages,
         listed=listed,
@@ -438,15 +460,22 @@ def load_capture(root: Path, *, verify_all_bytes: bool = False) -> Capture:
     return capture
 
 
-def _page(raw: dict[str, Any], listed: dict[str, str]) -> CapturePage:
+def _page(
+    raw: dict[str, Any], listed: dict[str, str], *, files: tuple[str, ...] = _PAGE_FILES
+) -> CapturePage:
     guid = str(raw["page_guid"])
     if not _GUID.match(guid):
         raise CaptureError(f"page {raw.get('tag')!r}: not a GUID {guid!r}")
-    for name in _PAGE_FILES:
+    for name in files:
         if f"pages/{raw['tag']}/{name}" not in listed:
             raise CaptureError(f"page {raw['tag']}: {name} is not sealed")
     matters = tuple(
-        PageMatter(str(m["matter_id"]), str(m["lovable_source_id"]), str(m["reference"]))
+        PageMatter(
+            str(m["matter_id"]),
+            str(m["lovable_source_id"]),
+            str(m["reference"]),
+            str(m.get("earlier_page_guid") or "").upper(),
+        )
         for m in raw["matters"]
     )
     # A page no register link names (a section inventory, owner brief §10) has an
@@ -734,6 +763,8 @@ _GUID_TEXT = r"[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A
 #: page and does not match.
 _TARGET_PAGE = re.compile(rf"^.+?\.one\|[^|/]+/.*\|(?P<page>{_GUID_TEXT})/?(?:\).*)?$", re.DOTALL)
 _CLIENT_PAGE = re.compile(rf"(?:^|&)page-id=\{{?(?P<page>{_GUID_TEXT})\}}?", re.IGNORECASE)
+#: The page's title in the same target: between the section's GUID and the page's.
+_TARGET_TITLE = re.compile(rf"^.+?\.one\|[^|/]+/(?P<title>.*)\|{_GUID_TEXT}/?(?:\).*)?$", re.DOTALL)
 
 
 def register_page_guids(link: str) -> frozenset[str]:
@@ -754,22 +785,43 @@ def register_page_guids(link: str) -> frozenset[str]:
             fragment = urllib.parse.urlsplit(piece[len("onenote:") :]).fragment
             found.update(m.group("page").upper() for m in _CLIENT_PAGE.finditer(fragment))
             continue
-        try:
-            query = urllib.parse.urlsplit(piece).query
-        except ValueError:
+        for target in _link_targets(piece):
+            match = _TARGET_PAGE.match(target)
+            if match:
+                found.add(match.group("page").upper())
+    return frozenset(found)
+
+
+def _link_targets(piece: str) -> list[str]:
+    """What stands inside ``wd=target(…)`` of one web link, decoded."""
+    try:
+        query = urllib.parse.urlsplit(piece).query
+    except ValueError:
+        return []
+    out = []
+    for key, values in urllib.parse.parse_qs(query, keep_blank_values=True).items():
+        if key.lower() != "wd":
             continue
-        for key, values in urllib.parse.parse_qs(query, keep_blank_values=True).items():
-            if key.lower() != "wd":
-                continue
-            for value in values:
-                for _pass in range(3):  # a target may arrive encoded once or twice more
-                    if value.startswith("target("):
-                        break
-                    value = urllib.parse.unquote(value)
+        for value in values:
+            for _pass in range(3):  # a target may arrive encoded once or twice more
                 if value.startswith("target("):
-                    match = _TARGET_PAGE.match(value[len("target(") :])
-                    if match:
-                        found.add(match.group("page").upper())
+                    break
+                value = urllib.parse.unquote(value)
+            if value.startswith("target("):
+                out.append(value[len("target(") :])
+    return out
+
+
+def register_page_titles(link: str) -> frozenset[str]:
+    """The page titles a register link's web half carries beside the page GUID."""
+    found = set()
+    for piece in (link or "").split():
+        if piece.lower().startswith("onenote:"):
+            continue
+        for target in _link_targets(piece):
+            match = _TARGET_TITLE.match(target)
+            if match and match.group("title").strip():
+                found.add(match.group("title").replace("\\", "").strip())
     return frozenset(found)
 
 
@@ -802,6 +854,7 @@ def build_plan(capture: Capture) -> Plan:
     from app.legacy_import.lovable_sync_models import LovableSyncState
     from app.legacy_import.onenote_coverage_models import OneNoteResourceRevision
     from app.legacy_import.source_pages import (
+        PAGE_TEXT_BATCH_SYSTEM,
         LegacySourcePage,
         LegacySourceResource,
         LegacySourceResourceImport,
@@ -920,10 +973,10 @@ def build_plan(capture: Capture) -> Plan:
                 f"pages/{page.tag}/post.xml"
             ):
                 plan.observations["page_xml_changed"] += 1  # the row is kept (0205 §3)
-            # A page an earlier *capture* wrote whose text, title or place changed
+            # A page an earlier *capture* or text import wrote whose text, title or place changed
             # gets a page revision (P3). An October-pilot row is another reader's
             # shape: counted above, never compared.
-            if row.batch_system == BATCH_SOURCE_SYSTEM:
+            if row.batch_system in {BATCH_SOURCE_SYSTEM, PAGE_TEXT_BATCH_SYSTEM}:
                 text_sig, place = page_readings.get(row.pk) or (
                     text_signature(row.blocks or []),
                     (row.title, row.source_section, row.source_section_group),

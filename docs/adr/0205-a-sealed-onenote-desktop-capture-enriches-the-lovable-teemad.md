@@ -336,3 +336,24 @@ Treat a rescan as safe to *plan and review*, not yet as a routine.
       `rendered_blocks`;
     * never rewrite the pilot row;
     * prove it with the audit script before and after.
+
+## Amendment 2026-12-31 — a page's text without its files
+
+**Why.** The import above brings a page and its files together, one page at a time, and serves the live register only. The archive's pages are different: their files are already Documents, or are placed by another route, and most of their Teemad are closed history. Reading such a page through a capture would make a second Document of every file.
+
+**Decision.** `onenote_page_texts import` stores a page's text, its OneNote link and its dates on its Teemad, and no file.
+
+- **Its own package.** Sealed as a capture is, under the schema `juristid.onenote-page-texts/1`: the page XML and the blocks, no file. Neither import takes the other's package.
+- **Rows.** One `LegacySourcePage` per page, one `MatterSourcePage` per Teema and page, one `ImportBatch` (`ONENOTE_DESKTOP+TEXT`). A page may belong to several Teemad. No Document, file row, coverage mark, change event, notice or job is written, and no Matter is changed.
+- **Proof.** The Teema is live, in the register or the historical cohorts (docs/adr/0213), and its stored Lovable link names exactly this page. A page OneNote moved has a new GUID while the link keeps the old one. Then the package names the earlier GUID, and the import accepts it only if the link names exactly that GUID, Juristid has no page under it, and the title inside the link is this page's title (or, since links cut long titles, at least 40 letters and digits of its beginning). Such a link's class is `REVIEWED`, and its audit reference carries the earlier GUID.
+- **All or nothing.** The expected numbers of pages and links, the manifest's digest, the typed intent, a proven backup set and the one-off container's switch. One transaction; the plan is made again under the Teemad's locks, and the stored XML is read back before the commit. Any problem with any pair refuses the whole run.
+- **Never replaces.** A page Juristid already holds refuses the run. The one exception is a page this import wrote from the same XML: it is kept as it is and only a missing link is added. A run with nothing to add writes nothing.
+- **Undo.** The batch keeps a journal of its rows, each with a digest, and of its stored objects. `onenote_page_texts undo` removes exactly those. It refuses if one is gone or changed, or if any row of any model that the journal does not name rests on them. The batch and its journal stay.
+
+**What a reader sees.** The page reads as any other, and is found by search under each of its Teemad. A file's name stands where the file stood. It is not part of the searched text, because the file is not on this page. Juristid holds no files for such a page, which says nothing about how many OneNote had, so «Lehel ei ole faile», «0 faili» and the note that a shared page's files wait for a Teema are not shown.
+
+**Not activity.** The page's dates are shown on the page, but «Viimane tegevus» and the recent activity leave these pages out: adding the text of old pages would otherwise move hundreds of Teemad.
+
+**Later runs.** Such a page counts as captured and as imported, also when several Teemad share it, since no file on it waits. The run is not a capture, so it moves neither the last capture shown nor the worklist's window. A later capture of the page keeps the row and records its changed text as a page revision. It would read every file on it as new, so a capture of these pages needs its files compared with the Teema's Documents first.
+
+Tests: `tests/test_onenote_page_texts.py`.
