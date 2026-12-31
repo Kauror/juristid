@@ -330,3 +330,16 @@ A search finds the words it is given, and koda's opinions on «alampalk» are ca
   another case is dropped (`ai_helpers.subjects.forms_of`). New opinions get them in the same nightly answer; no
   opinion is asked again for them. `add_subject_forms` adds them to stored subjects from a prepared list of words, and
   takes them out with `--remove`. A version older than this searches them as they are.
+
+## Amendment 31.12.2026: more time for the step, more room for a document answer
+
+On the night of 31.12.2026 the step was PARTIAL: the answer about one bill in «Teiste seisukohad» was cut off at
+8,000 output tokens, and a cut-off answer is a failed one. «Koja ettepanekute arvestamine», last in order, ran out of
+time with 26 items waiting, because «Teiste seisukohad» goes through up to 40 bills a night and the Riigikogu gives one
+file in 13 seconds. The owner, 31.12.2026: «We can always give it more time if need be.»
+
+- **Time.** Execution budget 40 minutes, of which 35 are usable; allowance 42 minutes; finished by 3 h 35 after
+  midnight, inside the cycle's 6 hours. This replaces the figures of the amendment of 15.12.2026.
+- **Answers.** The document analyses the helpers ask for (`riigikogu.analysis`) may answer with up to 16,000 tokens,
+  and the request waits up to 300 seconds, as the listing of an opinion's proposals already does.
+- **Money.** The night's spending limit and number of requests are unchanged.

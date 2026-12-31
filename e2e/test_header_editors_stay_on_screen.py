@@ -11,6 +11,8 @@ sits about 520px from the left. Every assertion reads the rendered rectangle.
 
 from __future__ import annotations
 
+from datetime import date, timedelta
+
 import pytest
 from playwright.sync_api import expect
 
@@ -80,8 +82,9 @@ def test_every_header_editor_stays_on_a_tablet(page, base_url, width):
 
     # With one, the deadline's own (wider, stacked) editor takes that place.
     adder = page.locator(f"{EDITORS}:has(.metaline__add:text('+ Arvamuse tähtaeg'))")
+    ahead = f"{date.today() + timedelta(days=14):%d.%m.%Y}"
     adder.locator("summary").click()
-    adder.locator("input[name=response_deadline]").fill("30.12.2026")
+    adder.locator("input[name=response_deadline]").fill(ahead)
     adder.get_by_role("button", name="Salvesta").click()
     deadline = page.locator("#teema-pais details[data-deadline-editor]")
     expect(deadline).to_have_count(1)
