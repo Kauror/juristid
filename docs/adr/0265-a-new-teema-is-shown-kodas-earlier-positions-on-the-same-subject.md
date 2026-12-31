@@ -83,3 +83,26 @@ human needed», and «no additional reading is needed by AI». So:
    set aside while linked stays away after the link is removed, also when a search then finds it.
 
 Suggestions from Teemad that are not linked ask as before. No migration.
+
+## Amendment 31.12.2026 — the section is to read, and a press relates the Teema
+
+Owner, 31.12.2026, asked what «Kinnita» does here («it's illogical currently»): it recorded a name and a time that
+nothing read. Then: «it's a lawyer just to read», «we don't need the yes»; and, because the tab is «quite far right»,
+«we have this seotud materjalid, so those could be added there … the button could be, lisa seotud materjalideks or
+something like that», «it could be seotud teemad», «it doesn't have to be the same topic … similar, tied to it,
+overlapping, whatever». So, replacing §6 and point 3 of the amendment above:
+
+1. **«Lisa seotud teemadesse» in place of «Kinnita»** relates the earlier Teema to this one with the ordinary untyped
+   `MatterRelation` (ADR 0062): shown on both Teemad, written to both histories, withdrawn with «×», after which the row
+   is a suggestion with its button again. No `FindingDecision` is made. The model's finds are never related by themselves.
+2. **No button** on a closed Teema (the service refuses it), for a Teema that is a stage of this one or related already,
+   and for a «Piiratud» finding, whose title §3 keeps off the tab and a related Teema would show.
+3. **«Jäta kõrvale» stays**, as a `FindingDecision`, on every row.
+4. **Nothing waits**: no blue dot, nothing in the tab's number, and the section stands folded like any other with nothing
+   to decide. After a press in it it stays open (`?avatud=`). A new finding no longer draws attention.
+5. **One confirmed before is shown like the others**, with the new button. Its stored decision is not rewritten and no
+   relation is made for it; setting it aside replaces it.
+6. **«Seotud teemad» is a heading in «Seotud materjalid»** over the Teemad related by hand, as «Varasemad etapid» is over
+   the stages. Chosen documents stay first, under the section's own name. (The owner's round of 6.10.2026 had one heading.)
+
+No migration.

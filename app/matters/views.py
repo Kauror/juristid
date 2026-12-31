@@ -169,6 +169,7 @@ def matter_ai(request: HttpRequest, pk: Any) -> HttpResponse:
         raise Http404(AI_NOT_HERE)
     context["ai_panels"] = ai_teema.panels(request.user, matter)
     context["ai_may_decide"] = may_write_business_content(request.user)
+    context["ai_open"] = request.GET.get("avatud", "")
     context["tab"] = "ai"
     context["nav_active"] = "teemad"
     return render(request, "matters/matter_ai.html", context)
@@ -262,8 +263,10 @@ def matter_ai_decide_key(request: HttpRequest, pk: Any, helper: str) -> HttpResp
             messages.success(request, note)
     except DomainError as refusal:
         messages.error(request, str(refusal))
+    # «Varasemad seisukohad» never waits, so nothing else would keep it open after a press.
+    keep_open = f"?avatud={chosen}" if chosen == Helper.PAST_POSITIONS else ""
     return HttpResponseRedirect(
-        reverse("matters:matter_ai", kwargs={"pk": matter.pk}) + f"#ai-{chosen.lower()}"
+        reverse("matters:matter_ai", kwargs={"pk": matter.pk}) + f"{keep_open}#ai-{chosen.lower()}"
     )
 
 

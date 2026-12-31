@@ -34,12 +34,15 @@ its «AI» tab (owner, 20.12.2026: «if the lawyer will deal with it right now �
 … where the lawyer can immediately call for the AI work»), once for the Teema's current
 words.
 
-A person sees the result on the Teema's «AI» tab with «Kinnita» / «Jäta kõrvale»
-(`FindingDecision`). An earlier opinion in a «Piiratud» Teema, or itself «Piiratud», is
-shown only as that line (`RESTRICTED_LINE`) and the Teema's number: never its title,
-summary, the model's line or its passage. Nothing is written to the Teema or to any opinion.
+A person reads the result on the Teema's «AI» tab. Nothing there waits for an answer (owner,
+31.12.2026: «it's a lawyer just to read»). «Lisa seotud teemadesse» relates the earlier Teema
+to this one by hand (`MatterRelation`), so it stands under «Seotud teemad» on both; «Jäta
+kõrvale» (`FindingDecision`) takes an opinion away. An earlier opinion in a «Piiratud»
+Teema, or itself «Piiratud», is shown only as that line (`RESTRICTED_LINE`) and the Teema's
+number: never its title, summary, the model's line or its passage. Nothing is written to
+any opinion, and nothing to the Teema without that press.
 
-**A Teema already linked to this one needs no search and no «Kinnita»** (owner, 26.12.2026:
+**A Teema already linked to this one needs no search** (owner, 26.12.2026:
 «its pretty clear they are tied. no human needed»; «no additional reading is needed by AI»).
 The sent opinions of every earlier stage («Eelnev teema», the whole chain) and of every
 Teema related by hand («Seotud teemad») are read from the link itself each time
@@ -58,7 +61,7 @@ import logging
 from collections.abc import Iterator
 from typing import Any
 
-from django.db import IntegrityError, connection, transaction
+from django.db import connection, transaction
 from django.db.models import Count, Q
 from django.http import Http404
 from django.utils import timezone
@@ -112,6 +115,9 @@ ALREADY_SEARCHED = "Otsing on juba tehtud."
 #: «Käivita kohe» on a Teema runs inside a page request (`runner.NOW_LIMIT`'s 120 s).
 NOW_TIMEOUT = 100.0
 UNKNOWN = "Tundmatu otsus."
+#: `related_materials.views.link`'s own words.
+LINKED = "Teemad on seotud."
+NOT_LINKABLE = "Seda teemat ei saa siduda."
 #: The words of `matters.views.AI_NOT_HERE`: a finding that is not this Teema's.
 NOT_HERE = "Seda AI leidu siin ei ole."
 
@@ -579,9 +585,9 @@ def restricted(submission: Submission) -> bool:
 def teema_items(user: Any, matter: Any) -> tuple[PastPositions | None, list[dict[str, Any]]]:
     """The Teema's answer and the opinions not set aside: the linked ones, then the found ones.
 
-    A linked opinion (``linked``) is there whether or not a search found it, once, and
-    waits for nobody. One that is «Piiratud» (`restricted`) carries ``restricted`` and is
-    drawn as `RESTRICTED_LINE` only; any other is shown only to a reader who may open it.
+    A linked opinion (``linked``) is there whether or not a search found it, once. One
+    that is «Piiratud» (`restricted`) carries ``restricted`` and is drawn as
+    `RESTRICTED_LINE` only; any other is shown only to a reader who may open it.
     """
     held = PastPositions.objects.filter(matter=matter).first()
     row = held if held is not None and held.status == ListingState.DONE else None
@@ -626,7 +632,6 @@ def teema_items(user: Any, matter: Any) -> tuple[PastPositions | None, list[dict
         ):
             continue
         hidden = restricted(submission)
-        decision = decided.get(fingerprint)
         if not hidden and str(submission.pk) not in visible:
             continue
         shown: dict[str, Any] = {
@@ -634,7 +639,6 @@ def teema_items(user: Any, matter: Any) -> tuple[PastPositions | None, list[dict
             "earlier": submission.matter,
             "restricted": hidden,
             "linked": is_linked,
-            "confirmed": decision is not None,
         }
         if not hidden:
             shown |= {
@@ -662,29 +666,44 @@ def may_run(matter: Any) -> bool:
     return not _answered(PastPositions.objects.filter(matter=matter).first(), digest(matter))
 
 
+def _linkable(user: Any, matter: Any, items: list[dict[str, Any]]) -> set[Any]:
+    """The earlier Teemad «Lisa seotud teemadesse» is offered for.
+
+    None on a closed Teema (`link_related_matters` refuses it), and none that is linked
+    or is a stage of this Teema already. A «Piiratud» finding has none either: this section
+    does not give its title (§3), and a related Teema is shown by its title.
+    """
+    from app.related_materials.selectors import continuation_stage_labels
+
+    found = {i["earlier"].pk for i in items if not (i["linked"] or i["restricted"])}
+    if not found or not matter.is_open:
+        return set()
+    visible = Matter.objects.visible_to(user).filter(pk__in=found).values_list("pk", flat=True)
+    return set(visible) - set(continuation_stage_labels(matter, user))
+
+
 @ai_teema.section(Helper.PAST_POSITIONS)
 def section(user: Any, matter: Any) -> dict[str, Any]:
     row, items = teema_items(user, matter)
+    linkable = _linkable(user, matter, items)
+    for item in items:
+        item["may_link"] = item["earlier"].pk in linkable
     return {
         "template": "matters/_ai_past_positions.html",
         "row": row,
         "items": items,
-        "waiting": _waiting(items),
+        "waiting": 0,  # only to read (owner, 31.12.2026): no dot, nothing in the tab's number
         "may_run": may_run(matter),
         "restricted_line": RESTRICTED_LINE,
         "busy": BUSY,
     }
 
 
-def _waiting(items: list[dict[str, Any]]) -> int:
-    return sum(1 for item in items if not (item["confirmed"] or item["linked"]))
-
-
 @ai_teema.badge(Helper.PAST_POSITIONS)
 def badge(user: Any, matter: Any) -> tuple[int, bool]:
     """The tab is there for every Teema in scope, so «Käivita kohe» can be reached."""
     _row, items = teema_items(user, matter)
-    return _waiting(items), bool(items) or _in_scope(matter)
+    return 0, bool(items) or _in_scope(matter)
 
 
 def run_now(user: Any, matter: Any, client: Any = None) -> str:
@@ -733,35 +752,38 @@ def _teema_lock(matter: Any) -> Iterator[bool]:
 
 @ai_teema.decider(SLUG, Helper.PAST_POSITIONS)
 def decide(user: Any, matter: Any, key: str, decision: str, post: Any) -> str:
-    """«Käivita kohe», or «Kinnita» / «Jäta kõrvale» one earlier opinion of this Teema.
+    """«Käivita kohe», or «Lisa seotud teemadesse» / «Jäta kõrvale» one earlier opinion.
 
-    A linked opinion has nothing to confirm; it can only be set aside."""
+    The first relates its Teema to this one, as «Seotud materjalid» → «+ Lisa» does, and
+    records no decision: the relation says it, and withdrawing it brings the button back.
+    One confirmed before 31.12.2026 is an opinion like the others; setting it aside
+    replaces that decision."""
+    from app.related_materials.services import link_related_matters
+
     if decision == "kaivita":
         return run_now(user, matter)
     _row, items = teema_items(user, matter)
     item = next((i for i in items if key and i["fingerprint"] == key), None)
     if item is None:
         raise Http404(NOT_HERE)
-    if decision not in (("jata",) if item["linked"] else ("kinnita", "jata")):
+    if decision == "seo":
+        if item["earlier"].pk not in _linkable(user, matter, [item]):
+            raise DomainError(NOT_LINKABLE)
+        link_related_matters(matter=matter, other=item["earlier"], actor=user)
+        return LINKED
+    if decision != "jata":
         raise DomainError(UNKNOWN)
-    status = ProposalStatus.ACCEPTED if decision == "kinnita" else ProposalStatus.DISMISSED
-    try:
-        with transaction.atomic():
-            if FindingDecision.objects.filter(
-                helper=Helper.PAST_POSITIONS, matter=matter, fingerprint=key
-            ).exists():
-                raise DomainError(koda_said.ALREADY)
-            FindingDecision.objects.create(
-                helper=Helper.PAST_POSITIONS,
-                matter=matter,
-                fingerprint=key,
-                status=status,
-                decided_by=user,
-                decided_at=timezone.now(),
-            )
-    except IntegrityError:
-        raise DomainError(koda_said.ALREADY) from None
-    return f"{ProposalStatus(status).label}."
+    FindingDecision.objects.update_or_create(
+        helper=Helper.PAST_POSITIONS,
+        matter=matter,
+        fingerprint=key,
+        defaults={
+            "status": ProposalStatus.DISMISSED,
+            "decided_by": user,
+            "decided_at": timezone.now(),
+        },
+    )
+    return f"{ProposalStatus.DISMISSED.label}."
 
 
 # -- Haldus → AI abilised -----------------------------------------------------------

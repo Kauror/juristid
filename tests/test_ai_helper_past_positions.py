@@ -27,6 +27,8 @@ from app.documents.derivatives import DocumentDerivative, DocumentTextFragment
 from app.documents.enums import DerivativeStatus
 from app.matters.deletion import permanently_delete_matter, plan_matter_deletion
 from app.matters.models import Matter
+from app.related_materials.models import MatterRelation
+from app.workflow.enums import Disposition
 from tests import factories
 from tests.admin_session import apply_admin_gate, full_admin, technical_admin, verified
 from tests.test_register_ai_call_characterization import FakeClient, response
@@ -291,6 +293,9 @@ def test_the_nights_spending_limit_stops_it(specialist, monkeypatch):
 # -- the Teema's «AI» tab -----------------------------------------------------------
 
 
+BUTTON = 'value="seo"'
+
+
 def _tab(matter: Matter) -> str:
     return reverse("matters:matter_ai", kwargs={"pk": matter.pk})
 
@@ -302,10 +307,10 @@ def _decide_url(matter: Matter) -> str:
 
 
 @pytest.mark.django_db
-def test_the_tab_shows_them_and_a_writer_confirms_and_sets_aside(client, specialist):
+def test_the_tab_shows_them_to_read_and_a_writer_sets_one_aside(client, specialist):
     current, earlier = _pair(specialist)
     _run(_answer(_item(earlier)))
-    assert past_positions.badge(specialist, current) == (1, True)
+    assert past_positions.badge(specialist, current) == (0, True)
     client.force_login(specialist)
     tab = client.get(_tab(current)).content.decode()
     assert "Varasemad seisukohad" in tab and WHY in tab
@@ -313,16 +318,84 @@ def test_the_tab_shows_them_and_a_writer_confirms_and_sets_aside(client, special
     assert "Käivita kohe" not in tab
 
     fingerprint = PastPositions.objects.get(matter=current).items[0]["fingerprint"]
-    answer = client.post(_decide_url(current), {"leid": fingerprint, "otsus": "kinnita"})
-    assert answer.status_code == 302
-    decision = FindingDecision.objects.get(helper=Helper.PAST_POSITIONS, matter=current)
-    assert decision.status == ProposalStatus.ACCEPTED and decision.decided_by == specialist
-    assert past_positions.badge(specialist, current) == (0, True)
-    assert "Kinnitatud" in client.get(_tab(current)).content.decode()
+    assert 'value="kinnita"' not in tab and 'value="jata"' in tab and "aidot" not in tab
+    # A page from before still has the button: refused, nothing recorded.
+    client.post(_decide_url(current), {"leid": fingerprint, "otsus": "kinnita"})
+    assert not FindingDecision.objects.exists()
 
-    decision.delete()
-    client.post(_decide_url(current), {"leid": fingerprint, "otsus": "jata"})
+    answer = client.post(_decide_url(current), {"leid": fingerprint, "otsus": "jata"})
+    assert '<details class="aifold" open>' in client.get(answer.url).content.decode()
+    decision = FindingDecision.objects.get(helper=Helper.PAST_POSITIONS, matter=current)
+    assert decision.status == ProposalStatus.DISMISSED and decision.decided_by == specialist
     assert WHY not in client.get(_tab(current)).content.decode()
+
+
+@pytest.mark.django_db
+def test_a_press_puts_the_earlier_teema_under_seotud_teemad_on_both(client, specialist):
+    from app.related_materials.services import unlink_related_matters
+
+    current, earlier = _pair(specialist)
+    _run(_answer(_item(earlier)))
+    fingerprint = PastPositions.objects.get(matter=current).items[0]["fingerprint"]
+    client.force_login(specialist)
+    assert BUTTON in client.get(_tab(current)).content.decode()
+    client.post(_decide_url(current), {"leid": fingerprint, "otsus": "seo"})
+
+    tab = client.get(_tab(current)).content.decode()
+    assert BUTTON not in tab and 'value="jata"' in tab and WHY not in tab
+    for here, there in ((current, earlier.matter), (earlier.matter, current)):
+        page = client.get(reverse("matters:matter_detail", kwargs={"pk": here.pk}))
+        rail = page.content.decode().split("Seotud teemad</h3>")[1]
+        assert f'data-related-matter="{there.pk}"' in rail
+    assert not FindingDecision.objects.exists()
+
+    # × under «Seotud teemad»: a suggestion again.
+    unlink_related_matters(matter=current, other=earlier.matter, actor=specialist)
+    tab = client.get(_tab(current)).content.decode()
+    assert BUTTON in tab and WHY in tab
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("why", ["closed", "restricted", "later stage", "linked"])
+def test_no_button_and_no_link_where_one_cannot_be_added(client, specialist, why):
+    current, earlier = _pair(specialist)
+    _run(_answer(_item(earlier)))
+    if why == "closed":
+        Matter.objects.filter(pk=current.pk).update(
+            is_open=False, disposition=Disposition.COMPLETED, closed_at=timezone.now()
+        )
+    elif why == "restricted":
+        _restrict(earlier)
+    elif why == "later stage":
+        _continues(current, earlier.matter)
+    else:
+        _continues(earlier.matter, current)
+    client.force_login(specialist)
+    tab = client.get(_tab(current)).content.decode()
+    assert 'value="jata"' in tab and BUTTON not in tab
+    key = _section_items(specialist, current)[0]["fingerprint"]
+    client.post(_decide_url(current), {"leid": key, "otsus": "seo"})
+    assert not MatterRelation.objects.exists()
+
+
+@pytest.mark.django_db
+def test_one_confirmed_before_is_shown_like_the_others_and_can_be_set_aside(client, specialist):
+    current, earlier = _pair(specialist)
+    _run(_answer(_item(earlier)))
+    fingerprint = PastPositions.objects.get(matter=current).items[0]["fingerprint"]
+    FindingDecision.objects.create(
+        helper=Helper.PAST_POSITIONS,
+        matter=current,
+        fingerprint=fingerprint,
+        status=ProposalStatus.ACCEPTED,
+        decided_by=specialist,
+    )
+    client.force_login(specialist)
+    tab = client.get(_tab(current)).content.decode()
+    assert WHY in tab and 'value="jata"' in tab and "Kinnitatud" not in tab
+    client.post(_decide_url(current), {"leid": fingerprint, "otsus": "jata"})
+    assert FindingDecision.objects.get().status == ProposalStatus.DISMISSED
+    assert _section_items(specialist, current) == []
 
 
 @pytest.mark.django_db
@@ -409,7 +482,6 @@ def test_a_teema_related_by_hand_counts_as_linked(specialist):
 @pytest.mark.django_db
 def test_an_opinion_sent_after_the_teema_closed_is_not_an_earlier_one(specialist):
     from app.related_materials.services import link_related_matters
-    from app.workflow.enums import Disposition
 
     current = _matter(specialist, "Lootsieksami keel", 261)
     other = _matter(specialist, "Sadamate tasud", 245)
@@ -424,10 +496,10 @@ def test_an_opinion_sent_after_the_teema_closed_is_not_an_earlier_one(specialist
 
 
 @pytest.mark.django_db
-def test_a_suggestion_already_waiting_stops_waiting_once_the_teemad_are_linked(client, specialist):
+def test_a_suggestion_is_shown_once_when_the_teemad_are_linked(client, specialist):
     current, earlier = _pair(specialist)
     _run(_answer(_item(earlier)))
-    assert past_positions.badge(specialist, current) == (1, True)
+    assert past_positions.badge(specialist, current) == (0, True)
     _continues(earlier.matter, current)
     (item,) = _section_items(specialist, current)
     assert item["linked"] and item["quote"] == QUOTE

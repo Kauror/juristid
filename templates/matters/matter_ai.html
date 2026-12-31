@@ -19,11 +19,12 @@ The same wrapper, header and rail as `Registritest` (`matter_registers.html`).
         <section id="ai-{{ section.key|lower }}" aria-labelledby="ai-{{ section.key|lower }}-pealkiri">
           {% comment %}Owner, 28.12.2026: a section with something to decide stands open with a
           blue dot, and the dot goes when everything in it is decided. «Koja ettepanekute
-          arvestamine» is always open (owner, 20.12.2026).{% endcomment %}
+          arvestamine» is always open (owner, 20.12.2026). `ai_open`: the section just acted in
+          («Varasemad seisukohad», which never waits), so it does not fold under the reader.{% endcomment %}
           {% if section.key == "OUTCOMES" %}
           <h2 class="acctsection__title" id="ai-{{ section.key|lower }}-pealkiri">{{ section.label }}{% if section.waiting %}<span class="aidot" title="Ootab otsust"><span class="visually-hidden"> Ootab otsust</span></span>{% endif %}</h2>
           {% else %}
-          <details class="aifold"{% if section.waiting %} open{% endif %}>
+          <details class="aifold"{% if section.waiting or section.key == ai_open %} open{% endif %}>
           <summary class="aifold__summary"><h2 class="acctsection__title" id="ai-{{ section.key|lower }}-pealkiri">{{ section.label }}{% if section.waiting %}<span class="aidot" title="Ootab otsust"><span class="visually-hidden"> Ootab otsust</span></span>{% endif %}</h2></summary>
           {% endif %}
 
