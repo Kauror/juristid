@@ -48,6 +48,14 @@
 # KO 22.12.2026 («There could be edit and there's delete. Or why do we need the third one?»; ADR 0120): kustutatud arvamus kaob; «Registreeriti ekslikult» on kõikjalt ära. Kuupäev = paigalduse päev.
 # KO 22.12.2026 («Yes, fix the small ones»): väikesed vead kasutajaliidese testist. Kuupäev = paigalduse päev; tõsta õigesse kirjesse, kui see on hiljem.
 [[day]]
+date = 2026-12-31
+basis = "deployment"
+changes = [
+  # KO 31.12.2026 («we don't need the yes»; «it could be seotud teemad»): ADR 0265 muudatus 31.12. Rida kinnitatud 31.12.2026. Kuupäev = paigalduse päev; tõsta õigesse kirjesse, kui see on hiljem.
+  "Teema «AI» vahekaart → «Varasemad seisukohad»: nupp «Lisa seotud teemadesse» viib varasema teema «Seotud teemad» alla ja rida kaob AI vahekaardilt. Juba seotud teemad on nüüd ainult seal.",
+]
+
+[[day]]
 date = 2026-12-30
 basis = "deployment"
 changes = [

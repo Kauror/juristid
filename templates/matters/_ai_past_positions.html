@@ -3,10 +3,9 @@
 same act or subject, best first. Each: the earlier Teema, the opinion's date and «Kokkuvõte», the
 model's line on why it belongs here and the passage it rests on. An opinion that is «Piiratud»,
 or in a «Piiratud» Teema, is only the line that there is data there and the Teema's number.
-«Käivita kohe» asks at once for this Teema (once for its current words); «Kinnita» / «Jäta
-kõrvale» as on the other sections; an opinion set aside is not shown. An opinion of a Teema already
-linked to this one (`item.linked`; owner, 26.12.2026) comes first and has nothing to confirm: only
-«Jäta kõrvale».
+«Käivita kohe» asks at once for this Teema (once for its current words). Either press takes
+a row away (owner, 31.12.2026): «Lisa seotud teemadesse» puts the earlier Teema under «Seotud
+teemad» on the rail, «Jäta kõrvale» sets the opinion aside. A Teema tied to this one is only there.
 {% endcomment %}
 {% if section.may_run and ai_may_decide %}
 <form class="classify__form classify__form--inline" method="post" action="{% url 'matters:matter_ai_decide_key' pk=matter.pk helper='varasemad' %}">
@@ -31,18 +30,17 @@ linked to this one (`item.linked`; owner, 26.12.2026) comes first and has nothin
       {% if item.quote %}<details class="rkanalysis__quote"><summary>Lõik allikast</summary><blockquote class="rkinv__evidence">{{ item.quote }}</blockquote></details>{% endif %}
       {% endif %}
     </div>
-    {% if item.confirmed %}<span class="classify__meta">Kinnitatud</span>
-    {% elif ai_may_decide %}
+    {% if ai_may_decide %}
     <form class="classify__form classify__form--inline" method="post" action="{% url 'matters:matter_ai_decide_key' pk=matter.pk helper='varasemad' %}">
       {% csrf_token %}
       <input type="hidden" name="leid" value="{{ item.fingerprint }}">
-      {% if not item.linked %}<button type="submit" name="otsus" value="kinnita" class="button button--primary button--tiny">Kinnita</button>{% endif %}
+      {% if item.may_link %}<button type="submit" name="otsus" value="seo" class="button button--tiny">Lisa seotud teemadesse</button>{% endif %}
       <button type="submit" name="otsus" value="jata" class="button button--quiet button--tiny">Jäta kõrvale</button>
     </form>
     {% endif %}
   </li>
   {% endfor %}
 </ul>
-{% elif section.row %}
+{% elif section.row and not section.row.items %}
 <p class="statpanel__empty">Varasemaid seisukohti ei leitud.</p>
 {% endif %}

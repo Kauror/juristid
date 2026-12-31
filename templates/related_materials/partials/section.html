@@ -39,8 +39,10 @@ lists and the suggestions cannot disagree about the click that just happened.
     as a box sitting inside one (TEEMA_TARGET_SPEC §G, docs/adr/0074 §21).
   {% endcomment %}
   {% comment %}
-    **One heading, compact rows** (owner's UX round, 2026-10-06). No second
-    `Seotud teemad` / `Taustmaterjal` heading and no empty-state sentence: an
+    **Compact rows** (owner's UX round, 2026-10-06), and the related Teemad under
+    their own `Seotud teemad` heading (owner, 31.12.2026: «it's easier then to find
+    the other topics»; docs/adr/0265), drawn only when there is one. Chosen
+    documents stand first, under the section's own name. No empty-state sentence: an
     empty card is the heading and `+ Lisa` — which sits **in the heading row**
     since 2026-10-07 (`.relatedmaterials__picker > summary` is placed there; the
     panel still opens below the list). A row is the thing itself — its
@@ -52,23 +54,8 @@ lists and the suggestions cannot disagree about the click that just happened.
     <p class="factnote {% if notice_is_error %}factnote--warning{% endif %} relatedmaterials__notice"
        role="status" data-related-notice>{{ notice }}</p>
   {% endif %}
-  {% if related_materials.manual_rows or related_materials.background %}
+  {% if related_materials.background %}
     <ul class="factlist factlist--compact relatedmaterials__list" data-related-confirmed>
-      {% for item in related_materials.manual_rows %}
-        <li class="factrow relatedmaterials__row" data-related-matter="{{ item.other.pk }}">
-          <a class="factrow__title factrow__matter" href="{% url 'matters:matter_detail' pk=item.other.pk %}">{{ item.other.title }}</a>
-          {% if can_write and matter.is_open %}
-            <form class="relatedmaterials__remove" method="post" action="{% url 'related_materials:unlink' pk=matter.pk %}"
-                  hx-post="{% url 'related_materials:unlink' pk=matter.pk %}"
-                  hx-target="#seotud-materjalid" hx-swap="outerHTML">
-              {% csrf_token %}
-              {% include "related_materials/partials/state_fields.html" %}
-              <input type="hidden" name="teema" value="{{ item.other.pk }}">
-              <button class="quietbutton" type="submit" aria-label="Kustuta seos: {{ item.other.title }}" title="Kustuta seos">×</button>
-            </form>
-          {% endif %}
-        </li>
-      {% endfor %}
       {% for item in related_materials.background %}
         <li class="factrow relatedmaterials__row" data-related-background data-related-material="{{ item.form_kind }}:{{ item.key }}">
           <a class="factrow__title factrow__matter" href="{{ item.open_url }}">{{ item.title }}</a>
@@ -82,6 +69,26 @@ lists and the suggestions cannot disagree about the click that just happened.
               <input type="hidden" name="liik" value="{{ item.form_kind }}">
               <input type="hidden" name="kandidaat" value="{{ item.key }}">
               <button class="quietbutton" type="submit" aria-label="Kustuta taustmaterjal: {{ item.title }}" title="Kustuta">×</button>
+            </form>
+          {% endif %}
+        </li>
+      {% endfor %}
+    </ul>
+  {% endif %}
+  {% if related_materials.manual_rows %}
+    <h3 class="relatedmaterials__sub relatedmaterials__stageshead">Seotud teemad</h3>
+    <ul class="factlist factlist--compact relatedmaterials__list" data-related-confirmed>
+      {% for item in related_materials.manual_rows %}
+        <li class="factrow relatedmaterials__row" data-related-matter="{{ item.other.pk }}">
+          <a class="factrow__title factrow__matter" href="{% url 'matters:matter_detail' pk=item.other.pk %}">{{ item.other.title }}</a>
+          {% if can_write and matter.is_open %}
+            <form class="relatedmaterials__remove" method="post" action="{% url 'related_materials:unlink' pk=matter.pk %}"
+                  hx-post="{% url 'related_materials:unlink' pk=matter.pk %}"
+                  hx-target="#seotud-materjalid" hx-swap="outerHTML">
+              {% csrf_token %}
+              {% include "related_materials/partials/state_fields.html" %}
+              <input type="hidden" name="teema" value="{{ item.other.pk }}">
+              <button class="quietbutton" type="submit" aria-label="Kustuta seos: {{ item.other.title }}" title="Kustuta seos">×</button>
             </form>
           {% endif %}
         </li>

@@ -323,7 +323,7 @@ def test_rail_labels_of_this_round(client, specialist, normal_matter):
     assert 'aria-label="Lisa menetluse link">+ Lisa</a>' in body
 
 
-def test_seotud_materjalid_is_one_heading_with_a_count_and_plain_rows(
+def test_seotud_materjalid_has_a_count_and_plain_rows_under_seotud_teemad(
     client, specialist, normal_matter
 ):
     client.force_login(specialist)
@@ -334,7 +334,7 @@ def test_seotud_materjalid_is_one_heading_with_a_count_and_plain_rows(
     section = body[body.index('id="seotud-materjalid"') :]
     section = section[: section.index("</section>")]
 
-    assert "Seotud teemad" not in section
+    assert section.count("Seotud teemad</h3>") == 1
     assert re.search(r'Seotud materjalid <span class="sectionlabel__count">1</span>', section)
     assert ">Teine eelnõu</a>" in section
     assert 'aria-label="Kustuta seos: Teine eelnõu"' in section
