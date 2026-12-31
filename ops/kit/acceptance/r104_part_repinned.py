@@ -20,6 +20,7 @@ DECLARED = {
             "accounts_totpdevice",
             "accounts_trustedsigninsource",
             "accounts_user",
+            "ai_helpers_positionseen",
             "core_cache",
             "core_recordedfailure",
             "django_session",
@@ -35,12 +36,12 @@ DECLARED = {
             "version_update_publication",
         }
     ),
-    "public_tables": 231,
+    "public_tables": 232,
     "readable_tables": 211,
     "readable_views": frozenset({"accounts_user_mcp"}),
     "relations": (
         212,
-        232,
+        233,
     ),  # (readable, total) over relkind r, p, v, m — what the r104 query prints
 }
 
