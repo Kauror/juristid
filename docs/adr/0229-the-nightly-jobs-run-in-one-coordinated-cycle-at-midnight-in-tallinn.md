@@ -247,3 +247,20 @@ takes it).
   `juristid-monitor.sh` and `juristid-lovable-sync.sh` (the runner-lock hand-off)
   change, so a kit that pins their blobs must be regenerated.
 - The deployment is a host change the owner approves, with its rollback in §8.
+
+## Amendment 31.12.2026: the message says why, and a release's first night is told
+
+The owner's rule: nothing that has to happen every morning may depend on a computer other than the server. The
+daily monitor already ran there; what a person still did by hand after a release now runs there too.
+
+- **Why.** The message about a bad night carries each step's recorded reason beside its verdict. Reasons hold helpers,
+  registers and counts, never a Teema. Lovable's reason may quote a server's answer and is left out: the check
+  `lovable` speaks of it.
+- **The first night.** Once per release, after the first night the release served from beginning to end, the monitor
+  sends one message: the steps, the newest backup and whether it is verified, and the checks still failing. The web
+  container's creation time against the night's start says whether the night was its own.
+- **The release's own check.** A kit may leave `first-night-check.py` in the release's folder on the server. The monitor
+  runs it that once in the web container, with a read-only database session and at most ten minutes, and only if the
+  file is the monitor's own user's and nobody else may write it. Its last line is «CHECKS <passed> of <all> passed»; the two
+  numbers are sent, the rest stays in `first-night-check.txt` beside it. The script must only read: the read-only session
+  guards the database, not files or outside services.
