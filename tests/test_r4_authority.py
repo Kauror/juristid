@@ -1175,6 +1175,38 @@ def test_a_history_teema_lovable_reopens_inside_its_scope_joins_the_register(ref
     assert nxt.status == SyncRunStatus.SUCCEEDED, nxt.error
 
 
+def _notices(ref: str) -> int:
+    from app.matters.models import MatterAssignmentNotice
+
+    return MatterAssignmentNotice.objects.filter(matter=_matter(ref)).count()
+
+
+def _unowned(ref: str) -> None:
+    """As the backfill leaves a Teema whose owner the package did not name."""
+    from app.matters.models import Matter
+
+    Matter.objects.filter(pk=_matter(ref).pk).update(owner=None)
+
+
+@both_histories
+def test_the_first_owner_of_a_closed_archive_teema_is_no_hand_over(reference, cohort):
+    _history(reference, {"2026_103": {}, "2026_104": {}}, cohort)
+    _run(reference, at=_at(0))
+    before = _notices("2026_103"), _notices("2026_104")
+    _unowned("2026_103")
+    _unowned("2026_104")
+    # The second one is reopened inside the scope the same night: that is news.
+    reference["source"].edit("2026_104", hetkeseis="Riigikogus", operatiivne_ulatus=True)
+    run = _run(reference, at=_at(1))
+    assert run.status == SyncRunStatus.SUCCEEDED, run.error
+    for ref in ("2026_103", "2026_104"):
+        assert _decisions(run, ref)["owner"].outcome == SyncOutcome.APPLIED, ref
+        assert _matter(ref).owner_id is not None
+    assert not _matter("2026_103").is_open
+    assert _matter("2026_104").is_open
+    assert (_notices("2026_103"), _notices("2026_104")) == (before[0], before[1] + 1)
+
+
 # -- commencements --------------------------------------------------------------------
 
 
