@@ -196,3 +196,17 @@ KO, 31.12.2026: «let's fix them all», on a check of every button's name and ef
 «Seo teemaga» in «Arvamuste ülevaatus» also makes the archive's own link between the letter and the Teema
 (`opinion_links.link_matter`, REVIEWED). Until now it only marked the row. «Lükka edasi» is gone; rows put off earlier keep
 their state, are found with «Olek» «Edasi lükatud», and have the decision buttons there.
+
+## Amendment, 2026-12-31: the review queue is gone
+
+KO, 31.12.2026: «If it's empty, yeah, remove it.» «Arvamuste ülevaatus» was empty, and since the archive's load was deleted
+on 27.12.2026 nothing in the application adds a row to it.
+
+- The page, its decision route, its item in Haldus and the links to it are deleted: «Ava ülevaatus» on «Arvamuste arhiiv»
+  and the ones behind two figures in Statistika. The figure «Ülevaatust ootavaid arvamusi» counted the page's rows and could
+  only read 0, so it is deleted too (`OPINION_ARCHIVE_UNRESOLVED`, ADR 0169). The amendment above this one described the page's last buttons.
+- **The archive does not change**: its pages, search, files and links, and «Seo teemaga» on a letter's page.
+- **The tables stay**, also the empty ones, and there is no migration. A decision recorded earlier is still shown on its
+  letter and still counted.
+- `may_use_opinion_queue` and the predicates beside it (ADR 0028, 0056, 0181) go with the page. «Arendusseis», which
+  borrowed it, asks for the administrator role itself. Who may open what is otherwise as it was.

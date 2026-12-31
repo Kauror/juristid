@@ -46,7 +46,6 @@ from app.documents.models import Document
 from app.legacy_import import historical_reading as reading
 from app.legacy_import import source_page_versions as versions
 from app.legacy_import.historical_apply import is_empty_at_source
-from app.legacy_import.opinion_views import MATTER_NOT_FOUND, queue_rows
 from app.legacy_import.shared_dossiers import shared_dossier
 from app.legacy_import.source_pages import (
     CandidateClass,
@@ -717,6 +716,45 @@ def _require_administrator(request: HttpRequest) -> None:
         raise PermissionDenied(QUEUE_NEEDS_A_READER)
 
 
+#: The one answer for a Matter this reviewer cannot link to: absent, deleted, malformed, or
+#: restricted beyond what they may read. One sentence for all of them, so the queue is not a
+#: way to learn which (ENG-067).
+MATTER_NOT_FOUND = "Valitud teemat ei leitud."
+
+
+@dataclass(frozen=True)
+class QueueRow:
+    """One candidate, and the Matter it proposes as this reviewer may see it.
+
+    ``matter`` is ``None`` both where no Matter is proposed and where the one
+    proposed is not readable by this reviewer; ``hidden`` tells the two apart
+    without naming anything. Technical administration is not business access
+    (docs/adr/0005): a queue row pointing at a RESTRICTED Matter used to print its
+    title and link its id (ENG-067). The same shape `archive_detail` uses
+    (`MatterView`), so the template is never trusted to check a flag beside a
+    live object.
+    """
+
+    candidate: Any
+    matter: Any
+    hidden: bool
+
+
+def queue_rows(candidates: list[Any], user: Any) -> list[QueueRow]:
+    """Wrap each candidate with its Matter as ``user`` may see it. One query."""
+    from app.legacy_import.archive_views import _visible_matter_ids
+
+    visible = _visible_matter_ids(user, [candidate.matter_id for candidate in candidates])
+    return [
+        QueueRow(
+            candidate=candidate,
+            matter=candidate.matter if candidate.matter_id in visible else None,
+            hidden=candidate.matter_id is not None and candidate.matter_id not in visible,
+        )
+        for candidate in candidates
+    ]
+
+
 def _reviewer(request: HttpRequest) -> Any:
     """The signed-in person, as the model wants them.
 
@@ -740,7 +778,7 @@ def review_queue(request: HttpRequest) -> HttpResponse:
     candidate_class = request.GET.get("klass") or ""
 
     candidates = HistoricalMatchCandidate.objects.select_related(
-        # `decided_by` for the same reason the opinion queue needs it: it is
+        # `decided_by` too: it is
         # rendered on every decided row, and without it each one costs a query.
         "source_page",
         "matter",

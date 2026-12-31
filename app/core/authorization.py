@@ -451,11 +451,10 @@ def may_review_historical_matches(user: object | None) -> bool:
     return acting_role(user) == UserRole.ADMINISTRATOR.value
 
 
-#: What a reconciliation queue answers somebody who may work it but may not read
-#: what it shows. The queues are the administrator's; their rows are OneNote
-#: pages, archive letters and the Matters proposed for them — business content,
-#: which technical administration reads only through a break-glass grant
-#: (docs/adr/0181). One sentence for both queues.
+#: What the historical reconciliation queue answers somebody who may work it but
+#: may not read what it shows. The queue is the administrator's; its rows are
+#: OneNote pages and the Matters proposed for them — business content, which
+#: technical administration reads only through a break-glass grant (docs/adr/0181).
 QUEUE_NEEDS_A_READER = (
     "Ülevaatuse read on äriandmed: haldur näeb neid ainult kehtiva hädaligipääsuga."
 )

@@ -56,7 +56,6 @@ from app.legacy_import.letter_paragraphs import letter_paragraphs
 from app.legacy_import.letter_reading import sniffed_type
 from app.legacy_import.opinion_access import (
     may_manage_archive_links,
-    may_open_opinion_queue,
     require_archive_link_reviewer,
     require_archive_reader,
 )
@@ -353,10 +352,6 @@ def archive_browse(request: HttpRequest) -> HttpResponse:
             # reader who found nothing would conclude the Chamber never wrote it
             # (Stage-2H.2, brief 35, 37).
             "body_search_available": counts["with_body"] > 0,
-            # Offered by capability, not by assumption. A department head may
-            # read the archive and may not work the candidate queue, and a
-            # button that can only ever produce a 403 is worse than no button.
-            "can_use_opinion_queue": may_open_opinion_queue(request.user),
             "can_manage_links": may_manage_archive_links(request.user),
             "shared_gate_mode": shared_gate.is_shared_gate(),
             "nav_active": "haldus",

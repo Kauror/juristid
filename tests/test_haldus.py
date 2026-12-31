@@ -43,7 +43,6 @@ def test_the_registry_is_the_contracted_one():
         "klassifikaatorid",
         "kirjad",
         "arhiiv",
-        "arvamuste_ulevaatus",
         "ajaloo_ulevaatus",
         "andmekvaliteet",
         "ajaloolised_materjalid",

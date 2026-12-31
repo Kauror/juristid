@@ -96,6 +96,8 @@ WITHHELD_TABLES = (
     "reporting_boardsettings",
     # Who has seen which register warning (docs/adr/0278): read and written by `web` alone.
     "register_watch_registernoteseen",
+    # Who has seen which organisation's opinion (docs/adr/0264): read and written by `web` alone.
+    "ai_helpers_positionseen",
     # The publishing passphrase stands here sealed for a minute (docs/adr/0280).
     "version_update_publication",
     # Django's database cache (OAuth replay keys among others); `mcp` uses no cache.

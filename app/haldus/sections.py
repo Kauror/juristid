@@ -36,7 +36,9 @@ from django.http import HttpRequest
 from django.urls import NoReverseMatch, reverse
 
 from app.accounts import admin_session
+from app.accounts.enums import UserRole
 from app.core.authorization import (
+    acting_role,
     is_department_head,
     may_read_business_content,
     may_review_historical_matches,
@@ -190,19 +192,6 @@ def may_open_opinion_archive(request: HttpRequest) -> bool:
     return _signed_in(request) and may_read_archive(_persona(request))
 
 
-def may_open_opinion_queue(request: HttpRequest) -> bool:
-    """Arvamuste ülevaatus: `require_opinion_queue_operator` — the administrator persona
-    who also reads business content (docs/adr/0028, 0181)."""
-    from app.legacy_import.opinion_access import may_use_opinion_queue
-
-    persona = _persona(request)
-    return (
-        _signed_in(request)
-        and may_use_opinion_queue(persona)
-        and may_read_business_content(persona)
-    )
-
-
 def may_open_history_review(request: HttpRequest) -> bool:
     """Ajaloo ülevaatus: the historical reconciliation queue's own two questions."""
     persona = _persona(request)
@@ -267,11 +256,11 @@ def may_open_register_watch(request: HttpRequest) -> bool:
 
 
 def may_open_development_status(request: HttpRequest) -> bool:
-    """Arendusseis: the department head or the opinion queue's administrator persona."""
-    from app.legacy_import.opinion_access import may_use_opinion_queue
-
+    """Arendusseis: the department head or the administrator persona."""
     persona = _persona(request)
-    return _signed_in(request) and (is_department_head(persona) or may_use_opinion_queue(persona))
+    return _signed_in(request) and (
+        is_department_head(persona) or acting_role(persona) == UserRole.ADMINISTRATOR
+    )
 
 
 def may_sign_in_as_administrator(request: HttpRequest) -> bool:
@@ -437,14 +426,6 @@ GROUPS: tuple[Group, ...] = (
                     "legacy_import:opinion_archive_link",
                     "legacy_import:opinion_archive_file",
                 ),
-            ),
-            Item(
-                "arvamuste_ulevaatus",
-                "Arvamuste ülevaatus",
-                "legacy_import:opinion_queue",
-                may_open_opinion_queue,
-                "Arvamuste sidumine teemadega, mida automaatika ei otsustanud.",
-                also=("legacy_import:opinion_decide",),
             ),
             Item(
                 "ajaloo_ulevaatus",

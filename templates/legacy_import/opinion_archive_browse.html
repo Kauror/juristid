@@ -16,10 +16,7 @@
   opinion", and only the third figure — canonical submissions — is a claim that
   Koda sent anything at all.
 
-  Every row links to the letter, not to a queue decision. This surface answers
-  "what did we write about X"; deciding whose letter it is stays in
-  /haldus/arvamuste-ulevaatus/, and the link to it is offered only to somebody
-  who may actually work that queue.
+  Every row links to the letter. This surface answers "what did we write about X".
 {% endcomment %}
 
 {% block haldus_title %}Arvamuste arhiiv{% endblock %}
@@ -32,7 +29,6 @@
         otsing metaandmete järgi
       {% endif %}
     </span>{% endblock %}
-{% block haldus_actions %}{% if can_use_opinion_queue %}<a class="button button--quiet" href="{% url 'legacy_import:opinion_queue' %}">Ava ülevaatus</a>{% endif %}{% endblock %}
 {% block haldus_content %}
 
   {% comment %}

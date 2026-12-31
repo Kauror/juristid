@@ -204,8 +204,8 @@ class OpinionCandidateState(models.TextChoices):
     SUPERSEDED = "SUPERSEDED", "Asendatud uuema tõendiga"
 
 
-#: The states only a person ever puts a row into. ``opinion_decide`` is the sole
-#: writer of every one of them; ``PENDING`` and ``APPLIED`` were written by the
+#: The states only a person ever put a row into, on the review page removed on
+#: 31.12.2026 (docs/adr/0019); ``PENDING`` and ``APPLIED`` were written by the
 #: archive's load and nobody else.
 HUMAN_DECIDED_STATES: frozenset[str] = frozenset(
     {
@@ -214,25 +214,5 @@ HUMAN_DECIDED_STATES: frozenset[str] = frozenset(
         OpinionCandidateState.DUPLICATE,
         OpinionCandidateState.NOT_AN_OPINION,
         OpinionCandidateState.DEFERRED,
-    }
-)
-
-
-#: States a review decision may not move a candidate out of.
-#:
-#: Narrower than "finished", and the two members are here for different
-#: reasons. ``APPLIED`` means a canonical Submission exists and names this row
-#: as its justification, so re-deciding it would leave the register pointing at
-#: an explanation that now says something else. ``SUPERSEDED`` is the record of
-#: what the reconciliation believed before newer evidence replaced it; a
-#: decision written over it destroys the history the state was introduced to
-#: keep (docs/adr/0023).
-#:
-#: The five human states are deliberately absent. A reviewer correcting their
-#: own earlier answer is the queue working, not a regression.
-IRREVERSIBLE_CANDIDATE_STATES: frozenset[str] = frozenset(
-    {
-        OpinionCandidateState.APPLIED,
-        OpinionCandidateState.SUPERSEDED,
     }
 )

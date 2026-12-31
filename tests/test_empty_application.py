@@ -217,7 +217,6 @@ def test_the_department_head_sees_the_same_surfaces_answer(client, empty_world, 
 
 
 ADMINISTRATOR_SURFACES = [
-    "legacy_import:opinion_queue",
     "legacy_import:review_queue",
 ]
 

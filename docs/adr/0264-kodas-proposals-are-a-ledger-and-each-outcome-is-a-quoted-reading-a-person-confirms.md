@@ -330,3 +330,19 @@ had not been read again since they were analysed, and a new opinion on one would
 
 Migration `ai_helpers/0020` widens the values `StageCheck.stage` allows. No row changes and nothing else is asked of the
 model.
+
+## Amendment 31.12.2026: «Teiste seisukohad» has no «Kinnita», and its dot is each person's own
+
+KO, 31.12.2026: «let's fix them all», on a check of every button's name and effect. «Kinnita» on another organisation's
+position stored a name and a time, and nothing followed from it.
+
+1. **«Kinnita» and «Kinnitatud» are gone; «Jäta kõrvale» stays** and hides a position for everybody, as before, also one
+   confirmed earlier.
+2. **The dot and the tab's number are for the opinions this person has not seen** on that Teema. Opening the «AI» tab
+   shows the dot once more and clears it for them alone. The findings stay in the list. The dot's hint is «Uus arvamus
+   teiselt organisatsioonilt» (KO, 31.12.2026: «Yeah, that's better»), because nothing there waits for a decision.
+3. **It comes back with a new opinion**, not with a new comparison of the same ones: what is remembered is the opinion's
+   file (`PositionSeen`: person, Teema, document). An opinion with a position confirmed earlier is not new to anybody.
+4. The table is personal: left out of the data export, and withheld from the `mcp` role.
+
+Migration `ai_helpers/0021` adds an empty table. After the release everybody's dot stands until they open the tab.

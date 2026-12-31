@@ -104,7 +104,7 @@ def test_there_are_haldus_routes_to_check():
     """Guards the guard: a walk that stopped finding routes would pass in silence."""
     names = _haldus_url_names()
     assert len(names) >= 60
-    assert {"haldus:index", "account_admin:list", "legacy_import:opinion_queue"} <= names
+    assert {"haldus:index", "account_admin:list", "legacy_import:review_queue"} <= names
 
 
 def test_every_haldus_page_has_exactly_one_sidebar_home():
@@ -135,7 +135,6 @@ def test_no_existing_address_moved():
         ("account_admin:list", "/haldus/kasutajad/"),
         ("account_admin:without_owner", "/haldus/kasutajad/ilma-vastutajata/"),
         ("reference_data:index", "/haldus/klassifikaatorid/"),
-        ("legacy_import:opinion_queue", "/haldus/arvamuste-ulevaatus/"),
         ("legacy_import:review_queue", "/haldus/ajaloo-ulevaatus/"),
         ("legacy_import:opinion_archive_browse", "/haldus/arvamuste-arhiiv/"),
         ("core:development_status", "/haldus/arendus/"),

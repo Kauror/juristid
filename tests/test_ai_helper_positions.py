@@ -593,7 +593,7 @@ def _fingerprints() -> dict[str, str]:
 
 
 @pytest.mark.django_db
-def test_the_tab_shows_the_positions_and_a_writer_confirms_and_sets_aside(
+def test_the_tab_shows_the_positions_and_a_writer_sets_one_aside(
     client, bill, riigikogu, specialist
 ):
     matter = _follow(bill, owner=specialist)
@@ -612,19 +612,75 @@ def test_the_tab_shows_the_positions_and_a_writer_confirms_and_sets_aside(
     }
     assert f'/{documents["Näidisliit"]}/download"' in tab
 
+    # «Kinnita» stored a name and a time and nothing followed from it (KO 31.12.2026).
+    section = tab[tab.index('id="ai-positions"') :]
+    section = section[: section.index("</section>")]
+    assert ">Kinnita<" not in section and section.count(">Jäta kõrvale<") == 2
+
     prints = _fingerprints()
-    answer = client.post(_decide_url(matter), {"leid": prints["Näidisliit"], "otsus": "kinnita"})
+    answer = client.post(_decide_url(matter), {"leid": prints["Näidisühing"], "otsus": "jata"})
     assert answer.status_code == 302 and answer["Location"].startswith(_tab(matter))
-    client.post(_decide_url(matter), {"leid": prints["Näidisühing"], "otsus": "jata"})
-    decided = {d.fingerprint: d for d in FindingDecision.objects.filter(matter=matter)}
-    assert decided[prints["Näidisliit"]].status == ProposalStatus.ACCEPTED
-    assert decided[prints["Näidisliit"]].decided_by == specialist
-    assert decided[prints["Näidisühing"]].status == ProposalStatus.DISMISSED
+    decision = FindingDecision.objects.get(matter=matter)
+    assert decision.fingerprint == prints["Näidisühing"] and decision.decided_by == specialist
+    assert decision.status == ProposalStatus.DISMISSED
 
     tab = client.get(_tab(matter)).content.decode()
-    assert "Näidisliit seisukoht." in tab and "Kinnitatud" in tab
+    assert "Näidisliit seisukoht." in tab
     assert "Näidisühing seisukoht." not in tab
     assert positions.badge(specialist, matter) == (0, True)
+
+
+def _dot(html: str) -> bool:
+    section = html[html.index('id="ai-positions"') :]
+    return 'class="aidot"' in section[: section.index("</summary>")]
+
+
+@pytest.mark.django_db
+def test_the_dot_is_each_persons_until_they_open_the_tab_and_returns_with_a_new_opinion(
+    client, bill, riigikogu, detail, specialist, reader
+):
+    matter = _follow(bill, owner=specialist)
+    positions.run(_on(), 5, False, _model())
+    teema = reverse("matters:matter_detail", kwargs={"pk": matter.pk})
+    client.force_login(specialist)
+    client.get(teema)  # another tab clears nothing
+    assert positions.badge(specialist, matter) == (2, True)
+    first = client.get(_tab(matter)).content.decode()
+    assert _dot(first)  # shown on this visit
+    assert 'title="Uus arvamus teiselt organisatsioonilt"' in first
+    assert 'title="Ootab otsust"' not in first
+    assert positions.badge(specialist, matter) == (0, True)
+    again = client.get(_tab(matter)).content.decode()
+    assert not _dot(again) and "Näidisliit seisukoht." in again  # the finding stays
+    assert positions.badge(reader, matter) == (2, True)  # nobody else's dot
+
+    # Compared again with a third opinion: the dot is back for that one alone.
+    row = Analysis.objects.get(status=AnalysisStatus.DONE)
+    row.result["issues"][0]["positions"].append(_position("Kolmas ühing", "uus lause", THIRD_FILE))
+    row.result["issues"][0]["positions"][0]["quote"] = "sama arvamuse teine lause"
+    row.save()
+    assert positions.badge(specialist, matter) == (1, True)
+    assert _dot(client.get(_tab(matter)).content.decode())
+    assert not _dot(client.get(_tab(matter)).content.decode())
+
+
+@pytest.mark.django_db
+def test_an_opinion_confirmed_earlier_is_not_new_and_can_be_set_aside(
+    client, bill, riigikogu, specialist
+):
+    matter = _follow(bill, owner=specialist)
+    positions.run(_on(), 5, False, _model())
+    prints = _fingerprints()
+    FindingDecision.objects.create(
+        helper=Helper.POSITIONS,
+        matter=matter,
+        fingerprint=prints["Näidisliit"],
+        status=ProposalStatus.ACCEPTED,
+        decided_by=specialist,
+    )
+    assert positions.badge(specialist, matter) == (1, True)
+    positions.decide(specialist, matter, prints["Näidisliit"], "jata", {})
+    assert FindingDecision.objects.get().status == ProposalStatus.DISMISSED
 
 
 @pytest.mark.django_db
@@ -676,17 +732,18 @@ def test_a_decided_position_is_refused(client, bill, riigikogu, specialist):
     matter = _follow(bill, owner=specialist)
     positions.run(_on(), 5, False, _model())
     prints = _fingerprints()
-    positions.decide(specialist, matter, prints["Näidisliit"], "kinnita", {})
+    positions.decide(specialist, matter, prints["Näidisliit"], "jata", {})
     with refused(koda_said.ALREADY):
         positions.decide(specialist, matter, prints["Näidisliit"], "jata", {})
-    with refused(positions.UNKNOWN):
-        positions.decide(specialist, matter, prints["Näidisühing"], "muu", {})
+    for unknown in ("muu", "kinnita"):
+        with refused(positions.UNKNOWN):
+            positions.decide(specialist, matter, prints["Näidisühing"], unknown, {})
     client.force_login(specialist)
     again = client.post(
         _decide_url(matter), {"leid": prints["Näidisliit"], "otsus": "jata"}, follow=True
     )
     assert koda_said.ALREADY in again.content.decode()
-    assert FindingDecision.objects.get().status == ProposalStatus.ACCEPTED
+    assert FindingDecision.objects.get().status == ProposalStatus.DISMISSED
 
 
 @pytest.mark.django_db
@@ -721,7 +778,7 @@ def test_nothing_mocked_shows_in_production(settings, client, bill, riigikogu, s
     assert positions.panel()["bills"][0]["analysis"] is None
     prints = _fingerprints()
     with pytest.raises(Http404):
-        positions.decide(specialist, matter, prints["Näidisliit"], "kinnita", {})
+        positions.decide(specialist, matter, prints["Näidisliit"], "jata", {})
 
 
 # -- the register's order never decides (991 SE, 25.12.2026) ------------------------

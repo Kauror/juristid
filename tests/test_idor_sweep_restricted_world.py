@@ -192,7 +192,6 @@ NOT_MATTER_DATA = {
     "register_watch:riigikogu_unlink": "Riigikogu bill tie",
     "legacy_import:opinion_archive_file": "archive",
     "legacy_import:opinion_archive_link": "archive",
-    "legacy_import:opinion_decide": "archive",
     "legacy_import:review_decide": "historical review",
     "legacy_import:source_page": "historical source",
     "legacy_import:source_xml": "historical source",

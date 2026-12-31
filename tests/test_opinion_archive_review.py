@@ -141,17 +141,6 @@ def supersede(*, superseded, replacement) -> None:
     superseded.save()
 
 
-def test_a_retired_proposal_is_out_of_the_default_queue(client, administrator, item, normal_matter):
-    old = candidate(item, klass=OpinionMatchClass.UNMATCHED)
-    new = candidate(item, matter=normal_matter, klass=OpinionMatchClass.REVIEW_REQUIRED)
-    supersede(superseded=old, replacement=new)
-
-    client.force_login(administrator)
-    response = client.get(reverse("legacy_import:opinion_queue"))
-    body = response.content.decode()
-    assert str(old.pk) not in body
-
-
 def test_an_inconsistent_chain_is_a_finding(item, normal_matter):
     old = candidate(item, klass=OpinionMatchClass.UNMATCHED)
     new = candidate(item, matter=normal_matter, klass=OpinionMatchClass.REVIEW_REQUIRED)

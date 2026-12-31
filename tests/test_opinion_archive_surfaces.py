@@ -1,10 +1,4 @@
-"""The operator queue and the coverage numbers the archive makes measurable.
-
-Two things are being defended here.
-
-The queue is an *administrative* surface. A specialist opening it would be
-reading migration bookkeeping about matters they may have no business seeing,
-so the role check is a test rather than a convention.
+"""The coverage numbers the archive makes measurable.
 
 The metrics have to keep saying what they mean. Stage 2H makes historical
 submission counts possible for the first time, and the danger in that is a
@@ -25,9 +19,7 @@ from app.legacy_import.opinion_archive import (
     OpinionArchiveItem,
     OpinionMatchCandidate,
 )
-from app.legacy_import.opinion_binary import OpinionArchiveBinary, OpinionArchiveMatterLink
 from app.legacy_import.opinion_enums import (
-    ArchiveLinkBasis,
     OpinionCandidateState,
     OpinionMatchClass,
 )
@@ -40,7 +32,6 @@ from app.submissions.enums import (
 )
 from app.submissions.models import SubmissionRecipient
 from tests import factories
-from tests.break_glass import grant_to
 
 pytestmark = pytest.mark.django_db
 
@@ -97,29 +88,6 @@ def context(db):
     return build
 
 
-@pytest.fixture
-def break_glass(administrator):
-    """An active break-glass grant for the `administrator` fixture.
-
-    Since docs/adr/0181 an administrator reads no business content without one,
-    so a queue decision that names a Matter cannot find the Matter without it
-    («Valitud teemat ei leitud»). The queue's own gate is unchanged.
-    """
-    from datetime import timedelta
-
-    from django.utils import timezone
-
-    from app.accounts.models import BreakGlassGrant
-
-    return BreakGlassGrant.objects.create(
-        user=administrator,
-        granted_by=factories.DepartmentHeadFactory(),
-        reason="Arhiivi ülevaatus",
-        starts_at=timezone.now() - timedelta(minutes=1),
-        expires_at=timezone.now() + timedelta(hours=1),
-    )
-
-
 def candidate(batch, item, *, matter=None, state=OpinionCandidateState.PENDING, klass=None):
     return OpinionMatchCandidate.objects.create(
         item=item,
@@ -128,131 +96,6 @@ def candidate(batch, item, *, matter=None, state=OpinionCandidateState.PENDING, 
         match_class=klass or OpinionMatchClass.REVIEW_REQUIRED,
         state=state,
     )
-
-
-# ---------------------------------------------------------------------------
-# Authorization
-# ---------------------------------------------------------------------------
-
-
-def test_the_queue_is_administrative_and_a_specialist_is_refused(client, specialist):
-    client.force_login(specialist)
-    response = client.get(reverse("legacy_import:opinion_queue"))
-    assert response.status_code == 403
-
-
-def test_an_administrator_may_open_the_queue(client, administrator):
-    batch, item = catalogue()
-    candidate(batch, item)
-    client.force_login(grant_to(administrator))
-    response = client.get(reverse("legacy_import:opinion_queue"))
-    assert response.status_code == 200
-    body = response.content.decode()
-    # The card identifies the file by what it says it is and by its hash, which
-    # is what a reviewer needs; the storage filename is not the identity.
-    assert "Näidisarvamus" in body
-    assert item.sha256[:12] in body
-
-
-def test_a_decision_requires_a_post(client, administrator):
-    batch, item = catalogue()
-    row = candidate(batch, item)
-    client.force_login(administrator)
-    assert client.get(reverse("legacy_import:opinion_decide", args=[row.pk])).status_code == 405
-
-
-# ---------------------------------------------------------------------------
-# Decisions
-# ---------------------------------------------------------------------------
-
-
-def test_linking_records_the_matter_without_claiming_the_letter_was_sent(
-    client, administrator, break_glass, normal_matter
-):
-    batch, item = catalogue()
-    item.binary = OpinionArchiveBinary.objects.create(
-        sha256=item.sha256,
-        size_bytes=item.size_bytes,
-        mime_type="application/pdf",
-        storage_key=f"synthetic/{item.sha256}",
-        source_archive_sha256="a" * 64,
-        materialized_at=batch.started_at,
-    )
-    item.save()
-    row = candidate(batch, item, matter=normal_matter)
-    client.force_login(administrator)
-
-    client.post(
-        reverse("legacy_import:opinion_decide", args=[row.pk]),
-        {"decision": "link", "note": "Sünteetiline märkus"},
-    )
-    row.refresh_from_db()
-    assert row.state == OpinionCandidateState.LINKED
-    assert row.review_approves_submission is False
-    assert row.decided_by_id == administrator.pk
-    # The letter is tied to the Teema, as «Seo teemaga» on its own page does (KO 31.12.2026).
-    (link,) = OpinionArchiveMatterLink.objects.filter(binary=item.binary)
-    assert link.matter == normal_matter and link.linked_by == administrator
-    assert link.basis == ArchiveLinkBasis.REVIEWED and link.candidate == row
-
-
-def test_a_letter_is_not_put_off_from_the_queue(client, administrator, break_glass, normal_matter):
-    """«Lükka edasi» hid the letter until somebody filtered for it (KO 31.12.2026)."""
-    batch, item = catalogue()
-    row = candidate(batch, item, matter=normal_matter)
-    client.force_login(administrator)
-    assert "Lükka edasi" not in client.get(reverse("legacy_import:opinion_queue")).content.decode()
-    client.post(reverse("legacy_import:opinion_decide", args=[row.pk]), {"decision": "defer"})
-    row.refresh_from_db()
-    assert row.state == OpinionCandidateState.PENDING
-
-
-def test_a_letter_put_off_earlier_can_still_be_decided(
-    client, administrator, break_glass, normal_matter
-):
-    batch, item = catalogue()
-    row = candidate(batch, item, matter=normal_matter, state=OpinionCandidateState.DEFERRED)
-    client.force_login(administrator)
-    url = reverse("legacy_import:opinion_decide", args=[row.pk])
-    page = client.get(reverse("legacy_import:opinion_queue"), {"olek": "DEFERRED"})
-    assert url in page.content.decode()
-    client.post(url, {"decision": "link"})
-    row.refresh_from_db()
-    assert row.state == OpinionCandidateState.LINKED
-
-
-def test_the_queue_offers_no_confirmation_of_a_sending(
-    client, administrator, break_glass, normal_matter
-):
-    """Nothing would file the opinion, so the queue neither offers nor accepts it."""
-    batch, item = catalogue()
-    row = candidate(batch, item, matter=normal_matter)
-    client.force_login(administrator)
-
-    page = client.get(reverse("legacy_import:opinion_queue")).content.decode()
-    assert "Kinnita saadetuks" not in page
-    assert "Seo teemaga" in page
-
-    client.post(
-        reverse("legacy_import:opinion_decide", args=[row.pk]),
-        {"decision": "confirm-sent", "sent_date": "2024-04-10"},
-    )
-    row.refresh_from_db()
-    assert row.state == OpinionCandidateState.PENDING
-    assert row.review_approves_submission is False
-
-
-def test_deciding_twice_leaves_one_decision(client, administrator, break_glass, normal_matter):
-    batch, item = catalogue()
-    row = candidate(batch, item, matter=normal_matter)
-    client.force_login(administrator)
-    url = reverse("legacy_import:opinion_decide", args=[row.pk])
-
-    client.post(url, {"decision": "link"})
-    client.post(url, {"decision": "link"})
-    row.refresh_from_db()
-    assert row.state == OpinionCandidateState.LINKED
-    assert OpinionMatchCandidate.objects.count() == 1
 
 
 # ---------------------------------------------------------------------------
@@ -276,12 +119,11 @@ def test_occurrences_and_distinct_binaries_are_reported_separately(context, spec
     assert compute(keys.OPINION_ARCHIVE_DISTINCT_BINARIES, ctx).value == 1
 
 
-def test_an_unresolved_file_is_reported_as_unresolved_not_as_a_missing_opinion(context, specialist):
+def test_an_unresolved_file_is_neither_covered_nor_a_missing_opinion(context, specialist):
     batch, item = catalogue()
     candidate(batch, item)
     ctx = context(specialist)
 
-    assert compute(keys.OPINION_ARCHIVE_UNRESOLVED, ctx).value == 1
     assert compute(keys.OPINION_ARCHIVE_MATTER_COVERAGE, ctx).value == 0
     assert compute(keys.HISTORICAL_SUBMISSION_COVERAGE, ctx).value == 0
 
@@ -311,14 +153,14 @@ def test_a_candidate_naming_a_restricted_matter_counts_for_every_reader_and_no_o
     """
     restricted = factories.MatterFactory(owner=specialist, visibility=Visibility.RESTRICTED)
     batch, item = catalogue()
-    candidate(batch, item, matter=restricted)
+    candidate(batch, item, matter=restricted, state=OpinionCandidateState.LINKED)
     assert _sees(specialist, restricted) and _sees(reader, restricted)
     assert not _sees(administrator, restricted)
 
-    owner = compute(keys.OPINION_ARCHIVE_UNRESOLVED, context(specialist)).value
-    assert compute(keys.OPINION_ARCHIVE_UNRESOLVED, context(reader)).value == owner == 1
+    owner = compute(keys.OPINION_ARCHIVE_MATTER_COVERAGE, context(specialist)).value
+    assert compute(keys.OPINION_ARCHIVE_MATTER_COVERAGE, context(reader)).value == owner == 100
     with _withheld():
-        compute(keys.OPINION_ARCHIVE_UNRESOLVED, context(administrator))
+        compute(keys.OPINION_ARCHIVE_MATTER_COVERAGE, context(administrator))
 
 
 def _sees(user, matter) -> bool:
@@ -500,30 +342,3 @@ def test_a_date_only_submission_never_renders_an_invented_time(client, specialis
     assert "10.4.2024 00:00" not in body
     assert "10.04.2024" not in body
     assert submission.sent_at_precision == SentAtPrecision.DATE
-
-
-def test_an_archive_file_is_never_settled_on_a_test_matter(client, administrator, break_glass):
-    """QA-STATS-04: the archive is real correspondence; a TEST Matter is not its home.
-
-    Settling a letter on a development record put real evidence on it and
-    counted the test as archive coverage. The refusal names itself, and the
-    candidate stays in the queue untouched.
-    """
-    from django.contrib.messages import get_messages
-
-    from app.legacy_import.opinion_views import TEST_MATTER_REFUSED
-    from app.matters.enums import MatterDataClass
-
-    test_matter = factories.MatterFactory(data_class=MatterDataClass.TEST)
-    batch, item = catalogue()
-    row = candidate(batch, item, matter=test_matter)
-    client.force_login(administrator)
-
-    response = client.post(
-        reverse("legacy_import:opinion_decide", args=[row.pk]),
-        {"decision": "link"},
-    )
-    assert [str(m) for m in get_messages(response.wsgi_request)] == [TEST_MATTER_REFUSED]
-    row.refresh_from_db()
-    assert row.state == OpinionCandidateState.PENDING
-    assert row.review_approves_submission is False

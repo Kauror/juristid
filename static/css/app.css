@@ -6557,7 +6557,7 @@ fieldset,
  * not flatten into done/not-done. Each carries its word plus a tone; LINKED is
  * deliberately not the confirmed-sent green, because "this file belongs to
  * this matter" and "Koda sent this on a date" are different claims and the
- * queue exists to keep them apart (app/legacy_import/opinion_views.py).
+ * archive keeps them apart (docs/adr/0019).
  * ==================================================================== */
 
 .reviewstate {

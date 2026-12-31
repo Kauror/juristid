@@ -10,8 +10,6 @@ Every test here fails on the commit before its fix.
 
 from __future__ import annotations
 
-import datetime
-
 import pytest
 from django.urls import reverse
 
@@ -25,7 +23,6 @@ from app.submissions.services import (
     mark_submission_sent,
 )
 from tests import factories
-from tests.break_glass import grant_to
 
 pytestmark = pytest.mark.django_db
 
@@ -172,108 +169,6 @@ def test_ordinary_evidence_selection_is_unaffected(
 # ---------------------------------------------------------------------------
 # P2 — a finished opinion candidate is not re-decided
 # ---------------------------------------------------------------------------
-
-
-@pytest.fixture
-def archive_candidate(db):
-    """One catalogued occurrence and a proposal on it."""
-    from app.legacy_import.opinion_archive import (
-        OpinionArchiveBatch,
-        OpinionArchiveItem,
-        OpinionMatchCandidate,
-    )
-    from app.legacy_import.opinion_enums import OpinionMatchClass
-
-    batch = OpinionArchiveBatch.objects.create(
-        archive_sha256="a" * 64,
-        importer_version="test/0",
-        started_at=datetime.datetime(2026, 1, 1, tzinfo=datetime.UTC),
-    )
-    item = OpinionArchiveItem.objects.create(
-        batch=batch,
-        archive_sha256="a" * 64,
-        archive_relative_path="Opinions/naidis.pdf",
-        original_filename="naidis.pdf",
-        sha256="b" * 64,
-        size_bytes=512,
-        detected_type="application/pdf",
-        filename_date=datetime.date(2024, 4, 10),
-        filename_recipient="Naidisministeerium",
-        filename_title="Naidisarvamus",
-    )
-
-    def build(*, state, matter=None):
-        return OpinionMatchCandidate.objects.create(
-            item=item,
-            matter=matter,
-            batch=batch,
-            match_class=OpinionMatchClass.REVIEW_REQUIRED,
-            state=state,
-        )
-
-    return build
-
-
-@pytest.mark.parametrize("state", ["APPLIED", "SUPERSEDED"])
-def test_a_finished_candidate_is_not_re_decided(
-    client, administrator, archive_candidate, normal_matter, state
-):
-    """APPLIED is named by a canonical Submission; SUPERSEDED is history.
-
-    The queue renders decision controls only on a PENDING row, so nothing in
-    the interface offered this — which is not a guard. A decision written over
-    either leaves the provenance chain describing something untrue.
-    """
-    candidate = archive_candidate(state=state, matter=normal_matter)
-
-    client.force_login(grant_to(administrator))
-    response = client.post(
-        reverse("legacy_import:opinion_decide", kwargs={"pk": candidate.pk}),
-        {"decision": "reject"},
-        follow=True,
-    )
-
-    candidate.refresh_from_db()
-    assert candidate.state == state
-    assert candidate.decided_by_id is None
-    assert "ei saa uuesti" in response.content.decode()
-
-
-def test_a_reviewer_may_still_correct_their_own_earlier_answer(
-    client, administrator, archive_candidate, normal_matter
-):
-    """The guard is about finished rows, not about changing one's mind."""
-    from app.legacy_import.opinion_enums import OpinionCandidateState
-
-    candidate = archive_candidate(state=OpinionCandidateState.REJECTED, matter=normal_matter)
-
-    client.force_login(grant_to(administrator))
-    client.post(
-        reverse("legacy_import:opinion_decide", kwargs={"pk": candidate.pk}),
-        {"decision": "duplicate"},
-        follow=True,
-    )
-
-    candidate.refresh_from_db()
-    assert candidate.state == OpinionCandidateState.DUPLICATE
-
-
-def test_a_pending_candidate_is_still_decidable(
-    client, administrator, archive_candidate, normal_matter
-):
-    from app.legacy_import.opinion_enums import OpinionCandidateState
-
-    candidate = archive_candidate(state=OpinionCandidateState.PENDING, matter=normal_matter)
-
-    client.force_login(grant_to(administrator))
-    client.post(
-        reverse("legacy_import:opinion_decide", kwargs={"pk": candidate.pk}),
-        {"decision": "reject"},
-        follow=True,
-    )
-
-    candidate.refresh_from_db()
-    assert candidate.state == OpinionCandidateState.REJECTED
 
 
 # ---------------------------------------------------------------------------

@@ -91,8 +91,6 @@ R92_ROUTES: dict[str, str] = {
     "legacy_import:opinion_archive_detail": "haldus/arvamuste-arhiiv/<uuid:pk>/",
     "legacy_import:opinion_archive_file": "haldus/arvamuste-arhiiv/<uuid:pk>/fail/",
     "legacy_import:opinion_archive_link": "haldus/arvamuste-arhiiv/<uuid:pk>/seos/",
-    "legacy_import:opinion_decide": "haldus/arvamuste-ulevaatus/<uuid:pk>/",
-    "legacy_import:opinion_queue": "haldus/arvamuste-ulevaatus/",
     "legacy_import:review_decide": "haldus/ajaloo-ulevaatus/<uuid:pk>/",
     "legacy_import:review_queue": "haldus/ajaloo-ulevaatus/",
     "notifications:reset_settings": "teavitused/seaded/taasta/",
@@ -168,8 +166,6 @@ R92_STATUS: dict[str, dict[str, int]] = {
         "legacy_import:opinion_archive_detail": 404,
         "legacy_import:opinion_archive_file": 404,
         "legacy_import:opinion_archive_link": 405,
-        "legacy_import:opinion_decide": 405,
-        "legacy_import:opinion_queue": 403,
         "legacy_import:review_decide": 405,
         "legacy_import:review_queue": 404,
         "notifications:reset_settings": 405,
@@ -241,8 +237,6 @@ R92_STATUS: dict[str, dict[str, int]] = {
         "legacy_import:opinion_archive_detail": 404,
         "legacy_import:opinion_archive_file": 404,
         "legacy_import:opinion_archive_link": 405,
-        "legacy_import:opinion_decide": 405,
-        "legacy_import:opinion_queue": 403,
         "legacy_import:review_decide": 405,
         "legacy_import:review_queue": 404,
         "notifications:reset_settings": 405,
@@ -303,7 +297,7 @@ def _sidebar(body: str) -> str:
 
 def test_the_frozen_tables_are_not_empty():
     """Guards the guard: an empty table would prove nothing in silence."""
-    assert len(R92_ROUTES) >= 70
+    assert len(R92_ROUTES) >= 68
     assert set(R92_STATUS["lawyer"]) == set(R92_STATUS["reader"]) == set(R92_ROUTES)
 
 

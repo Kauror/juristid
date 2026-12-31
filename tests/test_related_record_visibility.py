@@ -24,7 +24,6 @@ without a business role, who now reads no Matter at all without a grant.
 from __future__ import annotations
 
 import datetime as dt
-import uuid
 from html.parser import HTMLParser
 
 import pytest
@@ -41,7 +40,6 @@ from app.matters.models import MatterEngagement, MatterExternalPosition
 from app.matters.removal import remove_matter_record
 from app.submissions.enums import SubmissionStatus
 from tests import factories
-from tests.break_glass import grant_to
 
 pytestmark = pytest.mark.django_db
 
@@ -423,144 +421,6 @@ def _candidate(archive_item, matter=None, klass=OpinionMatchClass.CONTENT_MULTI_
     )
 
 
-def test_the_opinion_queue_names_no_restricted_matter(
-    client,
-    administrator,
-    archive_item,
-    hidden_matter,
-    normal_matter,
-):
-    _candidate(archive_item, hidden_matter)
-    _candidate(archive_item, normal_matter)
-    client.force_login(administrator)
-
-    # Since docs/adr/0181 the queue's rows are business content: without a
-    # grant the administrator gets a refusal that names no Matter and no letter.
-    response = client.get(reverse("legacy_import:opinion_queue"))
-    body = response.content.decode()
-
-    assert response.status_code == 403
-    assert HIDDEN_MATTER not in body
-    assert str(hidden_matter.pk) not in body
-    assert normal_matter.title[:40] not in body
-    assert str(normal_matter.pk) not in body
-    assert "Naidisarvamus" not in body
-
-
-def _decide(client, candidate, matter_id):
-    return client.post(
-        reverse("legacy_import:opinion_decide", kwargs={"pk": candidate.pk}),
-        {"decision": "link", "matter": matter_id},
-        follow=True,
-    )
-
-
-def _messages(response) -> list[str]:
-    return [str(message) for message in response.context["messages"]]
-
-
-def test_a_crafted_link_to_a_hidden_matter_is_refused_like_a_missing_one(
-    client,
-    administrator,
-    archive_item,
-    hidden_matter,
-    specialist,
-):
-    from app.matters.deletion import delete_matter
-
-    tombstone = factories.MatterFactory(owner=specialist)
-    delete_matter(matter=tombstone, actor=specialist)
-    client.force_login(administrator)
-
-    # Without a grant the decision route refuses before it reads anything
-    # (docs/adr/0181), and nothing moves.
-    unread = _candidate(archive_item, klass=OpinionMatchClass.values[-1])
-    response = _decide(client, unread, str(hidden_matter.pk))
-    assert response.status_code == 403
-    unread.refresh_from_db()
-    assert unread.state == OpinionCandidateState.PENDING and unread.matter_id is None
-    unread.delete()
-
-    # With one, the administrator reads every Matter, so a Matter cannot be
-    # hidden from them any more; what must still answer alike is everything
-    # that is not a readable Matter.
-    grant_to(administrator)
-    answers = {}
-    for (label, target), klass in zip(
-        (
-            ("random", str(uuid.uuid4())),
-            ("tombstone", str(tombstone.pk)),
-            ("malformed", "not-a-uuid"),
-        ),
-        # One matterless proposal per archive_item and class is a database rule.
-        OpinionMatchClass.values,
-        strict=False,
-    ):
-        candidate = _candidate(archive_item, klass=klass)
-        response = _decide(client, candidate, target)
-        assert response.status_code == 200, label
-        candidate.refresh_from_db()
-        assert candidate.state == OpinionCandidateState.PENDING, label
-        assert candidate.matter_id is None, label
-        answers[label] = _messages(response)
-
-    assert len({tuple(answer) for answer in answers.values()}) == 1, answers
-    assert answers["random"] == ["Valitud teemat ei leitud."]
-
-
-def test_a_proposal_pointing_at_a_hidden_matter_cannot_be_confirmed(
-    client,
-    administrator,
-    archive_item,
-    hidden_matter,
-):
-    candidate = _candidate(archive_item, hidden_matter)
-    client.force_login(administrator)
-
-    # An administrator without a grant reads no Matter, and since
-    # docs/adr/0181 the decision route refuses them before reading any.
-    response = client.post(
-        reverse("legacy_import:opinion_decide", kwargs={"pk": candidate.pk}),
-        {"decision": "link"},
-    )
-
-    candidate.refresh_from_db()
-    assert response.status_code == 403
-    assert candidate.state == OpinionCandidateState.PENDING
-
-
-def test_a_link_to_a_visible_matter_still_works(
-    client,
-    administrator,
-    department_head,
-    archive_item,
-    normal_matter,
-):
-    """Visible to the administrator through a break-glass grant (docs/adr/0181).
-
-    Without one an administrator reads no Matter, so the link would be refused
-    exactly as a link to a hidden one is.
-    """
-    from datetime import timedelta
-
-    from app.accounts.services import grant_break_glass
-
-    grant_break_glass(
-        user=administrator,
-        granted_by=department_head,
-        reason="Arhiivi sidumine",
-        duration=timedelta(hours=1),
-    )
-    candidate = _candidate(archive_item)
-    client.force_login(administrator)
-
-    _decide(client, candidate, str(normal_matter.pk))
-
-    candidate.refresh_from_db()
-    assert candidate.state == OpinionCandidateState.LINKED
-    assert candidate.matter_id == normal_matter.pk
-
-
 @pytest.fixture
 def historical_candidate(hidden_matter):
     from app.legacy_import.source_pages import HistoricalMatchCandidate, LegacySourcePage
@@ -670,6 +530,6 @@ def test_no_surface_reveals_more_than_the_matter_itself(
     assert "maatriksi-salajane" not in sent  # restricted below its Submission: never named
 
     if role == "administrator":
-        queue = client.get(reverse("legacy_import:opinion_queue")).content.decode()
-        assert HIDDEN_MATTER not in queue
-        assert str(hidden.pk) not in queue
+        archive = client.get(reverse("legacy_import:opinion_archive_browse")).content.decode()
+        assert HIDDEN_MATTER not in archive
+        assert str(hidden.pk) not in archive
