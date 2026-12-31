@@ -354,6 +354,9 @@ production; and for the five records with no status line, add one when the recor
 **Numbers with no record on this branch.** `tests/test_architecture_decisions.py`
 requires every gap in the numbering to be named here:
 
+- 0285 — reserved for «OneNote pages without a Teema become closed archive Teemad»
+  (`feat/onenote-archive-teemad`, not yet merged). The record lands with that branch, which then
+  removes this line.
 - 0255 — reserved for «AI helpers test bed», PR 877 (not yet merged). The record lands with that PR,
   which then removes this line.
 - 0246 — reserved for «LimeSurvey», PR 813 (not yet merged; waiting on the owner). The record lands
@@ -558,3 +561,4 @@ Naming: `NNNN-short-decision-title.md`.
 | [0283](0283-waiting-suggestions-are-answered-in-one-place.md) | Waiting suggestions are answered in one place: Haldus → «Ootab otsust» lists what the helpers prepared, one class per kind, open to every business reader and linked from Haldus only; answers go through the Teema's own services, bound to what the person saw; «Kinnita valitud» one page at most, refused by the server for rows marked «Vaata üle», unclear or unsure; «Muuda» leaves the row waiting, «Võta tagasi» restores it; **additive migration** `ai_helpers/0013` | Accepted |
 | [0284](0284-three-background-helpers-share-one-container.md) | Three background helpers share one container: `searchindex`, `intake-sweeper` and `notifications` are three processes in `worker`, each started again on its own and asked its own question by `check_worker`; the monitor reads whether each stays up; no migration; amends where 0041, 0177 and 0188 run | Accepted |
 | [0285](0285-onenote-pages-without-a-teema-become-closed-archive-teemad.md) | OneNote pages without a Teema become closed archive Teemad: marked by their own import record, on no list and in no figure, found by search and by address; `without_onenote_archive()` named by each surface, never the default manager; the register's replacement leaves them alone; one all-or-nothing command with a journal, and an undo through a third named door | Accepted |
+| [0286](0286-a-sent-opinion-keeps-its-signed-original.md) | A sent opinion keeps its signed original: `add_signed_original` adds a signed container to a SENT opinion as one more sent file, only when a file inside has the same SHA-256 as the opinion's own `final_version`, read from the stored bytes; `remove_signed_original` takes back only that; both audited; every other file is still refused after the send; no page and no command; amends 0144 §5; `audit/0052` (two event names, no row or column changes) | Proposed |
