@@ -167,6 +167,7 @@ def _nightly_steps() -> list[dict[str, Any]] | None:
     for row in rows:
         row["label"] = STEP_LABELS.get(row["step"], row["step"])
         row["outcome_label"] = NIGHTLY_OUTCOME_LABELS.get(row["outcome"], row["outcome"])
+        row["left_out"] = nightly_outcome.topics_left_out(str(row.get("reason", "")))
         row["timeout"] = str(row.get("reason", "")).startswith(("TIMEOUT", "BUSY", "STUCK"))
     return rows
 

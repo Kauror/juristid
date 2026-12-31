@@ -47,6 +47,7 @@ from app.audit.enums import SecurityEventType
 from app.audit.services import record_security_event
 from app.core.errors import DomainError
 from app.legacy_import.lovable_display import JuristidNames, juristid_names, juristid_text
+from app.legacy_import.lovable_left_out import LeftOut
 from app.legacy_import.lovable_sync import (
     FIELD_POLICY,
     STEP_FIELDS,
@@ -555,7 +556,11 @@ def _split_reviews(views: list[RequestView]) -> list[RequestView]:
 
 
 def _recent(lane: str, now: dt.datetime, runner: RunnerStatus) -> list[RequestView]:
-    rows = DataSyncRequest.objects.filter(lane=lane).select_related("requested_by", "sync_run")
+    rows = (
+        DataSyncRequest.objects.filter(lane=lane)
+        .select_related("requested_by", "sync_run")
+        .defer("sync_run__left_out")
+    )
     return _split_reviews(
         [
             request_view(r, now=now, runner=runner)
@@ -639,6 +644,84 @@ def inventory_coverage() -> Coverage:
     )
 
 
+@dataclass(frozen=True)
+class LeftOutRow:
+    number: str
+    reason: str
+    #: The decision that leaves it out, or "".
+    decision: str
+    new: bool
+
+
+@dataclass(frozen=True)
+class LeftOutList:
+    known: bool
+    undecided: int
+    rows: list[LeftOutRow]
+
+
+def left_out_reason(code: str) -> str:
+    """Why a topic is not followed, in the words the pages already use."""
+    from app.legacy_import import lovable_inventory as inventory
+    from app.legacy_import import lovable_left_out, lovable_sync
+    from app.legacy_import.lovable_sync_models import NewTopicStatus
+
+    words: dict[str, Any] = {
+        inventory.EXACT_NOT_ENROLLED: LOVABLE_REASONS[lovable_sync.NEW_UUID_LIVE],
+        inventory.EXACT_COHORT_RETIRED: LOVABLE_REASONS[lovable_sync.NEW_UUID_LIVE],
+        inventory.EXACT_ENROLLED: LOVABLE_REASONS[lovable_sync.NEW_UUID_LIVE],
+        inventory.TOMBSTONE_UUID: LOVABLE_REASONS[lovable_sync.NEW_UUID_TOMBSTONE],
+        inventory.TOMBSTONE_REFERENCE: LOVABLE_REASONS[lovable_sync.NEW_REFERENCE_DELETED],
+        inventory.REFERENCE_HELD_BY_OTHER_IDENTITY: LOVABLE_REASONS[
+            lovable_sync.NEW_REFERENCE_TAKEN
+        ],
+        inventory.SAME_REFERENCE_NO_IDENTITY: inventory.Category.LINK_ENRICHMENT.label,
+        inventory.ARCHIVE_PAGE_GUID: inventory.Category.ARCHIVE_UNLINKED.label,
+        inventory.PROVEN_ABSENT: inventory.Category.ABSENT.label,
+        inventory.NO_VALID_REFERENCE: "Teema number puudub või ei vasta aastale",
+        inventory.REFERENCE_YEAR_MISMATCH: "Teema number puudub või ei vasta aastale",
+        lovable_left_out.AWAITING_CREATION: NewTopicStatus.PLANNED.label,
+        lovable_left_out.NOT_KNOWN: "Teadmata",
+        **dict.fromkeys(
+            (
+                inventory.UUID_ON_SEVERAL_TEEMAD,
+                inventory.SOURCE_REFERENCE_SHARED,
+                inventory.REFERENCE_ON_SEVERAL_TEEMAD,
+                inventory.NEAR_IDENTICAL_TITLE,
+                inventory.NEAR_IDENTICAL_TEEMA_TITLE,
+            ),
+            inventory.Category.POSSIBLE_DUPLICATE.label,
+        ),
+    }
+    return str(words.get(code) or LOVABLE_REASONS.get(code, code)).rstrip(".")
+
+
+def left_out_list(found: LeftOut | None) -> LeftOutList | None:
+    """The list as the page shows it, the undecided first. Numbers and reasons,
+    never a title."""
+    from app.legacy_import.lovable_inventory_models import InventoryDecisionKind
+
+    if found is None:
+        return None
+    read = ""
+    if found.inventory_taken_at:
+        day = timezone.localtime(dt.datetime.fromisoformat(found.inventory_taken_at))
+        read = f" (inventuur {day.day}.{day.month}.{day.year})"
+    return LeftOutList(
+        known=found.known,
+        undecided=found.undecided,
+        rows=[
+            LeftOutRow(
+                number=t["nr"] or t["id"],
+                reason=left_out_reason(t["reason"]) + (read if t["from_inventory"] else ""),
+                decision=str(InventoryDecisionKind(t["decision"]).label) if t["decision"] else "",
+                new=bool(t["new"]),
+            )
+            for t in sorted(found.topics, key=lambda t: bool(t["decision"]))
+        ],
+    )
+
+
 @dataclass
 class LovablePanel:
     mode: str
@@ -656,6 +739,8 @@ class LovablePanel:
     source_live: int | None
     source_operational: int | None
     outside_cohort: int | None
+    #: The newest list of them (`lovable_left_out`); None before a run kept one.
+    left_out: LeftOutList | None
     operational_not_in_juristid: int | None
     cohort_size: int
     coverage: Coverage
@@ -733,10 +818,12 @@ def _count(counts: dict[str, Any], key: str) -> int | None:
 
 
 def lovable_panel(user: Any, *, now: dt.datetime | None = None) -> LovablePanel:
+    from app.legacy_import import lovable_left_out
     from app.legacy_import import lovable_observability as obs
 
     moment = now or timezone.now()
-    status = obs.status(user, now=moment)
+    topics = lovable_left_out.latest()
+    status = obs.status(user, now=moment, left_out=topics)
     ctl = _control()
     runs = LovableSyncRun.objects.exclude(trigger=SyncTrigger.CHECK)
     run = _reference_run()
@@ -789,6 +876,7 @@ def lovable_panel(user: Any, *, now: dt.datetime | None = None) -> LovablePanel:
         if run is not None
         else status.operational_topics,
         outside_cohort=_count(counts, "outside_cohort"),
+        left_out=left_out_list(topics),
         operational_not_in_juristid=_count(counts, "operational_not_in_juristid"),
         cohort_size=status.cohort_size,
         coverage=inventory_coverage(),
@@ -1382,7 +1470,9 @@ HISTORY_COUNTS = ("checked", "unchanged", "updated", "conflicts", "review", "fai
 
 def history(*, page: int = 1) -> Any:
     """Every run, newest first, a page at a time, with the counts the ledger kept."""
-    paginator = Paginator(LovableSyncRun.objects.order_by("-started_at"), HISTORY_PAGE_SIZE)
+    paginator = Paginator(
+        LovableSyncRun.objects.defer("left_out").order_by("-started_at"), HISTORY_PAGE_SIZE
+    )
     chosen = paginator.get_page(page)
     runs = list(chosen.object_list)
     tallies: dict[Any, dict[str, int]] = {}
@@ -1410,9 +1500,9 @@ def history(*, page: int = 1) -> Any:
 
 def request_history(*, page: int = 1) -> Any:
     paginator = Paginator(
-        DataSyncRequest.objects.select_related("requested_by", "sync_run").order_by(
-            "-requested_at"
-        ),
+        DataSyncRequest.objects.select_related("requested_by", "sync_run")
+        .defer("sync_run__left_out")
+        .order_by("-requested_at"),
         HISTORY_PAGE_SIZE,
     )
     chosen = paginator.get_page(page)

@@ -264,3 +264,22 @@ def test_a_night_below_the_share_and_the_limits_themselves_are_unchanged(since):
     assert lovable_sync.near_limits({"changed_source": 95}) == []  # no recorded limit: unknown
     # over the limit the night was held and says so itself: not «near»
     assert lovable_sync.near_limits({"changed_source": 101, "breaker_limit": 100}) == []
+
+
+# -- ADR 0213 §18: topics the night left out ------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("reason", "state"),
+    [
+        ("left out: 12 undecided, 3 new", overview.UNKNOWN),
+        ("left out: not known", overview.UNKNOWN),
+        ("left out: 0 undecided, 1 new", overview.OK),
+    ],
+)
+def test_a_night_that_left_topics_out_is_completed_and_not_green(reason, state):
+    _nights(OK_ALL, reasons={"lovable": reason})
+    night = integration_status.history(3).nights[0]
+    assert night.state == integration_status.COMPLETED
+    assert overview._nightly(RequestFactory().get("/haldus/")).state == state
+    assert _row().ok
