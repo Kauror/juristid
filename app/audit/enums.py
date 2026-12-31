@@ -120,6 +120,16 @@ class ChangeEventType(models.TextChoices):
     SUBMISSION_CORRECTED = "SUBMISSION_CORRECTED", "Arvamuse andmeid parandatud"
     SUBMISSION_SUPERSEDED = "SUBMISSION_SUPERSEDED", "Arvamus asendatud"
     SUBMISSION_RECIPIENTS_CHANGED = "SUBMISSION_RECIPIENTS_CHANGED", "Arvamuse saajad muudetud"
+    # The signed container of a letter already recorded as sent, kept beside it, and
+    # taken back (docs/adr/0286). Not a correction: no stated fact of the send moves.
+    SUBMISSION_SIGNED_ORIGINAL_ADDED = (
+        "SUBMISSION_SIGNED_ORIGINAL_ADDED",
+        "Arvamuse allkirjastatud originaal lisatud",
+    )
+    SUBMISSION_SIGNED_ORIGINAL_REMOVED = (
+        "SUBMISSION_SIGNED_ORIGINAL_REMOVED",
+        "Arvamuse allkirjastatud originaal eemaldatud",
+    )
     # -- docs/adr/0093: what one letter argued about, and where it was written up
     #
     # Four types rather than two, and separate from `TAG_ASSIGNED` / `TAG_REMOVED`
