@@ -11,6 +11,8 @@ Neither is a business record and neither has any effect on one:
   (the same topic as that Teema / not the same / exclude), with the reason and
   who decided. Append-only. It is an instruction for a later, separately
   approved step; nothing reads it to link, merge, create or change a Teema.
+  Recorded by ``lovable_inventory decide``; taken back by a later ``WITHDRAWN``
+  decision, never by a deletion (docs/adr/0213 §17).
 
 The Matter a decision names is a plain UUID, not a foreign key: a decision must
 never take part in a Teema's deletion or replacement (docs/adr/0165, 0203).
@@ -68,6 +70,8 @@ class InventoryDecisionKind(models.TextChoices):
     LINK = "LINK", "Sama teema kui see eelnõude töölaua teema"
     NOT_SAME = "NOT_SAME", "Ei ole sama teema"
     EXCLUDE = "EXCLUDE", "Jäta inventuurist välja"
+    #: The topic's earlier decision no longer stands: it is undecided again.
+    WITHDRAWN = "WITHDRAWN", "Otsus tagasi võetud"
 
 
 class LovableInventoryDecision(AppendOnlyModel):

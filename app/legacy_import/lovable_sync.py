@@ -93,8 +93,10 @@ from django.db.models import Count, F, Min, Q
 from django.utils import timezone
 
 from app.legacy_import.lovable_pilot import (
+    DECIDED_HISTORY_COHORT,
     HELD_FIELD_COLUMNS,
     HISTORY_COHORT,
+    HISTORY_COHORTS,
     OPERATIONAL_COHORT,
     PILOT,
     REGISTER_COHORT,
@@ -155,8 +157,14 @@ PILOT_COHORT = PILOT
 #: The historical cohort (brief 2026-11-09 §5 A4): the closed Teemad the backfill
 #: creates from Lovable's non-operational topics. Every change to one of them is
 #: a person's call (MATTER_CLOSED); a topic gone from the source is never closed
-#: or deleted here.
-ENROLLABLE_COHORTS = (OPERATIONAL_COHORT, REGISTER_COHORT, HISTORY_COHORT)
+#: or deleted here. `DECIDED_HISTORY_COHORT` is the same register: the topics a
+#: person decided afterwards (docs/adr/0213 §17), under the same rules.
+ENROLLABLE_COHORTS = (
+    OPERATIONAL_COHORT,
+    REGISTER_COHORT,
+    HISTORY_COHORT,
+    DECIDED_HISTORY_COHORT,
+)
 #: The cohort a new operational topic joins when an APPLY night creates its
 #: Teema (docs/adr/0213): the register, Lovable's operational scope.
 NEW_TOPIC_COHORT = REGISTER_COHORT
@@ -2799,7 +2807,7 @@ def _lifecycle_decisions(
                         ),
                     }
             return held, None, LOCAL_WORK_AT_CLOSURE
-    if desired["open"] and not b_life["open"] and state.cohort == HISTORY_COHORT:
+    if desired["open"] and not b_life["open"] and state.cohort in HISTORY_COHORTS:
         # The backfill closed every non-operational topic as ARCHIVE whatever its
         # label said: only a change in Lovable reopens one — its label moving
         # from a closing one to an open one, or its scope becoming operational.
@@ -3436,7 +3444,7 @@ def _plan_authoritative(
         )
     )
     owner_target, owner_hold = resolver.resolve(src["owner"])
-    if owner_hold and state.cohort == HISTORY_COHORT:
+    if owner_hold and state.cohort in HISTORY_COHORTS:
         # Former staff with no Juristid account: one grouped, not-representable
         # class of the historical register (`historical_hold`), never a flood.
         owner_hold = HISTORY_OWNER_UNRESOLVED
@@ -5359,10 +5367,10 @@ def historical_hold(cohort: str, reason: str, baseline: Any, source: Any) -> boo
     else, and leave them out of the operational headline numbers. Nothing about
     what is pending, applied or resolved depends on it. `historical_hold_q` is
     the same rule for a query of decisions."""
-    if cohort == HISTORY_COHORT and reason == HISTORY_OWNER_UNRESOLVED:
+    if cohort in HISTORY_COHORTS and reason == HISTORY_OWNER_UNRESOLVED:
         return True
     return (
-        cohort == HISTORY_COHORT
+        cohort in HISTORY_COHORTS
         and (reason == IMPORT_HELD or reason in STANDING_HOLDS)
         and _j(baseline) == _j(source)
     )
@@ -5622,8 +5630,10 @@ def standing_holds(plans: Iterable[MatterPlan]) -> dict[str, int]:
 def historical_hold_q() -> Q:
     """`historical_hold` over `LovableSyncDecision` rows (jsonb equality; two
     absent values are equal, as in Python)."""
-    return Q(state__cohort=HISTORY_COHORT, reason=HISTORY_OWNER_UNRESOLVED) | (
-        Q(state__cohort=HISTORY_COHORT, reason__in=[IMPORT_HELD, *sorted(STANDING_HOLDS)])
+    history = Q(state__cohort__in=sorted(HISTORY_COHORTS))
+    return (history & Q(reason=HISTORY_OWNER_UNRESOLVED)) | (
+        history
+        & Q(reason__in=[IMPORT_HELD, *sorted(STANDING_HOLDS)])
         & (Q(source=F("baseline")) | Q(source__isnull=True, baseline__isnull=True))
     )
 

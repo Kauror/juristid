@@ -85,7 +85,13 @@ REGISTER_COHORT = "lovable-register"
 #: beside the live register exactly as any other CREATE (nothing retired,
 #: released or rebased; every pre-existing Teema digested before and after).
 HISTORY_COHORT = "lovable-history"
-COHORTS = (PILOT, OPERATIONAL_COHORT, REGISTER_COHORT, HISTORY_COHORT)
+#: The same backfill for the topics the inventory held back and a person then
+#: decided are topics of their own (docs/adr/0213 §17). A cohort of its own only
+#: because an enrolled cohort is one package; every rule of `lovable-history`
+#: is a rule of this one, so code asks for `HISTORY_COHORTS`, never for one key.
+DECIDED_HISTORY_COHORT = "lovable-history-decided"
+HISTORY_COHORTS = frozenset({HISTORY_COHORT, DECIDED_HISTORY_COHORT})
+COHORTS = (PILOT, OPERATIONAL_COHORT, REGISTER_COHORT, HISTORY_COHORT, DECIDED_HISTORY_COHORT)
 PILOT_VERSION = "1.0"
 #: The importer version each cohort's records carry. The pilot's stays "1.0" so
 #: that a version-1 package writes exactly the records it always wrote.
@@ -94,6 +100,7 @@ COHORT_VERSIONS = {
     OPERATIONAL_COHORT: "2.0",
     REGISTER_COHORT: "3.0",
     HISTORY_COHORT: "4.0",
+    DECIDED_HISTORY_COHORT: "4.0",
 }
 PACKAGE_FORMAT = "juristid.lovable-pilot"
 PACKAGE_FORMAT_VERSION = 1
@@ -105,7 +112,7 @@ FORMAT_COHORTS = {PACKAGE_FORMAT_VERSION: PILOT, ACTIVE_FORMAT_VERSION: OPERATIO
 #: or, with ``"replace": true``, the register replacement (docs/adr/0203).
 FORMAT_ALLOWED_COHORTS = {
     PACKAGE_FORMAT_VERSION: frozenset({PILOT}),
-    ACTIVE_FORMAT_VERSION: frozenset({OPERATIONAL_COHORT, REGISTER_COHORT, HISTORY_COHORT}),
+    ACTIVE_FORMAT_VERSION: frozenset({OPERATIONAL_COHORT, REGISTER_COHORT}) | HISTORY_COHORTS,
 }
 #: Typed by the operator at `apply`, the same discipline as the other pilots.
 #: It is the package's cohort; this is the pilot's.
@@ -130,7 +137,7 @@ DISPOSITIONS = frozenset({"COMPLETED", "SUPERSEDED", "MONITORING_STOPPED", "NO_P
 #: ARCHIVE with a blank disposition, which `matters_closure_fields_consistent`
 #: allows for an archive row and only for one. Every other cohort still needs a
 #: reason from `DISPOSITIONS`; `Lõpeta teema` is a different path and unchanged.
-BLANK_DISPOSITION_COHORTS = frozenset({HISTORY_COHORT})
+BLANK_DISPOSITION_COHORTS = HISTORY_COHORTS
 STEP_TREATMENTS = frozenset({"SOURCE_NEXT_STEP", "OPINION_DRAFTING"})
 DEADLINE_TREATMENTS = frozenset({"NONE", "OPEN_REQUEST", "SOURCE_ONLY"})
 T_EFFECTIVE_DATE = "MatterEffectiveDate"
@@ -350,8 +357,8 @@ def validate_package(package: dict[str, Any]) -> ValidationReport:
             # never reaches this, so no version-1 result changes.
             out.append(f"{reference}: its continuations lead back to it (a cycle).")
     out.extend(_validate_reserve(package, highest))
-    if package_cohort(package) == HISTORY_COHORT:
-        # One gated path for the historical cohort, whichever command carries it:
+    if package_cohort(package) in HISTORY_COHORTS:
+        # One gated path for the historical cohorts, whichever command carries it:
         # the backfill's own rules (a closure only where the source states one, a
         # CREATE-only closed package, this candidate's reader version) are part of
         # the package's validity, so `lovable_pilot validate/plan/dry-run/apply`
@@ -1034,7 +1041,7 @@ def build_plan(path_or_package: str | Path | dict[str, Any]) -> LovablePlan:
     plan = LovablePlan(package=package, digest=package_digest(package))
     report = validate_package(package)
     plan.problems.extend(report.problems)
-    if package_cohort(package) == HISTORY_COHORT:
+    if package_cohort(package) in HISTORY_COHORTS:
         from app.legacy_import import lovable_backfill
 
         plan.problems.extend(lovable_backfill.decision_problems(package))

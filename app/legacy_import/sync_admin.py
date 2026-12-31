@@ -504,19 +504,27 @@ def request_view(
 
 def history_part(run_counts: Any) -> dict[str, Any] | None:
     """The historical register's part of a run's stored counts (``by_cohort``),
-    or None when the run did not check it. Reads only what the run stored."""
-    from app.legacy_import.lovable_sync import HISTORY_COHORT
+    or None when the run did not check it: its cohorts' numbers added up
+    (docs/adr/0213 §17). Reads only what the run stored."""
+    from app.legacy_import.lovable_sync import HISTORY_COHORTS
 
     by_cohort = _as_mapping(_as_mapping(run_counts).get("by_cohort"))
-    part = by_cohort.get(HISTORY_COHORT)
-    return part if isinstance(part, dict) else None
+    parts = [p for key in sorted(HISTORY_COHORTS) if isinstance(p := by_cohort.get(key), dict)]
+    if len(parts) < 2:
+        return parts[0] if parts else None
+    keys = {key for part in parts for key in part}
+    return {
+        key: sum(numbers)
+        for key in sorted(keys)
+        if (numbers := [n for part in parts if (n := _count(part, key)) is not None])
+    }
 
 
 def historical_review_teemad(run_ids: Iterable[Any]) -> dict[Any, int]:
     """Per run: the «vajab ülevaatamist» Teemad whose every REVIEW_REQUIRED field
     is the historical register's import hold (`lovable_sync.historical_hold`) —
     the field-level rule, counted per Teema. One query for all the runs."""
-    from app.legacy_import.lovable_sync import HISTORY_COHORT, historical_hold_q
+    from app.legacy_import.lovable_sync import HISTORY_COHORTS, historical_hold_q
 
     ids = [i for i in run_ids if i is not None]
     if not ids:
@@ -524,7 +532,9 @@ def historical_review_teemad(run_ids: Iterable[Any]) -> dict[Any, int]:
     review = Q(outcome=SyncOutcome.REVIEW_REQUIRED)
     out: dict[Any, int] = {}
     for row in (
-        LovableSyncDecision.objects.filter(run_id__in=ids, state__cohort=HISTORY_COHORT)
+        LovableSyncDecision.objects.filter(
+            run_id__in=ids, state__cohort__in=sorted(HISTORY_COHORTS)
+        )
         .values("run_id", "state_id")
         .annotate(
             review=Count("pk", filter=review),
@@ -679,7 +689,7 @@ class LovablePanel:
 
 @dataclass(frozen=True)
 class HistoricalPanel:
-    """The historical register (cohort ``lovable-history``) on the overview: its
+    """The historical register (cohorts ``lovable-history*``) on the overview: its
     run counts and its import holds, never added to the operational numbers
     (docs/adr/0213 §9, amendment 2026-11-10). Counts only."""
 
@@ -749,13 +759,13 @@ def lovable_panel(user: Any, *, now: dt.datetime | None = None) -> LovablePanel:
     counts = (run.counts or {}) if run is not None else {}
     raw_cohorts = counts.get("by_cohort")
     by_cohort: dict[str, Any] = raw_cohorts if isinstance(raw_cohorts, dict) else {}
-    from app.legacy_import.lovable_sync import HISTORY_COHORT
+    from app.legacy_import.lovable_sync import HISTORY_COHORTS
 
     held_fields: int | None = None
     if run is not None:
         held_fields = 0
         for key, part in by_cohort.items():
-            if isinstance(part, dict) and key != HISTORY_COHORT:
+            if isinstance(part, dict) and key not in HISTORY_COHORTS:
                 held_fields += int(part.get("import_held_fields") or 0)
     decisions, held_decisions = decision_counts(run)
     history = history_part(counts)

@@ -771,7 +771,7 @@ class Matter(BaseModel):
         if self.pilot_imports.exists():
             return False
         # Every Lovable cohort (docs/adr/0202 §1; the historical backfill's
-        # `lovable-history` reads the same register row the same way), spelled
+        # `lovable-history*` reads the same register row the same way), spelled
         # out: importing the module's `COHORTS` here would be a cycle.
         return not self.evidence_pilot_records.filter(
             pilot__in=(
@@ -779,6 +779,7 @@ class Matter(BaseModel):
                 "lovable-operational",
                 "lovable-register",
                 "lovable-history",
+                "lovable-history-decided",
             )
         ).exists()
 

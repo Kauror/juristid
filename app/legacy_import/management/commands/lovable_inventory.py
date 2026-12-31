@@ -3,8 +3,12 @@
     python manage.py lovable_inventory read   --out DIR [--credentials F] [--store]
     python manage.py lovable_inventory ledger --document FILE --out DIR [--store]
     python manage.py lovable_inventory report
+    python manage.py lovable_inventory decide --document FILE --list FILE \\
+        --expect-count N --actor UPN [--apply --journal FILE]
+    python manage.py lovable_inventory decide --undo JOURNAL --expect-count N \\
+        --actor UPN --reason TEXT [--apply]
     python manage.py lovable_inventory backfill --step package --document FILE --out DIR \\
-        [--people FILE]
+        [--people FILE] [--cohort lovable-history-decided]
     python manage.py lovable_inventory backfill --step validate|plan|dry-run|verify --package P
     python manage.py lovable_inventory backfill --step apply --package P \\
         --expect-package-sha256 D --expect-plan-sha256 E \\
@@ -17,6 +21,13 @@ writes to DIR: ``reading.json`` (the verified reading), ``ledger.json``,
 ``ledger.csv`` and ``coverage.md``. It writes nothing to the database unless
 ``--store`` is given (then one `LovableInventoryRun`). `ledger` does the same
 offline from a saved reading. `report` prints the newest stored run's counts.
+
+`decide` records a person's decisions on the rows the inventory holds back, from a
+list file, all or nothing, and `--undo` takes the decisions of one journal back
+(`app.legacy_import.lovable_inventory_decisions`, docs/adr/0213 §17). Without
+``--apply`` both rehearse and roll back. The topics decided NOT_SAME are then
+packaged with ``--cohort lovable-history-decided``, which is also the operator
+intent and the cohort to enrol; every other step is the same.
 
 `backfill --step package` builds, from a saved reading and the ledger it gives
 now, the CREATE package of proven-absent non-operational topics
@@ -37,14 +48,22 @@ repository, CI and every ordinary development database.
 from __future__ import annotations
 
 import json
+from dataclasses import asdict
 from pathlib import Path
 from typing import Any
 
 from django.conf import settings
+from django.contrib.auth import get_user_model
 from django.core.management.base import BaseCommand, CommandError, CommandParser
 from django.utils import timezone
 
-from app.legacy_import import lovable_backfill, lovable_inventory, lovable_pilot, lovable_source
+from app.legacy_import import (
+    lovable_backfill,
+    lovable_inventory,
+    lovable_inventory_decisions,
+    lovable_pilot,
+    lovable_source,
+)
 from app.legacy_import.limits import SourceLimitExceeded, load_json_document
 from app.legacy_import.lovable_inventory_models import InventoryTrigger
 from app.legacy_import.lovable_sync import SyncRefused
@@ -57,7 +76,7 @@ class Command(BaseCommand):
     )
 
     def add_arguments(self, parser: CommandParser) -> None:
-        parser.add_argument("mode", choices=["read", "ledger", "report", "backfill"])
+        parser.add_argument("mode", choices=["read", "ledger", "report", "decide", "backfill"])
         parser.add_argument(
             "--step",
             choices=["package", "validate", "plan", "dry-run", "apply", "verify"],
@@ -84,6 +103,21 @@ class Command(BaseCommand):
             default="",
             help="read: the Lovable service-login file; else the LOVABLE_SYNC_* environment.",
         )
+        parser.add_argument(
+            "--cohort",
+            choices=sorted(lovable_pilot.HISTORY_COHORTS),
+            default=lovable_pilot.HISTORY_COHORT,
+            help="backfill package: which historical cohort (the other steps read the package).",
+        )
+        parser.add_argument("--list", default="", help="decide: the decision list (JSON).")
+        parser.add_argument(
+            "--undo", default="", help="decide: take back this journal's decisions."
+        )
+        parser.add_argument("--expect-count", type=int, default=0, help="decide: how many rows.")
+        parser.add_argument("--actor", default="", help="decide: the user (UPN) who decided.")
+        parser.add_argument("--reason", default="", help="decide --undo: why.")
+        parser.add_argument("--journal", default="", help="decide --apply: the new undo journal.")
+        parser.add_argument("--apply", action="store_true", help="decide: write; else rehearse.")
         parser.add_argument("--expect-package-sha256", default="")
         parser.add_argument("--expect-plan-sha256", default="")
         parser.add_argument("--operator-intent", default="")
@@ -169,6 +203,36 @@ class Command(BaseCommand):
             },
         )
 
+    # -- a person's decisions ----------------------------------------------------
+
+    def _decide(self, options: dict[str, Any]) -> None:
+        apply = options["apply"]
+        if apply and not settings.REAL_DATA_ALLOWED:
+            raise CommandError("REAL_DATA_ALLOWED is off in this environment.")
+        if bool(options["list"]) == bool(options["undo"]):
+            raise CommandError("decide needs either --list FILE or --undo JOURNAL.")
+        actor = _actor(options["actor"])
+        if options["undo"]:
+            done = lovable_inventory_decisions.undo(
+                lovable_inventory_decisions.load_journal(options["undo"]),
+                expect=options["expect_count"],
+                actor=actor,
+                reason=options["reason"],
+                apply=apply,
+            )
+        else:
+            if apply and not options["journal"]:
+                raise CommandError("decide --apply needs --journal FILE (a new file).")
+            done = lovable_inventory_decisions.record(
+                _load_document(options),
+                lovable_inventory_decisions.load_list(options["list"]),
+                expect=options["expect_count"],
+                actor=actor,
+                apply=apply,
+                journal=options["journal"],
+            )
+        self._emit(options, {"undo": bool(options["undo"]), **asdict(done)})
+
     # -- the backfill ------------------------------------------------------------
 
     def _backfill(self, options: dict[str, Any]) -> None:
@@ -243,7 +307,9 @@ class Command(BaseCommand):
                 raise CommandError("--people is a JSON object.")
             people = {str(k): str(v) for k, v in loaded.items()}
         ledger = lovable_inventory.build_ledger(document, now=timezone.now())
-        selection = lovable_backfill.build_package(document, ledger, people=people)
+        selection = lovable_backfill.build_package(
+            document, ledger, people=people, cohort=options["cohort"]
+        )
         if selection.package is not None:
             _write_json(out / "package.json", selection.package)
         report = selection.report()
@@ -252,6 +318,7 @@ class Command(BaseCommand):
             options,
             {
                 "out": str(out),
+                "cohort": report["cohort"],
                 "ledger_sha256": ledger.sha256(),
                 "package_sha256": report["package_sha256"],
                 "reader_version": report["reader_version"],
@@ -323,6 +390,15 @@ def _plan_summary(plan: lovable_pilot.LovablePlan) -> dict[str, Any]:
         "warnings": sum(len(t.warnings) for t in plan.topics),
         "problems": plan.problems,
     }
+
+
+def _actor(identifier: str) -> Any:
+    users = get_user_model()._default_manager
+    name = identifier.strip()
+    actor = users.filter(upn__iexact=name, is_active=True).first() if name else None
+    if actor is None:
+        raise CommandError("--actor: no active user has this UPN.")
+    return actor
 
 
 def _load_document(options: dict[str, Any]) -> dict[str, Any]:
