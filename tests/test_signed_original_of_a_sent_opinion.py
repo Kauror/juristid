@@ -392,7 +392,7 @@ def test_a_file_recorded_with_the_send_cannot_be_taken_off_this_way(
 # -- two at once -----------------------------------------------------------
 
 
-@pytest.mark.django_db(transaction=True)
+@pytest.mark.django_db(transaction=True, serialized_rollback=True)
 def test_two_at_once_add_it_once(opinion, container):
     version, results, barrier = container(), [], threading.Barrier(2)
 
