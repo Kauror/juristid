@@ -302,7 +302,7 @@ def test_the_journal_is_a_new_file_and_never_overwritten(run, tmp_path):
     assert nothing_made()
 
 
-@pytest.mark.django_db(transaction=True)
+@pytest.mark.django_db(transaction=True, serialized_rollback=True)
 def test_a_failure_after_the_journal_removes_it(run, monkeypatch):
     real = archive._Journal.write
 
@@ -317,7 +317,7 @@ def test_a_failure_after_the_journal_removes_it(run, monkeypatch):
     assert not run.journal.exists()
 
 
-@pytest.mark.django_db(transaction=True)
+@pytest.mark.django_db(transaction=True, serialized_rollback=True)
 def test_the_journal_stays_after_a_commit(run):
     run.create()
     assert run.journal.exists()
