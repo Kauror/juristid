@@ -99,7 +99,7 @@ def _visible_opinions(user: Any, matter: Any) -> QuerySet[Any]:
 
     rows = Submission.objects.visible_to(user).not_deleted()
     if matter is None:
-        return rows.filter(matter__in=Matter.objects.visible_to(user))
+        return rows.filter(matter__in=Matter.objects.visible_to(user).without_onenote_archive())
     return rows.filter(matter=matter)
 
 

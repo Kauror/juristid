@@ -2681,6 +2681,7 @@ def upcoming_commencements(
 
     # A record made while developing the system enters into force for nobody.
     matters = _visible_matters(user).exclude(data_class=MatterDataClass.TEST)
+    matters = matters.without_onenote_archive()  # type: ignore[attr-defined]
     records = active_commencements(user, matters, (first_day, last_day))
     records.sort(
         key=lambda record: (
@@ -4369,6 +4370,8 @@ def list_matters(
     today = _today()
 
     queryset = selectors.matter_list_queryset(user)
+    # On no list: found by search and by id (ADR 0285).
+    queryset = queryset.without_onenote_archive()  # type: ignore[attr-defined]
     if not include_test_data:
         # After authorization, as the register's `?andmed=paris` (selectors).
         queryset = selectors.filter_by_data_class(queryset, selectors.DATA_CLASS_REAL)

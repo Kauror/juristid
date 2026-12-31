@@ -263,7 +263,7 @@ def readable_matters(user: object) -> QuerySet[Matter]:
     (`Matter.data_class`); `visible_to` because nothing is reported that the
     reader may not open. Deleted Matters are already absent (the manager).
     """
-    return Matter.objects.visible_to(user).real_data()
+    return Matter.objects.visible_to(user).real_data().without_onenote_archive()
 
 
 def collect(

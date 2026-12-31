@@ -563,6 +563,7 @@ def new_recs(ctx: Ctx, span: Any) -> list[Rec]:
     rows = (
         Matter.objects.visible_to(ctx.viewer)
         .real_data()
+        .without_onenote_archive()
         .filter(received_date__gte=span.start, received_date__lte=span.end)
         .select_related("owner")
         .order_by("-received_date", "pk")

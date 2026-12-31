@@ -136,11 +136,12 @@ def load_list(path: str | Path) -> list[dict[str, Any]]:
 
 
 def _live_teemad() -> dict[str, set[str]]:
-    """Every live Teema's id, by its id and by its reference."""
+    """Every live Teema's id, by its id and by its reference — but none of the OneNote
+    archive Teemad, which no Lovable topic may be tied to (docs/adr/0285)."""
     from app.matters.models import Matter
 
     out: dict[str, set[str]] = {}
-    for pk, year, number in Matter.all_objects.filter(deleted_at__isnull=True).values_list(
+    for pk, year, number in Matter.objects.without_onenote_archive().values_list(
         "pk", "reference_year", "reference_number"
     ):
         out.setdefault(str(pk), set()).add(str(pk))

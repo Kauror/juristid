@@ -196,7 +196,7 @@ def _answered(row: PastPositions | None, current: str) -> bool:
 
 def topics() -> Any:
     """The Teemad it asks about: open business Teemad, «Piiratud» ones too (owner, 20.12.2026)."""
-    return Matter.objects.real_data().filter(is_open=True)
+    return Matter.objects.real_data().without_onenote_archive().filter(is_open=True)
 
 
 def waiting(switch: HelperSwitch, *, nightly: bool, limit: int) -> list[Any]:
@@ -226,7 +226,7 @@ def _readable_opinions() -> Any:
     """Sent opinions of business Teemad, «Piiratud» ones too; never TEST or deleted Teemad."""
     return Submission.objects.filter(
         status=SubmissionStatus.SENT,
-        matter__in=Matter.objects.real_data(),
+        matter__in=Matter.objects.real_data().without_onenote_archive(),
         final_version__isnull=False,
     ).exclude(kind__in=NOT_AN_OPINION_KINDS)
 

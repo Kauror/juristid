@@ -172,17 +172,25 @@ def _matters(user: Any, include_test: bool) -> QuerySet[Any]:
 
     # Every record mode, current work and the register archive alike, as Statistika counts
     # them: the FULL-only base left out 90 of 2026's 297 Teemad (audit A-1, 19.12).
-    queryset = Matter.objects.visible_to(user)
+    # The OneNote archive Teemad are found by search and address, never counted (ADR 0285).
+    queryset = Matter.objects.visible_to(user).without_onenote_archive()
     if not include_test:
         queryset = queryset.filter(data_class=MatterDataClass.REAL)
     return queryset
+
+
+def _counted(rows: QuerySet[Any]) -> QuerySet[Any]:
+    """Without the records of the OneNote archive Teemad (ADR 0285)."""
+    from app.matters.models import Matter
+
+    return rows.exclude(matter__in=Matter.objects.onenote_archive())
 
 
 def _opinions(user: Any, include_test: bool) -> QuerySet[Any]:
     from app.matters.enums import MatterDataClass
     from app.submissions.models import Submission
 
-    queryset = Submission.objects.visible_to(user).historically_sent()
+    queryset = _counted(Submission.objects.visible_to(user).historically_sent())
     if not include_test:
         queryset = queryset.filter(matter__data_class=MatterDataClass.REAL)
     return queryset
@@ -192,7 +200,7 @@ def _important_dates(user: Any, include_test: bool) -> QuerySet[Any]:
     from app.intelligence.models import MatterImportantDate
     from app.matters.enums import MatterDataClass
 
-    queryset = MatterImportantDate.objects.visible_to(user)
+    queryset = _counted(MatterImportantDate.objects.visible_to(user))
     if not include_test:
         queryset = queryset.filter(matter__data_class=MatterDataClass.REAL)
     return queryset
@@ -202,7 +210,7 @@ def _engagements(user: Any, include_test: bool) -> QuerySet[Any]:
     from app.matters.enums import MatterDataClass
     from app.matters.models import MatterEngagement
 
-    queryset = MatterEngagement.objects.visible_to(user)
+    queryset = _counted(MatterEngagement.objects.visible_to(user))
     if not include_test:
         queryset = queryset.filter(matter__data_class=MatterDataClass.REAL)
     return queryset

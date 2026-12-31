@@ -395,6 +395,9 @@ def _segment_counts(user: Any, params: Any = None, searched: Any = None) -> dict
         base = searched if searched is not None else selection.searched(population)
         narrowed, _echo = selection.filtered(base)
         population = population.filter(pk__in=narrowed.values("pk"))
+    else:
+        # What `apply_register_filters` leaves off every list (docs/adr/0285).
+        population = population.without_onenote_archive()
     counts = {
         key: Count("id", distinct=True, filter=register_filters.status_q(key))
         for key, _label in STATUS_SEGMENTS

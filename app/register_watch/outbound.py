@@ -8,7 +8,8 @@ of what is, for the three register-watch prompts (`ai`, `candidates_ai`,
 
 * **A Teema** may be sent — its title offered for a `related` link, or its title
   as the tracked topic — only when it is ``NORMAL``, real data (never a TEST
-  Teema: those must not be matched, linked or rung about), and not deleted.
+  Teema: those must not be matched, linked or rung about), not deleted, and no
+  archived OneNote page's Teema (docs/adr/0285).
   `sendable_topics` adds «open» for the link list.
 * **A letter's title** may be sent only when the letter is *reliably* tied to
   such a Teema: its pairing was applied (by the calibrated rule or a person) to
@@ -47,12 +48,17 @@ def may_send(matter: Any) -> bool:
         getattr(matter, "visibility", None) == Visibility.NORMAL
         and getattr(matter, "data_class", None) == MatterDataClass.REAL
         and getattr(matter, "deleted_at", None) is None
+        and not getattr(matter, "is_onenote_archive", False)
     )
 
 
 def sendable_matters() -> QuerySet[Matter]:
     """Every Teema `may_send` allows, as a query (open or closed)."""
-    return Matter.objects.filter(deleted_at__isnull=True, visibility=Visibility.NORMAL).real_data()
+    return (
+        Matter.objects.filter(deleted_at__isnull=True, visibility=Visibility.NORMAL)
+        .real_data()
+        .without_onenote_archive()
+    )
 
 
 def sendable_topics() -> QuerySet[Matter]:

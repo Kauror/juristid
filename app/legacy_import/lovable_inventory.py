@@ -339,6 +339,7 @@ class _Juristid:
 
 def _read_juristid() -> _Juristid:
     """Everything the ledger compares against, in a handful of SELECTs."""
+    from django.db.models import BooleanField, ExpressionWrapper, Q
     from django.db.models.fields.json import KT
 
     from app.audit.enums import SecurityEventType
@@ -351,6 +352,12 @@ def _read_juristid() -> _Juristid:
 
     out = _Juristid()
     unreferenced: list[Any] = []
+    # The Teemad made from OneNote pages nobody had a Teema for are no topic's
+    # candidate, by title or by page (docs/adr/0285).
+    archived: set[str] = set()
+    marked = ExpressionWrapper(
+        Q(pk__in=Matter.objects.onenote_archive().values("pk")), output_field=BooleanField()
+    )
     for m in Matter.all_objects.filter(deleted_at__isnull=True).values(
         "pk",
         "reference_year",
@@ -361,8 +368,11 @@ def _read_juristid() -> _Juristid:
         "title",
         "source_era",
         "received_date",
+        archived=marked,
     ):
         pk = str(m["pk"])
+        if m["archived"]:
+            archived.add(pk)
         year, number = m["reference_year"], m["reference_number"]
         out.matters[pk] = {
             "reference": f"{year}_{number}" if year is not None and number is not None else "",
@@ -372,7 +382,7 @@ def _read_juristid() -> _Juristid:
         }
         if year is not None and number is not None:
             out.by_reference.setdefault((year, number), []).append(pk)
-        else:
+        elif pk not in archived:
             unreferenced.append(m)
 
     def hold(uuid_text: Any, matter_id: Any) -> None:
@@ -431,15 +441,19 @@ def _read_juristid() -> _Juristid:
         if reference:
             out.tombstone_references.add(str(reference))
 
+    archive_only: set[str] = set()
+    for page_pk, matter_id in MatterSourcePage.objects.values_list("source_page_id", "matter_id"):
+        if str(matter_id) in archived:
+            archive_only.add(str(page_pk))
+        elif str(matter_id) in out.matters:
+            out.page_links.setdefault(str(page_pk), set()).add(str(matter_id))
+    archive_only -= out.page_links.keys()
     for page, page_id, page_key in LegacySourcePage.objects.values_list(
         "pk", "source_page_id", "page_key"
     ):
         guid = _page_guid(page_id, page_key)
-        if guid:
+        if guid and str(page) not in archive_only:
             out.pages.setdefault(guid, []).append(str(page))
-    for page_pk, matter_id in MatterSourcePage.objects.values_list("source_page_id", "matter_id"):
-        if str(matter_id) in out.matters:
-            out.page_links.setdefault(str(page_pk), set()).add(str(matter_id))
 
     for teema in unreferenced:
         pk = str(teema["pk"])

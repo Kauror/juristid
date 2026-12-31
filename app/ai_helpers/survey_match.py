@@ -30,7 +30,7 @@ from app.core import prompt_data
 from app.core.enums import Visibility
 from app.core.errors import DomainError
 from app.matters import limesurvey
-from app.matters.models import MatterEngagement
+from app.matters.models import Matter, MatterEngagement
 from app.register_watch import ai_call, outbound
 
 logger = logging.getLogger(__name__)
@@ -178,7 +178,11 @@ def _near(
 def choices(user: Any, match: SurveyMatch) -> list[MatterEngagement]:
     """The rounds a person may choose for ``match`` instead («Muuda»): those they may see,
     without a link, near the survey's dates; the proposed one first."""
-    rounds = MatterEngagement.objects.visible_to(user).filter(alchemer_url="")
+    rounds = (
+        MatterEngagement.objects.visible_to(user)
+        .filter(alchemer_url="")
+        .exclude(matter__in=Matter.objects.onenote_archive())  # docs/adr/0285
+    )
     near = list(_near(rounds, match.starts_on, match.ends_on)[:CANDIDATES_MAX])
     proposed = rounds.filter(pk=match.engagement_id).select_related("matter").first()
     return [*([proposed] if proposed else []), *(r for r in near if r.pk != match.engagement_id)]

@@ -1,0 +1,56 @@
+# 0285 — OneNote pages without a Teema become closed archive Teemad
+
+Date: 2026-12-31 · Status: **Accepted** (owner, 31.12.2026). No migration.
+Builds on 0203 (the register's replacement) and 0213 (the nightly Lovable synchronisation); changes neither.
+
+## Context
+
+The department leaves OneNote. Some pages, with their files, belong to no Teema in Juristid and to no topic in the
+register. Without a Teema their files have nowhere to be, because every document hangs on one. Giving them ordinary
+Teemad would put old, undated, ownerless rows into every list and every yearly figure.
+
+## Decision
+
+1. **Each such page, or a few that belong together, becomes one closed archive Teema.** `origin=LEGACY_ONENOTE`,
+   `record_mode=ARCHIVE`, closed; no number, owner, received date, reporting year or source era. A year or date the
+   reviewed list gives is kept on the import record as evidence and feeds no filter.
+2. **The import's own record is the mark, not the origin.** The historical importer made OneNote-only Teemad of the same
+   origin, and those stay exactly where they are. Ours carry an `EvidencePilotRecord` with `pilot="onenote-archive"`,
+   `record_kind="MATTER"`, and one `PAGE` record per page GUID.
+3. **They are on no list and in no figure; search and the address find them.** One queryset method,
+   `MatterQuerySet.without_onenote_archive()`, is named by each surface: the register («Suletud» and «Kõik» too), the
+   exports, Osakond, Statistika, ChatGPT's lists and counts, suggestions, news and overview matching, «Ootab otsust», the
+   AI helpers, reminders, the bulk hand-over and the Lovable inventory. It is never the default manager: search, the
+   Teema page, permissions, file checks and deletion must still see them.
+4. **`?paritolu=LEGACY_ONENOTE` shows them**, because that address asks for them. With `andmed=paris`, the address a
+   statistic opens, it does not: a figure's list holds what the figure counted.
+5. **The register's replacement leaves them alone.** They are not the register's, so nothing retires them and the
+   check after a replacement does not count them.
+6. **One command, all or nothing** (`onenote_archive_teemad create`): a rehearsal unless `--apply`; the list's and the
+   plan's digests, a typed intent and a proven backup set to write; a journal on disk before the commit; a second run
+   says «already done». A page that has a Teema, or that a register Teema names, refuses the whole list.
+7. **An undo that takes back exactly the journal** (`onenote_archive_teemad undo`), through a third named door in
+   `app/matters/deletion.py`, `undo_onenote_archive`. It refuses the whole undo if a person has done anything on one of
+   them, and if files have come since unless `--allow-files` says so. The stored bytes stay as orphans, so a database
+   restore reverses it.
+8. **The Teema says what it is:** «Arhiveeritud OneNote'i leht. Teema on suletud.»
+
+## Consequences
+
+- A new surface that lists or counts Teemad must name the method. `tests/test_onenote_archive_surfaces.py` and
+  `tests/test_onenote_archive_statistics.py` hold the present ones; the second compares every metric of the catalogue.
+- The command makes no page row. The OneNote capture import writes the page, its text and its files, and proves which
+  Teema a page belongs to by the `PAGE` record.
+- An archive Teema a person reopens keeps its mark and stays off the lists.
+
+## Alternatives
+
+- **The origin alone as the mark:** it would have taken older Teemad off the lists and changed published figures.
+- **A column on the Teema:** a migration and a second truth beside the import record, for a fixed set of rows.
+- **A filter in the default manager:** search and the Teema page would lose them, and a check that must see every Teema
+  would pass without looking at these.
+- **One Teema for all pages:** search would find a heap, not a page.
+
+## Reversibility
+
+The undo above, while nobody has worked on them. After that, each Teema is deleted by hand like any other.
