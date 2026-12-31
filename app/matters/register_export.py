@@ -202,7 +202,7 @@ ALL_KEYS: tuple[str, ...] = tuple(column.key for column in register_columns.CATA
 
 def full_population(user: Any) -> Any:
     """Every Teema this reader may see, real data only, without the table's narrowing."""
-    return Matter.objects.visible_to(user).real_data()
+    return Matter.objects.visible_to(user).real_data().without_onenote_archive()
 
 
 def _year_groups(user: Any) -> tuple[dict[int, list[Any]], list[Any]]:

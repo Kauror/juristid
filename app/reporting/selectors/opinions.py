@@ -28,6 +28,7 @@ from app.legacy_import.opinion_archive import (
 )
 from app.legacy_import.opinion_enums import OpinionCandidateState
 from app.matters.enums import MatterDataClass
+from app.matters.models import Matter
 from app.reporting import metric_catalogue as keys
 from app.reporting.archive_access import reads_opinion_archive
 from app.reporting.context import ReportingContext
@@ -173,7 +174,9 @@ def historical_submission_coverage(context: ReportingContext) -> MetricResult:
     spec = definition(keys.HISTORICAL_SUBMISSION_COVERAGE)
     total = OpinionArchiveItem.objects.values("sha256").distinct().count()
     visible_submissions = apply_scope(
-        Submission.objects.filter(matter__data_class=MatterDataClass.REAL),
+        Submission.objects.filter(matter__data_class=MatterDataClass.REAL).exclude(
+            matter__in=Matter.objects.onenote_archive()  # docs/adr/0285
+        ),
         child_visibility_q(scope_for_user(context.viewer)),
     )
     reconstructed = (

@@ -137,12 +137,16 @@ def eligibility_q(prefix: str = "") -> Q:
 
 def eligible_commencements(today: date) -> QuerySet[MatterEffectiveDate]:
     """Eligible commencements whose day is inside the on-the-day prompt's window."""
+    from app.matters.models import Matter
+
     return (
         MatterEffectiveDate.objects.filter(eligibility_q())
         .filter(
             date_value__gte=today - timedelta(days=ON_DATE_CATCH_UP_DAYS),
             date_value__lte=today,
         )
+        # An archived OneNote page reminds nobody (docs/adr/0285).
+        .exclude(matter__in=Matter.objects.onenote_archive())
         .order_by("date_value", "pk")
     )
 

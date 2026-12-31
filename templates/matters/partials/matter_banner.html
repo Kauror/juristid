@@ -130,7 +130,11 @@ paragraph. The banner's own action slot keeps it inside and at the right.
   which is ARCHIVE only because its undated closure can be held no other way
   (`Matter.shows_register_archive_notice`, docs/adr/0148 §5).
 {% endcomment %}
-{% if matter.shows_register_archive_notice %}
+{% if matter.is_onenote_archive %}
+  <div class="banner banner--archive">
+    <p class="banner__text">Arhiveeritud OneNote'i leht. Teema on suletud.</p>
+  </div>
+{% elif matter.shows_register_archive_notice %}
   <div class="banner banner--archive">
     <p class="banner__text">
       <strong>Arhiivikirje.</strong>

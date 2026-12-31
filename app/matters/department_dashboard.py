@@ -575,7 +575,9 @@ def _matters_changed_by_owner(user: Any, start: date, end: date) -> dict[Any, in
     beside an owner-based one, reading almost the same and disagreeing.
     """
     grouped = (
-        work_activity_between(Matter.objects.visible_to(user), user, start, end)
+        work_activity_between(
+            Matter.objects.visible_to(user).without_onenote_archive(), user, start, end
+        )
         .order_by()
         .values("owner_id")
         .annotate(total=Count("id", distinct=True))
@@ -1482,6 +1484,8 @@ def build_digest(
         status=WorkVictoryStatus.CONFIRMED,
         matter__data_class=MatterDataClass.REAL,
     )
+    archived = Matter.objects.onenote_archive()  # on no list (docs/adr/0285)
+    victory_population = victory_population.exclude(matter__in=archived)
     victories = list(
         victory_population.select_related("matter__owner", "confirmed_by").order_by(
             "-confirmed_at"
@@ -1491,6 +1495,7 @@ def build_digest(
         local_day_range("occurred_at", period.start, period.end),
         matter__data_class=MatterDataClass.REAL,
     )
+    entry_population = entry_population.exclude(matter__in=archived)
     entries = list(
         entry_population.select_related("matter", "author").order_by("-occurred_at")[:DIGEST_LIMIT]
     )

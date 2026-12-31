@@ -153,10 +153,12 @@ def _waiting_victories(user: Any) -> Any:
         return None
     from app.intelligence.enums import WorkVictoryStatus
     from app.intelligence.models import MatterWorkVictory
+    from app.matters.models import Matter
 
     # Its own vocabulary: a work victory is a candidate, confirmed or not realised, and
     # never «active» as a date is.
-    return MatterWorkVictory.objects.visible_to(user).filter(status=WorkVictoryStatus.CANDIDATE)
+    waiting = MatterWorkVictory.objects.visible_to(user).filter(status=WorkVictoryStatus.CANDIDATE)
+    return waiting.exclude(matter__in=Matter.objects.onenote_archive())  # docs/adr/0285
 
 
 def _candidate_victories(user: Any) -> int | None:

@@ -17,6 +17,7 @@ from django.conf import settings
 from django.contrib.postgres.fields import ArrayField
 from django.db import models
 from django.utils import timezone
+from django.utils.functional import cached_property
 
 from app.core.authorization import apply as apply_scope
 from app.core.authorization import child_visibility_q, matter_visibility_q, scope_for_user
@@ -33,6 +34,7 @@ from app.core.models import (
 from app.core.web_addresses import display_host
 from app.matters.entry_enums import EntryKind
 from app.matters.enums import (
+    ONENOTE_ARCHIVE_IMPORT,
     DataQualityTier,
     EngagementKind,
     ExternalPositionProvenance,
@@ -80,6 +82,50 @@ class MatterQuerySet(models.QuerySet):
     def test_data(self) -> MatterQuerySet:
         """Records made while developing or testing the system."""
         return self.filter(data_class=MatterDataClass.TEST)
+
+    def made_from_onenote_page(self) -> MatterQuerySet:
+        """Every Teema the archive import made from a OneNote page, whatever became of it.
+
+        Marked by their own import record, not by the origin alone: older
+        OneNote-only Teemad share the origin and are ordinary archive rows
+        (docs/adr/0285). The Lovable replacement and inventory and the import's
+        undo ask this; a list or a count asks `without_onenote_archive`.
+        """
+        return self.filter(pk__in=_made_from_onenote_page_ids())
+
+    def onenote_archive(self) -> MatterQuerySet:
+        """Those of them nobody has ever reopened: still archive records.
+
+        «Ava uuesti» makes one a full record for good, so it is an ordinary Teema
+        while open and when closed again.
+        """
+        return self.filter(pk__in=_onenote_archive_ids())
+
+    def without_onenote_archive(self) -> MatterQuerySet:
+        """Every list, count, suggestion and nightly job: without those Teemad.
+
+        They are found by search and by address only (docs/adr/0285). Named by
+        each surface, never folded into the default manager: search, the Teema
+        page, permissions, integrity checks and deletion must still see them.
+        """
+        return self.exclude(pk__in=_onenote_archive_ids())
+
+
+def _onenote_archive_ids() -> models.QuerySet[Any]:
+    return _made_from_onenote_page_ids().filter(record_mode=RecordMode.ARCHIVE)
+
+
+def _made_from_onenote_page_ids() -> models.QuerySet[Any]:
+    """One uncorrelated subquery, so excluding them costs a hash probe per row."""
+    return (
+        Matter.all_objects.filter(
+            origin=MatterOrigin.LEGACY_ONENOTE,
+            evidence_pilot_records__pilot=ONENOTE_ARCHIVE_IMPORT,
+            evidence_pilot_records__record_kind="MATTER",
+        )
+        .order_by()
+        .values("pk")
+    )
 
 
 class MatterManager(models.Manager.from_queryset(MatterQuerySet)):  # type: ignore[misc]
@@ -754,6 +800,21 @@ class Matter(BaseModel):
         return work_status_of(self)
 
     @property
+    def is_onenote_archive(self) -> bool:
+        """Whether this is a OneNote page's archive Teema nobody has reopened (docs/adr/0285)."""
+        return self.record_mode == RecordMode.ARCHIVE and self.is_made_from_onenote_page
+
+    @cached_property
+    def is_made_from_onenote_page(self) -> bool:
+        """Whether the archive import made this Teema, whatever became of it since."""
+        return (
+            self.origin == MatterOrigin.LEGACY_ONENOTE
+            and self.evidence_pilot_records.filter(
+                pilot=ONENOTE_ARCHIVE_IMPORT, record_kind="MATTER"
+            ).exists()
+        )
+
+    @property
     def shows_register_archive_notice(self) -> bool:
         """Whether «Arhiivikirje. Imporditud registrist…» describes this record.
 
@@ -768,6 +829,8 @@ class Matter(BaseModel):
         """
         if self.record_mode != RecordMode.ARCHIVE:
             return False
+        if self.is_made_from_onenote_page:
+            return False  # never the register's; its own sentence while archived (docs/adr/0285)
         if self.pilot_imports.exists():
             return False
         # Every Lovable cohort (docs/adr/0202 §1; the historical backfill's

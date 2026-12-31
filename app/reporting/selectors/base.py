@@ -132,7 +132,8 @@ def grouped_count_over(path: str) -> Count:
 def reporting_population(context: ReportingContext) -> QuerySet[Matter]:
     """Everything published statistics may be built from, before any filter.
 
-    The authorization boundary and the real-data boundary, and nothing else —
+    The authorization boundary, the real-data boundary and the OneNote archive
+    Teemad no figure counts (docs/adr/0285), and nothing else —
     `visible_matters` narrows this by whatever the URL asks for. Split out
     because one caller needs the population *before* its own dimension is
     applied: the `Vastutaja` picker asks which owners are represented here, and
@@ -140,7 +141,7 @@ def reporting_population(context: ReportingContext) -> QuerySet[Matter]:
     chose" and leave no way back (app/accounts/selectors.py
     `owner_filter_choices`).
     """
-    return Matter.objects.visible_to(context.viewer).real_data()
+    return Matter.objects.visible_to(context.viewer).real_data().without_onenote_archive()
 
 
 #: The register's `?andmed=` value that selects what `reporting_population`

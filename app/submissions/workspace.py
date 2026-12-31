@@ -40,6 +40,7 @@ from django.db.models import Q, QuerySet
 
 from app.core.request_params import digits_or_none, uuid_or_none
 from app.core.text import folded_contains
+from app.matters.models import Matter
 from app.organisations.models import Organisation
 from app.submissions.enums import NOT_AN_OPINION_KINDS, SubmissionKind, SubmissionStatus
 from app.submissions.models import (
@@ -148,6 +149,15 @@ def _matches(term: str) -> Q:
     )
 
 
+def listed(user: Any) -> QuerySet[Submission]:
+    """What this reader may see here: no opinion of an archived OneNote page (docs/adr/0285)."""
+    return (
+        Submission.objects.visible_to(user)
+        .not_deleted()
+        .exclude(matter__in=Matter.objects.onenote_archive())
+    )
+
+
 def sent_queryset(user: Any, filters: SentFilters) -> QuerySet[Submission]:
     """Canonical submissions this reader may see, narrowed as asked.
 
@@ -155,7 +165,7 @@ def sent_queryset(user: Any, filters: SentFilters) -> QuerySet[Submission]:
     unscoped manager would decide how many rows exist before asking whether this
     person may see any of them, and the count in the heading would be the tell.
     """
-    rows = Submission.objects.visible_to(user).not_deleted()
+    rows = listed(user)
 
     status = (filters.status or "").strip().upper()
     if status and status != "KOIK":
@@ -259,7 +269,7 @@ def drafting(user: Any, visible: QuerySet[Submission] | None = None) -> QuerySet
     the opinion outcome, as Lovable does, and a draft is not an outcome
     (``app.matters.register_filters.opinion_state_q``).
     """
-    rows = Submission.objects.visible_to(user) if visible is None else visible
+    rows = listed(user) if visible is None else visible
     return rows.filter(status=DRAFTING_STATUS)
 
 
@@ -269,7 +279,7 @@ def sent_counts(user: Any) -> dict[str, int]:
     Computed from the same visible queryset the list uses, so a reader is never
     told about submissions they cannot open.
     """
-    visible = Submission.objects.visible_to(user).not_deleted()
+    visible = listed(user)
     return {
         "sent": visible.filter(status=SubmissionStatus.SENT).count(),
         "draft": visible.filter(status=SubmissionStatus.DRAFT).count(),
@@ -283,12 +293,7 @@ def sent_years(user: Any) -> list[int]:
     Derived rather than a range, so the year control offers what exists instead
     of a decade of empty options.
     """
-    values = (
-        Submission.objects.visible_to(user)
-        .not_deleted()
-        .filter(sent_at__isnull=False)
-        .dates("sent_at", "year", order="DESC")
-    )
+    values = listed(user).filter(sent_at__isnull=False).dates("sent_at", "year", order="DESC")
     return [value.year for value in values]
 
 
@@ -305,6 +310,4 @@ def recipient_options(user: Any) -> QuerySet[Organisation]:
     it listed letters whose `Adressaat` did not name it (ENG-061). A deleted
     opinion is on no list, so its addressee is not offered for it either.
     """
-    return addressee_organisations(Submission.objects.visible_to(user).not_deleted()).order_by(
-        "name"
-    )
+    return addressee_organisations(listed(user)).order_by("name")

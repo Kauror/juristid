@@ -710,7 +710,9 @@ def _authorized_change_events(user: Any, since: date) -> QuerySet[ChangeEvent]:
     def scoped(model: Any) -> Any:
         return apply_scope(model._default_manager.all(), child_scope_q(model, scope))
 
-    visible_matters = apply_scope(Matter.objects.all(), matter_visibility_q(scope)).values("pk")
+    visible_matters = apply_scope(
+        Matter.objects.without_onenote_archive(), matter_visibility_q(scope)
+    ).values("pk")
 
     eligible = Q(event_type__in=_MATTER_EVENTS)
     for event_types, model in _CHILD_EVENT_FAMILIES:
