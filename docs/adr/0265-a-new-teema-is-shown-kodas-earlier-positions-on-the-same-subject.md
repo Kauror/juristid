@@ -84,25 +84,29 @@ human needed», and «no additional reading is needed by AI». So:
 
 Suggestions from Teemad that are not linked ask as before. No migration.
 
-## Amendment 31.12.2026 — the section is to read, and a press relates the Teema
+## Amendment 31.12.2026 — either press takes a find off the tab, and a tied Teema is only on the rail
 
 Owner, 31.12.2026, asked what «Kinnita» does here («it's illogical currently»): it recorded a name and a time that
-nothing read. Then: «it's a lawyer just to read», «we don't need the yes»; and, because the tab is «quite far right»,
-«we have this seotud materjalid, so those could be added there … the button could be, lisa seotud materjalideks or
-something like that», «it could be seotud teemad», «it doesn't have to be the same topic … similar, tied to it,
-overlapping, whatever». So, replacing §6 and point 3 of the amendment above:
+nothing read. Then: «we have this seotud materjalid, so those could be added there … the button could be, lisa seotud
+materjalideks or something like that», «it could be seotud teemad», «it doesn't have to be the same topic … similar,
+tied to it, overlapping, whatever», and of the rows: «it should go away from the AI section when either decision is made.
+Either adding it, then it moves to the right side panel where the connected topics are. And … jäta kõrvale … then it
+just goes away». So, replacing §6 and points 1, 3 and 4 of the amendment above:
 
 1. **«Lisa seotud teemadesse» in place of «Kinnita»** relates the earlier Teema to this one with the ordinary untyped
-   `MatterRelation` (ADR 0062): shown on both Teemad, written to both histories, withdrawn with «×», after which the row
-   is a suggestion with its button again. No `FindingDecision` is made. The model's finds are never related by themselves.
-2. **No button** on a closed Teema (the service refuses it), for a Teema that is a stage of this one or related already,
-   and for a «Piiratud» finding, whose title §3 keeps off the tab and a related Teema would show.
-3. **«Jäta kõrvale» stays**, as a `FindingDecision`, on every row.
-4. **Nothing waits**: no blue dot, nothing in the tab's number, and the section stands folded like any other with nothing
-   to decide. After a press in it it stays open (`?avatud=`). A new finding no longer draws attention.
-5. **One confirmed before is shown like the others**, with the new button. Its stored decision is not rewritten and no
+   `MatterRelation` (ADR 0062): shown on both Teemad, written to both histories, withdrawn with «×» on the rail, after
+   which the row is a suggestion again. No `FindingDecision` is made. The model's finds are never related by themselves.
+2. **A Teema tied to this one is not on the tab**, however it was tied: related by hand, or an earlier or later stage.
+   The rail names it, and only there is it removed. The «Kokkuvõte» of its opinions, on the tab since 26.12.2026, is
+   read on that Teema. Its opinions are still never sent to the model.
+3. **No «Lisa seotud teemadesse»** on a closed Teema (the service refuses it) or for a «Piiratud» find, whose title §3
+   keeps off the tab and a related Teema would show.
+4. **«Jäta kõrvale» stays**, as a `FindingDecision`. One pressed on a linked opinion before today still holds.
+5. **A new find shows** by the blue dot and in the tab's number, as before (owner, the same day: «the blue dot has to
+   stay there. When it finds something new, it should show»), until one of the two is pressed.
+6. **One confirmed before is shown with the same buttons**, without a dot. Its stored decision is not rewritten and no
    relation is made for it; setting it aside replaces it.
-6. **«Seotud teemad» is a heading in «Seotud materjalid»** over the Teemad related by hand, as «Varasemad etapid» is over
+7. **«Seotud teemad» is a heading in «Seotud materjalid»** over the Teemad related by hand, as «Varasemad etapid» is over
    the stages. Chosen documents stay first, under the section's own name. (The owner's round of 6.10.2026 had one heading.)
 
 No migration.

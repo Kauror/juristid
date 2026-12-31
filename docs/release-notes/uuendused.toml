@@ -52,7 +52,7 @@ date = 2026-12-31
 basis = "deployment"
 changes = [
   # KO 31.12.2026 («we don't need the yes»; «it could be seotud teemad»): ADR 0265 muudatus 31.12. Rea tekst ootab KO kinnitust. Kuupäev = paigalduse päev; tõsta õigesse kirjesse, kui see on hiljem.
-  "Teema «AI» vahekaart → «Varasemad seisukohad» ei oota enam kinnitamist. Nupp «Lisa seotud teemadesse» lisab varasema teema «Seotud teemad» alla.",
+  "Teema «AI» vahekaart → «Varasemad seisukohad»: nupp «Lisa seotud teemadesse» viib varasema teema «Seotud teemad» alla ja rida kaob AI vahekaardilt. Juba seotud teemad on nüüd ainult seal.",
 ]
 
 [[day]]

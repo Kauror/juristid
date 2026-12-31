@@ -34,21 +34,18 @@ its «AI» tab (owner, 20.12.2026: «if the lawyer will deal with it right now �
 … where the lawyer can immediately call for the AI work»), once for the Teema's current
 words.
 
-A person reads the result on the Teema's «AI» tab. Nothing there waits for an answer (owner,
-31.12.2026: «it's a lawyer just to read»). «Lisa seotud teemadesse» relates the earlier Teema
-to this one by hand (`MatterRelation`), so it stands under «Seotud teemad» on both; «Jäta
-kõrvale» (`FindingDecision`) takes an opinion away. An earlier opinion in a «Piiratud»
-Teema, or itself «Piiratud», is shown only as that line (`RESTRICTED_LINE`) and the Teema's
-number: never its title, summary, the model's line or its passage. Nothing is written to
-any opinion, and nothing to the Teema without that press.
+A person reads the result on the Teema's «AI» tab, where a new find has the blue dot. Either
+press takes it away from there (owner, 31.12.2026): «Lisa seotud teemadesse» relates the
+earlier Teema to this one by hand (`MatterRelation`), so it stands under «Seotud teemad» on
+the rail of both; «Jäta kõrvale» (`FindingDecision`) sets the opinion aside. An earlier
+opinion in a «Piiratud» Teema, or itself «Piiratud», is shown only as that line
+(`RESTRICTED_LINE`) and the Teema's number: never its title, summary, the model's line or its
+passage. Nothing is written to any opinion, and nothing to the Teema without that press.
 
-**A Teema already linked to this one needs no search** (owner, 26.12.2026:
-«its pretty clear they are tied. no human needed»; «no additional reading is needed by AI»).
-The sent opinions of every earlier stage («Eelnev teema», the whole chain) and of every
-Teema related by hand («Seotud teemad») are read from the link itself each time
-(`linked_opinions`), first in the list, with their own «Kokkuvõte». They are never sent to
-the model, never wait for a decision and are not recorded as confirmed by anybody; a writer
-may still press «Jäta kõrvale».
+**A Teema tied to this one already is not here** (`_tied`): an earlier or later stage, or one
+related by hand. The rail names it («it should be only on the right side then»), and its
+opinions are never sent to the model (owner, 26.12.2026: «no additional reading is needed
+by AI»).
 """
 
 from __future__ import annotations
@@ -73,7 +70,6 @@ from app.ai_helpers.models import FindingDecision, HelperSwitch, PastPositions
 from app.core import failures, outbound, prompt_data
 from app.core.enums import Visibility
 from app.core.errors import DomainError
-from app.matters.continuations import historical_predecessors
 from app.matters.locks import lock_matters_in_order
 from app.matters.models import Matter
 from app.register_watch import ai_call
@@ -235,38 +231,16 @@ def _readable_opinions() -> Any:
     ).exclude(kind__in=NOT_AN_OPINION_KINDS)
 
 
-def linked_opinions(matter: Any, viewer: Any) -> list[Submission]:
-    """The sent opinions of the Teemad already linked to this one: nearest stage first.
+def _tied(matter: Any, viewer: Any) -> set[Any]:
+    """The Teemad the rail already names: related by hand, or a stage of this one."""
+    from app.related_materials.selectors import confirmed_relations, continuation_stage_labels
 
-    The earlier stages through every branch, then the Teemad related by hand (newest
-    first), as ``viewer`` may read them. A relation by hand has no direction, so on a
-    closed Teema only what was sent before it closed counts as earlier.
-    """
-    from app.related_materials.selectors import confirmed_relations
-
-    stages = sorted(historical_predecessors(matter, viewer).stages, key=lambda s: s.depth)
-    order = [stage.matter.pk for stage in stages]
-    chain = set(order)
-    order += [r.other.pk for r in confirmed_relations(matter, viewer) if r.other.pk not in chain]
-    if not order:
-        return []
-    place = {pk: at for at, pk in enumerate(order)}
-    rows = (
-        _readable_opinions()
-        .filter(matter__in=order)
-        .select_related("matter", "final_version__document")
-        .order_by("-sent_at", "-created_at")
-    )
-    earlier = [
-        s
-        for s in rows
-        if s.matter_id in chain or matter.closed_at is None or s.sent_at <= matter.closed_at
-    ]
-    return sorted(earlier, key=lambda s: place[s.matter_id])
+    related = {relation.other.pk for relation in confirmed_relations(matter, viewer)}
+    return related | set(continuation_stage_labels(matter, viewer))
 
 
 def shortlist(matter: Any, viewer: Any = None) -> list[Submission] | None:
-    """The earlier opinions «Võimalikud seosed» points to, best first; never a linked one.
+    """The earlier opinions «Võimalikud seosed» points to, best first; none of a tied Teema.
 
     Read as ``viewer`` (the lawyer who pressed «Käivita kohe»), else as the Teema's
     vastutaja; None when there is no active one to read the register as.
@@ -279,8 +253,7 @@ def shortlist(matter: Any, viewer: Any = None) -> list[Submission] | None:
     profile = engine.build_profile(matter, viewer)
     related, scores = engine.related_matter_candidates(profile, viewer)
     proposed = engine.opinion_candidates(profile, viewer, scores)
-    linked = [s.pk for s in linked_opinions(matter, viewer)]
-    allowed = _readable_opinions().exclude(matter=matter).exclude(pk__in=linked)
+    allowed = _readable_opinions().exclude(matter=matter).exclude(matter__in=_tied(matter, viewer))
 
     ordered: list[Any] = [m.key for m in proposed if m.kind == engine.KIND_SUBMISSION]
     matter_ids = [s.matter.pk for s in related[:SHORTLIST_MATTERS]]
@@ -568,7 +541,9 @@ def _set_aside_items(
 
 
 def linked_fingerprint(submission: Submission) -> str:
-    """What «Jäta kõrvale» on a linked opinion is recorded on: the opinion, no passage."""
+    """What «Jäta kõrvale» on a linked opinion was recorded on: the opinion, no passage.
+
+    Until 31.12.2026 linked opinions were listed here too; such a no still holds."""
     return outcomes.fingerprint(f"arvamus-{submission.pk}", "")
 
 
@@ -583,29 +558,22 @@ def restricted(submission: Submission) -> bool:
 
 
 def teema_items(user: Any, matter: Any) -> tuple[PastPositions | None, list[dict[str, Any]]]:
-    """The Teema's answer and the opinions not set aside: the linked ones, then the found ones.
+    """The Teema's answer and its finds nobody has pressed on, best first.
 
-    A linked opinion (``linked``) is there whether or not a search found it, once. One
-    that is «Piiratud» (`restricted`) carries ``restricted`` and is drawn as
+    Not the opinions set aside, and none of a Teema tied to this one: the rail has those.
+    One that is «Piiratud» (`restricted`) carries ``restricted`` and is drawn as
     `RESTRICTED_LINE` only; any other is shown only to a reader who may open it.
     """
-    held = PastPositions.objects.filter(matter=matter).first()
-    row = held if held is not None and held.status == ListingState.DONE else None
-    linked = linked_opinions(matter, user)
-    found_items = list(row.items or []) if row is not None else []
-    if not linked and not found_items:
+    row = PastPositions.objects.filter(matter=matter, status=ListingState.DONE).first()
+    if row is None or not row.items:
         return row, []
+    found_items = list(row.items)
     decided = _decisions(matter)
-    # Read whatever the answer's state: a failed new search does not bring one back.
-    set_aside = {
-        str(i.get("submission")) for i in (_set_aside_items(held, decided) if held else [])
-    }
-    by_opinion = {str(i.get("submission")): i for i in reversed(found_items)}
-    linked_ids = {str(s.pk) for s in linked}
-    wanted = [*linked_ids, *by_opinion]
+    tied = _tied(matter, user)
+    wanted = [str(item.get("submission")) for item in found_items]
     found = {
         str(s.pk): s
-        for s in Submission.objects.filter(pk__in=by_opinion).select_related(
+        for s in Submission.objects.filter(pk__in=wanted).select_related(
             "matter", "final_version__document"
         )
     }
@@ -615,35 +583,30 @@ def teema_items(user: Any, matter: Any) -> tuple[PastPositions | None, list[dict
         .filter(pk__in=wanted)
         .values_list("pk", flat=True)
     }
-
-    rows: list[tuple[Submission, dict[str, Any], str, bool]] = [
-        (s, by_opinion.get(str(s.pk), {}), linked_fingerprint(s), True) for s in linked
-    ]
-    for item in found_items:
-        key = str(item.get("submission"))
-        if key in found and key not in linked_ids:
-            rows.append((found[key], item, str(item.get("fingerprint")), False))
+    # A person's no is about the opinion, whichever passage it was found by.
+    set_aside = {str(item.get("submission")) for item in _set_aside_items(row, decided)} | {
+        key for key, s in found.items() if _is_set_aside(decided.get(linked_fingerprint(s)))
+    }
 
     out: list[dict[str, Any]] = []
-    for submission, item, fingerprint, is_linked in rows:
-        # A person's no is about the opinion: it holds whether it was linked then or found.
-        if str(submission.pk) in set_aside or _is_set_aside(
-            decided.get(linked_fingerprint(submission))
-        ):
+    for item in found_items:
+        key, fingerprint = str(item.get("submission")), str(item.get("fingerprint"))
+        submission = found.get(key)
+        if submission is None or key in set_aside or submission.matter_id in tied:
             continue
         hidden = restricted(submission)
-        if not hidden and str(submission.pk) not in visible:
+        if not hidden and key not in visible:
             continue
         shown: dict[str, Any] = {
             "fingerprint": fingerprint,
             "earlier": submission.matter,
             "restricted": hidden,
-            "linked": is_linked,
+            # One confirmed before 31.12.2026 is no longer new: no blue dot for it.
+            "new": fingerprint not in decided,
         }
         if not hidden:
             shown |= {
-                # Why it belongs here is the link itself.
-                "why": "" if is_linked else item.get("why"),
+                "why": item.get("why"),
                 "quote": item.get("quote"),
                 "opinion": submission,
                 "date": timezone.localdate(submission.sent_at) if submission.sent_at else None,
@@ -669,17 +632,13 @@ def may_run(matter: Any) -> bool:
 def _linkable(user: Any, matter: Any, items: list[dict[str, Any]]) -> set[Any]:
     """The earlier Teemad «Lisa seotud teemadesse» is offered for.
 
-    None on a closed Teema (`link_related_matters` refuses it), and none that is linked
-    or is a stage of this Teema already. A «Piiratud» finding has none either: this section
-    does not give its title (§3), and a related Teema is shown by its title.
+    None on a closed Teema (`link_related_matters` refuses it). A «Piiratud» find has none
+    either: this section does not give its title (§3), and a related Teema is shown by it.
     """
-    from app.related_materials.selectors import continuation_stage_labels
-
-    found = {i["earlier"].pk for i in items if not (i["linked"] or i["restricted"])}
+    found = {i["earlier"].pk for i in items if not i["restricted"]}
     if not found or not matter.is_open:
         return set()
-    visible = Matter.objects.visible_to(user).filter(pk__in=found).values_list("pk", flat=True)
-    return set(visible) - set(continuation_stage_labels(matter, user))
+    return set(Matter.objects.visible_to(user).filter(pk__in=found).values_list("pk", flat=True))
 
 
 @ai_teema.section(Helper.PAST_POSITIONS)
@@ -692,18 +651,23 @@ def section(user: Any, matter: Any) -> dict[str, Any]:
         "template": "matters/_ai_past_positions.html",
         "row": row,
         "items": items,
-        "waiting": 0,  # only to read (owner, 31.12.2026): no dot, nothing in the tab's number
+        "waiting": _waiting(items),
         "may_run": may_run(matter),
         "restricted_line": RESTRICTED_LINE,
         "busy": BUSY,
     }
 
 
+def _waiting(items: list[dict[str, Any]]) -> int:
+    """The finds nobody has pressed on (owner, 31.12.2026: «something new, it should show»)."""
+    return sum(1 for item in items if item["new"])
+
+
 @ai_teema.badge(Helper.PAST_POSITIONS)
 def badge(user: Any, matter: Any) -> tuple[int, bool]:
     """The tab is there for every Teema in scope, so «Käivita kohe» can be reached."""
     _row, items = teema_items(user, matter)
-    return 0, bool(items) or _in_scope(matter)
+    return _waiting(items), bool(items) or _in_scope(matter)
 
 
 def run_now(user: Any, matter: Any, client: Any = None) -> str:
