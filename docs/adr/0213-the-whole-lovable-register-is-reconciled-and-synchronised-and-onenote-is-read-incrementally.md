@@ -610,7 +610,7 @@ RECREATE settles a near title and an archive page as NOT_SAME does, with every l
 
 **What it does not do.** The Teemad are closed archive records: no step, request, follow-up, commencement or notification, not among the open Teemad the nightly helpers read, and their creation is an import event that Osakond's changes do not count.
 
-**The first night.** The limits (§10.14) are unchanged. A field the import held can converge once (§10), and each such Teema counts against the 100 changed Teemad; over it the whole night is held. Therefore the first run after an enrolment is supervised, preceded by the read-only `lovable_sync check`.
+**The first night.** The limits (§10.14) are unchanged. A field the import held can converge once (§10), and each such Teema counts against the 100 changed Teemad; over it the whole night is held. Therefore the first run after an enrolment is supervised, preceded by the read-only `lovable_sync check`. It is the run that writes the owner, the former owner and the sent opinion the register names, so a package of more than 100 topics needs `--max-changed`, and Statistika's earlier years grow by those opinions on that run, not at the import. It raises no «Uus asi» (docs/adr/0051, amendment of 2026-12-31).
 
 **Verification.** `backfill --step verify` compares with the decisions as they stand, so it belongs directly after the apply: a later decision makes an earlier package stale.
 

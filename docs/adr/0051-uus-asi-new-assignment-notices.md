@@ -201,3 +201,11 @@ Owner, 29.12.2026 (feedback given in the application): every item of «Teavituse
 «Uus asi» had none. The tick is the recipient's own POST (`notifications:assignment_read`, which already existed) and
 leaves the same receipt as opening, on `/teavitused/` and in the Minu asjad block. A GET still acknowledges nothing, and
 nobody else can acknowledge it.
+
+## Amendment 2026-12-31 — the first owner of a closed archive Teema is history, not news
+
+**Status: proposed with docs/adr/0213 §17; the merge accepts it.** The backfill (0213 §2, §17) creates closed archive
+Teemad with no owner, and the first night after it writes the owner Lovable names. That raised «Uus asi» for each one.
+The desk hides it while the Teema is closed, but it stood in the person's notification history as work handed over that
+day. Now the synchronisation raises none when the Teema had nobody and is a closed archive record. A change from one
+person to another is still a hand-over, and a Teema Lovable reopens the same night tells its owner, once it is open.

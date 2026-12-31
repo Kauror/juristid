@@ -4651,6 +4651,9 @@ def apply_matter(
                 reason=decision.reason[:60],
                 idempotency_key=idempotency_key(state, decision, fresh.version, run),
             )
+        written = {d.field for d in fresh.decisions if d.outcome == SyncOutcome.APPLIED}
+        if {"owner", "stage"} <= written:
+            _tell_the_owner_of_a_reopened_teema(matter.pk)
         for decision in fresh.decisions:
             if decision.outcome == SyncOutcome.ALREADY_CONVERGED or decision.settle:
                 if authoritative:
@@ -4675,6 +4678,17 @@ def apply_matter(
             )
         fresh.state = state
         return fresh
+
+
+def _tell_the_owner_of_a_reopened_teema(matter_id: Any) -> None:
+    """The owner is written before the reopening, so a closed archive Teema's first
+    owner heard nothing then (docs/adr/0051); open now, it is on their desk."""
+    from app.matters.assignment_services import raise_lovable_handover_notice
+    from app.matters.models import Matter
+
+    matter = Matter.objects.select_related("owner").get(pk=matter_id)
+    if matter.is_open:
+        raise_lovable_handover_notice(matter=matter, owner=matter.owner)
 
 
 def _advance(applied: dict[str, Any], decision: FieldDecision) -> None:
