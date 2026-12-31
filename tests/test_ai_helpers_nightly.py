@@ -310,7 +310,7 @@ def test_a_step_stopped_at_its_budget_failed_its_night():
 def test_the_step_follows_the_documents_and_fits_the_night():
     assert "ai-helpers" in no.STEPS and "ai-helpers" in no.NEW_STEPS
     budget = ns.EXECUTION_BUDGET["ai-helpers"]
-    assert budget == dt.timedelta(minutes=25)
+    assert budget == dt.timedelta(minutes=40)
     assert budget + ns.TERMINATION <= ns.STEP_ALLOWANCE["ai-helpers"]
     after_documents = ns.FINISH_BY["documents"] + ns.LOCK_WAIT + ns.STEP_ALLOWANCE["ai-helpers"]
     assert after_documents <= ns.FINISH_BY["ai-helpers"] <= ns.CYCLE_COMPLETE_BY

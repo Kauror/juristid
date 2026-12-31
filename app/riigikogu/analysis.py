@@ -50,6 +50,13 @@ SCHEMA_VERSION = "2026-11-24.1"
 PROMPT_VERSION = "2026-11-24.1"
 MAX_INPUT_CHARS = 120_000
 MAX_ATTEMPTS = 3
+#: Room for the answer. A bill whose proposals fill many organisations' rows was cut off at
+#: 8,000 (30.12.2026), and an answer cut short is a failed one: the room is generous.
+MAX_TOKENS = 16_000
+#: The request's client timeout: an answer of up to `MAX_TOKENS`, not streamed, needs more
+#: than the sweeps' `ai_call.SWEEP_TIMEOUT` (180 s). Within a nightly step the time left
+#: still bounds it.
+TIMEOUT = 300.0
 DISABLED = "Dokumentide analüüs on välja lülitatud (vajab eraldi luba, ADR 0227)."
 
 RELATIONS = ("SAME", "PARTIAL", "DIFFERENT", "ADDITIONAL", "NO_POSITION", "INSUFFICIENT")
@@ -127,9 +134,9 @@ class AnthropicModel:
             rec.finish(outcome=Outcome.SKIPPED_NO_TIME, skipped=True)
             raise OutOfTime(http.OUT_OF_TIME)
         try:
-            client = ai_call.make_client(ai_call.SWEEP_TIMEOUT, rec)
+            client = ai_call.make_client(TIMEOUT, rec)
             if left is not None:
-                client = ai_call._within(client, ai_call.SWEEP_TIMEOUT, left)
+                client = ai_call._within(client, TIMEOUT, left)
         except Exception as error:
             ai_call.tell_failure(self.service, ai_call.failure_kind(error), error=error)
             raise
@@ -155,7 +162,7 @@ class AnthropicModel:
         # The same request shape as the register watch's (`ai_call.call_items`).
         response = client.beta.messages.create(
             model=self.name,
-            max_tokens=8000,
+            max_tokens=MAX_TOKENS,
             system=system,
             messages=[{"role": "user", "content": prompt}],
             output_config={"effort": "medium", "format": {"type": "json_schema", "schema": schema}},
