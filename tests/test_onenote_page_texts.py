@@ -263,6 +263,21 @@ def test_the_pages_show_the_text_and_claim_nothing_about_files(world, enabled, c
     assert "Lehel ei ole faile" not in listed and "0 faili" not in listed
 
 
+def test_files_per_page_and_teema_leave_a_text_only_page_out(world, enabled):
+    from app.reporting.context import from_params
+    from app.reporting.selectors.historical import resources_per_matter, resources_per_page
+
+    context = from_params(factories.UserFactory(), {})
+    run_import(world["root"])
+    assert resources_per_page(context).distribution.n == 0
+    assert resources_per_matter(context).distribution.n == 0
+
+    read = MatterSourcePage.objects.get(matter=world["a"]).source_page
+    LegacySourceResource.objects.create(source_page=read, resource_key="r1")
+    assert resources_per_page(context).distribution.n == 1
+    assert resources_per_matter(context).distribution.n == 1
+
+
 def test_a_second_run_writes_nothing_and_needs_no_backup(world, enabled):
     run_import(world["root"])
     before = [list(m.objects.order_by("pk").values()) for m in (LegacySourcePage, ImportBatch)]
