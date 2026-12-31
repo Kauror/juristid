@@ -59,6 +59,8 @@ changes = [
   "Mitu nuppu ütleb nüüd täpsemalt, mida see teeb: planeeritud ülevaate või uudise juures «Tühista plaan», tähtaja või jõustumise tühistamise lehel «Tagasi», Statistika lehel «Saatja ja valdkond» «Lükka tagasi» ning Minu statistikas «Liiguta ettepoole» ja «Liiguta tahapoole».",
   "Minu statistika: «Plokke reas» on näha ainult siis, kui valik midagi muudab.",
   "Haldus: Ajaloo, Andmekvaliteedi ja Definitsioonide lehel ei ole enam perioodi valikut, sest arvud sellest ei sõltunud. Kasutajate lehel ja AI abiliste juures on peidetud nupud, mis praegu midagi ei tee.",
+  # KO 31.12.2026 («let's fix them all»): ADR 0264 muudatus 31.12. Kuupäev = paigalduse päev; tõsta õigesse kirjesse, kui see on hiljem.
+  "Teema «AI» vahekaart → «Teiste seisukohad»: nuppu «Kinnita» enam ei ole. Sinine täpp on igaühel oma: see kaob, kui oled vahekaardi avanud, ja tuleb tagasi, kui lisandub uus arvamus.",
 ]
 
 [[day]]

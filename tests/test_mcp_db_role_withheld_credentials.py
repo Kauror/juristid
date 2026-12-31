@@ -256,7 +256,9 @@ def test_this_code_refuses_to_start_on_the_grants_r103_made():
         assert any(" reporting_boardsettings," in p for p in problems), problems
         # And who has seen which register warning (docs/adr/0278).
         assert any(" register_watch_registernoteseen," in p for p in problems), problems
-        assert len(problems) == len(SEC08_TABLES) + 8
+        # And who has seen which organisation's opinion (docs/adr/0264).
+        assert any(" ai_helpers_positionseen," in p for p in problems), problems
+        assert len(problems) == len(SEC08_TABLES) + 9
     finally:
         _drop(role)
 

@@ -171,7 +171,9 @@ def matter_ai(request: HttpRequest, pk: Any) -> HttpResponse:
     context["ai_may_decide"] = may_write_business_content(request.user)
     context["tab"] = "ai"
     context["nav_active"] = "teemad"
-    return render(request, "matters/matter_ai.html", context)
+    page = render(request, "matters/matter_ai.html", context)
+    ai_teema.opened(context["ai_panels"])
+    return page
 
 
 @login_required

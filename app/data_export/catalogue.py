@@ -72,6 +72,7 @@ LEFT_OUT: dict[str, str] = {
     "register_watch.CandidateNotice": PRIVATE,
     "register_watch.RegisterAlert": PRIVATE,
     "register_watch.RegisterNoteSeen": PRIVATE,
+    "ai_helpers.PositionSeen": PRIVATE,
     "register_watch.RegisterNotice": PRIVATE,
     "stats_chat.Question": PRIVATE,
     # «Minu statistika töölaud» (docs/adr/0281): one person's own board.

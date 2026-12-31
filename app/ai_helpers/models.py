@@ -751,7 +751,7 @@ class StageCheck(BaseModel):
 
 
 class FindingDecision(BaseModel):
-    """A person's «Kinnita» or «Jäta kõrvale» on a finding kept inside an analysis.
+    """A person's «Jäta kõrvale» on a finding kept inside an analysis; earlier, also «Kinnita».
 
     «Teiste seisukohad» keeps its findings in an `riigikogu.Analysis` row that is replaced
     when a new opinion arrives, so a decision is tied to the finding itself:
@@ -790,6 +790,35 @@ class FindingDecision(BaseModel):
 
     def __str__(self) -> str:
         return f"{self.helper} {self.matter_id} {self.status}"
+
+
+class PositionSeen(BaseModel):
+    """One person has seen another organisation's opinion under «Teiste seisukohad» on a Teema.
+
+    Presentation state of the account, like `RegisterNoteSeen`: the dot by the section and the
+    tab's number are for the opinions this person has not seen there (ADR 0264, 31.12.2026).
+    ``document`` is the opinion, not a quote from it, so comparing again asks nobody again.
+    """
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="+",
+        verbose_name="kasutaja",
+    )
+    matter = models.ForeignKey(
+        "matters.Matter", on_delete=models.CASCADE, related_name="+", verbose_name="teema"
+    )
+    document = models.CharField(max_length=100, verbose_name="arvamus")
+
+    class Meta:
+        verbose_name = "nähtud arvamus (AI)"
+        verbose_name_plural = "nähtud arvamused (AI)"
+        constraints = [
+            models.UniqueConstraint(
+                fields=["user", "matter", "document"], name="ai_helpers_position_seen_once"
+            )
+        ]
 
 
 class PastPositions(BaseModel):

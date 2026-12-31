@@ -37,7 +37,8 @@ listed since are read, and their positions are added to it (`_extend`).
 
 A person decides each position on the Teema's «AI» tab (`FindingDecision`, tied to the
 position's source document and passage, so it survives a re-analysis): «Jäta kõrvale»
-hides it, «Kinnita» marks it confirmed. Nothing else is written.
+hides it. Until 31.12.2026 «Kinnita» marked one confirmed, and nothing followed from it. The
+section's dot is each person's own: an opinion they have not seen on the tab (`PositionSeen`).
 
 This switch authorises ADR 0227's pipeline for those bills only; the global
 ``RIIGIKOGU_DOCUMENT_AI`` stays off.
@@ -61,7 +62,13 @@ from django.utils import timezone
 from app.ai_helpers import koda_said, outcomes, runner, switches
 from app.ai_helpers import teema as ai_teema
 from app.ai_helpers.enums import POSITIONS_CHECK, Helper, ProposalStatus
-from app.ai_helpers.models import BILLS_MAX, FindingDecision, HelperSwitch, StageCheck
+from app.ai_helpers.models import (
+    BILLS_MAX,
+    FindingDecision,
+    HelperSwitch,
+    PositionSeen,
+    StageCheck,
+)
 from app.core import failures
 from app.core.errors import DomainError
 from app.riigikogu import analysis, bills, client, documents, file_order, organisation
@@ -569,27 +576,47 @@ def teema_bills(matter: Any) -> list[dict[str, Any]]:
 @ai_teema.section(Helper.POSITIONS)
 def section(user: Any, matter: Any) -> dict[str, Any]:
     bills = teema_bills(matter)
+    new = _new(user, matter, bills)
     return {
         "template": "matters/_ai_positions.html",
         "bills": bills,
-        "waiting": _waiting(bills)[0],
+        "waiting": len(new),
+        "opened": lambda: _mark_seen(user, matter, new),
     }
 
 
-def _waiting(bills: list[dict[str, Any]]) -> tuple[int, bool]:
-    """How many positions wait for a decision, and whether there is any at all."""
+def _new(user: Any, matter: Any, bills: list[dict[str, Any]]) -> list[str]:
+    """The opinions shown here that ``user`` has not seen. One somebody confirmed while
+    «Kinnita» was here is not new."""
     rows = [p for b in bills for i in b["issues"] for p in i["positions"]]
-    return sum(1 for p in rows if not p["confirmed"]), bool(rows)
+    known = {_document(p) for p in rows if p["confirmed"]}
+    shown = {_document(p) for p in rows} - known
+    if not shown:
+        return []
+    seen = PositionSeen.objects.filter(user=user, matter=matter, document__in=shown)
+    return sorted(shown - set(seen.values_list("document", flat=True)))
+
+
+def _document(row: dict[str, Any]) -> str:
+    return str(row["position"].get("document") or "")[:100]
+
+
+def _mark_seen(user: Any, matter: Any, documents: list[str]) -> None:
+    PositionSeen.objects.bulk_create(
+        [PositionSeen(user=user, matter=matter, document=document) for document in documents],
+        ignore_conflicts=True,  # the same tab opened twice at once
+    )
 
 
 @ai_teema.badge(Helper.POSITIONS)
 def badge(user: Any, matter: Any) -> tuple[int, bool]:
-    return _waiting(teema_bills(matter))
+    bills = teema_bills(matter)
+    return len(_new(user, matter, bills)), any(b["issues"] for b in bills)
 
 
 @ai_teema.decider(SLUG, Helper.POSITIONS)
 def decide(user: Any, matter: Any, key: str, decision: str, post: Any) -> str:
-    """«Kinnita» or «Jäta kõrvale» one position of a bill this Teema follows."""
+    """«Jäta kõrvale» one position of a bill this Teema follows."""
     found = any(
         fingerprint == key
         for bill in outcomes.bills_of(matter)
@@ -597,26 +624,28 @@ def decide(user: Any, matter: Any, key: str, decision: str, post: Any) -> str:
     )
     if not key or not found:
         raise Http404(NOT_HERE)
-    if decision not in ("kinnita", "jata"):
+    if decision != "jata":
         raise DomainError(UNKNOWN)
-    status = ProposalStatus.ACCEPTED if decision == "kinnita" else ProposalStatus.DISMISSED
     try:
         with transaction.atomic():
-            if FindingDecision.objects.filter(
+            held = FindingDecision.objects.select_for_update().filter(
                 helper=Helper.POSITIONS, matter=matter, fingerprint=key
-            ).exists():
-                raise DomainError(koda_said.ALREADY)
-            FindingDecision.objects.create(
-                helper=Helper.POSITIONS,
-                matter=matter,
-                fingerprint=key,
-                status=status,
-                decided_by=user,
-                decided_at=timezone.now(),
             )
+            decided: dict[str, Any] = {
+                "status": ProposalStatus.DISMISSED,
+                "decided_by": user,
+                "decided_at": timezone.now(),
+            }
+            if held.filter(status=ProposalStatus.DISMISSED).exists():
+                raise DomainError(koda_said.ALREADY)
+            # One confirmed while «Kinnita» was here can be set aside like any other.
+            if not held.update(**decided):
+                FindingDecision.objects.create(
+                    helper=Helper.POSITIONS, matter=matter, fingerprint=key, **decided
+                )
     except IntegrityError:
         raise DomainError(koda_said.ALREADY) from None
-    return f"{ProposalStatus(status).label}."
+    return f"{ProposalStatus.DISMISSED.label}."
 
 
 # -- Haldus → AI abilised -----------------------------------------------------------

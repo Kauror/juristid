@@ -227,3 +227,11 @@ def panels(user: Any, matter: Any) -> list[dict[str, Any]]:
         # (owner, 28.12.2026). «Eelnõu muudatused» has nothing to decide.
         part.setdefault("waiting", len(part.get("pending", ())))
     return out
+
+
+def opened(parts: list[dict[str, Any]]) -> None:
+    """The tab was shown with these ``panels``: a section whose dot says «new to you» remembers
+    what this person has now seen. Called once the page is drawn, so this visit shows the dot."""
+    for part in parts:
+        if "opened" in part:
+            part["opened"]()
