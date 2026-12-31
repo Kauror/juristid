@@ -102,6 +102,12 @@ RC_BUSY = 75
 RC_STUCK = 70
 
 
+def topics_left_out(reason: str) -> bool:
+    """A step that succeeded and left Lovable topics out that nobody has decided on
+    (or could not list them): never shown as a clean step (docs/adr/0213 §18)."""
+    return "left out: " in reason and "left out: 0 undecided" not in reason
+
+
 @dataclass(frozen=True)
 class StepOutcome:
     step: str
@@ -196,7 +202,7 @@ def _lovable(since: dt.datetime, rc: int, *, manual: bool = False) -> StepOutcom
     from django.utils import timezone
 
     from app.core import outbound
-    from app.legacy_import import lovable_sync
+    from app.legacy_import import lovable_left_out, lovable_sync
     from app.legacy_import.lovable_sync_models import (
         LovableSyncRun,
         SyncMode,
@@ -252,22 +258,36 @@ def _lovable(since: dt.datetime, rc: int, *, manual: bool = False) -> StepOutcom
             "handover_limit",
         )
     }
+    for key in ("left_out_undecided", "left_out_new"):
+        if isinstance(counts.get(key), int):
+            kept[key] = counts[key]
+    # Topics nobody has decided on (docs/adr/0213 §18): said beside every verdict and
+    # never one by itself. The monitor does not count such a night as clean.
+    left = lovable_left_out.night_text(counts)
+
+    def said(text: str) -> str:
+        # `remember` keeps 200 characters: a long error is cut before this is.
+        return "; ".join(part for part in (text[:150] if left else text, left) if part)
+
     if run.status == SyncRunStatus.RUNNING:
         return StepOutcome(step, INTERRUPTED, "the run never finished", kept)
     if run.status == SyncRunStatus.FAILED or rc != 0:
-        return StepOutcome(step, FAILED, run.error or f"exit {rc}", kept)
+        return StepOutcome(step, FAILED, said(run.error or f"exit {rc}"), kept)
     if run.status == SyncRunStatus.REVIEW_ONLY:
-        return StepOutcome(step, PARTIAL, run.error or "held for review: nothing written", kept)
+        return StepOutcome(
+            step, PARTIAL, said(run.error or "held for review: nothing written"), kept
+        )
     if kept["failed"] or kept["verify_failed"] or kept["new_topics_failed"]:
-        return StepOutcome(step, PARTIAL, "some Teemad failed or did not verify", kept)
+        return StepOutcome(step, PARTIAL, said("some Teemad failed or did not verify"), kept)
     if kept["search_refresh_pending"]:
-        return StepOutcome(step, PARTIAL, "search rows left to refresh", kept)
+        return StepOutcome(step, PARTIAL, said("search rows left to refresh"), kept)
     side = _lovable_side_steps(since)
     if side:
         # OPS-09: the same night's retention (prune) or wider observation failed. The
         # sync script logs it and keeps the pilot's exit status; the step is PARTIAL.
-        return StepOutcome(step, PARTIAL, side, kept)
-    near = lovable_sync.near_limit_text(counts)  # INTA-11: said, never a problem by itself
+        return StepOutcome(step, PARTIAL, said(side), kept)
+    # INTA-11: said, never a problem by itself
+    near = said(lovable_sync.near_limit_text(counts))
     if not (kept["updated"] or kept["new_topics_created"] or kept["retired"]):
         return StepOutcome(step, SUCCEEDED_NO_NEW, near, kept)
     return StepOutcome(step, SUCCEEDED, near, kept)

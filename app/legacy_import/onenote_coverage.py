@@ -11,7 +11,7 @@ section, every page — is covered: ``coverage_summary()["archive_complete"]`` i
 always ``False``, and sections are reported only as far as a section mark (the
 section-by-section process, brief §10) has recorded them.
 
-**The closed historical register** (``lovable-history``) is counted beside it,
+**The closed historical register** (``lovable_pilot.HISTORY_COHORTS``) is counted beside it,
 under ``historical``: its Teemad name OneNote pages too, and until 31.12.2026 no
 count said that most of those pages had never been read. It has its own numbers;
 the operational ones and the worklist do not change.
@@ -32,6 +32,7 @@ register has not accepted, and pages a mark sends back for inspection.
 from __future__ import annotations
 
 from collections import Counter
+from collections.abc import Iterable
 from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any
@@ -119,10 +120,10 @@ class RegisterMap:
     page_of: dict[str, str] = field(default_factory=dict)
 
 
-def register_page_map(cohort: str | None = None) -> RegisterMap:
+def register_page_map(cohorts: Iterable[str] | None = None) -> RegisterMap:
     """Read a register's own OneNote links (applied, else the source reference).
 
-    ``cohort`` is the live register unless given.
+    ``cohorts`` is the live register unless given.
 
     The same reading the capture plan checks (``onenote_capture._stored_onenote_link``
     and ``register_page_guids``): a link names a page only through the last GUID
@@ -135,7 +136,8 @@ def register_page_map(cohort: str | None = None) -> RegisterMap:
 
     states = list(
         LovableSyncState.objects.filter(
-            cohort=cohort or REGISTER_COHORT, matter__deleted_at__isnull=True
+            cohort__in=[REGISTER_COHORT] if cohorts is None else list(cohorts),
+            matter__deleted_at__isnull=True,
         )
         .select_related("matter")
         .only("matter_id", "source_id", "reference", "applied", "matter__is_open")
@@ -524,9 +526,9 @@ def _historical_summary(catalogued: dict[str, CataloguedPage]) -> dict[str, int]
 
     A page an operational Teema names as well is counted in both places.
     """
-    from app.legacy_import.lovable_pilot import HISTORY_COHORT
+    from app.legacy_import.lovable_pilot import HISTORY_COHORTS
 
-    history = register_page_map(HISTORY_COHORT)
+    history = register_page_map(HISTORY_COHORTS)
     missing = [guid for guid in history.pages if guid not in catalogued]
     return {
         "teemad": history.teemad,

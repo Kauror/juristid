@@ -20,7 +20,7 @@ from app.core.errors import ImmutableRecordError
 from app.documents.models import Document
 from app.legacy_import import onenote_capture as oc
 from app.legacy_import import onenote_coverage as cov
-from app.legacy_import.lovable_pilot import HISTORY_COHORT
+from app.legacy_import.lovable_pilot import DECIDED_HISTORY_COHORT, HISTORY_COHORT
 from app.legacy_import.lovable_sync_models import (
     LovableSyncDecision,
     LovableSyncRun,
@@ -119,7 +119,8 @@ def test_unread_pages_of_the_historical_register_are_counted_apart(world):
     # A shares its page with an operational Teema (read); X is read by nobody.
     for reference, guid in (("2019_1", G_A), ("2019_2", G_X), ("2019_3", G_X), ("2019_4", None)):
         state = linked(reference, guid, is_open=False).lovable_sync_state
-        state.cohort = HISTORY_COHORT
+        # Both historical cohorts are the one register the page counts.
+        state.cohort = DECIDED_HISTORY_COHORT if reference == "2019_3" else HISTORY_COHORT
         state.save(update_fields=["cohort"])
 
     after = cov.coverage_summary()

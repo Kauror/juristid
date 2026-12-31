@@ -65,6 +65,8 @@ changes = [
   "Haldus: lehte «Arvamuste ülevaatus» ja Statistika näitajat «Ülevaatust ootavaid arvamusi» enam ei ole, sest leht oli tühi. «Arvamuste arhiiv» ja selle kirjad on alles.",
   # KO 31.12.2026 («move away from OneNote»; Uuenduste read: «You can write the line in [Uuendused] yourself»): ajalooliste teemade OneNote'i lehed. Lehe uued tekstid ootavad KO kinnitust. Kuupäev = paigalduse päev; tõsta õigesse kirjesse, kui see on hiljem.
   "Haldus → OneNote: eraldi on näha, mitu ajalooliste teemade OneNote'i lehte on Juristidisse kogutud ja mitu on veel kogumata.",
+  # KO 31.12.2026 (väljaspool sünkroonitavaid teemad nimekirjana): ADR 0213 §18. Rea tekst ootab KO kinnitust. Kuupäev = paigalduse päev; tõsta õigesse kirjesse, kui see on hiljem.
+  "Haldus → Lovable: iga öö järel on näha, millised Lovable'i teemad jäid sünkroonimisest välja ja miks. «Korras» on seis alles siis, kui iga sellise teema kohta on otsus.",
 ]
 
 [[day]]

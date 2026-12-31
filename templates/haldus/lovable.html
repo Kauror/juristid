@@ -16,14 +16,14 @@
     <dl class="detailgrid">
       <dt>Hinnang</dt>
       <dd>
-        {% if health.ok %}<span class="statechip statechip--ok">Korras</span>{% else %}<span class="statechip statechip--problem">Vajab tähelepanu</span>{% endif %}
+        {% if health.ok and health.clean %}<span class="statechip statechip--ok">Korras</span>{% else %}<span class="statechip statechip--problem">Vajab tähelepanu</span>{% endif %}
         {% comment %}
           QA-03 / F-15: the sentence an administrator reads is Estonian — the
           mode and the last good run, the same facts the rows below give. The
           operator's own line (`sync_health().detail`, also what the CLI and
           the monitor print) stays, folded, for whoever reports a fault.
         {% endcomment %}
-        <span data-health-sentence>Režiim: {{ health_mode|lower }}{% if health.last_success %} · viimane õnnestunud käivitus {{ health.last_success.started_at|date:"j.n.Y H:i" }} ({{ health.last_success.get_trigger_display|lower }}){% endif %}{% if not health.ok %} · põhjus on tehnilises selgituses{% endif %}</span>
+        <span data-health-sentence>Režiim: {{ health_mode|lower }}{% if health.last_success %} · viimane õnnestunud käivitus {{ health.last_success.started_at|date:"j.n.Y H:i" }} ({{ health.last_success.get_trigger_display|lower }}){% endif %}{% if not health.ok or not health.clean %} · põhjus on tehnilises selgituses{% endif %}</span>
         <details class="techdetail"><summary>Tehniline selgitus</summary><span class="mono">{{ health.detail }}</span></details>
       </dd>
       <dt>Viimane katse</dt>
@@ -134,7 +134,7 @@
       <dt>Puudub allikast</dt><dd>{{ c.missing|default:0 }}</dd>
       <dt>Tunnus muutunud</dt><dd>{{ c.identifier_changed|default:0 }}</dd>
       <dt>Lovable'is elavaid teemasid</dt><dd>{{ c.source_live|default:0 }}</dd>
-      <dt>Neist väljaspool sünkroonitavaid</dt><dd>{{ c.outside_cohort|default:0 }}</dd>
+      <dt>Neist väljaspool sünkroonitavaid</dt><dd>{% if c.outside_cohort and sync_pages %}<a href="{% url 'haldus:data_sync' %}#valjaspool">{{ c.outside_cohort }}</a>{% else %}{{ c.outside_cohort|default:0 }}{% endif %}</dd>
       <dt>Uued eelmisest korrast</dt><dd>{{ c.new_since_previous|default:0 }}</dd>
       <dt>Operatiivsed, eelnõude töölaual puudu</dt><dd>{{ c.operational_not_in_juristid|default:0 }}</dd>
       {% if c.held_local_work %}<dt>Lovable'is suletud, eelnõude töölaual pooleli töö tõttu ootel</dt><dd>{{ c.held_local_work }} teemat</dd>{% endif %}

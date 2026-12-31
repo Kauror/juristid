@@ -195,7 +195,10 @@ def _nightly(request: HttpRequest) -> Signal:
         names = ", ".join(s.label for s in skips)
         text = f"Tsükkel {day} lõpetatud, kuid tahtlikult välja lülitatud: {names}."
         return Signal("Öine tsükkel", UNKNOWN, text, url)
-    return Signal("Öine tsükkel", OK, f"Tsükkel {day} lõpetatud", url)
+    # Not a clean night while topics are left out and nobody has decided on them; the
+    # Lovable line says how many (docs/adr/0213 §18).
+    state = UNKNOWN if night.left_out else OK
+    return Signal("Öine tsükkel", state, f"Tsükkel {day} lõpetatud", url)
 
 
 def _freshness(request: HttpRequest) -> Signal:

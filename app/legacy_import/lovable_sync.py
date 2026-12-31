@@ -6061,6 +6061,10 @@ class RunCounts:
     source_live: int = 0
     source_operational: int = 0
     outside_cohort: int = 0
+    #: Of them, without a decision to leave them out, and newly on the list since the
+    #: previous one (`lovable_left_out`); ``None`` when the list was not built.
+    left_out_undecided: int | None = None
+    left_out_new: int | None = None
     new_since_previous: int = 0
     operational_not_in_juristid: int = 0
     #: Teemad with a field still under the import's review hold.
@@ -6267,6 +6271,30 @@ def _observe_index(
         if match is None or (int(match.group(1)), int(match.group(2))) not in known:
             operational += 1
     counts.operational_not_in_juristid = operational
+
+
+def _left_out(
+    run: LovableSyncRun,
+    snapshot: dict[str, Any],
+    followed: set[str],
+    new_plans: Iterable[NewTopicPlan],
+) -> dict[str, Any] | None:
+    """Reporting only: the topics this run left out (`lovable_left_out.build`).
+    A list that cannot be built is logged and said to be not known; it never costs
+    the run its record."""
+    from app.legacy_import import lovable_left_out
+
+    try:
+        with transaction.atomic():
+            return lovable_left_out.build(
+                run,
+                snapshot.get("index") or [],
+                followed,
+                {p.source_id: p.reason for p in new_plans if p.created_matter_id is None},
+            )
+    except Exception as error:
+        logger.warning("Lovable sync: left-out topics not listed (%s)", type(error).__name__)
+        return None
 
 
 def _record(run: LovableSyncRun, plan: MatterPlan) -> None:
@@ -7032,6 +7060,8 @@ def _execute(
                 type(error).__name__,
             )
 
+    left_out = None if check else _left_out(run, snapshot, cohort_ids | created, new_plans)
+
     # The bookkeeping, all or nothing: a failure here leaves every baseline,
     # decision and observation as the previous run left them.
     progress["stage"] = "record"
@@ -7103,6 +7133,9 @@ def _execute(
             cohort_ids | created,
             previous_snapshot.document if previous_snapshot else None,
         )
+        if left_out is not None:
+            counts.left_out_undecided = sum(1 for t in left_out["topics"] if not t["decision"])
+            counts.left_out_new = sum(1 for t in left_out["topics"] if t["new"])
         counts.add_new_topics(new_plans)
         counts.breaker_limit = change_limit
         counts.held_fields = held
@@ -7129,6 +7162,9 @@ def _execute(
         counts.duration_seconds = round((finished - run.started_at).total_seconds(), 1)
 
         run.counts = counts.as_dict()
+        if check:  # keeps no list, so it says nothing of one
+            del run.counts["left_out_undecided"], run.counts["left_out_new"]
+        run.left_out = left_out
         run.verified = verified
         run.finished_at = finished
         if not verified:
@@ -7160,7 +7196,15 @@ def _execute(
             run.status = SyncRunStatus.SUCCEEDED
             run.error = ""
         run.save(
-            update_fields=["counts", "verified", "finished_at", "status", "error", "updated_at"]
+            update_fields=[
+                "counts",
+                "left_out",
+                "verified",
+                "finished_at",
+                "status",
+                "error",
+                "updated_at",
+            ]
         )
     if not check:
         prune_snapshots(now=finished)
@@ -7854,6 +7898,13 @@ def summary_lines(run: LovableSyncRun) -> list[str]:
             f"{c.get('new_topics_created', 0)}, loomisel {c.get('new_topics_planned', 0)}, "
             f"vajab ülevaatamist {c.get('new_topics_held', 0)})"
         )
+    if "left_out_undecided" in c and c.get("outside_cohort"):
+        undecided, new = c["left_out_undecided"], c["left_out_new"]
+        lines.append(
+            f"Väljaspool sünkroonitavaid: {c['outside_cohort']} (otsuseta "
+            f"{'teadmata' if undecided is None else undecided}, uusi "
+            f"{'teadmata' if new is None else new})"
+        )
     by_cohort = c.get("by_cohort") or {}
     if by_cohort and set(by_cohort) != {PILOT_COHORT}:
         # Only when the population is not the pilot alone: the pilot reads as before.
@@ -7880,6 +7931,9 @@ class SyncHealth:
     #: Which fault, and of how many, for a page that says it in its own words.
     fault: str = ""
     count: int = 0
+    #: False when the run succeeded and left topics out that nobody has decided on
+    #: (docs/adr/0213 §18): never shown as «Korras».
+    clean: bool = True
 
 
 #: Faults no other line of the Haldus panel would show (`lovable_observability.status`).
@@ -7963,7 +8017,18 @@ def health_of(*, mode: str, cut_over: bool, now: dt.datetime) -> SyncHealth:
     if held:
         # Explained holds, not a fault (TL-02): said, never hidden, never «not ok».
         detail += f"; {held} closure(s) held for Juristid-only work"
-    return SyncHealth(True, detail, last, good)
+    from app.legacy_import.lovable_left_out import latest
+
+    topics = latest()
+    clean = topics is None or topics.clean
+    if topics is not None and not clean:
+        # The run succeeded, so the check does not fail; it is only not called clean.
+        detail += (
+            f"; {topics.undecided} topic(s) left out without a decision"
+            if topics.known
+            else "; topics left out: not known"
+        )
+    return SyncHealth(True, detail, last, good, clean=clean)
 
 
 def due(*, trigger: str, now: dt.datetime | None = None) -> str:

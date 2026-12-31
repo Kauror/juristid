@@ -27,11 +27,11 @@
         <tbody>{% for night in history.nights %}
           <tr>
             <td class="regwatchlog__nowrap">{{ night.start|date:"j.n.Y H:i" }}</td>
-            <td>{% if night.state == "completed" %}<span class="statechip statechip--ok">{{ night.label }}</span>{% elif night.state == "failed" or night.state == "missing" or night.state == "partial" %}<span class="statechip statechip--problem">{{ night.label }}</span>{% else %}<span class="statechip">{{ night.label }}</span>{% endif %}</td>
+            <td>{% if night.state == "completed" and not night.left_out %}<span class="statechip statechip--ok">{{ night.label }}</span>{% elif night.state == "failed" or night.state == "missing" or night.state == "partial" %}<span class="statechip statechip--problem">{{ night.label }}</span>{% else %}<span class="statechip">{{ night.label }}</span>{% endif %}</td>
             {% for step in night.steps %}
               <td>
                 {% if step.record %}
-                  {% if step.problem %}<span class="statechip statechip--problem">{{ step.record.outcome }}</span>{% elif step.record.outcome == "SKIPPED_DELIBERATE" %}<span class="statechip">{{ step.record.outcome }}</span>{% else %}<span class="statechip statechip--ok">{{ step.record.outcome }}</span>{% endif %}
+                  {% if step.problem %}<span class="statechip statechip--problem">{{ step.record.outcome }}</span>{% elif step.record.outcome == "SKIPPED_DELIBERATE" or step.left_out %}<span class="statechip">{{ step.record.outcome }}</span>{% else %}<span class="statechip statechip--ok">{{ step.record.outcome }}</span>{% endif %}
                   <br><span class="regwatch__meta">{% if step.record.seconds is not None %}{{ step.record.seconds }} s{% endif %}{% if step.record.reason %} · {{ step.record.reason }}{% endif %}</span>
                 {% elif not step.expected %}
                   <span class="regwatch__meta">Samm pole veel paigaldatud</span>
