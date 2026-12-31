@@ -15,8 +15,9 @@ from django.core.management import CommandError, call_command
 from django.utils import timezone
 
 from app.audit.models import ChangeEvent, SecurityAuditEvent
+from app.documents.enums import ExtractionState
 from app.documents.models import Document, DocumentVersion
-from app.documents.services import evidence_storage
+from app.documents.services import add_evidence_version, evidence_storage
 from app.legacy_import import onenote_archive_teemad as archive
 from app.legacy_import.models import EvidencePilotRecord
 from app.legacy_import.onenote_archive_teemad import ArchiveTeemadError
@@ -27,6 +28,7 @@ from app.matters.enums import MatterOrigin, RecordMode
 from app.matters.matter_edit_services import set_matter_title
 from app.matters.models import Matter
 from tests import factories
+from tests import synthetic_corpus as corpus
 from tests.backup_proof import mount_backup_set, set_name, write_backup_set
 from tests.lovable_contract.juristid_only import _onenote
 from tests.refusals import refused as refusal_of
@@ -417,6 +419,26 @@ def test_files_the_pages_brought_need_the_flag(run):
     assert not Document.objects.filter(matter=matter).exists()
     # The bytes stay as orphans, so a restored database finds them.
     assert keys and all(evidence_storage().exists(key) for key in keys)
+
+
+def test_what_the_nightly_reading_unpacked_goes_with_the_pages_files(run, extract):
+    run.create()
+    matter = Matter.objects.onenote_archive().first()
+    _onenote(matter, 1)
+    page_file = Document.objects.get(matter=matter)
+    letter = add_evidence_version(
+        document=page_file,
+        content=corpus.consultation_eml(),
+        original_filename="kiri.eml",
+        mime_type="message/rfc822",
+        uploaded_by=None,
+        extraction_state=ExtractionState.PENDING,
+    )
+    extract(letter)
+    assert Document.objects.filter(matter=matter).count() == 3
+    refused("FILES", run.undo)
+    done = run.undo(allow_files=True)
+    assert (done.state, done.files) == ("UNDONE", 3)
 
 
 def test_a_file_a_person_added_refuses_even_with_the_flag(run, capture_evidence, pdf_bytes):
