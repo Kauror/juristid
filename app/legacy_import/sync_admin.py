@@ -829,6 +829,15 @@ ONENOTE_COUNTS: tuple[tuple[str, str], ...] = (
     ("teemad_with_ambiguous_link", "Mitmetähendusliku lingiga teemasid"),
 )
 
+#: `coverage_summary()["historical"]`: the closed historical register's pages.
+ONENOTE_HISTORICAL_COUNTS: tuple[tuple[str, str], ...] = (
+    ("teemad_with_exact_page", "Teemasid täpse lehelingiga"),
+    ("pages", "Lehti"),
+    ("pages_captured", "Neist kogutud ja kontrollitud"),
+    ("pages_not_captured", "Kogumata lehti"),
+    ("teemad_without_capture", "Teemasid ilma kogumita"),
+)
+
 #: Why an attachment was catalogued but not filed (`onenote_capture` hold codes).
 ONENOTE_HOLDS: dict[str, str] = {
     "SHARED_PAGE_AWAITING_REVIEW": "Ühisleht, ootab seose otsust",
@@ -851,6 +860,7 @@ class OneNotePanel:
     scope_note: str
     last_capture: dict[str, Any]
     counts: list[tuple[str, int | None]]
+    historical: list[tuple[str, int | None]]
     per_state: list[tuple[str, int]]
     held: list[tuple[str, int]]
     other_pages: int | None
@@ -947,6 +957,10 @@ def onenote_panel(*, now: dt.datetime | None = None) -> OneNotePanel:
         if last
         else {},
         counts=[(label, _count(operational, key)) for key, label in ONENOTE_COUNTS],
+        historical=[
+            (label, _count(_part(data, "historical"), key))
+            for key, label in ONENOTE_HISTORICAL_COUNTS
+        ],
         per_state=[(labels.get(k, k), n) for k, n in states.items()],
         held=[
             (ONENOTE_HOLDS.get(code, code), n)

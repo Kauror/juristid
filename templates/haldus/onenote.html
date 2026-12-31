@@ -36,6 +36,10 @@
         <dl class="detailgrid dsync__counts">
           {% for label, n in o.counts %}<dt>{{ label }}</dt><dd>{{ n|default_if_none:"—" }}</dd>{% endfor %}
         </dl>
+        <h3 class="dsync__subtitle">Ajaloolised teemad</h3>
+        <dl class="detailgrid dsync__counts">
+          {% for label, n in o.historical %}<dt>{{ label }}</dt><dd>{{ n|default_if_none:"—" }}</dd>{% endfor %}
+        </dl>
         {% if o.held %}
           <h3 class="dsync__subtitle">Kataloogitud, kuid teemale lisamata</h3>
           <dl class="detailgrid">{% for label, n in o.held %}<dt>{{ label }}</dt><dd>{{ n }}</dd>{% endfor %}</dl>

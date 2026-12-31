@@ -115,6 +115,9 @@ def test_the_onenote_panel_equals_the_real_coverage_summary(onenote_world):
     counts = dict(panel.counts)
     for key, label in sync_admin.ONENOTE_COUNTS:
         assert counts[label] == op[key], key
+    historical = dict(panel.historical)
+    for key, label in sync_admin.ONENOTE_HISTORICAL_COUNTS:
+        assert historical[label] == summary["historical"][key], key
     assert counts["Operatiivseid lehti"] == 3 and counts["Imporditud manuseid"] == 3
     states = dict(panel.per_state)
     for value, label in PageState.choices:
@@ -136,6 +139,7 @@ def test_the_page_renders_the_real_onenote_numbers(onenote_world, client, settin
     # OneNote's own overview since UX-002 (docs/adr/0221).
     body = client.get(reverse("haldus:onenote")).content.decode()
     assert "cap-1" in body
+    assert "Ajaloolised teemad" in body
     assert "Operatiivseid lehti" in body and "Ühisleht, ootab seose otsust" in body
     assert sync_admin.ONENOTE_MISSING not in body
 
