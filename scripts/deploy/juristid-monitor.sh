@@ -31,7 +31,8 @@
 #                   roles of web and every worker (drift, not the known
 #                   pre-cutover state), log error counts, authentication
 #                   failure counts, and the update watch's verdict
-#                   (docs/adr/0242) when it is configured
+#                   (docs/adr/0242) when it is configured; and, once per
+#                   release, how its first night went (docs/adr/0229)
 #   --tier weekly   once a week: evidence integrity (structural), a level-2
 #                   verification of the newest set, and an INFO digest: the
 #                   week's nights, backup freshness, the checks still
@@ -724,9 +725,24 @@ check_nightly() {
       report nightly ok "night $night: the cycle was paused on purpose."
       return 0
     fi
-    # A step stopped at its execution budget, not started (busy) or not verified
-    # gone is named as such (ADR 0231).
-    bad="$(awk '$2 ~ /^(PARTIAL|FAILED|INTERRUPTED|SKIPPED_UNEXPECTED)$/ { tag = ""; if ($0 ~ / TIMEOUT:/) tag = " (TIMEOUT)"; else if ($0 ~ / BUSY:/) tag = " (BUSY)"; else if ($0 ~ / STUCK:/) tag = " (STUCK)"; printf "%s%s %s%s", sep, $1, $2, tag; sep = ", " }' "$verdict")"
+    # Each with the reason the cycle recorded: helpers, registers and counts, never a
+    # Teema. Lovable's may quote what a server answered, so only `lovable` speaks of it.
+    # A step stopped at its execution budget, not started (busy) or not verified gone is
+    # named as such (ADR 0231).
+    bad="$(awk '$2 ~ /^(PARTIAL|FAILED|INTERRUPTED|SKIPPED_UNEXPECTED)$/ {
+      tag = ""
+      if ($0 ~ / TIMEOUT:/) tag = " (TIMEOUT)"; else if ($0 ~ / BUSY:/) tag = " (BUSY)"; else if ($0 ~ / STUCK:/) tag = " (STUCK)"
+      why = ""
+      if ($1 != "lovable") {
+        why = $0
+        sub(/^[^ ]+ +[^ ]+ +rc=[^ ]+ +[0-9]+s */, "", why)
+        sub(/^(TIMEOUT|BUSY|STUCK): */, "", why)
+        if (why == $0 || why == "-") why = ""
+        if (length(why) > 240) { why = substr(why, 1, 240); sub(/ [^ ]*$/, " …", why) }
+        if (why != "") why = ": " why
+      }
+      printf "%s%s %s%s%s", sep, $1, $2, tag, why; sep = " | "
+    }' "$verdict")"
     if [ -n "$bad" ]; then
       report nightly WARN "night $night: $bad. Read $MONITOR_NIGHTLY_DIR/last-cycle.txt and the night's log."
     elif [ "$verdict" = "$state/$night.recovered" ]; then
@@ -755,6 +771,82 @@ check_nightly() {
     return 0
   fi
   report nightly WARN "night $night: the nightly cycle never started (cron line missing, host down at 00:00 Tallinn, or lock state). See docs/adr/0229."
+}
+
+#: The release's own check for its first night, if its kit left one: a script for
+#: `manage.py shell` that only reads, in the release's folder, root's alone. Its database
+#: session is read-only and it is stopped after ten minutes. Its last line is «CHECKS <passed>
+#: of <all> passed»; only those two numbers are sent, the rest stays in the folder.
+RELEASE_CHECK_SECONDS=600
+RELEASE_CHECK_SAID=""
+RELEASE_CHECK_OK=1
+run_release_check() {
+  local folder="$1" script="$1/first-night-check.py" output="$1/first-night-check.txt" line
+  RELEASE_CHECK_SAID="" RELEASE_CHECK_OK=1
+  [ -e "$script" ] || return 0
+  RELEASE_CHECK_OK=0
+  if [ -L "$script" ] || [ ! -f "$script" ] || [ ! -O "$script" ] || [ -n "$(find "$script" -perm /022 2>/dev/null)" ]; then
+    RELEASE_CHECK_SAID="the release's own check was not run: its file is not this user's alone"
+    return 0
+  fi
+  if [ "$DRY_RUN" = 1 ]; then
+    RELEASE_CHECK_OK=1 RELEASE_CHECK_SAID="the release's own check would run"
+    return 0
+  fi
+  (umask 077 && timeout $((RELEASE_CHECK_SECONDS + 60)) docker exec -i -e PGOPTIONS='-c default_transaction_read_only=on' "$(container_name web)" \
+    timeout "$RELEASE_CHECK_SECONDS" python manage.py shell <"$script" >"$output" 2>&1) || true
+  line="$(tail -n 1 "$output" 2>/dev/null || true)"
+  if [[ "$line" =~ ^CHECKS\ ([0-9]+)\ of\ ([0-9]+)\ passed$ ]]; then
+    RELEASE_CHECK_SAID="its own check: ${BASH_REMATCH[1]} of ${BASH_REMATCH[2]} passed"
+    if [ "${BASH_REMATCH[1]}" = "${BASH_REMATCH[2]}" ] && [ "${BASH_REMATCH[2]}" != 0 ]; then
+      RELEASE_CHECK_OK=1
+    else
+      RELEASE_CHECK_SAID="$RELEASE_CHECK_SAID, read $output"
+    fi
+  else
+    RELEASE_CHECK_SAID="its own check did not finish, read $output"
+  fi
+}
+
+#: Once per release, after the first night it served from beginning to end: one message
+#: that the night was good, or what was not (ADR 0229, amendment 31.12.2026). A good
+#: night is otherwise silent. It runs after the other daily checks and repeats their verdicts.
+#: A night that did not complete is `nightly`'s to tell; the next one is then the first.
+check_first_night() {
+  [ -n "$MONITOR_NIGHTLY_DIR" ] || return 0
+  local state="$STATE_DIR/first-night-reported" sha now night verdict started created steps newest message severity=INFO
+  sha="$(docker exec "$(container_name web)" cat /app/GIT_SHA 2>/dev/null </dev/null || true)"
+  [[ "$sha" =~ ^[0-9a-f]{40}$ ]] || return 0
+  [ "$(cat "$state" 2>/dev/null || true)" != "$sha" ] || return 0
+  now="${JURISTID_MONITOR_NOW:-$(date -u +%s)}"
+  read -r night _ _ <<<"$(tallinn_clock "$((now - NIGHTLY_COMPLETE_HOURS * 3600))")"
+  verdict="$MONITOR_NIGHTLY_DIR/state/$night.completed"
+  # A paused cycle leaves this file too, without the steps' summary.
+  grep -q '^cycle ' "$verdict" 2>/dev/null || return 0
+  started="$(sed -nE 's/^started=([^ ]+) .*/\1/p' "$MONITOR_NIGHTLY_DIR/state/$night.started" 2>/dev/null | head -n 1)"
+  created="$(docker inspect -f '{{.Created}}' "$(container_name web)" 2>/dev/null || true)"
+  [ -n "$started" ] && started="$(date -u -d "$started" +%s 2>/dev/null)" || return 0
+  [ -n "$created" ] && created="$(date -u -d "$created" +%s 2>/dev/null)" || return 0
+  if [ "$created" -ge "$started" ]; then
+    note "release ${sha:0:12} went live after the night of $night began: its first night is still to come"
+    return 0
+  fi
+  steps="$(awk '$2 ~ /^(PARTIAL|FAILED|INTERRUPTED|SKIPPED_UNEXPECTED)$/ { printf "%s%s %s", sep, $1, $2; sep = ", " }' "$verdict")"
+  newest="$(find "$MONITOR_BACKUP_ROOT/sets" -maxdepth 1 -mindepth 1 -type d -name '[0-9]*Z' 2>/dev/null | sort | tail -n 1 || true)"
+  if [ -z "$newest" ]; then
+    newest="no backup set"
+  elif [ -e "$newest/VERIFIED-L2" ]; then
+    newest="newest backup $(basename -- "$newest") verified"
+  else
+    newest="newest backup $(basename -- "$newest") NOT verified"
+  fi
+  run_release_check "$MONITOR_DATA_ROOT/releases/${sha:0:12}"
+  [ "$RELEASE_CHECK_OK" = 1 ] || severity=WARN
+  message="release ${sha:0:12}, first night $night: ${steps:-every step fine}; $newest; checks still failing: $(open_warnings)${RELEASE_CHECK_SAID:+; $RELEASE_CHECK_SAID}."
+  note "$severity first_night: $message"
+  if send "$severity" first_night "$message" && [ "$DRY_RUN" != 1 ]; then
+    printf '%s\n' "$sha" > "$state"
+  fi
 }
 
 #: One state per row (`status-<row>`), so a row that turns red is told although another is
@@ -1232,6 +1324,7 @@ case "$TIER" in
     check_auth
     check_appdata_backup
     check_updates
+    check_first_night
     ;;
   weekly)
     check_evidence
