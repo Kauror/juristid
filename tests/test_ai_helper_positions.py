@@ -645,7 +645,10 @@ def test_the_dot_is_each_persons_until_they_open_the_tab_and_returns_with_a_new_
     client.force_login(specialist)
     client.get(teema)  # another tab clears nothing
     assert positions.badge(specialist, matter) == (2, True)
-    assert _dot(client.get(_tab(matter)).content.decode())  # shown on this visit
+    first = client.get(_tab(matter)).content.decode()
+    assert _dot(first)  # shown on this visit
+    assert 'title="Uus arvamus teiselt organisatsioonilt"' in first
+    assert 'title="Ootab otsust"' not in first
     assert positions.badge(specialist, matter) == (0, True)
     again = client.get(_tab(matter)).content.decode()
     assert not _dot(again) and "Näidisliit seisukoht." in again  # the finding stays

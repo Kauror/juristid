@@ -339,7 +339,8 @@ position stored a name and a time, and nothing followed from it.
 1. **«Kinnita» and «Kinnitatud» are gone; «Jäta kõrvale» stays** and hides a position for everybody, as before, also one
    confirmed earlier.
 2. **The dot and the tab's number are for the opinions this person has not seen** on that Teema. Opening the «AI» tab
-   shows the dot once more and clears it for them alone. The findings stay in the list.
+   shows the dot once more and clears it for them alone. The findings stay in the list. The dot's hint is «Uus arvamus
+   teiselt organisatsioonilt» (KO, 31.12.2026: «Yeah, that's better»), because nothing there waits for a decision.
 3. **It comes back with a new opinion**, not with a new comparison of the same ones: what is remembered is the opinion's
    file (`PositionSeen`: person, Teema, document). An opinion with a position confirmed earlier is not new to anybody.
 4. The table is personal: left out of the data export, and withheld from the `mcp` role.

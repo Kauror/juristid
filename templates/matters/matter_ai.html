@@ -24,7 +24,7 @@ The same wrapper, header and rail as `Registritest` (`matter_registers.html`).
           <h2 class="acctsection__title" id="ai-{{ section.key|lower }}-pealkiri">{{ section.label }}{% if section.waiting %}<span class="aidot" title="Ootab otsust"><span class="visually-hidden"> Ootab otsust</span></span>{% endif %}</h2>
           {% else %}
           <details class="aifold"{% if section.waiting %} open{% endif %}>
-          <summary class="aifold__summary"><h2 class="acctsection__title" id="ai-{{ section.key|lower }}-pealkiri">{{ section.label }}{% if section.waiting %}<span class="aidot" title="Ootab otsust"><span class="visually-hidden"> Ootab otsust</span></span>{% endif %}</h2></summary>
+          <summary class="aifold__summary"><h2 class="acctsection__title" id="ai-{{ section.key|lower }}-pealkiri">{{ section.label }}{% if section.waiting %}{% if section.key == "POSITIONS" %}<span class="aidot" title="Uus arvamus teiselt organisatsioonilt"><span class="visually-hidden"> Uus arvamus teiselt organisatsioonilt</span></span>{% else %}<span class="aidot" title="Ootab otsust"><span class="visually-hidden"> Ootab otsust</span></span>{% endif %}{% endif %}</h2></summary>
           {% endif %}
 
           {% if section.key == "VALDKOND" %}
