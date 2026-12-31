@@ -141,9 +141,8 @@ def _live_teemad() -> dict[str, set[str]]:
     from app.matters.models import Matter
 
     out: dict[str, set[str]] = {}
-    for pk, year, number in Matter.objects.without_onenote_archive().values_list(
-        "pk", "reference_year", "reference_number"
-    ):
+    register = Matter.objects.exclude(pk__in=Matter.objects.made_from_onenote_page())
+    for pk, year, number in register.values_list("pk", "reference_year", "reference_number"):
         out.setdefault(str(pk), set()).add(str(pk))
         if year is not None and number is not None:
             out.setdefault(f"{year}_{number}", set()).add(str(pk))

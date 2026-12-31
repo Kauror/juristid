@@ -356,7 +356,7 @@ def _read_juristid() -> _Juristid:
     # candidate, by title or by page (docs/adr/0285).
     archived: set[str] = set()
     marked = ExpressionWrapper(
-        Q(pk__in=Matter.objects.onenote_archive().values("pk")), output_field=BooleanField()
+        Q(pk__in=Matter.objects.made_from_onenote_page().values("pk")), output_field=BooleanField()
     )
     for m in Matter.all_objects.filter(deleted_at__isnull=True).values(
         "pk",

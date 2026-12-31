@@ -463,10 +463,11 @@ def test_exactly_one_category_per_row_and_totals_equal_rows(world):
 
 def test_the_onenote_archive_teemad_are_no_topics_candidate(world):
     """docs/adr/0285: neither by a near-identical title nor by the page they came from."""
-    from tests.test_onenote_archive_surfaces import make
+    from tests.test_onenote_archive_surfaces import make, reopened
 
     before = build_ledger(reading(world["fake"]))
     archived = make("Viienda näidise teema", "Kuuenda näidise teema")
+    reopened(archived[1])  # by the mark alone, open or not
     MatterSourcePage.objects.create(
         matter=archived[0],
         source_page=archive_page(5),

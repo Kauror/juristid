@@ -1,6 +1,6 @@
 # 0285 — OneNote pages without a Teema become closed archive Teemad
 
-Date: 2026-12-31 · Status: **Accepted** (owner, 31.12.2026). No migration.
+Date: 2026-12-31 · Status: **Accepted** (owner, 31.12.2026). One migration (`reporting/0012`, a trigger).
 Builds on 0203 (the register's replacement) and 0213 (the nightly Lovable synchronisation); changes neither.
 
 ## Context
@@ -21,11 +21,14 @@ Teemad would put old, undated, ownerless rows into every list and every yearly f
    `MatterQuerySet.without_onenote_archive()`, is named by each surface: the register («Suletud» and «Kõik» too), the
    exports, Osakond, Statistika, ChatGPT's lists and counts, suggestions, news and overview matching, «Ootab otsust», the
    AI helpers, reminders, the bulk hand-over and the Lovable inventory. It is never the default manager: search, the
-   Teema page, permissions, file checks and deletion must still see them.
+   Teema page, permissions, file checks and deletion must still see them. **Only while nobody has reopened it:** «Ava
+   uuesti» makes it a full record for good, and from then on it is an ordinary Teema everywhere, open or closed again,
+   without the sentence of point 8.
 4. **`?paritolu=LEGACY_ONENOTE` shows them**, because that address asks for them. With `andmed=paris`, the address a
    statistic opens, it does not: a figure's list holds what the figure counted.
-5. **The register's replacement leaves them alone.** They are not the register's, so nothing retires them and the
-   check after a replacement does not count them.
+5. **The register's replacement and the Lovable inventory go by the mark alone**
+   (`MatterQuerySet.made_from_onenote_page()`), reopened or not: they are not the register's, so nothing retires them,
+   no Lovable topic is tied to one, and the check after a replacement does not count them.
 6. **One command, all or nothing** (`onenote_archive_teemad create`): a rehearsal unless `--apply`; the list's and the
    plan's digests, a typed intent and a proven backup set to write; a journal on disk before the commit; a second run
    says «already done». A page that has a Teema, or that a register Teema names, refuses the whole list.
@@ -39,13 +42,17 @@ Teemad would put old, undated, ownerless rows into every list and every yearly f
 
 - A new surface that lists or counts Teemad must name the method. `tests/test_onenote_archive_surfaces.py` and
   `tests/test_onenote_archive_statistics.py` hold the present ones; the second compares every metric of the catalogue.
+- The kept Statistika facts now read the import records, so a write to that table moves their version too
+  (`reporting/0012`); no column and no row changes.
 - The command makes no page row. The OneNote capture import writes the page, its text and its files, and proves which
   Teema a page belongs to by the `PAGE` record.
-- An archive Teema a person reopens keeps its mark and stays off the lists.
+- A reopened one has no reporting year until somebody gives it one, so a yearly figure counts it only from then on.
+- Any other archive record a person reopens stays an archive record, as before; this decision does not change that.
 
 ## Alternatives
 
 - **The origin alone as the mark:** it would have taken older Teemad off the lists and changed published figures.
+- **Back to the archive when it is closed again:** work done on it would leave the figures it was counted in.
 - **A column on the Teema:** a migration and a second truth beside the import record, for a fixed set of rows.
 - **A filter in the default manager:** search and the Teema page would lose them, and a check that must see every Teema
   would pass without looking at these.

@@ -617,9 +617,9 @@ def _not_this_import(
     problems = [f"{pk}: is no Teema." for pk in listed if pk not in rows]
     problems += [f"{pk}: is deleted already." for pk, m in rows.items() if m.deleted_at]
     problems += [
-        f"{pk}: is no archived OneNote page any more."
+        f"{pk}: is not marked as made from a OneNote page any more."
         for pk, m in rows.items()
-        if not m.deleted_at and not m.is_onenote_archive
+        if not m.deleted_at and not m.is_made_from_onenote_page
     ]
     recorded: dict[str, set[str]] = {}
     for matter_id, kind, key in _records(package_sha256=package).values_list(

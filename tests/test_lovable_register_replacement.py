@@ -332,16 +332,17 @@ def test_the_replacement_leaves_exactly_the_register(world):
 def test_the_replacement_leaves_the_onenote_archive_teemad_alone(world):
     """docs/adr/0285: they are not the register's, so nothing retires them — while an
     older OneNote-only Teema without the import's record goes with the rest."""
-    from tests.test_onenote_archive_surfaces import make
+    from tests.test_onenote_archive_surfaces import make, reopened
 
     archived = make("Vana leht esimene", "Vana leht teine")
+    reopened(archived[1])  # by the mark alone: a reopened one stays too
     older = factories.ArchiveMatterFactory(origin="LEGACY_ONENOTE", is_open=False)
     report = _apply(_replacement())
     assert report.verify.ok, report.verify.discrepancies
     assert Matter.objects.filter(pk__in=[m.pk for m in archived]).count() == 2
     assert EvidencePilotRecord.objects.filter(pilot="onenote-archive").count() == 4
     assert not Matter.objects.filter(pk=older.pk).exists()
-    assert Matter.objects.without_onenote_archive().count() == 4
+    assert Matter.objects.without_onenote_archive().count() == 4 + 1
     again = build_plan(_replacement())
     assert again.digest and verify_applied(again).ok
 

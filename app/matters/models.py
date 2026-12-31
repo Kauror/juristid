@@ -83,12 +83,21 @@ class MatterQuerySet(models.QuerySet):
         """Records made while developing or testing the system."""
         return self.filter(data_class=MatterDataClass.TEST)
 
-    def onenote_archive(self) -> MatterQuerySet:
-        """The closed archive Teemad made from OneNote pages nobody has a Teema for.
+    def made_from_onenote_page(self) -> MatterQuerySet:
+        """Every Teema the archive import made from a OneNote page, whatever became of it.
 
         Marked by their own import record, not by the origin alone: older
         OneNote-only Teemad share the origin and are ordinary archive rows
-        (docs/adr/0285).
+        (docs/adr/0285). The Lovable replacement and inventory and the import's
+        undo ask this; a list or a count asks `without_onenote_archive`.
+        """
+        return self.filter(pk__in=_made_from_onenote_page_ids())
+
+    def onenote_archive(self) -> MatterQuerySet:
+        """Those of them nobody has ever reopened: still archive records.
+
+        «Ava uuesti» makes one a full record for good, so it is an ordinary Teema
+        while open and when closed again.
         """
         return self.filter(pk__in=_onenote_archive_ids())
 
@@ -103,6 +112,10 @@ class MatterQuerySet(models.QuerySet):
 
 
 def _onenote_archive_ids() -> models.QuerySet[Any]:
+    return _made_from_onenote_page_ids().filter(record_mode=RecordMode.ARCHIVE)
+
+
+def _made_from_onenote_page_ids() -> models.QuerySet[Any]:
     """One uncorrelated subquery, so excluding them costs a hash probe per row."""
     return (
         Matter.all_objects.filter(
@@ -786,9 +799,14 @@ class Matter(BaseModel):
 
         return work_status_of(self)
 
-    @cached_property
+    @property
     def is_onenote_archive(self) -> bool:
-        """Whether this is a closed archive Teema made from a OneNote page (docs/adr/0285)."""
+        """Whether this is a OneNote page's archive Teema nobody has reopened (docs/adr/0285)."""
+        return self.record_mode == RecordMode.ARCHIVE and self.is_made_from_onenote_page
+
+    @cached_property
+    def is_made_from_onenote_page(self) -> bool:
+        """Whether the archive import made this Teema, whatever became of it since."""
         return (
             self.origin == MatterOrigin.LEGACY_ONENOTE
             and self.evidence_pilot_records.filter(
@@ -811,8 +829,8 @@ class Matter(BaseModel):
         """
         if self.record_mode != RecordMode.ARCHIVE:
             return False
-        if self.is_onenote_archive:
-            return False  # its own sentence instead (docs/adr/0285)
+        if self.is_made_from_onenote_page:
+            return False  # never the register's; its own sentence while archived (docs/adr/0285)
         if self.pilot_imports.exists():
             return False
         # Every Lovable cohort (docs/adr/0202 §1; the historical backfill's

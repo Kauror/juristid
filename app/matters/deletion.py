@@ -1355,7 +1355,7 @@ def undo_onenote_archive(
         raise DomainError(DELETION_REFUSED)
     with transaction.atomic():
         marked = set(
-            Matter.objects.onenote_archive()
+            Matter.objects.made_from_onenote_page()
             .filter(pk__in=[matter.pk for matter, _ in matters])
             .values_list("pk", flat=True)
         )

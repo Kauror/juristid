@@ -33,6 +33,15 @@ def make(*titles: str) -> list[Matter]:
     return list(Matter.objects.filter(pk__in=made))
 
 
+def reopened(matter: Matter) -> Matter:
+    """«Ava uuesti», pressed by a person."""
+    from app.matters.closure_services import reopen_matter_into_stage
+
+    actor = factories.UserFactory()
+    reopen_matter_into_stage(matter=matter, stage=factories.StageFactory(), actor=actor)
+    return Matter.objects.get(pk=matter.pk)
+
+
 @pytest.fixture
 def ours(db) -> Matter:
     return make(TITLE)[0]
@@ -269,3 +278,53 @@ def test_the_policy_area_import_passes_them_by(ours):
 
 def test_they_are_closed_archive_rows_for_every_rule_on_open_work(ours):
     assert (ours.is_open, ours.record_mode) == (False, RecordMode.ARCHIVE)
+
+
+# -- reopened by a person --------------------------------------------------------------
+
+
+def _on_the_lists(client: Any) -> dict[str, bool]:
+    pages = {name: reverse(f"matters:{name}") for name in ("my_work", "matter_list", "department")}
+    pages["closed"] = f"{pages['matter_list']}?olek=suletud"
+    return {name: TITLE in client.get(url).content.decode() for name, url in pages.items()}
+
+
+def test_a_reopened_one_is_an_ordinary_teema_for_good(ours, client, specialist, settings):
+    """On every list while open, still counted when closed again, never the register's."""
+    settings.JURISTID_PUBLIC_ORIGIN = "https://juristid.example"
+    from app.matters.closure_services import close_matter, reopen_matter_into_stage
+    from app.matters.register_export import full_population
+    from app.mcp_server import readers
+    from app.workflow.enums import Disposition
+
+    client.force_login(specialist)
+    page = reverse("matters:matter_detail", args=[ours.pk])
+    assert not any(_on_the_lists(client).values())
+    assert BANNER in client.get(page).content.decode()
+
+    Matter.objects.filter(pk=ours.pk).update(owner=specialist)
+    ours.refresh_from_db()
+    reopen_matter_into_stage(matter=ours, stage=factories.StageFactory(), actor=specialist)
+    ours = Matter.objects.get(pk=ours.pk)
+    assert (ours.is_open, ours.record_mode, ours.origin) == (
+        True,
+        RecordMode.FULL,
+        MatterOrigin.LEGACY_ONENOTE,
+    )
+    assert _on_the_lists(client) == {
+        "my_work": True,
+        "matter_list": True,
+        "department": True,
+        "closed": False,
+    }
+    assert ours in full_population(specialist)
+    assert readers.list_matters(specialist, is_open=True, record_mode="FULL")["total"] == 1
+    body = client.get(page).content.decode()
+    assert BANNER not in body and "Arhiivikirje" not in body
+
+    close_matter(matter=ours, disposition=Disposition.COMPLETED, actor=specialist)
+    assert Matter.objects.without_onenote_archive().filter(pk=ours.pk).exists()
+    assert _on_the_lists(client)["closed"]
+    assert BANNER not in client.get(page).content.decode()
+    # The mark alone, for the Lovable replacement, its inventory and the undo.
+    assert list(Matter.objects.made_from_onenote_page()) == [ours]

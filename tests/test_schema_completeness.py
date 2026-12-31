@@ -165,6 +165,7 @@ EXPECTED_TRIGGERS: dict[str, str] = {
     # answer is never served after the data under it changed.
     "accounts_breakglassgrant_facts_changed": "accounts_breakglassgrant",
     "accounts_user_facts_changed": "accounts_user",
+    "legacy_import_evidencepilotrecord_facts_changed": "legacy_import_evidencepilotrecord",
     "legacy_import_importedopinioncredit_facts_changed": "legacy_import_importedopinioncredit",
     "legacy_import_lovableopinionoutcome_facts_changed": "legacy_import_lovableopinionoutcome",
     "matters_matter_facts_changed": "matters_matter",
