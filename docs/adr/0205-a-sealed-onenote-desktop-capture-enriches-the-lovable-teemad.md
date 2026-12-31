@@ -356,4 +356,6 @@ Treat a rescan as safe to *plan and review*, not yet as a routine.
 
 **Later runs.** Such a page counts as captured and as imported, also when several Teemad share it, since no file on it waits. The run is not a capture, so it moves neither the last capture shown nor the worklist's window. A later capture of the page keeps the row and records its changed text as a page revision. It would read every file on it as new, so a capture of these pages needs its files compared with the Teema's Documents first.
 
+**Archive Teemad.** A closed Teema made from a OneNote page has no Lovable topic and no number. Both imports accept an entry with an empty `lovable_source_id` for that kind only: origin `LEGACY_ONENOTE`, archived, closed, no number and no sync state. The proof is the journal of the import that made it (`EvidencePilotRecord`, pilot `onenote-archive`, a `PAGE` row whose key is `page:<GUID>`), which must name this page for this Teema and for no other. The link is recorded as `ONENOTE_ONLY_MATTER`. If that journal goes, the pair is refused again.
+
 Tests: `tests/test_onenote_page_texts.py`.

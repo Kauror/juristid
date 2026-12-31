@@ -77,6 +77,7 @@ JOURNAL_KIND = "onenote-page-texts"
 #: How a pair was proven. Written to the journal, never shown.
 BASIS_EXACT = "LINK_NAMES_PAGE"
 BASIS_MOVED = "LINK_NAMES_PAGE_BEFORE_ITS_MOVE"
+BASIS_ARCHIVE = "ARCHIVE_TEEMA_MADE_FOR_PAGE"
 
 #: A cut-off link title proves a moved page only when this much of it is there.
 MOVED_TITLE_MINIMUM = 40
@@ -237,6 +238,13 @@ def build_plan(package: Capture) -> TextPlan:
         label = f"{pm.reference or pm.matter_id} (page {page.tag})"
         if pm.matter_id not in live:
             plan.problems.append(f"{label}: the Teema is not live")
+            continue
+        if not pm.lovable_source_id:
+            problem = capture_import.archive_problem(page, pm)
+            if problem:
+                plan.problems.append(f"{label}: {problem}")
+            else:
+                plan.basis[(pm.matter_id, page.page_key)] = BASIS_ARCHIVE
             continue
         state = states.get(pm.lovable_source_id)
         if state is None or str(state.matter_id) != pm.matter_id:
@@ -429,7 +437,11 @@ def _write(package: Capture, *, backup_set: str, label: str, stored: list[Stored
             matter_id=pm.matter_id,
             source_page=rows[page.page_key],
             relationship_kind=SourceRelationshipKind.PRIMARY,
-            match_method=SourceMatchMethod.LOVABLE_EXACT_PAGE_GUID,
+            match_method=(
+                SourceMatchMethod.ONENOTE_ONLY_MATTER
+                if basis == BASIS_ARCHIVE
+                else SourceMatchMethod.LOVABLE_EXACT_PAGE_GUID
+            ),
             match_class=(
                 SourceMatchClass.REVIEWED if basis == BASIS_MOVED else SourceMatchClass.EXACT
             ),

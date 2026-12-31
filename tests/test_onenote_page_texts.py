@@ -26,7 +26,7 @@ from app.legacy_import import onenote_page_texts as pt
 from app.legacy_import.historical_apply import legacy_source_storage
 from app.legacy_import.lovable_pilot import HISTORY_COHORT
 from app.legacy_import.lovable_sync_models import LovableSyncState
-from app.legacy_import.models import ImportBatch
+from app.legacy_import.models import EvidencePilotRecord, ImportBatch
 from app.legacy_import.onenote_coverage import coverage_summary, page_states
 from app.legacy_import.onenote_coverage_models import OneNoteCoverageMark, OneNotePageRevision
 from app.legacy_import.source_pages import (
@@ -34,8 +34,10 @@ from app.legacy_import.source_pages import (
     LegacySourceResource,
     MatterSourcePage,
     SourceMatchClass,
+    SourceMatchMethod,
 )
 from app.matters.activity import activity_of, annotate_last_activity
+from app.matters.enums import MatterOrigin, RecordMode
 from app.matters.models import Matter
 from app.search.models import SearchDocument, SearchSourceKind
 from tests import factories
@@ -321,6 +323,122 @@ def test_a_moved_page_is_refused_without_its_earlier_guid(enabled, tmp_path):
     root = build_package(tmp_path / "pkg", [page(1, [entry(matter)], title=LONG)])
     with pytest.raises(CommandError, match="does not name exactly this page"):
         run_import(root, pages=1, links=1)
+
+
+# -- an archive Teema, which Lovable does not know -------------------------------------------
+
+
+def archive_teema(guid: str, **over) -> Matter:
+    values = {
+        "origin": MatterOrigin.LEGACY_ONENOTE,
+        "record_mode": RecordMode.ARCHIVE,
+        "is_open": False,
+        "reference_year": None,
+        "reference_number": None,
+        **over,
+    }
+    matter = factories.MatterFactory(**values)
+    if guid:
+        EvidencePilotRecord.objects.create(
+            pilot=oc.ARCHIVE_IMPORT,
+            pilot_version="1",
+            package_sha256="0" * 64,
+            record_key=f"page:{guid}",
+            record_kind="PAGE",
+            matter=matter,
+            target_model="legacy_import.LegacySourcePage",
+            evidence={"page_guid": guid},
+        )
+    return matter
+
+
+def archive_entry(matter: Matter) -> dict:
+    return {"matter_id": str(matter.pk), "lovable_source_id": "", "reference": ""}
+
+
+def test_an_archive_teema_takes_its_pages_by_its_own_journal(enabled, tmp_path):
+    first, second = archive_teema(_guid(1)), archive_teema(_guid(2))
+    root = build_package(
+        tmp_path / "pkg",
+        [page(1, [archive_entry(first)]), page(2, [archive_entry(second)])],
+    )
+    report = run_import(root, links=2)
+    assert report["proven_by"] == {pt.BASIS_ARCHIVE: 2}
+    assert set(MatterSourcePage.objects.values_list("matter", "match_method")) == {
+        (first.pk, SourceMatchMethod.ONENOTE_ONLY_MATTER),
+        (second.pk, SourceMatchMethod.ONENOTE_ONLY_MATTER),
+    }
+    run_undo(report["batch_id"], links=2)
+    assert not MatterSourcePage.objects.exists()
+
+
+@pytest.mark.parametrize(
+    ("made_for", "over", "message"),
+    [
+        ("", {}, "journal does not name this page"),
+        (_guid(9), {}, "journal does not name this page"),
+        (_guid(1), {"origin": MatterOrigin.NATIVE}, "not a closed archive Teema"),
+        (
+            _guid(1),
+            {"reference_year": 2021, "reference_number": 7},
+            "not a closed archive Teema",
+        ),
+        (
+            _guid(1),
+            {"is_open": True, "record_mode": RecordMode.FULL},
+            "not a closed archive Teema",
+        ),
+    ],
+)
+def test_a_teema_without_a_topic_is_refused_unless_it_is_that_archive_teema(
+    enabled, tmp_path, made_for, over, message
+):
+    matter = archive_teema(made_for, **over)
+    root = build_package(tmp_path / "pkg", [page(1, [archive_entry(matter)])])
+    with pytest.raises(CommandError, match=message):
+        run_import(root, pages=1, links=1)
+    assert nothing_written()
+
+
+def test_a_capture_brings_the_files_of_an_archive_teema(enabled, tmp_path):
+    matters = [archive_teema(_guid(1)), archive_teema(_guid(2))]
+    root = build_capture(
+        tmp_path / "cap",
+        [
+            {
+                "tag": f"{n:03d}",
+                "guid": _guid(n),
+                "matters": [],
+                "files": [_file(n, f"kiri{n}.pdf", T1)],
+            }
+            for n in (1, 2)
+        ],
+    )
+    manifest = json.loads((root / "manifest.json").read_text(encoding="utf-8"))
+    for raw, matter in zip(manifest["pages"], matters, strict=True):
+        raw["matters"] = [archive_entry(matter)]
+    manifest["counts"]["topics"] = 2
+    (root / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
+    reseal(root)
+    plan = oc.build_plan(oc.load_capture(root))
+    assert not plan.problems
+    oc.apply(
+        plan,
+        oc.select_pages(plan),
+        operator_intent=oc.OPERATOR_INTENT,
+        expect_manifest_sha256=plan.capture.manifest_sha256,
+        expect_plan_sha256=plan.digest,
+        backup_set=os.environ["JURISTID_ONENOTE_BACKUP_SET"],
+        label="arhiiv",
+    )
+    assert set(Document.objects.values_list("matter", flat=True)) == {m.pk for m in matters}
+    assert set(MatterSourcePage.objects.values_list("match_method", flat=True)) == {
+        SourceMatchMethod.ONENOTE_ONLY_MATTER
+    }
+
+    EvidencePilotRecord.objects.filter(matter=matters[0]).delete()
+    refused = oc.build_plan(oc.load_capture(root)).problems
+    assert len(refused) == 1 and "journal does not name this page" in refused[0]
 
 
 # -- what stops the whole run ---------------------------------------------------------------

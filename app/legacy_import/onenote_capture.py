@@ -71,6 +71,10 @@ OPERATOR_INTENT = "onenote-capture-import"
 BATCH_SOURCE_SYSTEM = "ONENOTE_DESKTOP+CAPTURE"
 REGISTER_COHORT = "lovable-register"
 SOURCE_ADDED_BASIS = "ONENOTE_BLOCK_CREATED"
+#: The ``pilot`` name of the `EvidencePilotRecord` rows the archive-Teema import keeps
+#: as its journal (docs/adr/0205, amendment of 2026-12-31): one ``PAGE`` row per page
+#: GUID, with ``record_key`` ``page:<GUID>``, naming the closed Teema made for it.
+ARCHIVE_IMPORT = "onenote-archive"
 
 #: Why an occurrence is catalogued but not made into a Document for a Teema.
 HOLD_SHARED_PAGE = "SHARED_PAGE_AWAITING_REVIEW"
@@ -251,6 +255,7 @@ class Occurrence:
 @dataclass(frozen=True)
 class PageMatter:
     matter_id: str
+    #: Empty only for an archive Teema, which no Lovable topic names (`archive_problem`).
     lovable_source_id: str
     reference: str
     #: The page's GUID before OneNote moved it, when the Teema's link still names
@@ -472,7 +477,7 @@ def _page(
     matters = tuple(
         PageMatter(
             str(m["matter_id"]),
-            str(m["lovable_source_id"]),
+            str(m["lovable_source_id"] or ""),
             str(m["reference"]),
             str(m.get("earlier_page_guid") or "").upper(),
         )
@@ -849,6 +854,39 @@ def _stored_onenote_link(matter_id: str, state: Any) -> str:
     return reference.onenote_url if reference else ""
 
 
+def archive_problem(page: CapturePage, pm: PageMatter) -> str:
+    """Why ``pm`` is not the archive Teema made for ``page``, or ``""``.
+
+    An entry without a Lovable topic is accepted for one kind of Teema only: closed,
+    without a number, made from a OneNote page. What proves the pair is the journal of
+    the import that made it, which names the page's GUID; never a title.
+    """
+    from app.legacy_import.lovable_sync_models import LovableSyncState
+    from app.legacy_import.models import EvidencePilotRecord
+    from app.matters.enums import MatterOrigin, RecordMode
+    from app.matters.models import Matter
+
+    is_archive = Matter.objects.filter(
+        pk=pm.matter_id,
+        origin=MatterOrigin.LEGACY_ONENOTE,
+        record_mode=RecordMode.ARCHIVE,
+        is_open=False,
+        reference_number__isnull=True,
+        native_reference_number__isnull=True,
+    ).exists()
+    if not is_archive or LovableSyncState.objects.filter(matter_id=pm.matter_id).exists():
+        return "names no Lovable topic and is not a closed archive Teema without a number"
+    made_for = {
+        str(matter_id)
+        for matter_id in EvidencePilotRecord.objects.filter(
+            pilot=ARCHIVE_IMPORT, record_kind="PAGE", record_key=f"page:{page.page_guid}"
+        ).values_list("matter_id", flat=True)
+    }
+    if made_for != {pm.matter_id}:
+        return "the archive import's journal does not name this page for this Teema"
+    return ""
+
+
 def build_plan(capture: Capture) -> Plan:
     """Decide every (Teema, occurrence), and read what the database already holds."""
     from app.legacy_import.lovable_sync_models import LovableSyncState
@@ -872,7 +910,8 @@ def build_plan(capture: Capture) -> Plan:
     by_topic: dict[str, set[str]] = {}
     by_matter: dict[str, set[str]] = {}
     for _page, pm in pairs:
-        by_topic.setdefault(pm.lovable_source_id, set()).add(pm.matter_id)
+        if pm.lovable_source_id:
+            by_topic.setdefault(pm.lovable_source_id, set()).add(pm.matter_id)
         by_matter.setdefault(pm.matter_id, set()).add(pm.lovable_source_id)
     for topic, matters in sorted(by_topic.items()):
         if len(matters) > 1:
@@ -888,7 +927,13 @@ def build_plan(capture: Capture) -> Plan:
     }
     for page, pm in pairs:
         state = states.get(pm.lovable_source_id)
-        label = f"{pm.reference} (page {page.tag})"
+        label = f"{pm.reference or pm.matter_id} (page {page.tag})"
+        if not pm.lovable_source_id:
+            problem = archive_problem(page, pm)
+            if problem:
+                plan.problems.append(f"{label}: {problem}")
+            plan.matter_refs[pm.matter_id] = pm.reference
+            continue
         if state is None:
             plan.problems.append(f"{label}: Lovable topic {pm.lovable_source_id} has no sync state")
             continue
@@ -1999,7 +2044,12 @@ def _write_page_rows(
                 page_level=page.level,
                 page_role=SourcePageRole.UNCLEAR if page.shared else SourcePageRole.MATTER_LIKE,
                 role_reason=(
-                    f"Lovable'i link täpse lehe GUID-iga; seotud teemasid: {len(page.matters)}"
+                    (
+                        "Lovable'i link täpse lehe GUID-iga"
+                        if any(pm.lovable_source_id for pm in page.matters)
+                        else "OneNote'i-põhine teema"
+                    )
+                    + f"; seotud teemasid: {len(page.matters)}"
                 )[:2000],
                 source_created_at=page.page_created,
                 source_modified_at=page.page_modified,
@@ -2088,7 +2138,9 @@ def _write_page_rows(
                 source_page=record,
                 defaults={
                     "relationship_kind": SourceRelationshipKind.PRIMARY,
-                    "match_method": SourceMatchMethod.LOVABLE_EXACT_PAGE_GUID,
+                    "match_method": SourceMatchMethod.LOVABLE_EXACT_PAGE_GUID
+                    if pm.lovable_source_id
+                    else SourceMatchMethod.ONENOTE_ONLY_MATTER,
                     "match_class": SourceMatchClass.EXACT,
                     "source_audit_reference": f"{capture.capture_id}/{page.tag}"[:200],
                 },
