@@ -72,6 +72,7 @@ FILE_ROWS = frozenset(
         "documents.DocumentVersion",
         "documents.DocumentDerivative",
         "documents.DocumentTextFragment",
+        "documents.EmailAttachmentLink",
         "legacy_import.LegacySourceResourceImport",
         "legacy_import.OneNoteResourceRevision",
     }
@@ -644,10 +645,27 @@ def _has_files(plan: Any) -> bool:
     return any(group.label in FILE_ROWS for group in (*plan.owned, *plan.retained))
 
 
+def _files_of_no_page(matter: Any) -> int:
+    """Files neither a OneNote page nor the reading of its e-mails and containers brought."""
+    from app.documents.models import Document, DocumentVersion
+
+    files = Document._base_manager.filter(matter=matter)
+    versions = DocumentVersion._base_manager.filter(document__in=files)
+    known = set(files.filter(legacy_imports__isnull=False).values_list("pk", flat=True))
+    while True:
+        parents = [
+            str(pk) for pk in versions.filter(document__in=known).values_list("pk", flat=True)
+        ]
+        unpacked = versions.filter(source_identifier__in=parents).exclude(document__in=known)
+        found = set(unpacked.values_list("document_id", flat=True))
+        if not found:
+            return files.exclude(pk__in=known).count()
+        known |= found
+
+
 def _touched(matter: Any, plan: Any) -> list[str]:
     """Everything on the Teema that neither this import nor the page import put there."""
     from app.audit.models import ChangeEvent
-    from app.documents.models import Document
 
     why = [f"blocked, {b.code} {b.label}" for b in plan.blockers]
     why += [
@@ -658,7 +676,7 @@ def _touched(matter: Any, plan: Any) -> list[str]:
     by_people = ChangeEvent.objects.filter(matter=matter, actor__isnull=False).count()
     if by_people:
         why.append(f"{by_people} change(s) by a person")
-    own_files = Document._base_manager.filter(matter=matter, legacy_imports__isnull=True).count()
+    own_files = _files_of_no_page(matter)
     if own_files:
         why.append(f"{own_files} file(s) no OneNote page brought")
     record = _records(record_kind=KIND_MATTER, matter=matter).get()
