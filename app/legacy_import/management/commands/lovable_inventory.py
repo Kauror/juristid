@@ -25,9 +25,10 @@ offline from a saved reading. `report` prints the newest stored run's counts.
 `decide` records a person's decisions on the rows the inventory holds back, from a
 list file, all or nothing, and `--undo` takes the decisions of one journal back
 (`app.legacy_import.lovable_inventory_decisions`, docs/adr/0213 §17). Without
-``--apply`` both rehearse and roll back. The topics decided NOT_SAME are then
-packaged with ``--cohort lovable-history-decided``, which is also the operator
-intent and the cohort to enrol; every other step is the same.
+``--apply`` both rehearse and roll back. The topics decided NOT_SAME, or RECREATE
+of a deleted automatic import copy the record proves, are then packaged with
+``--cohort lovable-history-decided``, which is also the operator intent and the
+cohort to enrol; every other step is the same.
 
 `backfill --step package` builds, from a saved reading and the ledger it gives
 now, the CREATE package of proven-absent non-operational topics

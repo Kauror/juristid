@@ -133,6 +133,10 @@ TOMBSTONE_REFERENCE = "TOMBSTONE_REFERENCE"
 RENUMBERED_IN_SOURCE = "RENUMBERED_IN_SOURCE"
 SHARED_SOURCE_REFERENCE = "SHARED_SOURCE_REFERENCE"
 DECIDED_NOT_SAME = "DECIDED_NOT_SAME"
+DECIDED_RECREATE = "DECIDED_RECREATE"
+#: The kinds that say the topic needs a Teema of its own. RECREATE says it of a
+#: topic whose earlier Teema was a deleted import copy (docs/adr/0213 §17).
+OWN_TOPIC_KINDS = frozenset({InventoryDecisionKind.NOT_SAME, InventoryDecisionKind.RECREATE})
 #: A decision on an EXACT row is recorded but never overrides approved provenance.
 DECISION_NOT_APPLIED = "DECISION_NOT_APPLIED"
 
@@ -496,9 +500,9 @@ def _pages_decided(
     decisions: dict[str, dict[str, Any]], recorded: list[dict[str, Any]]
 ) -> dict[str, set[str]]:
     """Per topic, the Teemad sharing its archive page in the stored ledger its
-    NOT_SAME decision was made on (``run``). A Teema linked to the page later is
-    not among them, so it holds the topic again."""
-    kept = {d["id"]: sid for sid, d in decisions.items() if d["kind"] == "NOT_SAME"}
+    NOT_SAME or RECREATE decision was made on (``run``). A Teema linked to the page
+    later is not among them, so it holds the topic again."""
+    kept = {d["id"]: sid for sid, d in decisions.items() if d["kind"] in OWN_TOPIC_KINDS}
     runs: dict[Any, set[str]] = defaultdict(set)
     for decision in recorded:
         if decision["run_id"] and str(decision["id"]) in kept:
@@ -906,7 +910,10 @@ def _apply_decisions(rows: dict[str, LedgerRow], held: _Juristid) -> None:
     is settled only when the decision was made on it — it names the Teema, or the
     ledger it was recorded with (``run``) held that candidate. An identity or
     reference collision is never settled by a decision, and an EXACT row (approved
-    provenance) is never overridden."""
+    provenance) is never overridden. RECREATE settles exactly what a NOT_SAME
+    naming no Teema does: its ``matter_id`` is the deleted copy, never a candidate.
+    The tombstone notes stay on the row whatever was decided; only
+    `lovable_backfill.eligible` lets a proven copy's topic past them."""
     for source_id, decision in held.decisions.items():
         row = rows.get(source_id)
         if row is None:
@@ -926,22 +933,20 @@ def _apply_decisions(rows: dict[str, LedgerRow], held: _Juristid) -> None:
                 if decision["matter_id"]
                 else ""
             )
-        elif kind == InventoryDecisionKind.NOT_SAME:
+        elif kind in OWN_TOPIC_KINDS:
+            recreate = kind == InventoryDecisionKind.RECREATE
+            meant = None if recreate else decision["matter_id"]
             settled = [
                 c
                 for c in row.candidates
-                if (
-                    c["basis"] in TITLE_BASES
-                    and (decision["matter_id"] is None or c["matter_id"] == decision["matter_id"])
-                )
+                if (c["basis"] in TITLE_BASES and (meant is None or c["matter_id"] == meant))
                 or (
                     c["basis"] == SHARED_ARCHIVE_PAGE
-                    and c["matter_id"]
-                    in {decision["matter_id"], *held.pages_decided.get(source_id, set())}
+                    and c["matter_id"] in {meant, *held.pages_decided.get(source_id, set())}
                 )
             ]
             row.candidates = [c for c in row.candidates if c not in settled]
-            row.notes.append(DECIDED_NOT_SAME)
+            row.notes.append(DECIDED_RECREATE if recreate else DECIDED_NOT_SAME)
             if any(c["basis"] in {*TITLE_BASES, SHARED_ARCHIVE_PAGE} for c in row.candidates):
                 continue
             if row.category == Category.POSSIBLE_DUPLICATE and row.reason in TITLE_BASES:

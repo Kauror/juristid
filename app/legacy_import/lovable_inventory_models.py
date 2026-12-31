@@ -8,9 +8,10 @@ Neither is a business record and neither has any effect on one:
   or other source wording — with the ledger's own digest. Written only by
   ``lovable_inventory read|ledger --store``.
 * `LovableInventoryDecision` — a person's decision on one ambiguous ledger row
-  (the same topic as that Teema / not the same / exclude), with the reason and
-  who decided. Append-only. It is an instruction for a later, separately
-  approved step; nothing reads it to link, merge, create or change a Teema.
+  (the same topic as that Teema / not the same / exclude / create a deleted
+  import copy again), with the reason and who decided. Append-only. It is an
+  instruction for a later, separately approved step; nothing reads it to link,
+  merge, create or change a Teema.
   Recorded by ``lovable_inventory decide``; taken back by a later ``WITHDRAWN``
   decision, never by a deletion (docs/adr/0213 §17).
 
@@ -70,6 +71,9 @@ class InventoryDecisionKind(models.TextChoices):
     LINK = "LINK", "Sama teema kui see eelnõude töölaua teema"
     NOT_SAME = "NOT_SAME", "Ei ole sama teema"
     EXCLUDE = "EXCLUDE", "Jäta inventuurist välja"
+    #: The topic's earlier Teema was only an automatic import copy, deleted since
+    #: (``matter_id``): create it again (`lovable_recreation`).
+    RECREATE = "RECREATE", "Loo teema uuesti"
     #: The topic's earlier decision no longer stands: it is undecided again.
     WITHDRAWN = "WITHDRAWN", "Otsus tagasi võetud"
 
@@ -87,7 +91,8 @@ class LovableInventoryDecision(AppendOnlyModel):
     source_id = models.UUIDField()
     reference = models.CharField(max_length=20, blank=True)
     decision = models.CharField(max_length=16, choices=InventoryDecisionKind.choices)
-    #: The Teema the person means (LINK / NOT_SAME), as a plain id — no relation.
+    #: The Teema the person means (LINK / NOT_SAME; for RECREATE the deleted
+    #: copy), as a plain id — no relation.
     matter_id = models.UUIDField(null=True, blank=True)
     reason = models.TextField()
     actor = models.ForeignKey(

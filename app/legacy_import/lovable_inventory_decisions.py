@@ -13,18 +13,23 @@ file on the host::
         {"id": "<Lovable uuid>", "kind": "NOT_SAME", "reason": "...",
          "teemad": ["2018_4", "<Teema uuid>"]},
         {"id": "...", "nr": "...", "kind": "LINK", "reason": "...", "teemad": ["2018_4"]},
-        {"nr": "...", "kind": "EXCLUDE", "reason": "..."}]}
+        {"nr": "...", "kind": "EXCLUDE", "reason": "..."},
+        {"nr": "...", "kind": "RECREATE", "reason": "...", "copy": "<deleted Teema uuid>"}]}
 
 ``id`` or ``nr`` names the topic; both must agree when both are given. ``teemad``
-is the one Teema a LINK means. For NOT_SAME it is **every** live Teema the ledger
-offers for the row by its archive page or its title: a person says which Teemad
-they looked at, and a row naming fewer or others is refused.
+is the one Teema a LINK means. For NOT_SAME and RECREATE it is **every** live
+Teema the ledger offers for the row by its archive page or its title: a person says
+which Teemad they looked at, and a row naming fewer or others is refused.
+
+**RECREATE** is for a topic whose earlier Teema was only an automatic import copy
+and is deleted. ``copy`` names that Teema by its id, and the row is refused unless
+the record proves it was one (`lovable_recreation.recreation_problems`).
 
 **Refused, and then nothing at all is written:** a count other than the one
 expected, an unknown or repeated topic, a number two topics share, a row already
-decided, a topic a Teema already represents, a topic a tombstone holds, and a
-NOT_SAME that would not free the topic for the backfill (an identity or reference
-collision, an operational topic, no valid number).
+decided, a topic a Teema already represents, a topic a tombstone holds (except a
+proven RECREATE), and a NOT_SAME or RECREATE that would not free the topic for the
+backfill (an identity or reference collision, an operational topic, no valid number).
 
 **Undo.** The records are append-only — a database trigger refuses UPDATE and
 DELETE — so a decision is taken back by a later ``WITHDRAWN`` one, which leaves
@@ -48,6 +53,7 @@ from app.legacy_import.integrity import canonical_sha256
 from app.legacy_import.limits import load_json_document
 from app.legacy_import.lovable_backfill import eligible
 from app.legacy_import.lovable_inventory import (
+    OWN_TOPIC_KINDS,
     TOMBSTONE_REFERENCE,
     TOMBSTONE_UUID,
     Category,
@@ -64,14 +70,13 @@ from app.legacy_import.lovable_inventory_models import (
     LovableInventoryDecision,
 )
 from app.legacy_import.lovable_pilot import DECIDED_HISTORY_COHORT
+from app.legacy_import.lovable_recreation import recreation_problems
 from app.legacy_import.lovable_sync import run_lock
 
 JOURNAL_FORMAT = "juristid.lovable-inventory-decisions"
 #: What a list may say; WITHDRAWN is only ever written by `undo`.
-LISTED_KINDS = frozenset(
-    {InventoryDecisionKind.LINK, InventoryDecisionKind.NOT_SAME, InventoryDecisionKind.EXCLUDE}
-)
-LISTED_KEYS = frozenset({"id", "nr", "kind", "reason", "teemad"})
+LISTED_KINDS = frozenset(InventoryDecisionKind) - {InventoryDecisionKind.WITHDRAWN}
+LISTED_KEYS = frozenset({"id", "nr", "kind", "reason", "teemad", "copy"})
 
 
 @dataclass
@@ -112,7 +117,7 @@ def load_list(path: str | Path) -> list[dict[str, Any]]:
         if not isinstance(row, dict) or not set(row) <= LISTED_KEYS:
             problems.append(f"row {n}: an object with {', '.join(sorted(LISTED_KEYS))} only.")
             continue
-        texts = [row.get(key, "") for key in ("id", "nr", "kind", "reason")]
+        texts = [row.get(key, "") for key in ("id", "nr", "kind", "reason", "copy")]
         teemad = row.get("teemad", [])
         if not all(isinstance(value, str) for value in texts) or not (
             isinstance(teemad, list) and all(isinstance(t, str) and t.strip() for t in teemad)
@@ -124,6 +129,8 @@ def load_list(path: str | Path) -> list[dict[str, Any]]:
             problems.append(f"row {n}: kind is one of {', '.join(sorted(LISTED_KINDS))}.")
         elif not texts[3].strip():
             problems.append(f"row {n}: has no reason.")
+        elif (texts[2] == InventoryDecisionKind.RECREATE) != bool(texts[4].strip()):
+            problems.append(f"row {n}: a RECREATE names its deleted copy, and no other kind does.")
     _refuse("LIST_SHAPE", problems)
     return rows
 
@@ -168,7 +175,9 @@ def _named_teemad(names: list[str], live: dict[str, set[str]]) -> tuple[set[str]
     return ids, unknown
 
 
-def _row_problems(kind: str, topic: LedgerRow, named: set[str], repeated: bool) -> list[str]:
+def _row_problems(
+    kind: str, topic: LedgerRow, named: set[str], repeated: bool, copy_id: str
+) -> list[str]:
     out = []
     if repeated:
         out.append("listed more than once.")
@@ -176,13 +185,19 @@ def _row_problems(kind: str, topic: LedgerRow, named: set[str], repeated: bool) 
         out.append("already decided; undo that decision first.")
     if topic.category == Category.EXACT:
         out.append("a Teema already represents it.")
-    if {TOMBSTONE_UUID, TOMBSTONE_REFERENCE} & set(topic.notes):
-        out.append("held by a deleted Teema (tombstone); a decision never frees it.")
+    if kind == InventoryDecisionKind.RECREATE:
+        out.extend(
+            recreation_problems(
+                source_id=topic.source_id, reference=topic.reference, copy_id=copy_id
+            )
+        )
+    elif {TOMBSTONE_UUID, TOMBSTONE_REFERENCE} & set(topic.notes):
+        out.append(f"held by a deleted Teema (tombstone); {kind} never frees it.")
     if kind == InventoryDecisionKind.LINK and len(named) != 1:
         out.append("a LINK names exactly one Teema.")
     if kind == InventoryDecisionKind.EXCLUDE and named:
         out.append("an EXCLUDE names no Teema.")
-    if kind == InventoryDecisionKind.NOT_SAME:
+    if kind in OWN_TOPIC_KINDS:
         # A candidate that is a Teema, not another source topic.
         offered = {str(c["matter_id"]) for c in topic.candidates if not c["source_id"]}
         if named != offered:
@@ -207,12 +222,15 @@ def record(
 
     The rows are checked against the ledger ``document`` (a saved full reading)
     gives now, which is stored with them (`LovableInventoryDecision.run`); the
-    ledger is built again with the decisions, and every NOT_SAME topic must then
-    be free for the backfill. Without ``apply`` everything is rolled back."""
+    ledger is built again with the decisions, and every NOT_SAME or RECREATE topic
+    must then be free for the backfill. Without ``apply`` everything is rolled back."""
     _expect(len(rows), expect)
     list_sha256 = canonical_sha256(rows)
     done = Recorded(applied=apply, count=len(rows), list_sha256=list_sha256)
-    with _journal(journal if apply else "") as write, run_lock(), transaction.atomic():
+    # The journal is outside the transaction, so a failed commit removes it, and
+    # inside the lock, so a failure to release the lock after the commit does not.
+    with run_lock(), _journal(journal if apply else "") as undo_file, transaction.atomic():
+        transaction.on_commit(undo_file.keep)
         before = build_ledger(document)
         live = _live_teemad()
         found = [_topic(row, before) for row in rows]
@@ -225,7 +243,11 @@ def record(
                 continue
             named, unknown = _named_teemad(row.get("teemad", []), live)
             found_wrong = unknown or _row_problems(
-                row["kind"], topic, named, times[topic.source_id] > 1
+                row["kind"],
+                topic,
+                named,
+                times[topic.source_id] > 1,
+                row.get("copy", "").strip(),
             )
             problems.extend(f"row {n} ({topic.reference}): {p}" for p in found_wrong)
             ready.append((row, topic, named))
@@ -239,8 +261,7 @@ def record(
                 source_id=topic.source_id,
                 reference=topic.reference,
                 decision=row["kind"],
-                # NOT_SAME settles every candidate the stored ledger offered.
-                matter_id=next(iter(named)) if row["kind"] == InventoryDecisionKind.LINK else None,
+                matter_id=_meant(row, named),
                 reason=row["reason"].strip(),
                 actor=actor,
                 decided_at=now,
@@ -254,7 +275,7 @@ def record(
                 f"{topic.reference}: still held ({after[topic.source_id].category} "
                 f"{after[topic.source_id].reason}, {why})."
                 for row, topic, _named in ready
-                if row["kind"] == InventoryDecisionKind.NOT_SAME
+                if row["kind"] in OWN_TOPIC_KINDS
                 and (why := eligible(after[topic.source_id], DECIDED_HISTORY_COHORT))
             ],
         )
@@ -262,7 +283,7 @@ def record(
         done.was_held_as = dict(sorted(Counter(t.reason for _r, t, _n in ready).items()))
         if apply:
             done.journal = str(journal)
-            write(
+            undo_file.write(
                 {
                     "format": JOURNAL_FORMAT,
                     "recorded_at": now.isoformat(),
@@ -285,16 +306,30 @@ def record(
     return done
 
 
+def _meant(row: dict[str, Any], named: set[str]) -> str | None:
+    """The Teema the decision itself names: a LINK's one, a RECREATE's deleted
+    copy. A NOT_SAME names none: it settles every candidate its ledger offered."""
+    if row["kind"] == InventoryDecisionKind.LINK:
+        return next(iter(named))
+    if row["kind"] == InventoryDecisionKind.RECREATE:
+        return str(row["copy"]).strip()
+    return None
+
+
 class _journal:
     """The undo journal, written before the commit and gone if there is none: an
-    unwritable journal stops the apply, and a failed apply leaves no journal."""
+    unwritable journal stops the apply, and a failed apply leaves no journal. Once
+    the transaction has committed (`keep`) nothing here removes it."""
 
     def __init__(self, path: str | Path) -> None:
         self.path = Path(path) if path else None
         self.ours = False
 
-    def __enter__(self) -> Any:
-        return self.write
+    def __enter__(self) -> _journal:
+        return self
+
+    def keep(self) -> None:
+        self.ours = False
 
     def write(self, body: dict[str, Any]) -> None:
         if self.path is None:

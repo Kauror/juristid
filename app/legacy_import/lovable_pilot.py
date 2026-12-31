@@ -1189,6 +1189,13 @@ def _read_database(plan: LovablePlan) -> None:
         )
         _plan_retirement(plan, retiring)
         waived = set(plan.released) | _released_by(plan.digest)
+    elif plan.cohort == DECIDED_HISTORY_COHORT:
+        # The numbers of deleted import copies a person decided to create again,
+        # each proven once more here (docs/adr/0213 §17). Nothing is waived for
+        # the Lovable id below: a proven copy holds no state or source reference.
+        from app.legacy_import import lovable_backfill
+
+        waived = lovable_backfill.recreated_references(plan.package)
     pairs = [parse_reference(t.reference) for t in creates]
     query = Q()
     for year, number in pairs:  # type: ignore[misc]

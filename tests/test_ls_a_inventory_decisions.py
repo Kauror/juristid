@@ -12,6 +12,7 @@ from __future__ import annotations
 import datetime as dt
 import io
 import json
+from contextlib import contextmanager
 from typing import Any
 
 import pytest
@@ -20,9 +21,14 @@ from django.core import mail
 from django.core.management import CommandError, call_command
 from django.utils import timezone
 
-from app.audit.enums import SecurityEventType
-from app.audit.services import record_security_event
-from app.legacy_import import lovable_backfill, lovable_inventory_decisions, lovable_sync
+from app.audit.enums import ChangeEventType, SecurityEventType
+from app.audit.services import record_change_event, record_security_event
+from app.legacy_import import (
+    lovable_backfill,
+    lovable_inventory_decisions,
+    lovable_pilot,
+    lovable_sync,
+)
 from app.legacy_import.lovable_backfill import build_package
 from app.legacy_import.lovable_inventory import Category, InventoryError, build_ledger
 from app.legacy_import.lovable_inventory_models import (
@@ -39,12 +45,16 @@ from app.legacy_import.lovable_pilot import (
 from app.legacy_import.lovable_sync_models import LovableSyncState
 from app.legacy_import.models import EvidencePilotRecord
 from app.legacy_import.source_pages import MatterSourcePage, SourceMatchMethod
+from app.matters.deletion import plan_matter_deletion, retire_for_source_replacement
+from app.matters.enums import MatterOrigin
+from app.matters.matter_create_services import create_imported_matter
 from app.matters.models import Matter
 from tests import factories
 from tests.test_ls_a_inventory import (
     FakeLovable,
     archive_page,
     enrol_register,
+    lovable_reference,
     onenote_link,
     reading,
     register_teema,
@@ -278,6 +288,58 @@ def test_a_failure_part_way_leaves_nothing(world, tmp_path, monkeypatch):
     assert len(calls) == 2 and nothing_written(tmp_path)
 
 
+def test_a_failure_after_the_commit_keeps_the_journal(world, tmp_path, monkeypatch):
+    """The lock's release fails once the decisions are saved: the file that can
+    take them back must be there."""
+
+    @contextmanager
+    def unreleased():
+        yield
+        raise RuntimeError("lukku ei saanud vabastada")
+
+    monkeypatch.setattr(lovable_inventory_decisions, "run_lock", unreleased)
+    with pytest.raises(RuntimeError, match="vabastada"):
+        record(world, [item("2019_2")], tmp_path)
+    (saved,) = LovableInventoryDecision.objects.all()
+    (listed,) = lovable_inventory_decisions.load_journal(tmp_path / "journal.json")
+    assert listed["id"] == str(saved.pk)
+
+
+@pytest.mark.django_db(transaction=True, serialized_rollback=True)
+def test_a_failure_in_another_hook_after_the_commit_keeps_the_journal(world, tmp_path, monkeypatch):
+    """The transaction has committed although leaving it raises."""
+    from django.db import transaction
+
+    stored = lovable_inventory_decisions.store_run
+
+    def with_a_hook(ledger):
+        def failing() -> None:
+            raise RuntimeError("hiljem katkes")
+
+        transaction.on_commit(failing)
+        return stored(ledger)
+
+    monkeypatch.setattr(lovable_inventory_decisions, "store_run", with_a_hook)
+    with pytest.raises(RuntimeError, match="hiljem katkes"):
+        record(world, [item("2019_2")], tmp_path)
+    assert LovableInventoryDecision.objects.count() == 1
+    assert len(lovable_inventory_decisions.load_journal(tmp_path / "journal.json")) == 1
+
+
+def test_a_failure_between_the_journal_and_the_commit_leaves_none(world, tmp_path, monkeypatch):
+    written = lovable_inventory_decisions._journal.write
+
+    def failing(self, body: dict[str, Any]) -> None:
+        written(self, body)
+        assert (tmp_path / "journal.json").exists()
+        raise RuntimeError("katkes enne salvestamist")
+
+    monkeypatch.setattr(lovable_inventory_decisions._journal, "write", failing)
+    with pytest.raises(RuntimeError, match="enne salvestamist"):
+        record(world, [item("2019_2")], tmp_path)
+    assert nothing_written(tmp_path)
+
+
 def test_an_unwritable_journal_stops_the_apply_and_is_never_overwritten(world, tmp_path):
     journal = tmp_path / "journal.json"
     journal.write_text("varasem", encoding="utf-8")
@@ -297,6 +359,8 @@ def test_an_unwritable_journal_stops_the_apply_and_is_never_overwritten(world, t
         '{"decisions": [{"kind": "NOT_SAME", "reason": "x"}]}',
         '{"decisions": [{"nr": "2019_2", "kind": "NOT_SAME", "reason": "x", "pealkiri": "y"}]}',
         '{"decisions": [{"nr": 2019, "kind": "NOT_SAME", "reason": "x"}]}',
+        '{"decisions": [{"nr": "2019_2", "kind": "RECREATE", "reason": "x"}]}',
+        '{"decisions": [{"nr": "2019_2", "kind": "NOT_SAME", "reason": "x", "copy": "y"}]}',
     ],
 )
 def test_a_malformed_list_is_refused(tmp_path, text):
@@ -459,6 +523,395 @@ def test_the_overview_adds_the_two_historical_cohorts_up():
     both = history_part({"by_cohort": {HISTORY_COHORT: one, DECIDED_HISTORY_COHORT: two}})
     assert both == {"checked": 8, "review": 3, "import_held": 1, "import_held_fields": 3}
     assert history_part({"by_cohort": {"lovable-register": one}}) is None
+
+
+# ---------------------------------------------------------------------------
+# A topic whose earlier Teema was only a deleted import copy
+# ---------------------------------------------------------------------------
+
+REPLACED = {"source": "LOVABLE_REPLACEMENT", "cohort": "lovable-register"}
+NO_WORK = {"documents": 0, "opinions": 0, "entries": 0}
+IMPORT_ROWS = {
+    "search.SearchDocument": 1,
+    "matters.Matter_legal_instruments": 1,
+    "legacy_import.LovableSyncState": 1,
+    "legacy_import.EvidencePilotRecord": 2,
+    "legacy_import.MatterSourceReference": 2,
+    "legacy_import.LovableSyncBaselineArchive": 1,
+}
+
+
+def import_record(matter: Matter, kind: str, lovable_id: str) -> None:
+    EvidencePilotRecord.objects.create(
+        pilot="lovable-pilot" if kind == "MATTER" else "lovable-operational",
+        pilot_version="2.0",
+        package_sha256="e" * 64,
+        record_key=f"{kind}-{matter.pk}",
+        record_kind=kind,
+        matter=matter,
+        target_model="matters.Matter",
+        target_id=matter.pk,
+        evidence={"lovable_id": lovable_id},
+    )
+
+
+def import_copy(n: int = 20, reference: str = "2018_20", **wrong: Any) -> Matter:
+    """The tombstone the register replacement left of an import copy of topic ``n``,
+    written fact by fact so that a test can make exactly one of them ``wrong``."""
+    m = factories.MatterFactory(origin=wrong.get("origin", MatterOrigin.LEGACY_IMPORT))
+    for kind in wrong.get("kinds", ("MATTER", "REBASE")):
+        import_record(m, kind, wrong.get("lovable_id", sid(n)))
+    record_change_event(
+        event_type=ChangeEventType.MATTER_CREATED, matter=m, actor=wrong.get("created_by")
+    )
+    if "event" in wrong:
+        record_change_event(event_type=wrong["event"], matter=m)
+    year, number = wrong.get("number", (None, None))
+    Matter.all_objects.filter(pk=m.pk).update(
+        deleted_at=timezone.now(),
+        deleted_by=wrong.get("deleted_by"),
+        reference_year=year,
+        reference_number=number,
+    )
+    record_change_event(
+        event_type=ChangeEventType.MATTER_DELETED,
+        matter=m,
+        actor=wrong.get("event_actor"),
+        payload={
+            "reference": wrong.get("payload_reference", reference),
+            "counts": wrong.get("counts", NO_WORK),
+            "rows": wrong.get("rows", IMPORT_ROWS),
+            "provenance": wrong.get("provenance", REPLACED),
+        },
+    )
+    for kind, times, actor in (
+        (SecurityEventType.MATTER_DELETED, wrong.get("deletions", 1), "deletion_actor"),
+        (SecurityEventType.REFERENCE_RELEASED, wrong.get("releases", 1), "release_actor"),
+    ):
+        for _ in range(times):
+            record_security_event(
+                event_type=kind,
+                actor=wrong.get(actor),
+                subject=m,
+                detail={"reference": wrong.get("audit_reference", reference)},
+            )
+    return m
+
+
+def again(copy: Any, nr: str = "2018_20", **values: Any) -> dict[str, Any]:
+    return item(nr, "RECREATE", copy=str(getattr(copy, "pk", copy)), **values)
+
+
+@pytest.fixture
+def copied(world):
+    """20 is held only by its deleted copy; 22 also by a title and an archive page."""
+    fake = _source()
+    for row in (
+        _h(20, "2018_20", title="Kopeeritud näidiseelnõu"),
+        _h(21, "2018_21", title="Sadamate näidiseelnõu"),
+        _h(22, "2018_22", title="Sadamate näidiseelnõu", onenote_link=onenote_link(22)),
+        topic(24, operational=True, hetkeseis="Riigikogus", title="Operatiivne koopia"),
+        _h(25, "2018_25", title="Jagatud numbriga"),
+        _h(26, "2018_25", title="Teine jagatud numbriga"),
+    ):
+        fake.topics[row["id"]] = row
+    page = MatterSourcePage.objects.create(
+        matter=world["register"],
+        source_page=archive_page(22),
+        match_method=SourceMatchMethod.MANUAL,
+    )
+    return {**world, "document": reading(fake), "page": page.source_page}
+
+
+def decide_past_the_command(world, copy: Any, n: int = 20, kind: str = "RECREATE") -> None:
+    LovableInventoryDecision.objects.create(
+        source_id=sid(n),
+        reference=f"2018_{n}",
+        decision=kind,
+        matter_id=copy.pk if kind == "RECREATE" else None,
+        reason="mööda käsust",
+        actor=world["person"],
+        decided_at=timezone.now(),
+    )
+
+
+def test_the_replacement_itself_leaves_a_provable_copy(copied, tmp_path):
+    """The proof reads what the real import and the real retirement write."""
+    m = create_imported_matter(
+        title="Kopeeritud näidiseelnõu", reference_year=2018, reference_number=20
+    )
+    import_record(m, "MATTER", sid(20))
+    import_record(m, "REBASE", sid(20))
+    lovable_reference(m, 20)
+    LovableSyncState.objects.create(
+        matter=m, source_id=sid(20), reference="2018_20", cohort="lovable-operational"
+    )
+    retire_for_source_replacement(
+        matter=m, provenance=REPLACED, expected_digest=plan_matter_deletion(m).digest
+    )
+    Matter.all_objects.filter(pk=m.pk).update(reference_year=None, reference_number=None)
+    record_security_event(
+        event_type=SecurityEventType.REFERENCE_RELEASED,
+        subject=m,
+        detail={"reference": "2018_20", "tombstone": str(m.pk)},
+    )
+    record(copied, [again(m)], tmp_path)
+    assert package_of(copied).selected == ["2018_20"]
+
+
+def test_a_proven_import_copy_is_created_again_under_its_own_number(copied, tmp_path):
+    copy = import_copy()
+    row = row_of(build_ledger(copied["document"]), 20)
+    assert {"TOMBSTONE_UUID", "TOMBSTONE_REFERENCE"} <= set(row.notes)
+    done = record(copied, [item("2019_2"), again(copy)], tmp_path)
+    assert done.by_kind == {"NOT_SAME": 1, "RECREATE": 1}
+    decision = LovableInventoryDecision.objects.get(decision="RECREATE")
+    assert (decision.matter_id, decision.actor) == (copy.pk, copied["person"])
+
+    package = package_of(copied).package
+    assert "2018_20" not in package_of(copied, HISTORY_COHORT).selected
+    before = Matter.all_objects.filter(pk=copy.pk).values().get()
+    report = apply_package(package)
+    assert report.written["MATTER"] == 2 and report.verify.ok
+    created = Matter.objects.get(reference_year=2018, reference_number=20)
+    assert created.pk != copy.pk and not created.is_open
+    assert Matter.all_objects.filter(pk=copy.pk).values().get() == before
+    # The proof still holds afterwards: verify, a second apply and the enrolment.
+    assert lovable_backfill.verify(package).ok
+    assert apply_package(package).already_applied is True
+    assert enrol(package, 2).seeded == 2
+    assert row_of(build_ledger(copied["document"]), 20).reason == "EXACT_ENROLLED"
+
+
+OTHER_NUMBER = "another number"
+
+
+@pytest.mark.parametrize(
+    ("wrong", "why"),
+    [
+        ({"origin": MatterOrigin.NATIVE}, "not created by an import"),
+        ({"created_by": "person"}, "a person is named in the copy's history"),
+        ({"event_actor": "person"}, "a person is named in the copy's history"),
+        ({"deleted_by": "person"}, "a person deleted the copy"),
+        ({"deletion_actor": "person"}, "a person is named in the security audit"),
+        ({"release_actor": "person"}, "a person is named in the security audit"),
+        ({"event": ChangeEventType.MATTER_TITLE_CHANGED}, "not exactly its creation"),
+        ({"event": ChangeEventType.MATTER_CREATED}, "not exactly its creation"),
+        ({"provenance": None}, "replacement did not delete"),
+        ({"provenance": {"source": "MUU"}}, "replacement did not delete"),
+        ({"counts": {**NO_WORK, "entries": 1}}, "held documents, opinions"),
+        ({"counts": {}}, "held documents, opinions"),
+        ({"counts": None}, "held documents, opinions"),
+        ({"counts": {"entries": "0"}}, "held documents, opinions"),
+        ({"rows": {**IMPORT_ROWS, "documents.Document": 1}}, "an import does not write"),
+        ({"rows": {**IMPORT_ROWS, "workflow.NextAction": 1}}, "an import does not write"),
+        ({"rows": {}}, "an import does not write"),
+        ({"releases": 0}, "exactly one release"),
+        ({"releases": 2}, "exactly one release"),
+        ({"deletions": 0}, "exactly one deletion"),
+        ({"deletions": 2}, "exactly one deletion"),
+        ({"payload_reference": "2018_99"}, OTHER_NUMBER),
+        ({"audit_reference": "2018_99"}, OTHER_NUMBER),
+        ({"number": (2018, 20)}, "still holds a number"),
+        ({"lovable_id": sid(21)}, "name another Lovable topic"),
+        ({"kinds": ("MATTER",)}, "exactly its two import records"),
+        ({"kinds": ("REBASE", "REBASE")}, "exactly its two import records"),
+        ({"kinds": ("MATTER", "REBASE", "NEXT_ACTION")}, "exactly its two import records"),
+        ({"kinds": ()}, "exactly its two import records"),
+    ],
+)
+def test_anything_but_a_proven_import_copy_is_refused(copied, tmp_path, wrong, why):
+    person = copied["person"]
+    if "kinds" in wrong and wrong["kinds"] == ("REBASE", "REBASE"):
+        copy = import_copy(kinds=("REBASE",))
+        EvidencePilotRecord.objects.create(
+            pilot="lovable-register", pilot_version="3.0", package_sha256="f" * 64,
+            record_key="teine", record_kind="REBASE", matter=copy, evidence={"lovable_id": sid(20)},
+        )  # fmt: skip
+    else:
+        copy = import_copy(**{k: person if v == "person" else v for k, v in wrong.items()})
+    with pytest.raises(InventoryError, match=why) as refused:
+        record(copied, [item("2019_2"), again(copy)], tmp_path)
+    assert refused.value.code == "DECISION_REFUSED"
+    assert nothing_written(tmp_path)
+    # The same proof keeps it out of the package when the command was passed by.
+    decide_past_the_command(copied, copy)
+    selection = package_of(copied)
+    assert selection.package is None
+    (left,) = [i for i in selection.left_out if i["reference"] == "2018_20"]
+    assert left["reason"] == "TOMBSTONE_HELD" and left["detail"]
+
+
+@pytest.mark.parametrize("column", ["acting_persona", "authenticated_principal"])
+def test_a_person_named_only_by_the_session_is_a_person(copied, tmp_path, monkeypatch, column):
+    """No actor on the events, but the session that wrote them was somebody's."""
+    from app.audit import services
+
+    with monkeypatch.context() as patched:
+        patched.setattr(services, "_provenance_fields", lambda: {column: copied["person"]})
+        copy = import_copy()
+    with pytest.raises(InventoryError, match="a person is named in the copy's history"):
+        record(copied, [again(copy)], tmp_path)
+    assert nothing_written(tmp_path)
+
+
+def test_a_copy_that_is_not_a_deleted_teema_is_refused(copied, tmp_path):
+    import_copy()
+    for named in (copied["register"], "00000000-0000-4000-8000-00000000abcd", "2018_20"):
+        with pytest.raises(InventoryError, match=r"not a deleted Teema|not named by its id"):
+            record(copied, [again(named)], tmp_path)
+    assert nothing_written(tmp_path)
+
+
+def test_another_topics_copy_is_refused(copied, tmp_path):
+    import_copy()
+    other = import_copy(21, "2018_21")
+    with pytest.raises(InventoryError, match="name another Lovable topic"):
+        record(copied, [again(other)], tmp_path)
+    assert nothing_written(tmp_path)
+
+
+def test_a_second_tombstone_of_the_topic_or_its_number_is_refused(copied, tmp_path):
+    copy = import_copy()
+    second = tombstone(lovable_id=sid(20))
+    with pytest.raises(InventoryError, match="another deleted Teema held this topic"):
+        record(copied, [again(copy)], tmp_path)
+    EvidencePilotRecord.objects.filter(matter=second).delete()
+    Matter.all_objects.filter(pk=second.pk).update(reference_year=2018, reference_number=20)
+    with pytest.raises(InventoryError, match="another deleted Teema held this topic"):
+        record(copied, [again(copy)], tmp_path)
+    Matter.all_objects.filter(pk=second.pk).update(reference_year=None, reference_number=None)
+    record_security_event(
+        event_type=SecurityEventType.MATTER_DELETED, subject=second, detail={"reference": "2018_20"}
+    )
+    with pytest.raises(InventoryError, match="names another Teema"):
+        record(copied, [again(copy)], tmp_path)
+    assert nothing_written(tmp_path)
+
+
+def test_a_copy_with_something_more_in_the_audit_or_the_synchronisation_is_refused(
+    copied, tmp_path
+):
+    copy = import_copy()
+    reference = lovable_reference(copy, 20)
+    with pytest.raises(InventoryError, match="still holds synchronisation records"):
+        record(copied, [again(copy)], tmp_path)
+    type(reference)._base_manager.filter(pk=reference.pk).delete()
+    record_security_event(event_type=SecurityEventType.IMPORT_RUN, subject=copy)
+    with pytest.raises(InventoryError, match="something else about the copy"):
+        record(copied, [again(copy)], tmp_path)
+    assert nothing_written(tmp_path)
+
+
+@pytest.mark.parametrize("kind", ["NOT_SAME", "LINK", "EXCLUDE"])
+def test_no_other_decision_frees_a_proven_copys_topic(copied, tmp_path, kind):
+    copy = import_copy()
+    teemad = {"teemad": ["2026_901"]} if kind == "LINK" else {}
+    with pytest.raises(InventoryError, match=f"{kind} never frees it"):
+        record(copied, [item("2018_20", kind, **teemad)], tmp_path)
+    decide_past_the_command(copied, copy, kind=kind)
+    assert package_of(copied).package is None
+
+
+def test_a_recreation_frees_nothing_but_the_tombstone(copied, tmp_path):
+    with pytest.raises(InventoryError, match="not a deleted Teema"):
+        record(copied, [again(copied["register"], "2019_3")], tmp_path)  # no tombstone at all
+    operational = import_copy(24, "2026_924")
+    with pytest.raises(InventoryError, match="OPERATIONAL") as refused:
+        record(copied, [again(operational, "2026_924")], tmp_path)
+    assert refused.value.code == "DECISION_WITHOUT_EFFECT"
+    shared = import_copy(25, "2018_25")
+    with pytest.raises(InventoryError, match="SOURCE_REFERENCE_SHARED"):
+        record(copied, [{**again(shared, "2018_25"), "id": sid(25)}], tmp_path)
+    assert nothing_written(tmp_path)
+
+
+def test_a_recreation_also_settles_the_title_and_the_archive_page(copied, tmp_path):
+    copy = import_copy(22, "2018_22")
+    assert categories(copied, 22) == [(Category.ARCHIVE_UNLINKED, "ARCHIVE_PAGE_GUID")]
+    with pytest.raises(InventoryError, match="every Teema the ledger offers"):
+        record(copied, [again(copy, "2018_22")], tmp_path)
+    record(copied, [again(copy, "2018_22", teemad=["2026_901"])], tmp_path)
+    row = row_of(build_ledger(copied["document"]), 22)
+    assert (row.category, row.reason) == (Category.ABSENT, "ARCHIVE_PAGE_DECIDED")
+    assert "DECIDED_RECREATE" in row.notes and row.candidates == []
+    package = package_of(copied).package
+    assert apply_package(package).written["MATTER"] == 1
+
+
+def test_a_teema_linked_to_the_page_later_holds_a_recreation_again(copied, tmp_path):
+    copy = import_copy(22, "2018_22")
+    record(copied, [again(copy, "2018_22", teemad=["2026_901"])], tmp_path)
+    MatterSourcePage.objects.create(
+        matter=factories.MatterFactory(),
+        source_page=copied["page"],
+        match_method=SourceMatchMethod.MANUAL,
+    )
+    assert categories(copied, 22) == [(Category.ARCHIVE_UNLINKED, "ARCHIVE_PAGE_GUID")]
+    assert package_of(copied).package is None
+
+
+def test_a_recreation_is_undone_like_the_others(copied, tmp_path):
+    copy = import_copy()
+    record(copied, [again(copy)], tmp_path)
+    package = package_of(copied).package
+    undo(copied, tmp_path / "journal.json", expect=1)
+    assert row_of(build_ledger(copied["document"]), 20).decision is None
+    assert package_of(copied).package is None
+    assert lovable_backfill.plan(package).problems
+    (tmp_path / "journal.json").unlink()
+    record(copied, [again(copy)], tmp_path)
+    apply_package(package_of(copied).package)
+    with pytest.raises(InventoryError, match="a Teema already carries the topic"):
+        undo(copied, tmp_path / "journal.json", expect=1)
+
+
+def test_the_plan_and_the_apply_prove_the_copy_again(copied, tmp_path):
+    copy = import_copy()
+    record(copied, [again(copy)], tmp_path)
+    package = package_of(copied).package
+    plan = lovable_backfill.plan(package)
+    assert plan.problems == [] and plan.database_state == "ready"
+    # Something turns up on the copy between the plan and the apply.
+    record_change_event(
+        event_type=ChangeEventType.MATTER_TITLE_CHANGED, matter=copy, actor=copied["person"]
+    )
+    for problems in (
+        lovable_backfill.plan(package).problems,
+        lovable_pilot.build_plan(package).problems,  # whichever command carries it
+    ):
+        assert any("a person is named in the copy's history" in p for p in problems)
+    with pytest.raises(LovablePilotError):
+        lovable_pilot.apply_plan(
+            plan,
+            operator_intent=DECIDED_HISTORY_COHORT,
+            expect_package_sha256=plan.digest,
+            expect_plan_sha256=plan_digest(plan),
+            backup_set=BACKUP,
+        )
+    assert not Matter.objects.filter(reference_year=2018, reference_number=20).exists()
+
+
+def test_the_importers_own_gate_lets_only_the_proven_topic_past(copied, tmp_path, monkeypatch):
+    """The reference gate asks for the proof itself, not only the backfill's rules."""
+    copy = import_copy()
+    record(copied, [again(copy)], tmp_path)
+    package = package_of(copied).package
+    monkeypatch.setattr(lovable_backfill, "decision_problems", lambda _package: [])
+    assert lovable_pilot.build_plan(package).collisions == []
+    # The other historical cohort, and a copy that is no longer proven.
+    other = {**package, "cohort": HISTORY_COHORT}
+    assert lovable_pilot.build_plan(other).collisions == ["2018_20"]
+    record_change_event(event_type=ChangeEventType.MATTER_TITLE_CHANGED, matter=copy)
+    assert lovable_pilot.build_plan(package).collisions == ["2018_20"]
+
+
+def test_the_plan_refuses_a_not_same_topic_a_deleted_teema_held(copied, tmp_path):
+    record(copied, [item("2019_2")], tmp_path)
+    package = package_of(copied).package
+    assert lovable_backfill.plan(package).problems == []
+    tombstone(lovable_id=sid(2))
+    assert any("a deleted Teema held" in p for p in lovable_backfill.plan(package).problems)
 
 
 # ---------------------------------------------------------------------------
