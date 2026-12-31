@@ -79,6 +79,7 @@ def _render_form(
     heading: str,
     action: str,
     submit: str,
+    back: str = "Tühista",
     status: int = 200,
     help_text: str = "",
 ) -> HttpResponse:
@@ -91,6 +92,7 @@ def _render_form(
             "heading": heading,
             "form_action": action,
             "submit_label": submit,
+            "back_label": back,
             "help_text": help_text,
             "nav_active": "teemad",
         },
@@ -268,6 +270,7 @@ def cancel_important_date(request: HttpRequest, matter_id: Any, pk: Any) -> Http
             heading=f"Tühista tähtaeg: {record.display_date}",
             action=action,
             submit="Tühista tähtaeg",
+            back="Tagasi",
             status=400,
         )
 
@@ -278,6 +281,7 @@ def cancel_important_date(request: HttpRequest, matter_id: Any, pk: Any) -> Http
         heading=f"Tühista tähtaeg: {record.display_date}",
         action=action,
         submit="Tühista tähtaeg",
+        back="Tagasi",
         help_text=(
             "Kirje ei kustu. See jääb teemale nähtavaks tühistatuna, sest ka ärajäänud "
             "ootus on osa teema ajaloost."
@@ -379,6 +383,7 @@ def cancel_effective_date(request: HttpRequest, matter_id: Any, pk: Any) -> Http
             heading=f"Tühista jõustumine: {record.display_when}",
             action=action,
             submit="Tühista jõustumine",
+            back="Tagasi",
             status=400,
         )
 
@@ -389,6 +394,7 @@ def cancel_effective_date(request: HttpRequest, matter_id: Any, pk: Any) -> Http
         heading=f"Tühista jõustumine: {record.display_when}",
         action=action,
         submit="Tühista jõustumine",
+        back="Tagasi",
         help_text="Kirje jääb teemale nähtavaks tühistatuna.",
     )
 

@@ -60,7 +60,7 @@ def test_a_new_colleague_is_approved_and_switched_on_in_one_step(client):
     person = User.objects.get(upn="uus.kolleeg@koda.ee")
     assert not person.is_active  # creating still switches nothing on
     page = client.get(created["Location"]).content.decode()
-    assert BUTTON in page and "Kinnita ja saada kutse" in page
+    assert BUTTON in page and "Kinnita ja saada kutse" not in page  # no link is ever sent here
     assert "kutse lingi kaudu" not in page
 
     answer = client.post(_url(person), follow=True)
@@ -94,7 +94,12 @@ def test_an_account_with_administrative_power_is_never_switched_on_this_way(clie
     verified(client, admin, secret)
     person = _waiting(**power)
     page = client.get(_url(person, "detail")).content.decode()
-    assert BUTTON not in page and "Kinnita ja saada kutse" in page
+    assert BUTTON not in page
+    # The approval the operator's link needs, for whoever may be given one; no other account
+    # shows a button that sends nothing (KO 31.12.2026).
+    assert ("Kinnita ja saada kutse" in page) is admin_session.may_receive_administrator_link(
+        person
+    )
     client.post(_url(person))
     _untouched(person)
     assert SecurityAuditEvent.objects.filter(

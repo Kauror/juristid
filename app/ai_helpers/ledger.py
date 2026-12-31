@@ -15,6 +15,7 @@ leaves every opinion with a `ProposalChange` alone (`touched`).
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from typing import Any
 
 from django.db import transaction
@@ -191,7 +192,7 @@ def unmark(proposal: KodaProposal, *, actor: Any) -> KodaProposal:
     held = _held(proposal)
     if not held.verdict:
         raise DomainError(NOT_MARKED)
-    if _has_victory(held):
+    if with_victory([held]):
         raise DomainError(HAS_VICTORY)
     before = {"verdict": held.verdict, "chosen_outcome": str(held.chosen_outcome_id or "")}
     first = _first_mark(held)
@@ -234,19 +235,25 @@ def note_victory(proposal: KodaProposal, *, actor: Any, victory: Any) -> None:
     _log(proposal, ProposalAction.VICTORY, actor, {}, {"victory": str(victory.pk)})
 
 
-def _has_victory(proposal: KodaProposal) -> bool:
+def with_victory(proposals: Iterable[KodaProposal]) -> set[Any]:
+    """Those of ``proposals`` whose `Töövõidu kandidaat` stands: neither removed nor turned down."""
     from app.intelligence.enums import WorkVictoryStatus
     from app.intelligence.models import MatterWorkVictory
 
-    made = [
-        change.after.get("victory")
-        for change in proposal.changes.filter(action=ProposalAction.VICTORY)
-    ]
-    return (
-        MatterWorkVictory.objects.filter(pk__in=made, removed_at__isnull=True)
+    made = {
+        change.after.get("victory"): change.proposal_id
+        for change in ProposalChange.objects.filter(
+            proposal__in=[proposal.pk for proposal in proposals], action=ProposalAction.VICTORY
+        )
+    }
+    if not made:
+        return set()
+    standing = (
+        MatterWorkVictory.objects.filter(pk__in=list(made), removed_at__isnull=True)
         .exclude(status=WorkVictoryStatus.NOT_REALIZED)
-        .exists()
+        .values_list("pk", flat=True)
     )
+    return {made[str(pk)] for pk in standing}
 
 
 def _first_mark(proposal: KodaProposal) -> ProposalChange | None:

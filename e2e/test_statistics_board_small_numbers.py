@@ -71,11 +71,14 @@ def test_numbers_stand_small_on_top_as_many_in_a_row_as_chosen(board, base_url):
     page.wait_for_function(f"() => ({ROWS})()[0] === 5")
     _saved(page, base_url)
     assert page.evaluate(ROWS) == [5, 1]
+    # «Plokke reas» is there only where its two answers differ (KO 31.12.2026).
+    expect(page.locator(".board__rowsize")).to_be_visible()
     for width, rows in ((1000, [3, 3]), (390, [2, 2, 2])):
         page.set_viewport_size({"width": width, "height": 900})
         page.wait_for_function(f"() => ({ROWS})()[0] === {rows[0]}")
         assert page.evaluate(ROWS) == rows
         assert page.evaluate(MEASURE)["sideways"] <= 0
+        expect(page.locator(".board__rowsize")).to_be_hidden()
 
 
 @pytest.mark.parametrize("width", [1440, 390])
@@ -85,7 +88,7 @@ def test_size_and_order_change_from_the_menu_with_the_keyboard(board, base_url, 
     tile = _tile(page, NUMBERS[1])
     menu = tile.locator(".board__menu > summary")
     menu.press("Enter")
-    tile.get_by_role("button", name="Liiguta üles").press("Enter")
+    tile.get_by_role("button", name="Liiguta ettepoole").press("Enter")
     expect(menu).to_be_focused()
     assert _names(page)[:2] == [NUMBERS[1], NUMBERS[0]]
 
@@ -102,7 +105,7 @@ def test_size_and_order_change_from_the_menu_with_the_keyboard(board, base_url, 
     expect(tile).to_have_attribute("data-width", "0")
     assert _saved(page, base_url) == [NUMBERS[0], *NUMBERS[2:], NUMBERS[1], *CHARTS]
     menu.press("Enter")
-    expect(tile.get_by_role("button", name="Liiguta alla")).to_be_disabled()
+    expect(tile.get_by_role("button", name="Liiguta tahapoole")).to_be_disabled()
 
 
 def test_a_number_is_dragged_down_and_up_and_a_chart_stays_below(board, base_url):

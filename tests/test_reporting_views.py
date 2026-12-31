@@ -564,3 +564,16 @@ def test_a_year_that_exists_only_in_restricted_records_is_not_offered(client, wo
 
     client.force_login(world.admin)
     assert "1998" not in _year_labels(client.get(reverse("reporting:matters")))
+
+
+@pytest.mark.parametrize("tab", ["historical", "quality", "definitions"])
+def test_the_haldus_pages_offer_no_period(client, world, tab):
+    """None of their figures follow one; Definitsioonid has nothing to narrow at all
+    (KO 31.12.2026)."""
+    from django.urls import reverse
+
+    client.force_login(world.martin)
+    page = client.get(reverse(f"reporting:{tab}"), {"periood": "kaesolev"}).content.decode()
+    assert 'aria-label="Periood"' not in page and "Vali aasta" not in page
+    narrows = tab != "definitions"
+    assert ("+ Filter" in page) is narrows and ("Kõik juristid" in page) is narrows

@@ -316,6 +316,9 @@ class TeemaParliament:
     opinions: list[ParliamentDocument]
     analyses: dict[str, list[Analysis]]
     proposals: list[Any] = field(default_factory=list)
+    #: The proposals «Koja ettepanekute arvestamine» no longer offers «Lisa töövõidu
+    #: kandidaadiks» on: the candidate is there (`victories_made`).
+    victories: set[str] = field(default_factory=set)
 
     @property
     def empty(self) -> bool:
@@ -324,6 +327,23 @@ class TeemaParliament:
     @property
     def sittings_count(self) -> int:
         return len(self.sittings) + len(self.mentions)
+
+
+def victory_title(row: dict[str, Any]) -> str:
+    """What a `Töövõidu kandidaat` made from an analysis's proposal is called."""
+    return str(row.get("proposal") or "Koja ettepanek")[:500].strip()
+
+
+def victories_made(matter: Any) -> set[str]:
+    """The Teema's töövõidud that stand, by name: neither removed nor turned down."""
+    from app.intelligence.enums import WorkVictoryStatus
+    from app.intelligence.models import MatterWorkVictory
+
+    return set(
+        MatterWorkVictory.objects.filter(matter=matter, removed_at__isnull=True)
+        .exclude(status=WorkVictoryStatus.NOT_REALIZED)
+        .values_list("title", flat=True)
+    )
 
 
 def teema(user: Any, matter: Any) -> TeemaParliament:
@@ -383,4 +403,5 @@ def teema(user: Any, matter: Any) -> TeemaParliament:
             ).order_by("-registered_on")[:40]
         ),
         analyses={AnalysisType(key).value: value for key, value in analyses.items()},
+        victories=victories_made(matter) if AnalysisType.PROPOSAL_OUTCOMES in analyses else set(),
     )

@@ -100,7 +100,7 @@ def review(request: HttpRequest) -> HttpResponse:
 @business_write_required
 @require_http_methods(["POST"])
 def decide(request: HttpRequest, pk: Any) -> HttpResponse:
-    """«Kinnita» with the row's choices, or «Jäta vahele»."""
+    """«Kinnita» with the row's choices, or «Lükka tagasi»."""
     suggestion = classification.own_pending(request.user, pk)
     if suggestion is None:
         raise Http404("Ettepanekut ei leitud.")

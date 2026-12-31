@@ -348,6 +348,54 @@ def test_a_work_victory_is_only_ever_a_candidate(client, world):
     victory = MatterWorkVictory.objects.get(matter=world["one"])
     assert victory.status == WorkVictoryStatus.CANDIDATE
 
+    # A second press adds no second one, and the button is gone (KO 31.12.2026).
+    page = reverse("matters:matter_registers", kwargs={"pk": world["one"].pk})
+    url = reverse("register_watch:riigikogu_victory", kwargs={"pk": row.pk, "index": 0})
+    assert url not in client.get(page).content.decode()
+    client.post(url, {"teema_id": str(world["one"].pk)})
+    assert MatterWorkVictory.objects.filter(matter=world["one"]).count() == 1
+
+
+def _card(html: str, invitation) -> str:
+    card = html[html.index(f'id="kutse-{invitation.pk}"') :]
+    return card[: card.index("</li>")]
+
+
+def test_an_invitation_whose_answer_needs_checking_asks_for_it_at_once(client, world):
+    from app.riigikogu.enums import ResponseCheck
+
+    invitation = Invitation.objects.filter(review=InvitationReview.NEW).first()
+    Invitation.objects.filter(pk=invitation.pk).update(response=ResponseCheck.NEEDS_CHECK)
+    page = reverse("register_watch:riigikogu")
+    card = _card(_get(client, world["head"], page).content.decode(), invitation)
+    assert "Märgi, kuidas vastati" in card and "Märgi loetuks" not in card
+
+    client.post(
+        reverse("register_watch:riigikogu_decide", kwargs={"pk": invitation.pk}),
+        {"otsus": "vastus", "vastus": ResponseCheck.OPINION.value},
+    )
+    invitation.refresh_from_db()
+    assert invitation.response == ResponseCheck.OPINION
+    assert invitation.review == InvitationReview.NO_ACTION  # one press settles it
+
+
+def test_a_closed_teema_offers_nothing_on_an_invitation(client, world):
+    from app.matters.enums import RecordMode
+    from app.matters.models import Matter
+
+    page = reverse("matters:matter_registers", kwargs={"pk": world["one"].pk})
+    before = _get(client, world["lawyer"], page).content.decode()
+    assert "Lisa tähtajana" in before
+    Matter.objects.filter(pk=world["one"].pk).update(is_open=False, record_mode=RecordMode.ARCHIVE)
+    after = client.get(page).content.decode()
+    assert "Kutsed ja tähtajad" in after
+    for button in ("Lisa tähtajana", "Märgi loetuks", "Kontrolli tähtaega", "Lisa meeldetuletus"):
+        assert button not in after
+    # Monitooring offers a date only on an open Teema.
+    whole = _get(client, world["head"], reverse("register_watch:riigikogu")).content.decode()
+    assert str(world["one"].pk) in whole
+    assert f'name="teema_id" value="{world["one"].pk}"' not in whole
+
 
 def test_reading_an_outcome_analysis_twice_never_doubles_or_relabels_official_rows(db):
     from app.riigikogu.models import Bill

@@ -17,6 +17,7 @@ from typing import Any
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
+from django.db import transaction
 from django.http import Http404, HttpRequest, HttpResponse, HttpResponseRedirect
 from django.shortcuts import render
 from django.urls import reverse
@@ -29,7 +30,7 @@ from app.core.errors import DomainError
 from app.register_watch import candidate_notices
 from app.register_watch.candidate_views import NOT_HERE, monitooring_context
 from app.riigikogu import bills, cycle, invitations, responses, selectors
-from app.riigikogu.enums import ResponseCheck
+from app.riigikogu.enums import InvitationReview, ResponseCheck
 from app.riigikogu.models import Invitation
 
 NO_TEEMA = "Sellist avatud teemat ei leitud."
@@ -182,12 +183,16 @@ def decide(request: HttpRequest, pk: Any) -> HttpResponse:
             messages.success(request, "Tähtaeg kinnitatud.")
         elif action == "vastus":
             answer = str(request.POST.get("vastus", ""))
+            undecided = invitation.review == InvitationReview.NEW
             responses.settle(
                 invitation,
                 actor=request.user,
                 answer=answer,
                 note=str(request.POST.get("markus", "")),
             )
+            if undecided:
+                # Saying how it was answered settles the invitation too.
+                invitations.no_action(invitation, actor=request.user)
             messages.success(request, f"Märgitud: {ResponseCheck(answer).label}.")
         else:
             raise DomainError("Tundmatu otsus.")
@@ -288,17 +293,25 @@ def propose_victory(request: HttpRequest, pk: Any, index: int) -> HttpResponse:
         "SHARED": "ühine panus",
         "ALIGNMENT": "sisuline kokkulangevus, põhjuslikkust ei näita",
     }.get(str(row.get("evidence_level")), "tõendeid napib")
+    title = selectors.victory_title(row)
     try:
-        add_work_victory_candidate(
-            matter=matter,
-            title=str(row.get("proposal") or "Koja ettepanek")[:500],
-            detail=f"{row.get('quote', '')}\n\nTõendi tugevus: {level}."
-            + (" See on mudeli simuleeritud näidis." if analysis.mocked else ""),
-            source_url=analysis.bill.url,
-            actor=request.user,
-            source_text=str(row.get("quote", ""))[:2000],
+        with transaction.atomic():
+            # Two presses at once: the second waits here, and finds the first one's candidate.
+            Analysis.objects.select_for_update().get(pk=analysis.pk)
+            if title not in selectors.victories_made(matter):
+                add_work_victory_candidate(
+                    matter=matter,
+                    title=title,
+                    detail=f"{row.get('quote', '')}\n\nTõendi tugevus: {level}."
+                    + (" See on mudeli simuleeritud näidis." if analysis.mocked else ""),
+                    source_url=analysis.bill.url,
+                    actor=request.user,
+                    source_text=str(row.get("quote", ""))[:2000],
+                )
+        messages.success(
+            request,
+            "Töövõidu kandidaat lisatud. Kinnitab inimene lehel Haldus → Osakonna töökorraldus.",
         )
-        messages.success(request, "Töövõidu kandidaat lisatud. Kinnitab inimene teema lehel.")
     except DomainError as refusal:
         messages.error(request, str(refusal))
     return HttpResponseRedirect(reverse("matters:matter_registers", kwargs={"pk": matter.pk}))

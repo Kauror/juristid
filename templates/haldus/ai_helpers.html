@@ -49,7 +49,7 @@
         <button type="submit" class="button button--primary button--tiny">Salvesta</button>
       </div>
     </form>
-    {% if card.switch.enabled and card.built %}
+    {% if card.switch.enabled and card.built and card.runs_here %}
     <form class="form" method="post" action="{% url 'haldus:ai_helpers_run' helper=card.key %}">
       {% csrf_token %}
       <div class="form__actions">

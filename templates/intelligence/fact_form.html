@@ -38,7 +38,7 @@ two surfaces cannot drift into two forms.
 
     <div class="form__actions">
       <button class="button button--primary" type="submit">{{ submit_label }}</button>
-      <a class="button button--quiet" href="{% url 'matters:matter_detail' pk=matter.pk %}">Tühista</a>
+      <a class="button button--quiet" href="{% url 'matters:matter_detail' pk=matter.pk %}">{{ back_label }}</a>
     </div>
   </form>
 </div>

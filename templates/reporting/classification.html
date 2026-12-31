@@ -73,7 +73,7 @@ the Teema's own audited setters. Statistika counts only confirmed values.
                   {% for org in offered_senders %}<option value="{{ org.pk }}"{% if org.pk == s.sender_id %} selected{% endif %}>{{ org.name }}</option>{% endfor %}
                 </select>
                 <button type="submit" name="otsus" value="kinnita" class="button button--primary button--tiny">Kinnita</button>
-                <button type="submit" name="otsus" value="jata" class="button button--quiet button--tiny">Jäta vahele</button>
+                <button type="submit" name="otsus" value="jata" class="button button--quiet button--tiny">Lükka tagasi</button>
               </form>
             {% else %}
               <span class="classify__areas">{% for area in item.areas %}<span class="classify__chip">{{ area.name_et }}</span>{% endfor %}{% for name in item.retired %}<span class="classify__meta">«{{ name }}» — ei ole enam kasutusel</span>{% endfor %}</span>

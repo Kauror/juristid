@@ -5,7 +5,7 @@ archive cannot be filed deterministically, and several hundred pending migration
 decisions in the middle of a lawyer's navigation is not a feature (Stage-2H
 brief 62).
 
-**The queue records which Matter a letter belongs to, and nothing more.** The archive's
+**The queue ties a letter to its Matter, and nothing more.** The archive's
 load, which turned a confirmed sending into a Submission, is gone (docs/adr/0019,
 amendment 2026-12-27), so the queue no longer offers to confirm one.
 
@@ -21,12 +21,15 @@ from typing import Any
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
+from django.db import transaction
 from django.db.models import Count
 from django.http import HttpRequest, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.views.decorators.http import require_http_methods, require_safe
 
+from app.core.errors import DomainError
+from app.legacy_import import opinion_links
 from app.legacy_import.opinion_access import (
     may_read_archive,
     require_opinion_queue_operator,
@@ -34,6 +37,7 @@ from app.legacy_import.opinion_access import (
 from app.legacy_import.opinion_archive import OpinionMatchCandidate
 from app.legacy_import.opinion_enums import (
     IRREVERSIBLE_CANDIDATE_STATES,
+    ArchiveLinkBasis,
     OpinionCandidateState,
     OpinionMatchClass,
 )
@@ -160,7 +164,7 @@ def opinion_decide(request: HttpRequest, pk: Any) -> HttpResponse:
     """Record one decision, exactly once."""
     _require_administrator(request)
     candidate = get_object_or_404(
-        OpinionMatchCandidate.objects.select_related("item", "matter"), pk=pk
+        OpinionMatchCandidate.objects.select_related("item__binary", "matter"), pk=pk
     )
     if candidate.state in IRREVERSIBLE_CANDIDATE_STATES:
         # The queue only renders decision controls on a PENDING row, so this is
@@ -181,7 +185,6 @@ def opinion_decide(request: HttpRequest, pk: Any) -> HttpResponse:
         "reject": lambda c, r: _mark(c, r, OpinionCandidateState.REJECTED),
         "duplicate": lambda c, r: _mark(c, r, OpinionCandidateState.DUPLICATE),
         "not-opinion": lambda c, r: _mark(c, r, OpinionCandidateState.NOT_AN_OPINION),
-        "defer": lambda c, r: _mark(c, r, OpinionCandidateState.DEFERRED),
     }
     handler = handlers.get(request.POST.get("decision", ""))
     if handler is None:
@@ -190,7 +193,7 @@ def opinion_decide(request: HttpRequest, pk: Any) -> HttpResponse:
 
     try:
         message = handler(candidate, request)
-    except ValueError as error:
+    except (ValueError, DomainError) as error:
         messages.error(request, str(error))
         return redirect("legacy_import:opinion_queue")
 
@@ -246,16 +249,31 @@ def _chosen_matter(candidate: OpinionMatchCandidate, request: HttpRequest) -> An
     return matter
 
 
+@transaction.atomic
 def _link_to_matter(candidate: OpinionMatchCandidate, request: HttpRequest) -> str:
-    """Confirm the Matter without claiming the letter was sent.
+    """Tie the letter to the Matter without claiming it was sent.
 
     The useful middle answer. "This file belongs to this matter" and "Koda sent
     this on this date" are different claims, and a reviewer who can make the
     first should not have to make the second in order to record it (brief 26).
+
+    The tie is the archive's own link, as «Seo teemaga» on the letter's page makes it, so
+    the letter reads on the Teema at once. A catalogue row whose file was never loaded has
+    nothing to tie and keeps the decision alone.
     """
     matter = _chosen_matter(candidate, request)
     candidate.review_approves_submission = False
     _mark(candidate, request, OpinionCandidateState.LINKED, matter=matter)
+    if candidate.item.binary is not None:
+        opinion_links.link_matter(
+            binary=candidate.item.binary,
+            matter=matter,
+            basis=ArchiveLinkBasis.REVIEWED,
+            actor=_reviewer(request),
+            item=candidate.item,
+            candidate=candidate,
+            note=candidate.decision_note,
+        )
     return f"Fail märgiti teema {matter.display_reference or matter.title[:40]} juurde."
 
 

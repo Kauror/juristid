@@ -100,15 +100,16 @@
         {% if person.account_status == "PENDING" %}
           {% if may_activate_without_password %}
             {% include "accounts/admin/action.html" with route="account_admin:approve_and_activate" label="Kinnita ja lülita sisse" kind="primary" %}
-            {% include "accounts/admin/action.html" with route="account_admin:send_link" label="Kinnita ja saada kutse" kind="secondary" %}
-          {% else %}
+            {% if sends_links %}{% include "accounts/admin/action.html" with route="account_admin:send_link" label="Kinnita ja saada kutse" kind="secondary" %}{% endif %}
+          {% elif sends_links or approves_for_operator %}
             {% include "accounts/admin/action.html" with route="account_admin:send_link" label="Kinnita ja saada kutse" kind="primary" %}
           {% endif %}
         {% elif person.account_status == "INVITED" %}
-          {% include "accounts/admin/action.html" with route="account_admin:send_link" label="Saada kutse uuesti" kind="secondary" %}
+          {% if sends_links %}{% include "accounts/admin/action.html" with route="account_admin:send_link" label="Saada kutse uuesti" kind="secondary" %}{% endif %}
           {% include "accounts/admin/action.html" with route="account_admin:cancel_invitation" label="Tühista kutse" kind="quiet" %}
         {% elif person.account_status == "ACTIVE" %}
-          {% if person.has_local_password %}
+          {% if not sends_links %}
+          {% elif person.has_local_password %}
             {% include "accounts/admin/action.html" with route="account_admin:send_link" label="Saada parooli taastamise link" kind="secondary" %}
           {% else %}
             {% include "accounts/admin/action.html" with route="account_admin:send_link" label="Saada parooli seadistamise link" kind="secondary" %}

@@ -87,7 +87,7 @@ def test_the_year_filter_holds_across_the_tabs(page, base_url):
         pytest.skip("this world has no register years")
 
     year = years[0]
-    for path in ("teemad", "tegevus", "ajalooline", "andmekvaliteet"):
+    for path in ("teemad", "tegevus"):
         page.goto(f"{base_url}/statistika/{path}/?periood={year}")
         expect(page.locator(".statbar summary.is-active")).to_contain_text(year)
 

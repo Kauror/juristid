@@ -121,7 +121,7 @@ controls and every write route still refuses it under the row lock
               </div>
             </details>
             {% comment %}
-              `Tühista` — the write-up is not going to happen. Its own small form
+              `Tühista plaan` — the write-up is not going to happen. Its own small form
               rather than a link, because it writes: a plan a link checker could
               cancel is a plan that will be cancelled by one (docs/adr/0051 makes
               the same argument about «Uus asi»).
@@ -136,7 +136,7 @@ controls and every write route still refuses it under the row lock
                   hx-target="#teema-vaade" hx-swap="outerHTML">
               {% csrf_token %}
               <input type="hidden" name="revision" value="{{ overview.revision_token }}">
-              <button class="button button--quiet button--tiny" type="submit">Tühista</button>
+              <button class="button button--quiet button--tiny" type="submit">Tühista plaan</button>
             </form>
           {% endif %}
           {% comment %}

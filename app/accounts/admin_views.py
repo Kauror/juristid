@@ -40,7 +40,7 @@ from django.views.decorators.http import require_http_methods
 from app.accounts import admin_session, administration, capabilities, mail, mfa
 from app.accounts.admin_session import VerifiedActor
 from app.accounts.admin_session_views import reauthenticate_url
-from app.accounts.enums import AccountStatus, Capability, ProvisioningState, UserRole
+from app.accounts.enums import AccountStatus, AuthMode, Capability, ProvisioningState, UserRole
 from app.accounts.forms import (
     AccountForm,
     ChangeEmailForm,
@@ -49,6 +49,7 @@ from app.accounts.forms import (
     field_name,
 )
 from app.accounts.models import User
+from app.accounts.shared_gate import current_mode
 from app.audit.enums import SecurityEventType
 from app.audit.models import SecurityAuditEvent
 from app.core.authorization import (
@@ -507,6 +508,12 @@ def _context(request: HttpRequest, person: User, form: AccountForm | None = None
         "has_second_factor": mfa.has_second_factor(person),
         "recovery_codes_left": mfa.remaining_recovery_codes(person),
         "email_delivery_enabled": mail.delivery_enabled(),
+        # Behind the shared password no link is ever sent, so the buttons that send one wait for
+        # personal sign-in. One stays: approving an account with administrative power, which the
+        # operator's `issue_administrator_link` needs first (docs/adr/0186).
+        "sends_links": current_mode() == AuthMode.LOCAL_PASSWORD,
+        "approves_for_operator": admin_session.is_available()
+        and admin_session.may_receive_administrator_link(person),
         "history": _history(person),
         "held_work": held_work(person),
         "nav_active": "haldus",

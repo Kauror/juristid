@@ -335,3 +335,10 @@ gear icon) changes how Haldus is reached, not what it authorizes.
   «Lõpeta halduri seanss» (`haldus:sign_out`, which ends only that session).
   Step-up, session limits, re-authentication, throttling and audit are
   unchanged.
+
+## Amendment, 2026-12-31: buttons say what they do
+
+KO, 31.12.2026: «let's fix them all», on a check of every button's name and effect.
+
+Behind the shared password the buttons that send a link are hidden, since none is ever sent. «Kinnita ja saada kutse»
+stays on one account only: a pending one that may administer, whose approval `issue_administrator_link` needs first.
