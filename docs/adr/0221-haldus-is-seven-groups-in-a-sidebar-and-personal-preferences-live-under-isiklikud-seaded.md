@@ -74,7 +74,7 @@ set, and it is intentional (final review, corrections round 25.11.2026):
 | Andmed | Klassifikaatorid | `reference_data:index` | every `reference_data:*` | `reference.manage` (persona or verified principal) |
 | | Ajaloolised kirjad | `haldus:letters` | `haldus:letters_decide` | business reader |
 | | Arvamuste arhiiv | `legacy_import:opinion_archive_browse` | `…_detail`, `…_link`, `…_file` | `may_read_archive` |
-| | Arvamuste ülevaatus | `legacy_import:opinion_queue` | `legacy_import:opinion_decide` | administrator persona that reads business content |
+| | Arvamuste ülevaatus (deleted 31.12.2026, ADR 0019) | `legacy_import:opinion_queue` | `legacy_import:opinion_decide` | administrator persona that reads business content |
 | | Ajaloo ülevaatus | `legacy_import:review_queue` | `legacy_import:review_decide` | `may_review_historical_matches` + business reader |
 | | Andmekvaliteet | `reporting:quality` | — | signed in |
 | | Ajaloolised materjalid | `reporting:historical` | — | signed in |

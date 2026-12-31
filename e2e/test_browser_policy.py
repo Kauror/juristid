@@ -2,7 +2,7 @@
 
 Three things the server tests cannot see:
 
-* the two legacy queues' filters still submit themselves, now that the
+* the legacy queue's filters still submit themselves, now that the
   `onchange="this.form.submit()"` the policy would refuse is gone and
   `app.js`'s `data-autosubmit` does the work;
 * the policy is *enforced*, not merely sent: a script the page did not ship
@@ -24,7 +24,6 @@ from e2e.conftest import BROWSER_POLICY_REFUSALS, MARTIN, sign_in
 pytestmark = pytest.mark.e2e
 
 QUEUES = {
-    "opinion": "/haldus/arvamuste-ulevaatus/",
     "review": "/haldus/ajaloo-ulevaatus/",
 }
 

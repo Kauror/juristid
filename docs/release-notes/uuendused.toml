@@ -61,6 +61,8 @@ changes = [
   "Haldus: Ajaloo, Andmekvaliteedi ja Definitsioonide lehel ei ole enam perioodi valikut, sest arvud sellest ei sõltunud. Kasutajate lehel ja AI abiliste juures on peidetud nupud, mis praegu midagi ei tee.",
   # KO 31.12.2026 («let's fix them all»): ADR 0264 muudatus 31.12. Kuupäev = paigalduse päev; tõsta õigesse kirjesse, kui see on hiljem.
   "Teema «AI» vahekaart → «Teiste seisukohad»: nuppu «Kinnita» enam ei ole. Sinine täpp on igaühel oma: see kaob, kui oled vahekaardi avanud, ja tuleb tagasi, kui lisandub uus arvamus.",
+  # KO 31.12.2026 («If it's empty, yeah, remove it»): ADR 0019 muudatus 31.12.
+  "Haldus: lehte «Arvamuste ülevaatus» ja Statistika näitajat «Ülevaatust ootavaid arvamusi» enam ei ole, sest leht oli tühi. «Arvamuste arhiiv» ja selle kirjad on alles.",
 ]
 
 [[day]]

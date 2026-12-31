@@ -132,14 +132,13 @@ def test_the_sign_in_and_error_pages_carry_it(client, settings):
 
 
 @pytest.mark.django_db
-def test_the_legacy_queues_carry_it(client):
+def test_the_legacy_queue_carries_it(client):
     client.force_login(grant_to(factories.AdministratorFactory()))
-    for route in ("legacy_import:opinion_queue", "legacy_import:review_queue"):
-        response = client.get(reverse(route))
-        assert response.status_code == 200, route
-        assert response["Content-Security-Policy"] == EXPECTED_CSP, route
-        # And the handlers that the policy would have refused are gone.
-        assert "onchange=" not in response.content.decode()
+    response = client.get(reverse("legacy_import:review_queue"))
+    assert response.status_code == 200
+    assert response["Content-Security-Policy"] == EXPECTED_CSP
+    # And the handlers that the policy would have refused are gone.
+    assert "onchange=" not in response.content.decode()
 
 
 @pytest.mark.django_db

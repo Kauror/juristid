@@ -35,18 +35,18 @@ def _assert_estonian_error_page(body: str) -> None:
     assert "Forbidden" not in body
 
 
-def test_a_refused_permission_is_the_estonian_403_page(client, specialist, settings):
+def test_a_refused_permission_is_the_estonian_403_page(client, administrator, settings):
     settings.DEBUG = False
-    client.force_login(specialist)
+    client.force_login(administrator)
 
-    response = client.get("/haldus/arvamuste-ulevaatus/")
+    response = client.get("/haldus/arvamuste-arhiiv/")
 
     assert response.status_code == 403
     body = response.content.decode()
     _assert_estonian_error_page(body)
     assert "Sul pole sellele lehele ligipääsu" in body
     # The guard's own sentence stays server-side, as with Django's page.
-    assert "halduri töövahend" not in body
+    assert "äriandmed" not in body
 
 
 def test_a_wrong_method_is_the_estonian_405_page(client, specialist, settings):

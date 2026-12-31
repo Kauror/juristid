@@ -287,37 +287,3 @@ def test_the_dead_shared_gate_alias_is_gone():
 # ---------------------------------------------------------------------------
 # DUP-05 — and the two sites deliberately left alone
 # ---------------------------------------------------------------------------
-
-
-def test_the_opinion_queue_link_is_offered_by_the_predicate_that_guards_it(
-    reporting_context, administrator, reader
-):
-    """Offer and serve move together, or the reader gets a 403 button."""
-    from app.reporting.selectors import opinions
-    from tests.break_glass import grant_to
-
-    # The queue's rows are business content (docs/adr/0181): no grant, no link.
-    assert opinions._queue_url(reporting_context(administrator)) == ""
-    grant_to(administrator)
-    assert opinions._queue_url(reporting_context(administrator)) != ""
-    assert opinions._queue_url(reporting_context(reader)) == ""
-
-
-def test_the_historical_review_queue_keeps_its_own_rule():
-    """Deliberately NOT folded into `may_use_opinion_queue`.
-
-    Two queues, two consequences: this one's decisions create Matters, the
-    opinion queue's may become Submissions. They already refuse differently on
-    purpose — 404 here, 403 there — which is evidence they were argued
-    separately rather than being one rule written twice. Binding the historical
-    queue to a predicate named for the opinion queue would mean a future
-    widening of the opinion archive silently widening Matter creation.
-    """
-    from app.legacy_import import historical_views
-    from app.reporting.selectors import quality
-    from tests.code_names import code_names
-
-    # What the gates call, not what their prose says: a docstring that explains
-    # why the opinion predicate is *not* used here must not fail this test.
-    for gate in (historical_views._require_administrator, quality.can_open_review_queue):
-        assert "may_use_opinion_queue" not in code_names(gate), gate.__qualname__

@@ -10,19 +10,9 @@ from django.urls import path
 
 from app.legacy_import import archive_views as archive
 from app.legacy_import import historical_views as views
-from app.legacy_import import opinion_views, source_originals
+from app.legacy_import import source_originals
 
 urlpatterns = [
-    path(
-        "haldus/arvamuste-ulevaatus/",
-        opinion_views.opinion_queue,
-        name="opinion_queue",
-    ),
-    path(
-        "haldus/arvamuste-ulevaatus/<uuid:pk>/",
-        opinion_views.opinion_decide,
-        name="opinion_decide",
-    ),
     path(
         "haldus/arvamuste-arhiiv/",
         archive.archive_browse,

@@ -17,10 +17,9 @@ read the projection and said the opposite. To a lawyer that reads as a failed
 migration (UX-006).
 
 **Three relations, not two.** `review_state` and `match_class` are projected the
-same way from `OpinionMatchCandidate`, and that is the relation people actually
-write: every decision in `/haldus/arvamuste-ulevaatus/`. Covering the first two and not the
-third would have left the queue's own filter reading the state before the
-decision that changed it.
+same way from `OpinionMatchCandidate`, and that is the relation people
+actually wrote, on the review page removed on 31.12.2026 (docs/adr/0019). Covering the
+first two and not the third would leave the row saying the state before a change.
 
 **Four relations, in the end.** The three above all point at a letter *through*
 an `OpinionArchiveItem`, and the occurrences themselves are the fourth. Six more
@@ -192,7 +191,7 @@ def refresh_on_candidate_save(
 ) -> None:
     """Every ordinary write, whatever moved: creation, decision, supersession.
 
-    Not narrowed by ``update_fields``. `opinion_views._mark` saves several fields
+    Not narrowed by ``update_fields``. A decision saves several fields
     at once, and a handler that tried to decide
     which of them matter would have to re-derive `_row_values` in miniature —
     and be wrong the day a column is added to it. Recomputing the row is a

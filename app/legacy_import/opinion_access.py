@@ -13,7 +13,7 @@ authorization is written here rather than derived at each call site:
   each decided for themselves would eventually disagree, and the one that
   disagreed generously would be the one nobody noticed.
 
-Three separate questions live here, and keeping them separate is the point.
+Two separate questions live here, and keeping them separate is the point.
 
 **Reading the corpus** is administrative migration work — browsing, counting,
 searching, opening the PDF.
@@ -21,11 +21,6 @@ searching, opening the PDF.
 **Filing a letter onto a Matter** is a business judgement. It says "this
 evidence concerns this Matter", it is signed by whoever made it, and it is not
 the same act as administering the system that stores it.
-
-**Working the reconciliation queue** is a third thing entirely, unchanged by
-this module's development-phase widening: that surface records candidate
-decisions which a later apply may turn into canonical Submissions, and it stays
-with the administrator in every mode.
 
 **Reading is no longer conditional on how the door was answered.** It used to
 be: the shared gate widened the corpus to the department head, and outside it
@@ -43,9 +38,9 @@ so themselves rather than the corpus being withheld to compensate: every
 archive download records ``authenticated_via`` beside the persona
 (app/accounts/shared_gate.py).
 
-Writing did not move. Filing a letter onto a Matter and working the
-reconciliation queue are unchanged in every mode, and they are now the only
-things this module narrows — which is the shape it should have had:
+Writing did not move. Filing a letter onto a Matter is unchanged in every mode,
+and it is now the only thing this module narrows — which is the shape it should
+have had:
 **reading the department's own correspondence is not a privilege; asserting
 what it concerns is** (docs/adr/0028, docs/adr/0042).
 """
@@ -72,8 +67,8 @@ from app.core.authorization import acting_role, may_read_business_content
 #: second set would have been a second answer to the same question, and the one
 #: that disagreed would have been the one nobody noticed.
 #:
-#: The reconciliation queue (`may_use_opinion_queue`) and filing a letter onto
-#: a Matter (`may_manage_archive_links`) are not reading, and are unchanged.
+#: Filing a letter onto a Matter (`may_manage_archive_links`) is not reading, and
+#: is unchanged.
 
 
 #: Who may add or withdraw a reviewed archive-to-Matter relationship while the
@@ -127,20 +122,6 @@ def may_manage_archive_links(user: Any) -> bool:
     return role == UserRole.ADMINISTRATOR
 
 
-def may_use_opinion_queue(user: Any) -> bool:
-    """Whether this person may work the reconciliation queue.
-
-    Unchanged in every mode, and it is not derived from archive access. The
-    queue records decisions a later apply may turn into canonical Submissions —
-    "the Chamber sent this opinion" — which is a stronger statement than
-    anything the archive workspace can make. A department head who may read the
-    archive and file its letters still does not get this, and the browse page
-    asks this question before it renders the link rather than offering a button
-    that only produces a 403 (Stage-2H brief 62, docs/adr/0028).
-    """
-    return acting_role(user) == UserRole.ADMINISTRATOR
-
-
 #: What the archive answers somebody it is closed to: since docs/adr/0181 that is
 #: only technical administration without a break-glass grant.
 ARCHIVE_NEEDS_A_READER = (
@@ -162,27 +143,3 @@ def require_archive_link_reviewer(user: Any) -> None:
 
     if not may_manage_archive_links(user):
         raise PermissionDenied("Arhiivi seoseid saab muuta ülevaatuse õigusega kasutaja.")
-
-
-def may_open_opinion_queue(user: Any) -> bool:
-    """May this person open the opinion queue *and* see its rows?
-
-    Working the queue stays `may_use_opinion_queue`, the administrator's. Its
-    rows are archive letters and the Matters proposed for them — business
-    content — so they are shown only to somebody who may read business content:
-    an administrator through a break-glass grant (docs/adr/0181). The links to
-    the queue ask this, so none of them is a door to a refusal.
-    """
-    return may_use_opinion_queue(user) and may_read_business_content(user)
-
-
-def require_opinion_queue_operator(user: Any) -> None:
-    """Raise unless this person may work the queue and read what it shows."""
-    from django.core.exceptions import PermissionDenied
-
-    from app.core.authorization import QUEUE_NEEDS_A_READER
-
-    if not may_use_opinion_queue(user):
-        raise PermissionDenied("Arvamuste ülevaatus on halduri töövahend.")
-    if not may_read_business_content(user):
-        raise PermissionDenied(QUEUE_NEEDS_A_READER)

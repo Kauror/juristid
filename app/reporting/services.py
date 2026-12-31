@@ -127,7 +127,6 @@ COMPUTERS: dict[str, Computer] = {
         archive.opinion_archive_linked_by_month_and_responsibility
     ),
     keys.OPINION_ARCHIVE_MATTER_COVERAGE: opinions.opinion_archive_matter_coverage,
-    keys.OPINION_ARCHIVE_UNRESOLVED: opinions.opinion_archive_unresolved,
     keys.HISTORICAL_SUBMISSION_COVERAGE: opinions.historical_submission_coverage,
     keys.SUBMISSION_RECIPIENT_COVERAGE: opinions.submission_recipient_coverage,
     keys.RECONCILIATION_PENDING: quality.reconciliation_pending,
@@ -362,7 +361,6 @@ QUALITY_CARDS = [
     keys.OPINION_ARCHIVE_LINK_COVERAGE,
     keys.HISTORICAL_SUBMISSION_COVERAGE,
     keys.SUBMISSION_RECIPIENT_COVERAGE,
-    keys.OPINION_ARCHIVE_UNRESOLVED,
 ]
 
 QUALITY_CHARTS = [

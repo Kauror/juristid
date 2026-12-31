@@ -18,8 +18,9 @@ from django.shortcuts import redirect, render
 from django.templatetags.static import static
 from django.views.decorators.http import require_safe
 
+from app.accounts.enums import UserRole
 from app.core import outbound
-from app.core.authorization import is_department_head, may_read_business_content
+from app.core.authorization import acting_role, is_department_head, may_read_business_content
 from app.core.development_status import ITEMS as DEVELOPMENT_STATUS_ITEMS
 from app.core.holidays import estonian_public_holidays
 from app.core.keyboard_shortcuts import GROUPS as KEYBOARD_SHORTCUT_GROUPS
@@ -1016,9 +1017,7 @@ TEXT_TOKENS = (
 
 def _may_read_development_tooling(user: Any) -> bool:
     """The Arendusseis rule: the department head or the technical administrator."""
-    from app.legacy_import.opinion_access import may_use_opinion_queue
-
-    return is_department_head(user) or may_use_opinion_queue(user)
+    return is_department_head(user) or acting_role(user) == UserRole.ADMINISTRATOR
 
 
 @require_safe

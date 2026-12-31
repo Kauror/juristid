@@ -83,28 +83,6 @@ def test_a_specialist_reaches_the_archive(page, base_url):
     expect(page.get_by_role("heading", name="Arvamuste arhiiv")).to_be_visible()
 
 
-def test_an_administrator_reaches_the_archive_from_the_queue(
-    page, base_url, admin_with_break_glass
-):
-    """Through the interface, not by knowing the URL.
-
-    The queue and the archive are both business content to an administrator
-    since ADR 0181: without a grant the queue refuses outright, and with one it
-    offers «Ava arhiiv», which opens.
-    """
-    sign_in(page, base_url, admin_with_break_glass)
-    page.goto(f"{base_url}/haldus/arvamuste-ulevaatus/")
-    page.get_by_role("link", name="Ava arhiiv").click()
-    expect(page.get_by_role("heading", name="Arvamuste arhiiv")).to_be_visible()
-
-
-def test_the_queue_refuses_an_administrator_without_a_grant(page, base_url):
-    sign_in(page, base_url, ADMIN)
-    response = page.goto(f"{base_url}/haldus/arvamuste-ulevaatus/")
-    assert response is not None and response.status == 403
-    expect(page.get_by_role("link", name="Ava arhiiv")).to_have_count(0)
-
-
 # -- finding a letter --------------------------------------------------------
 
 

@@ -42,7 +42,6 @@ from app.core.enums import Visibility
 from app.legacy_import.opinion_access import (
     may_manage_archive_links,
     may_read_archive,
-    may_use_opinion_queue,
 )
 from app.legacy_import.opinion_archive import (
     OpinionArchiveBatch,
@@ -327,20 +326,6 @@ def test_managing_links_is_never_wider_than_reading(shared, specialist, library_
         assert not may_manage_archive_links(person)
 
 
-def test_the_reconciliation_queue_did_not_widen_with_the_archive(
-    shared, reader, administrator, specialist
-):
-    """A different surface, a stronger claim, and an unchanged answer.
-
-    The queue records decisions a later apply may turn into canonical
-    Submissions. A department head who may read the archive and file its letters
-    still does not get that (brief 15, 66).
-    """
-    assert may_use_opinion_queue(administrator)
-    assert not may_use_opinion_queue(reader)
-    assert not may_use_opinion_queue(specialist)
-
-
 # ---------------------------------------------------------------------------
 # The screens, under the shared gate
 # ---------------------------------------------------------------------------
@@ -586,27 +571,6 @@ def test_the_workspace_offers_the_archive_tab_to_a_specialist(individually, spec
     """The other side of the same strip, so neither can drift alone."""
     body = individually(specialist).get(reverse("submissions:sent")).content.decode()
     assert reverse("submissions:archive") in body
-
-
-def test_the_candidate_queue_is_not_offered_to_a_reader_who_cannot_use_it(
-    behind_the_gate, reader, binary
-):
-    """A button that can only ever produce a 403 is worse than no button."""
-    act_as(behind_the_gate, reader)
-    body = behind_the_gate.get(browse_url()).content.decode()
-    assert reverse("legacy_import:opinion_queue") not in body
-
-
-def test_the_candidate_queue_is_still_offered_to_the_administrator(
-    individually, administrator, binary
-):
-    """docs/adr/0181: the browse page needs reading, so the administrator holds
-    a break-glass grant here; without one the page is refused outright."""
-    client = individually(administrator)
-    assert client.get(browse_url()).status_code == 403
-    with_break_glass(administrator)
-    body = client.get(browse_url()).content.decode()
-    assert reverse("legacy_import:opinion_queue") in body
 
 
 # ---------------------------------------------------------------------------

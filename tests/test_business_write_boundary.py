@@ -1939,7 +1939,6 @@ CLASSIFIED_ELSEWHERE: dict[str, str] = {
     # administrator/reviewer checks rather than by business authorship.
     "legacy_import:opinion_archive_link": "E: archive reconciliation, reviewer-gated",
     "legacy_import:review_decide": "E: historical review queue, administrator-gated",
-    "legacy_import:opinion_decide": "E: opinion review queue, administrator-gated",
     # A — covered by the matrix through a sibling route on the same view or the
     # same guard, and awkward to fire blind (they need a specific child object
     # or an upload bound to one).

@@ -294,20 +294,18 @@ def test_a_specialist_reads_the_archive_like_any_other_department_lawyer(
 def test_a_specialist_still_may_not_file_a_letter_onto_a_matter(specialist):
     """Reading the correspondence and asserting what it concerns are two acts.
 
-    The widening is deliberately one-sided: `may_manage_archive_links` and the
-    reconciliation queue did not move, so a specialist who can now open every
+    The widening is deliberately one-sided: `may_manage_archive_links`
+    did not move, so a specialist who can now open every
     historical letter still cannot make the department's claim about which
     Matter it belongs to.
     """
     from app.legacy_import.opinion_access import (
         may_manage_archive_links,
         may_read_archive,
-        may_use_opinion_queue,
     )
 
     assert may_read_archive(specialist)
     assert not may_manage_archive_links(specialist)
-    assert not may_use_opinion_queue(specialist)
 
 
 def test_the_archive_does_not_depend_on_which_door_was_answered(specialist, settings):
@@ -465,7 +463,6 @@ def test_the_archive_tab_offers_no_write_control(client, shared, specialist):
 
     body = client.get(ARCHIVE_URL).content.decode()
 
-    assert reverse("legacy_import:opinion_queue") not in body
     # No filing, no withdrawing, no candidate decision — the write surfaces keep
     # their own reviewer set. (The shell's sign-out form is page furniture and is
     # deliberately not what this asserts about.)

@@ -58,7 +58,6 @@ from app.legacy_import.opinion_search_models import (
     OpinionArchiveSearchDocument,
 )
 from app.legacy_import.postipoiss_models import PostipoissLetter, PostipoissLetterFile
-from tests.break_glass import grant_to
 
 pytestmark = pytest.mark.django_db
 
@@ -726,53 +725,20 @@ def test_a_new_candidate_reaches_an_already_indexed_row(held):
     assert _row(second).review_state == ""
 
 
-def test_a_reviewer_rejecting_a_letter_moves_the_projection_at_once(client, administrator, held):
-    """Through the real POST the queue submits, not through the model.
-
-    `opinion_decide` is the one writer of every human state, and it saves seven
-    fields at once. A handler that guessed which of them mattered would be wrong
-    here.
-    """
+@pytest.mark.parametrize("state", [OpinionCandidateState.REJECTED, OpinionCandidateState.LINKED])
+def test_a_decided_letter_moves_the_projection_at_once(held, administrator, state):
+    """A decision saves several fields at once. A handler that guessed which of them
+    mattered would be wrong here."""
     first, _second = held
     candidate = a_candidate(first, klass=OpinionMatchClass.REVIEW_REQUIRED)
     assert _row(first).review_state == OpinionCandidateState.PENDING
 
-    client.force_login(grant_to(administrator))
-    response = client.post(
-        reverse("legacy_import:opinion_decide", kwargs={"pk": candidate.pk}),
-        {"decision": "reject", "note": "Ei ole selle teema kohta."},
-    )
-    assert response.status_code == 302
+    candidate.state = state
+    candidate.decided_by = administrator
+    candidate.decision_note = "Sünteetiline märkus"
+    candidate.save(update_fields=["state", "decided_by", "decision_note", "updated_at"])
 
-    assert _row(first).review_state == OpinionCandidateState.REJECTED
-
-
-def test_a_reviewer_linking_a_letter_moves_the_projection_at_once(
-    client, administrator, held, specialist, department_head
-):
-    """The queue is still the administrator's; since docs/adr/0181 the Matter it
-    files the letter onto needs a break-glass grant, so the reviewer holds one."""
-    from app.accounts.services import grant_break_glass
-    from app.matters.matter_create_services import create_matter
-
-    first, _second = held
-    candidate = a_candidate(first, klass=OpinionMatchClass.REVIEW_REQUIRED)
-    matter = create_matter(title="Ehitusseadustik", owner=specialist, reference_year=2026)
-    grant_break_glass(
-        user=administrator,
-        granted_by=department_head,
-        reason="arhiivi ülevaatus",
-        duration=datetime.timedelta(hours=2),
-    )
-
-    client.force_login(administrator)
-    response = client.post(
-        reverse("legacy_import:opinion_decide", kwargs={"pk": candidate.pk}),
-        {"decision": "link", "matter": str(matter.pk)},
-    )
-    assert response.status_code == 302
-
-    assert _row(first).review_state == OpinionCandidateState.LINKED
+    assert _row(first).review_state == state
 
 
 def test_a_decided_state_outranks_an_undecided_one_on_the_same_letter(held):

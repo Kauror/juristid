@@ -168,7 +168,6 @@ OPINION_ARCHIVE_LINKED_BY_RESPONSIBILITY = "OPINION_ARCHIVE_LINKED_BY_RESPONSIBI
 OPINION_ARCHIVE_LINKED_BY_MONTH_RESPONSIBILITY = "OPINION_ARCHIVE_LINKED_BY_MONTH_RESPONSIBILITY"
 
 OPINION_ARCHIVE_MATTER_COVERAGE = "OPINION_ARCHIVE_MATTER_COVERAGE"
-OPINION_ARCHIVE_UNRESOLVED = "OPINION_ARCHIVE_UNRESOLVED"
 HISTORICAL_SUBMISSION_COVERAGE = "HISTORICAL_SUBMISSION_COVERAGE"
 SUBMISSION_RECIPIENT_COVERAGE = "SUBMISSION_RECIPIENT_COVERAGE"
 
@@ -1096,7 +1095,6 @@ _DEFINITIONS: tuple[MetricDefinition, ...] = (
         time_basis=TimeBasis.WHOLE_CORPUS,
         unit=Unit.FILES,
         respects_period=False,
-        drillthrough_et="Halduse arvamuste ülevaatuse järjekord",
     ),
     MetricDefinition(
         key=OPINION_ARCHIVE_DISTINCT_BINARIES,
@@ -1274,17 +1272,6 @@ _DEFINITIONS: tuple[MetricDefinition, ...] = (
         coverage_description_et="Failid, millel on kinnitatud teema",
         minimum_coverage=0.0,
         respects_period=False,
-        drillthrough_et="Halduse arvamuste ülevaatuse järjekord",
-    ),
-    MetricDefinition(
-        key=OPINION_ARCHIVE_UNRESOLVED,
-        version=1,
-        label_et="Ülevaatust ootavaid arvamusi",
-        description_et="Arhiivi failid, mille teemat ei õnnestunud tõenduse põhjal otsustada.",
-        source_population_et="Arvamuste sidumiskandidaadid olekus OOTEL",
-        time_basis=TimeBasis.POINT_IN_TIME,
-        respects_period=False,
-        drillthrough_et="Halduse arvamuste ülevaatuse järjekord",
     ),
     MetricDefinition(
         key=HISTORICAL_SUBMISSION_COVERAGE,

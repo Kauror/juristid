@@ -18,11 +18,9 @@ has to be allowed to see that Matter (brief 71).
 from __future__ import annotations
 
 from django.db.models import Q, QuerySet
-from django.urls import reverse
 
 from app.core.authorization import apply as apply_scope
 from app.core.authorization import child_visibility_q, matter_visibility_q, scope_for_user
-from app.legacy_import.opinion_access import may_open_opinion_queue
 from app.legacy_import.opinion_archive import (
     OpinionArchiveItem,
     OpinionMatchCandidate,
@@ -70,18 +68,6 @@ def visible_candidates(context: ReportingContext) -> QuerySet[OpinionMatchCandid
     )
 
 
-def _queue_url(context: ReportingContext, **params: str) -> str:
-    # The link this builds *is* `legacy_import:opinion_queue`, so offer and
-    # serve are decided by one predicate. Offering a button that can only
-    # produce a 403 is the failure `archive_views` names at its own call to
-    # this (DUP-05).
-    if not may_open_opinion_queue(context.viewer):
-        return ""
-    base = reverse("legacy_import:opinion_queue")
-    query = "&".join(f"{key}={value}" for key, value in params.items() if value)
-    return f"{base}?{query}" if query else base
-
-
 def _sent_submissions(context: ReportingContext) -> QuerySet[Submission]:
     """Sent opinions this viewer may read, on real-data Matters only.
 
@@ -113,7 +99,6 @@ def opinion_archive_occurrences(context: ReportingContext) -> MetricResult:
         spec,
         context=context,
         value=total,
-        url=_queue_url(context, olek=""),
     )
 
 
@@ -149,8 +134,8 @@ def opinion_archive_matter_coverage(context: ReportingContext) -> MetricResult:
 
     **The numerator is the reader's, the denominator the archive's** (AUD-044).
     A file that reached a Matter names that Matter, so it counts only when the
-    reader may see the Matter — through `visible_candidates`, as the queue
-    figure beside it already did; a file linked to a restricted Matter would
+    reader may see the Matter — through `visible_candidates`; a file linked to
+    a restricted Matter would
     otherwise move this percentage for somebody who may not know the Matter
     exists. The inventory itself names no Matter and stays the whole archive,
     the rule `archive.py`'s link coverage follows.
@@ -170,21 +155,7 @@ def opinion_archive_matter_coverage(context: ReportingContext) -> MetricResult:
         population_count=total,
         coverage_count=settled,
         coverage_denominator=total,
-        url=_queue_url(context, olek=OpinionCandidateState.PENDING.value),
         notes=(VISIBLE_MATTERS_ONLY_NOTE,),
-    )
-
-
-@reads_opinion_archive
-def opinion_archive_unresolved(context: ReportingContext) -> MetricResult:
-    spec = definition(keys.OPINION_ARCHIVE_UNRESOLVED)
-    pending = visible_candidates(context).filter(state=OpinionCandidateState.PENDING)
-    return simple_result(
-        spec,
-        context=context,
-        value=count(pending),
-        population_count=count(visible_candidates(context)),
-        url=_queue_url(context, olek=OpinionCandidateState.PENDING.value),
     )
 
 

@@ -601,21 +601,12 @@ def test_reading_everything_is_not_writing_anything(world, pdf_bytes):
 # ---------------------------------------------------------------------------
 
 QUEUE_PAGE_TITLE = "AJALOOLINE-ULEVAATUS-4431"
-QUEUE_LETTER_TITLE = "ARHIIVIKIRI-ULEVAATUS-4432"
 
 
 @pytest.fixture
 def queues(world) -> dict[str, Any]:
-    """One pending candidate in each queue, each naming the RESTRICTED Matter."""
-    import datetime as dt
+    """One pending candidate in the queue, naming the RESTRICTED Matter."""
 
-    from app.legacy_import.opinion_archive import (
-        OpinionArchiveBatch,
-        OpinionArchiveItem,
-        OpinionMatchCandidate,
-    )
-    from app.legacy_import.opinion_binary import OpinionArchiveBinary
-    from app.legacy_import.opinion_enums import OpinionCandidateState, OpinionMatchClass
     from app.legacy_import.source_pages import HistoricalMatchCandidate, LegacySourcePage
 
     now = timezone.now()
@@ -632,47 +623,13 @@ def queues(world) -> dict[str, Any]:
     historical = HistoricalMatchCandidate.objects.create(
         source_page=page, matter=world["restricted"], excel_title=RESTRICTED_TITLE
     )
-    batch = OpinionArchiveBatch.objects.create(
-        archive_sha256="c" * 64,
-        importer_version="test/0",
-        started_at=dt.datetime(2026, 1, 1, tzinfo=dt.UTC),
-    )
-    binary = OpinionArchiveBinary.objects.create(
-        sha256="d" * 64,
-        size_bytes=512,
-        mime_type="application/pdf",
-        storage_key="opinion-archive/dd/dd/" + "d" * 64,
-        source_archive_sha256="c" * 64,
-        materialized_at=now,
-    )
-    item = OpinionArchiveItem.objects.create(
-        batch=batch,
-        archive_sha256="c" * 64,
-        archive_relative_path="Opinions/ulevaatus.pdf",
-        original_filename="ulevaatus.pdf",
-        sha256=binary.sha256,
-        size_bytes=512,
-        detected_type="application/pdf",
-        filename_date=dt.date(2024, 4, 10),
-        filename_recipient="Naidisministeerium",
-        filename_title=QUEUE_LETTER_TITLE,
-        binary=binary,
-    )
-    opinion = OpinionMatchCandidate.objects.create(
-        item=item,
-        matter=world["restricted"],
-        batch=batch,
-        match_class=OpinionMatchClass.CONTENT_MULTI_SIGNAL,
-        state=OpinionCandidateState.PENDING,
-    )
-    return {"historical": historical, "opinion": opinion}
+    return {"historical": historical}
 
 
 QUEUE_URLS = {
     "historical": "legacy_import:review_queue",
-    "opinion": "legacy_import:opinion_queue",
 }
-QUEUE_TOKENS = (QUEUE_PAGE_TITLE, QUEUE_LETTER_TITLE, RESTRICTED_TITLE)
+QUEUE_TOKENS = (QUEUE_PAGE_TITLE, RESTRICTED_TITLE)
 
 
 @pytest.mark.parametrize("queue", sorted(QUEUE_URLS))
@@ -700,7 +657,7 @@ def test_an_administrator_with_a_grant_works_the_queue_with_its_rows(world, queu
 
     assert response.status_code == 200
     body = _body(response)
-    assert (QUEUE_PAGE_TITLE if queue == "historical" else QUEUE_LETTER_TITLE) in body
+    assert QUEUE_PAGE_TITLE in body
 
 
 @pytest.mark.parametrize("queue", sorted(QUEUE_URLS))
@@ -726,9 +683,3 @@ def test_an_administrator_without_a_grant_cannot_decide_a_candidate(world, queue
     assert response.status_code == 403
     historical.refresh_from_db()
     assert historical.state == CandidateState.PENDING
-
-    opinion = queues["opinion"]
-    response = client.post(
-        reverse("legacy_import:opinion_decide", kwargs={"pk": opinion.pk}), {"action": "x"}
-    )
-    assert response.status_code == 403
