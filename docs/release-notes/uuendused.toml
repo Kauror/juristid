@@ -54,7 +54,6 @@ changes = [
   # KO 31.12.2026 («we don't need the yes»; «it could be seotud teemad»): ADR 0265 muudatus 31.12. Rida kinnitatud 31.12.2026. Kuupäev = paigalduse päev; tõsta õigesse kirjesse, kui see on hiljem.
   "Teema «AI» vahekaart → «Varasemad seisukohad»: nupp «Lisa seotud teemadesse» viib varasema teema «Seotud teemad» alla ja rida kaob AI vahekaardilt. Juba seotud teemad on nüüd ainult seal.",
   # KO 31.12.2026 («let's fix them all»; Uuenduste read: «You can write the line in [Uuendused] yourself»): nuppude ülevaatus. Kuupäev = paigalduse päev; tõsta õigesse kirjesse, kui see on hiljem.
-  "Haldus → «Arvamuste ülevaatus»: «Seo teemaga» seob kirja nüüd päriselt teemaga. Nuppu «Lükka edasi» enam ei ole.",
   "«Lisa töövõidu kandidaadiks» lisab kandidaadi ainult üks kord ja ütleb, et seda kinnitatakse lehel Haldus → Osakonna töökorraldus.",
   "Monitooring → Riigikogu: kui kutsele vastamine vajab kontrollimist, on kohe näha «Märgi, kuidas vastati». Suletud teema vahekaardil «Registritest» ei ole enam nuppe, mis seal ei tööta.",
   "Mitu nuppu ütleb nüüd täpsemalt, mida see teeb: planeeritud ülevaate või uudise juures «Tühista plaan», tähtaja või jõustumise tühistamise lehel «Tagasi», Statistika lehel «Saatja ja valdkond» «Lükka tagasi» ning Minu statistikas «Liiguta ettepoole» ja «Liiguta tahapoole».",
