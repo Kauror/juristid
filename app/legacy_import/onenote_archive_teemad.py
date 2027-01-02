@@ -1,9 +1,10 @@
 """Closed archive Teemad for OneNote pages no Teema has (docs/adr/0285).
 
-A reviewed list names each Teema's title and its one or several page GUIDs. Each
-becomes one Teema: ``origin=LEGACY_ONENOTE``, ``ARCHIVE``, closed, with no number,
-owner, received date, reporting year or source era, so nothing says a date nobody
-knows. A year or date the list gives is kept as evidence on the import record only.
+A reviewed list names each Teema's title and its one or several page GUIDs, or a
+``source`` key instead, for a finished subject known only from the department's file
+folders. Each becomes one Teema: ``origin=LEGACY_ONENOTE``, ``ARCHIVE``, closed, with
+no number, owner, received date, reporting year or source era, so nothing says a date
+nobody knows. A year or date the list gives is kept as evidence on the import record only.
 
 **The import record is the mark.** `EvidencePilotRecord` rows under
 `ONENOTE_ARCHIVE_IMPORT` — one ``MATTER`` per Teema and one ``PAGE`` per GUID
@@ -54,6 +55,8 @@ TITLE_LIMIT = 500
 KIND_MATTER = "MATTER"
 KIND_PAGE = "PAGE"
 
+#: «set/key». The slash keeps it from ever reading as a page's GUID.
+_SOURCE = re.compile(r"[a-z0-9-]{1,40}/[a-z0-9-]{1,80}")
 _GUID = re.compile(r"[0-9A-F]{8}(?:-[0-9A-F]{4}){3}-[0-9A-F]{12}")
 
 #: What the import itself, search and the audit trail own on such a Teema.
@@ -93,11 +96,13 @@ class ListedTeema:
     pages: tuple[str, ...]
     year: int | None = None
     date: str = ""
+    #: What names it where there is no page: a key of the reviewed list's own.
+    source: str = ""
 
     @property
     def key(self) -> str:
-        """Stable in the list whatever its order: named by the first page."""
-        return f"teema:{self.pages[0]}"
+        """Stable in the list whatever its order: named by its source or the first page."""
+        return f"teema:{self.source or self.pages[0]}"
 
 
 @dataclass(frozen=True)
@@ -137,8 +142,10 @@ def page_guid(value: Any) -> str:
 
 def _listed(number: int, row: Any, problems: list[str]) -> ListedTeema | None:
     where = f"row {number}"
-    if not isinstance(row, dict) or set(row) - {"title", "pages", "year", "date"}:
-        problems.append(f"{where}: is an object of title, pages and optional year or date.")
+    if not isinstance(row, dict) or set(row) - {"title", "pages", "source", "year", "date"}:
+        problems.append(
+            f"{where}: is an object of title, pages or source, and optional year or date."
+        )
         return None
     before = len(problems)
     title = " ".join(row["title"].split()) if isinstance(row.get("title"), str) else ""
@@ -146,7 +153,11 @@ def _listed(number: int, row: Any, problems: list[str]) -> ListedTeema | None:
         problems.append(f"{where}: needs a title of 1 to {TITLE_LIMIT} plain characters.")
     raw = row.get("pages")
     guids = [page_guid(one) for one in raw] if isinstance(raw, list) else []
-    if not guids or not all(guids):
+    source = row.get("source", "")
+    if "source" in row:
+        if "pages" in row or not isinstance(source, str) or not _SOURCE.fullmatch(source):
+            problems.append(f"{where}: source is «set/key» in small letters, and has no pages.")
+    elif not guids or not all(guids):
         problems.append(f"{where}: needs a list of one or several page GUIDs.")
     year, day = row.get("year"), row.get("date")
     if year is not None and (type(year) is not int or not 1990 <= year <= 2100):
@@ -158,7 +169,7 @@ def _listed(number: int, row: Any, problems: list[str]) -> ListedTeema | None:
             problems.append(f"{where}: date is YYYY-MM-DD.")
     if len(problems) > before:
         return None
-    return ListedTeema(title, tuple(guids), year, day or "")
+    return ListedTeema(title, tuple(guids), year, day or "", source)
 
 
 def load_list(path: str | Path) -> ArchiveList:
@@ -183,11 +194,14 @@ def load_list(path: str | Path) -> ArchiveList:
         problems.append(f"expected_count is {expected!r}; the list holds {len(rows)}.")
     found = [_listed(number, row, problems) for number, row in enumerate(rows, 1)]
     first: dict[str, int] = {}
+    sources: dict[str, int] = {}
     for number, one in enumerate(found, 1):
         for guid in one.pages if one else ():
             if guid in first:
                 problems.append(f"row {number}: a page of row {first[guid]} again.")
             first.setdefault(guid, number)
+        if one and one.source and sources.setdefault(one.source, number) != number:
+            problems.append(f"row {number}: the source of row {sources[one.source]} again.")
     if problems:
         raise ArchiveTeemadError("LIST_SHAPE", _lines("The list is refused:", problems))
     return ArchiveList(tuple(one for one in found if one), canonical_sha256(document))
@@ -314,6 +328,10 @@ def _page_rows(listed: ArchiveList) -> tuple[dict[str, Any], list[str]]:
     for key in taken:
         if key.removeprefix("page:") in row_of:
             problems.append(f"row {row_of[key.removeprefix('page:')]}: archived by another list.")
+    sources = {one.key: n for n, one in enumerate(listed.teemad, 1) if one.source}
+    for key in _records(record_kind=KIND_MATTER).values_list("record_key", flat=True):
+        if key in sources:
+            problems.append(f"row {sources[key]}: archived by another list.")
     for guid in register_page_map().pages:
         if guid.upper() in row_of:
             problems.append(f"row {row_of[guid.upper()]}: a register Teema names this page.")

@@ -15,6 +15,9 @@ and digests as JSON; no title is printed. The list::
 
     {"format": "juristid.onenote-archive-teemad/1", "expected_count": 1,
      "teemad": [{"title": "…", "pages": ["GUID", …], "year": 2019, "date": "2019-05-31"}]}
+
+A finished subject that has no OneNote page names a key instead of ``pages``:
+``"source": "folders/12"``, small letters, once in all lists.
 """
 
 from __future__ import annotations
