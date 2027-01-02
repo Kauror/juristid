@@ -31,6 +31,7 @@ from app.accounts import shared_gate
 from app.accounts.enums import AuthMode
 from app.accounts.models import User, UserRole
 from app.accounts.selectors import persona_candidates
+from app.core.authorization import is_department_head
 from app.matters.models import Matter
 
 #: What people open every day, and what only the head of the department may open.
@@ -73,7 +74,7 @@ def readers() -> list[tuple[str, User]]:
 
 def pages(person: User) -> Iterator[tuple[str, str]]:
     """The name, as it is printed, and the path of each page ``person`` may open."""
-    head = person.role == UserRole.DEPARTMENT_HEAD
+    head = is_department_head(person)
     for name in (*PAGES, *(HEAD_PAGES if head else ())):
         yield name, reverse(name)
     for label, is_open in (("open", True), ("closed", False)):
