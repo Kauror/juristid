@@ -89,6 +89,7 @@ EVIDENCE_REFERENCES: tuple[EvidenceReference, ...] = (
         label="OpinionArchiveBinary",
         model_path="legacy_import.OpinionArchiveBinary",
     ),
+    EvidenceReference(label="LooseFile", model_path="documents.LooseFile"),
 )
 
 

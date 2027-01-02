@@ -44,6 +44,7 @@ from app.data_export.files import (
 from app.data_export.schema import FORMAT_VERSION, applied_migrations
 from app.data_export.workbook import ARHIIV, KIRJAD, LEHED, Overview, linked
 from app.documents.file_scan import locked_contents
+from app.documents.loose_models import LooseFile
 from app.documents.models import DocumentVersion
 from app.legacy_import.onenote_coverage_models import OneNotePageRevision
 from app.legacy_import.opinion_archive import OpinionArchiveItem
@@ -102,6 +103,7 @@ TEEMA_COLUMNS = (
 
 DOCUMENT = "dokument"
 ARCHIVE = "arhiivikiri"
+LOOSE = "fail teemata"
 ONENOTE = "OneNote'i fail"
 ONENOTE_XML = "OneNote'i lehe algkuju"
 
@@ -212,6 +214,7 @@ class Export:
                 self._letters_without_teema()
                 self._pages_without_teema()
                 self._other_archive_files()
+                self._loose_files()
             finally:
                 self.missing.close()
                 self.files.close()
@@ -260,6 +263,7 @@ class Export:
         resources = LegacySourceResource.objects
         return (
             total(DocumentVersion.objects)
+            + total(LooseFile.objects)
             # An archive file once by itself, and once for every letter and Teema that has it.
             + total(OpinionArchiveBinary.objects)
             + total(PostipoissLetterFile.objects, "binary__size_bytes")
@@ -743,6 +747,34 @@ class Export:
                     listed.append((pages.file_link(path, item["nimi"]),))
                     self.overview.add(ARHIIV, (linked(f"teemata/{path}", item["nimi"]),))
         self._loose_list("Arhiivifailid", "arhiivifailid", ("Fail",), listed)
+
+    def _loose_files(self) -> None:
+        """«Failid teemata» (docs/adr/0289): the originals of those tied to a Teema too."""
+        folder = Folder(self.root, "teemata/failid-teemata")
+        listed = []
+        for file in LooseFile.objects.defer("body").order_by("pk").iterator(chunk_size=BATCH):
+            item = self._file(
+                folder,
+                name=file.original_filename,
+                sha256=file.sha256,
+                size=file.size_bytes,
+                kind=LOOSE,
+                record="documents.LooseFile",
+                record_id=file.pk,
+                opener=self._stored(self.evidence, file.storage_key),
+                within="",
+            )
+            if item["tee"]:
+                path = f"failid-teemata/{item['tee']}"
+                listed.append(
+                    (
+                        pages.day(file.document_date),
+                        pages.file_link(path, item["nimi"]),
+                        pages.text(file.source_folder),
+                    )
+                )
+                self.overview.add(ARHIIV, (linked(f"teemata/{path}", item["nimi"]),))
+        self._loose_list("Failid teemata", "failid-teemata", ("Kuupäev", "Fail", "Kaust"), listed)
 
     def _loose_list(
         self, name: str, slug: str, headings: Sequence[str], listed: Sequence[Sequence[str]]

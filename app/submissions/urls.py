@@ -15,11 +15,18 @@ where «Vaata kõiki arvamusi» leads. What was added is one more exact path,
 
 from django.urls import path
 
-from app.submissions import views, workspace_views
+from app.submissions import loose_file_views, views, workspace_views
 
 urlpatterns = [
     path("", workspace_views.sent, name="sent"),
     path("arhiiv/", workspace_views.archive, name="archive"),
+    # «Failid teemata»: files that belong to no Teema yet (docs/adr/0289).
+    path("failid/", loose_file_views.loose_list, name="loose_files"),
+    path("failid/teemad/", loose_file_views.loose_teemad, name="loose_teemad"),
+    path("failid/seo/", loose_file_views.loose_tie, name="loose_tie"),
+    path("failid/<uuid:pk>/", loose_file_views.loose_detail, name="loose_detail"),
+    path("failid/<uuid:pk>/fail/", loose_file_views.loose_file, name="loose_file"),
+    path("failid/<uuid:pk>/eemalda/", loose_file_views.loose_untie, name="loose_untie"),
     # The Arvamused section on the Teemad page, as a fragment.
     #
     # A route of its own rather than an `HX-Request` branch on the register,

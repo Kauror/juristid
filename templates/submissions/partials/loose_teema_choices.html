@@ -1,0 +1,25 @@
+{% comment %}
+The Teemad «Seo teemaga» offers, each the button that ties the files to it.
+`form="failivalik"` is the form that holds the files: the ticked rows on the
+list, the one file on its own page. Closed Teemad are offered too: these are
+old files (docs/adr/0289).
+{% endcomment %}
+{% if choices %}
+  <ul class="factlist factlist--compact">
+    {% for matter in choices %}
+      <li class="factrow">
+        <span class="factrow__body">
+          {% if matter.display_reference %}<span class="factrow__kind">{{ matter.display_reference }}</span>{% endif %}
+          <a class="factrow__title factrow__matter" href="{% url 'matters:matter_detail' pk=matter.pk %}" target="_blank" rel="noopener">{{ matter.title }}</a>
+          <span class="muted">{% if matter.is_open %}avatud{% else %}suletud{% endif %}</span>
+        </span>
+        <span class="factrow__actions">
+          <button class="button button--tiny" type="submit" form="failivalik" name="teema" value="{{ matter.pk }}"
+                  aria-label="Seo teemaga {% if matter.display_reference %}{{ matter.display_reference }} — {% endif %}{{ matter.title }}">Seo teemaga</button>
+        </span>
+      </li>
+    {% endfor %}
+  </ul>
+{% elif asked %}
+  <p class="muted">Teemat ei leitud.</p>
+{% endif %}

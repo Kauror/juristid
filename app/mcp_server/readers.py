@@ -942,13 +942,15 @@ CANDIDATE_KIND = "DRAFT_CANDIDATE"
 FINDING_KIND = "REGISTER_FINDING"
 INVITATION_KIND = "RIIGIKOGU_INVITATION"
 ARCHIVE_KIND = "ARCHIVE_LETTER"
-EXTRA_KINDS = (CANDIDATE_KIND, FINDING_KIND, INVITATION_KIND, ARCHIVE_KIND)
+LOOSE_KIND = "LOOSE_FILE"
+EXTRA_KINDS = (CANDIDATE_KIND, FINDING_KIND, INVITATION_KIND, ARCHIVE_KIND, LOOSE_KIND)
 EVERYTHING_SORTS = ("relevance", "date")
 EVERYTHING_RULE = (
     "The ranked search (the same index and the same visibility rule as search_records), plus "
-    "four kinds the index does not hold, each with the page's own audience: ARCHIVE_LETTER (the "
+    "five kinds the index does not hold, each with the page's own audience: ARCHIVE_LETTER (the "
     "«Arvamuste arhiiv» of Koda's outgoing letters since 2009, by title, recipient, number and the "
-    "letter's text, for those who may read the archive), DRAFT_CANDIDATE and "
+    "letter's text, for those who may read the archive), LOOSE_FILE («Failid teemata»: Koda's "
+    "older files not yet tied to a matter, by name, folder and text), DRAFT_CANDIDATE and "
     "RIIGIKOGU_INVITATION (Monitooring «Uued eelnõud» and «Riigikogu»: the head, or everybody "
     "once the head opened the page) and REGISTER_FINDING (pending register documents on a Teema "
     "the caller may open, as get_matter lists them; not facts about the matter). since, until "
@@ -1081,10 +1083,60 @@ def _archive_hits(
     return hits
 
 
+def _loose_file_hits(
+    user: Any, asked: _Words, first_day: date | None, last_day: date | None, newest: bool
+) -> list[dict[str, Any]]:
+    """Files with no Teema («Failid teemata») by name, folder and text (docs/adr/0289).
+
+    One tied to a Teema is that Teema's document, and the ranked index answers for it.
+    """
+    from app.documents import loose_files
+    from app.documents.loose_models import LooseFile
+
+    if not asked.words:
+        return []
+    queryset = loose_files.search(
+        LooseFile.objects.visible_to(user).without_teema(),
+        (" or " if asked.any_word else " ").join(asked.words),
+    )
+    queryset = _extra_day(queryset, F("document_date"), first_day, last_day, newest)
+    if not newest:
+        queryset = queryset.order_by(F("document_date").desc(nulls_last=True), "pk")
+    return [
+        {
+            "id": ids.format_source_id(ids.LOOSE_FILE, file.pk),
+            "source_kind": LOOSE_KIND,
+            "source_label": "Fail teemata",
+            "matter": None,
+            "title": _clip(file.original_filename, TITLE_CHARS),
+            "snippet": _text_snippet(
+                f"Kaust: {file.source_folder}" if file.source_folder else "", file.body, asked.words
+            ),
+            "locator": None,
+            "source_date": _extra_date(file.document_date, "file"),
+            "rank": 0.0,
+            "match_kind": "LOOSE_FILE_TEXT",
+            "match_label": "Faili nimes, kaustas või tekstis",
+            "words_matched": asked.count_in(
+                f"{file.original_filename} {file.source_folder} {file.body}"
+            ),
+            "url": links.absolute(reverse("submissions:loose_detail", args=[file.pk])),
+        }
+        for file in queryset.defer("search_words", "search_estonian", "search_simple")[
+            :EVERYTHING_POOL
+        ]
+    ]
+
+
 def _archive_snippet(row: Any, words: Sequence[str]) -> str:
     """The recipient, then the letter's text around the first word it holds."""
     head = f"Saaja: {row.recipient}" if row.recipient else ""
-    body = _one_line(row.body_text or "")
+    return _text_snippet(head, row.body_text or "", words)
+
+
+def _text_snippet(head: str, text: str, words: Sequence[str]) -> str:
+    """``head``, then ``text`` around the first of the words it holds."""
+    body = _one_line(text)
     lowered = body.lower()
     at = min((lowered.find(word.lower()) for word in words if word.lower() in lowered), default=-1)
     if at < 0:
@@ -1323,6 +1375,7 @@ def _search_everything(
         (FINDING_KIND, _finding_hits),
         (INVITATION_KIND, _invitation_hits),
         (ARCHIVE_KIND, _archive_hits),
+        (LOOSE_KIND, _loose_file_hits),
     ):
         if wanted is None or kind in wanted:
             extras.extend(build(user, asked, first_day, last_day, newest))
@@ -3963,6 +4016,34 @@ def _fetch_historical(user: Any, source: ids.SourceId) -> dict[str, Any]:
     )
 
 
+def _fetch_loose_file(user: Any, source: ids.SourceId) -> dict[str, Any]:
+    from app.documents.loose_models import LooseFile
+
+    file = LooseFile.objects.visible_to(user).without_teema().filter(pk=source.pk).first()
+    if file is None:
+        raise NotFound()
+    header = _lines(
+        ("Source", "A file not yet tied to a matter"),
+        ("Folder", file.source_folder),
+        ("Date", _iso(file.document_date)),
+    )
+    return _answer(
+        source_id=ids.format_source_id(ids.LOOSE_FILE, file.pk),
+        title=file.original_filename,
+        body=f"{header}\n\n{file.body}".rstrip(),
+        url=links.absolute(reverse("submissions:loose_detail", args=[file.pk])),
+        metadata={
+            "kind": "loose_file",
+            "matter": None,
+            "folder": file.source_folder or None,
+            "text_state": file.extraction_state,
+        },
+        prefix=ids.LOOSE_FILE,
+        pk=file.pk,
+        offset=source.ordinal or 0,
+    )
+
+
 def _fetch_simple(
     user: Any,
     source: ids.SourceId,
@@ -4185,6 +4266,8 @@ def fetch_source(user: Any, source_id: str) -> dict[str, Any]:
         return _fetch_fragment(user, source)
     if source.prefix == ids.HISTORICAL_PAGE:
         return _fetch_historical(user, source)
+    if source.prefix == ids.LOOSE_FILE:
+        return _fetch_loose_file(user, source)
     model, label, describe = simple[source.prefix]
     return _fetch_simple(
         user,

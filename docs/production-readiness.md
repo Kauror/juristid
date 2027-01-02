@@ -99,7 +99,7 @@ ever existed. What a set restores is its own membership inventory, which is why
 whether *this* set's objects are (`deploy/unraid-main/RECOVERY.md`).
 
 `recovery_fingerprint` covers **every** canonical holder of evidence bytes:
-`DocumentVersion` and `OpinionArchiveBinary` alike, plus the legacy source tree
+`DocumentVersion`, `OpinionArchiveBinary` and `LooseFile` alike, plus the legacy source tree
 (`app/documents/references.py`). A restore that lost the opinion archive fails
 the comparison rather than passing it.
 

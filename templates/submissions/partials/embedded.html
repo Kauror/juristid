@@ -69,6 +69,11 @@ there from here.
          href="{{ opinion_archive_link }}">Arhiivikirjad
         <span class="segmented__count">{{ opinion_archive_total }}</span></a>
     {% endif %}
+    {% if opinion_loose_total %}
+      {# A page of its own, not a third source of this section: no search of it runs here. #}
+      <a class="segmented__option" href="{% url 'submissions:loose_files' %}">Failid teemata
+        <span class="segmented__count">{{ opinion_loose_total }}</span></a>
+    {% endif %}
   </nav>
 
   {% comment %}

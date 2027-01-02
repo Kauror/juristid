@@ -3024,6 +3024,54 @@
     );
   });
 
+  /* ---- «Failid teemata»: selection ------------------------------------
+   * templates/submissions/loose_files.html. The first tick opens the bar with
+   * «Seo teemaga»; the head's box ticks the page. */
+  (function () {
+    var root = document.querySelector("[data-looseselect]");
+    var bar = root && root.querySelector("[data-looseselect-bar]");
+    if (!bar) {
+      return;
+    }
+    var page = root.querySelector("[data-looseselect-page]");
+
+    function rows() {
+      return Array.prototype.slice.call(root.querySelectorAll("[data-looseselect-row]"));
+    }
+
+    function sync() {
+      var all = rows();
+      var ticked = all.filter(function (row) {
+        return row.checked;
+      }).length;
+      bar.hidden = ticked === 0;
+      root.querySelector("[data-looseselect-count]").textContent = String(ticked);
+      page.checked = ticked === all.length;
+      page.indeterminate = ticked > 0 && ticked < all.length;
+    }
+
+    function tickAll(on) {
+      rows().forEach(function (row) {
+        row.checked = on;
+      });
+      sync();
+    }
+
+    root.addEventListener("change", function (event) {
+      if (event.target === page) {
+        tickAll(page.checked);
+      } else if (event.target.hasAttribute("data-looseselect-row")) {
+        sync();
+      }
+    });
+    root.querySelector("[data-looseselect-clear]").addEventListener("click", function () {
+      tickAll(false);
+    });
+    /* A browser keeps the ticks through a reload and «back». */
+    window.addEventListener("pageshow", sync);
+    sync();
+  })();
+
   /* ---- Teemad: selection ----------------------------------------------
    * The register's ticks (UI cleanup item 16, KO 16.12.2026;
    * templates/matters/partials/register_results.html). Every row tick belongs

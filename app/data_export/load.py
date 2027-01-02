@@ -40,6 +40,7 @@ BATCH = 200
 _KEYS = {
     "documents.DocumentVersion": ("storage_key", settings.EVIDENCE_STORAGE_ALIAS),
     "legacy_import.OpinionArchiveBinary": ("storage_key", settings.EVIDENCE_STORAGE_ALIAS),
+    "documents.LooseFile": ("storage_key", settings.EVIDENCE_STORAGE_ALIAS),
     "legacy_import.LegacySourcePage": (
         "source_xml_storage_key",
         settings.LEGACY_SOURCE_STORAGE_ALIAS,
@@ -57,6 +58,7 @@ _MUST_BE_EMPTY = (
     "accounts.User",
     "matters.Matter",
     "documents.Document",
+    "documents.LooseFile",
     "legacy_import.PostipoissLetter",
     "legacy_import.LegacySourcePage",
     "legacy_import.OpinionArchiveBinary",
