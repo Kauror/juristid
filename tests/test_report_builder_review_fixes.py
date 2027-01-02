@@ -4,12 +4,14 @@
   date came from (read from the generated DOCX, not from Python objects);
 * P1 — the download is the report last previewed, enforced by the server;
 * P2 — a topic with no event in the report carries the reader's explanation;
-* P2 — the action-plan opening belongs to its year.
+* P2 — the action-plan opening carries the report's year.
 """
 
 from __future__ import annotations
 
+import dataclasses
 import io
+import re
 from datetime import date
 
 import pytest
@@ -322,18 +324,61 @@ def test_a_2026_report_opens_with_the_2026_plan(signed_in, two_topics):
     assert document.paragraphs[0].text == plan_text.PLANS[2026].headings[0]
 
 
+@pytest.mark.parametrize("year", [2027, 2028])
+def test_a_later_year_opens_with_the_same_text_and_its_own_year(signed_in, capture_evidence, year):
+    sent(factories.MatterFactory(title="Uue aasta teema"), capture_evidence, day=date(year, 1, 11))
+    page = open_page(signed_in, {"algus": f"1.1.{year}", "lopp": f"31.1.{year}"})
+    assert "tegevuskava pole" not in page.content.decode()
+
+    response = export(signed_in, form_fields(page))
+
+    assert response.status_code == 200
+    document = Document(io.BytesIO(response.content))
+    written = plan_text.PLANS[2026]
+    assert document.paragraphs[0].text == written.headings[0].replace("2026", str(year))
+    assert document.paragraphs[1].text == written.headings[1]
+    opening = document.tables[0]
+    assert [tuple(cell.text for cell in row.cells) for row in opening.rows[1:]] == list(
+        written.rows
+    )
+    assert "Uue aasta teema" in [row.cells[0].text for row in document.tables[1].rows]
+    everything = [p.text for p in document.paragraphs] + [
+        cell.text for table in document.tables for row in table.rows for cell in row.cells
+    ]
+    assert not [text for text in everything if "2026" in text]
+
+
+def test_a_new_text_holds_from_its_year_and_earlier_years_keep_theirs(monkeypatch):
+    changed = dataclasses.replace(plan_text.PLANS[2026], year=2028, headings=("Uus tekst 2028",))
+    monkeypatch.setitem(plan_text.PLANS, 2028, changed)
+
+    def heading(year):
+        return plan_text.plan_for(date(year, 1, 1), date(year, 1, 31)).headings[0]
+
+    assert heading(2026) == plan_text.PLANS[2026].headings[0]
+    assert heading(2027) == plan_text.PLANS[2026].headings[0].replace("2026", "2027")
+    assert heading(2028) == "Uus tekst 2028"
+    assert heading(2029) == "Uus tekst 2029"
+
+
+def test_a_plan_names_its_year_in_the_headings_only():
+    """The year is carried forward there; written elsewhere it would go stale unseen."""
+    for plan in plan_text.PLANS.values():
+        body = [plan.introduction, plan.table_title, *(part for row in plan.rows for part in row)]
+        assert not [text for text in body if re.search(r"\b(19|20)\d\d\b", text)]
+
+
 @pytest.mark.parametrize(
     ("period", "message"),
     [
         ({"algus": "1.10.2025", "lopp": "31.10.2025"}, "2025. aasta tegevuskava pole"),
-        ({"algus": "1.1.2027", "lopp": "31.1.2027"}, "2027. aasta tegevuskava pole"),
         ({"algus": "1.12.2026", "lopp": "31.1.2027"}, "üle aastavahetuse"),
     ],
 )
 def test_a_year_without_a_plan_is_said_and_refused_with_the_draft_kept(
     signed_in, capture_evidence, period, message
 ):
-    for day in (date(2025, 10, 6), date(2026, 12, 7), date(2027, 1, 11)):
+    for day in (date(2025, 10, 6), date(2026, 12, 7)):
         sent(factories.MatterFactory(title=f"Teema {day}"), capture_evidence, day=day)
     page = open_page(signed_in, period)
     assert message in page.content.decode()

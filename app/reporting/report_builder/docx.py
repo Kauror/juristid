@@ -9,7 +9,7 @@ always been sent to the board** —
 
 * the opening from the action plan of the report's year
   (`plan_text.plan_for`): its bold lines, «Tegevused ja eesmärgid» and the
-  two-column plan table. A period with no registered plan is refused before
+  two-column plan table. A period no plan opens is refused before
   this writer is called (`ComposedReport.refusals`);
 * **«Täitmine: 12.08.2026 – 02.09.2026»** in bold, then one table
   «Teema» | «Kuupäev» | «Kellele» | «Selgitus», a row per event, the topic
