@@ -1,9 +1,9 @@
 # 0213 — The whole Lovable register is reconciled and synchronised, and OneNote is read incrementally
 
 - Status: Accepted 20.11.2026 — Approval B (nightly APPLY) granted 14.11.2026; the safeguards in force since then confirmed unchanged on 20.11.2026 (§10.14). TL-02 approved 12.11.2026.
-- History: proposed with the owner brief «Full Lovable Register Reconciliation, Live Synchronization and OneNote Ingestion» (2026-11-09); amended 2026-11-11 by §10 (Lovable is the source of truth, owner approval of r54); amended 2026-11-12 by §10.13 (TL-02: a closure from Lovable is held while Juristid-only work is live); amended 2026-11-19 by §11 (quality audit, package E); accepted 2026-11-20 (§10.14); amended 2026-11-29 by §16 (an open register Teema is a full record, audit finding DATA-03)
+- History: proposed with the owner brief «Full Lovable Register Reconciliation, Live Synchronization and OneNote Ingestion» (2026-11-09); amended 2026-11-11 by §10 (Lovable is the source of truth, owner approval of r54); amended 2026-11-12 by §10.13 (TL-02: a closure from Lovable is held while Juristid-only work is live); amended 2026-11-19 by §11 (quality audit, package E); accepted 2026-11-20 (§10.14); amended 2026-11-29 by §16 (an open register Teema is a full record, audit finding DATA-03); amended 2026-12-31 by §17 (a person's decisions on the held historical rows, a cohort of their own, and creating again a topic whose earlier Teema was only a deleted import copy); amended 2026-12-31 by §18 (a run names the topics it leaves out)
 - Extends: 0191, 0192 (and its status updates), 0201, 0202, 0203, 0204, 0205, 0211, 0212
-- Migrations: `legacy_import` 0025 (engine), 0026 (inventory), 0027 (requests), 0028 (OneNote revisions and coverage). All four are additive.
+- Migrations: `legacy_import` 0025 (engine), 0026 (inventory), 0027 (requests), 0028 (OneNote revisions and coverage). All four are additive. §17 adds 0042 (choices of one field, no schema or data change).
 
 Lovable and OneNote stay strictly read-only. Nothing in this record writes to either. The source transport still refuses every method except `GET` and the password sign-in `POST` (0201 §1). The access probe sends no write-shaped request.
 
@@ -27,7 +27,7 @@ Rules:
 - Identity comes only from ids, provenance and exact page GUIDs. Title similarity never links or merges anything.
 - Building the ledger writes nothing.
 - A stored run (`LovableInventoryRun`) keeps codes and identities, never wording.
-- A person's decision on an ambiguous row (`LovableInventoryDecision`, append-only) has no automatic effect.
+- A person's decision on an ambiguous row (`LovableInventoryDecision`, append-only) has no automatic effect. *(How decisions are recorded, and what they free: §17.)*
 - `manage.py lovable_inventory read|ledger|report` writes `reading.json`, `ledger.json`, `ledger.csv` and a coverage report. It stores a run only with `--store`.
 
 ## 2. Historical backfill: closed, minimal, gated
@@ -39,7 +39,7 @@ Only rows that are ABSENT, non-operational, with a valid reference and no tombst
 - It never retires, releases, rebases or changes an existing Teema.
 - Enrolment follows `preserved --before`: `lovable_sync enroll --cohort lovable-history`.
 - Operational absent topics belong to the nightly new-topic synchronisation (§4).
-- LINK_ENRICHMENT and ARCHIVE_UNLINKED rows, and topics held on a tombstone, stay with a person.
+- LINK_ENRICHMENT and ARCHIVE_UNLINKED rows, and topics held on a tombstone, stay with a person. *(An ARCHIVE_UNLINKED or near-identical row a person has decided on: §17. A tombstone: still never, except the proven import copy of §17 point 4.)*
 
 ## 3. The machine reader
 
@@ -264,14 +264,16 @@ A person's own important or commencement dates are never touched. An unreadable 
 
 ### 10.7 The historical register and exclusions
 
-The closed historical register (`lovable-history`) follows Lovable as well: owner, sent status and the other owned fields. Its archive mode, its closed state and the blank reason of «lõpetatud» are kept.
+The closed historical register (`lovable-history`, and since §17 `lovable-history-decided`) follows Lovable as well: owner, sent status and the other owned fields. Its archive mode, its closed state and the blank reason of «lõpetatud» are kept.
 
 **The exclusion rule.** Only Teemad in an enrolled cohort are synchronised. A source topic that is in none of them is counted (`outside_cohort`), never written. These are:
 - the inventory's LINK_ENRICHMENT, ARCHIVE_UNLINKED and POSSIBLE_DUPLICATE rows (§1);
-- topics whose id or reference only a tombstone holds;
+- topics whose id or reference only a tombstone holds (except the proven import copy of §17 point 4);
 - anything a person has not decided.
 
 This record states the rule. The list of excluded topics is operational data and is kept out of the repository.
+
+> **Amended 2026-12-31 by §18.** Each run now also keeps the list of these topics, with the reason, and is clean only when a person has decided every one of them.
 
 ### 10.8 Breakers, COMPARE and APPLY
 
@@ -563,3 +565,77 @@ historical record still requires manual review.
 **Production impact, measured read-only on 29.11.2026** (latest stored reading 28.11 22:04Z): 2 live open ARCHIVE Teemad, both `lovable-register` and in scope (2025_205, 2026_105) — the next nightly APPLY promotes exactly these two. The other 300 register archive records are closed (all in scope; promoted only if Lovable reopens one); the 1,833 history records are closed and outside the scope (unaffected); no register Teema is outside the scope, so no `REGISTER_OPEN_OUTSIDE_SCOPE` hold is expected.
 
 No migration. Tests: `tests/test_lovable_sync_archive_reopen.py`.
+
+## 17. Amendment 2026-12-31: a person's decisions on the held historical rows, and their own cohort
+
+**Status: proposed with this change; the merge accepts it. Running it on production is a separate owner decision.**
+
+**The gap.** §2 created only ABSENT topics. Closed historical topics whose row was a near-identical title or an unlinked archive page stayed out until a person looked at them. A `LovableInventoryDecision` could already settle a title, but no command recorded one, a decision could not settle an archive page, and `lovable-history` can be enrolled only once, with its one package.
+
+**1. Recording decisions.** `manage.py lovable_inventory decide --document reading.json --list FILE --expect-count N --actor UPN [--apply --journal FILE]`.
+
+- The list names each topic by number, Lovable id or both (both must be the same topic), with a kind (NOT_SAME, LINK, EXCLUDE, RECREATE), a reason and, where needed, the Teemad meant. A RECREATE also names the deleted copy by its Teema id (`copy`).
+- It is all or nothing, in one transaction under the synchronisation's lock. Without `--apply` everything is done and rolled back.
+- The list is refused whole for another count than expected; a topic that is unknown, listed twice, already carried by a Teema or already decided; a number several topics share; and a topic held on a tombstone, whatever the kind, except a proven RECREATE (point 4).
+- A NOT_SAME or RECREATE must name exactly the live Teemad the ledger offers for the topic: a person says which Teema was compared.
+- After recording, the ledger is built again. A NOT_SAME or RECREATE that does not free its topic for the backfill rolls the whole list back.
+- The ledger the decisions were made on is stored as a `LovableInventoryRun` and bound to them. The journal is written before the commit, to a new file only. A failure before the commit removes it; once the decisions are saved it stays, whatever fails afterwards.
+
+**2. Undo.** `decide --undo JOURNAL --expect-count N --actor UPN --reason TEXT [--apply]`. The table stays append-only: the undo records a later decision of the new kind WITHDRAWN, and a topic whose newest decision is WITHDRAWN has none. It is refused for a decision that no longer stands and once a Teema carries the topic. Created Teemad are not undone here; that is the backfill's backup set.
+
+**3. What NOT_SAME settles.** Title similarity, as before; and now an ARCHIVE_UNLINKED row, which becomes ABSENT with the reason `ARCHIVE_PAGE_DECIDED` and keeps its archive pages on the row. A live Teema linking the same page is settled only if the decision was made on it; one linked later holds the topic again. Not changed, and not settled by any decision: a shared Lovable id or number, a missing or mismatched number, an EXACT row, the operational scope, and the tombstone gate, which the backfill applies itself (`TOMBSTONE_HELD`). Only point 4 passes that gate.
+
+**4. RECREATE: the earlier Teema was only an import copy.** Some topics are held only because the register replacement (0203) deleted a Teema an import had made of them and nobody had worked on. Point 3 kept them out whatever a person decided. RECREATE is the explicit decision to create such a topic again under its own number. It is allowed only when the record itself proves all of this about the deleted Teema the list names:
+
+- An import created it, and its history holds exactly two events, its creation and its deletion.
+- The replacement deleted it (`LOVABLE_REPLACEMENT`). Every count in the deletion event is 0, and the rows it lists are only those an import writes: the search row, the legal instruments, the synchronisation state and its archived baseline, the import records and the source references.
+- No person is named anywhere: not as who deleted it, nor on any event in its history or in the security audit.
+- The security audit holds exactly one deletion and one release of the number for it, and nothing else about it.
+- It keeps exactly its two import records (MATTER and REBASE), both with this topic's Lovable id. It holds no number, synchronisation state, source reference or membership any more.
+- The number it had is this topic's, and no other deleted Teema ever held the topic or the number.
+
+Anything else is refused with the reason. The proof is one function (`lovable_recreation.recreation_problems`), asked when the decision is recorded, when the package is built and when the importer plans, so also again under the apply's lock. The importer's reference gate lets through only these topics, and only in a `lovable-history-decided` package. The identity gate is not loosened: a proven copy holds nothing it looks at. The deleted copy stays as it is, and the new Teema is a new record.
+
+RECREATE settles a near title and an archive page as NOT_SAME does, with every live Teema offered named. NOT_SAME, LINK and EXCLUDE still never free a tombstone, and the plan now refuses a decided package with a NOT_SAME topic a deleted Teema held. A deletion by a person is never undone this way.
+
+**5. A cohort of their own.** `backfill --step package --cohort lovable-history-decided` packages only topics freed by a standing NOT_SAME or a proven RECREATE; the `lovable-history` package leaves those out. The importer, its gates and the created record are §2's. The plan refuses a decided package holding a topic no person decided. `lovable_sync enroll --cohort lovable-history-decided` adds the Teemad to the nightly comparison; `lovable-history` and its membership are not touched.
+
+**One package only.** The cohort takes one package, once. A topic left for later cannot join it: the cohort row holds one package digest and one expected number, its members are found through that digest, and a second enrolment under the same key is refused (`COHORT_ENROLLED`). A later package could be applied but not enrolled, so its Teemad would not be compared at night. All decided topics should therefore go together. This was looked at and not built: letting a second package in would touch the enrolment, how members and their source references are found, the nightly size check, the proof of membership at a deletion and the check of a stored reading. For topics decided later the ways are:
+
+- a further cohort key in the code, added to `HISTORY_COHORTS` and the lists beside it, which is a small change of its own;
+- a separate change that lets a cohort hold several packages;
+- creating the Teema by hand in Juristid, which the synchronisation then does not follow.
+
+**6. The same rules every night.** `HISTORY_COHORTS` is the two cohorts, and every rule that named `lovable-history` asks for it: reopening and the move to the register, former staff as owners, the archive's own holds (§9.9), the historical review group, the overview figure and the archive notice. The pages call both «Lovable'i ajalugu».
+
+**What it does not do.** The Teemad are closed archive records: no step, request, follow-up, commencement or notification, not among the open Teemad the nightly helpers read, and their creation is an import event that Osakond's changes do not count.
+
+**The first night.** The limits (§10.14) are unchanged. A field the import held can converge once (§10), and each such Teema counts against the 100 changed Teemad; over it the whole night is held. Therefore the first run after an enrolment is supervised, preceded by the read-only `lovable_sync check`. It is the run that writes the owner, the former owner and the sent opinion the register names, so a package of more than 100 topics needs `--max-changed`, and Statistika's earlier years grow by those opinions on that run, not at the import. It raises no «Uus asi» (docs/adr/0051, amendment of 2026-12-31).
+
+**Verification.** `backfill --step verify` compares with the decisions as they stand, so it belongs directly after the apply: a later decision makes an earlier package stale.
+
+Migration: legacy_import 0042. Tests: `tests/test_ls_a_inventory_decisions.py`; the nightly rules over both cohorts in `tests/test_r4_authority.py`.
+
+## 18. Amendment 2026-12-31: a run names the topics it leaves out, and is clean only when each is decided
+
+**The defect.** §10.7 counts the topics outside the followed cohorts (`outside_cohort`) and stops there. The reasons were in the inventory ledger (§1), which is built by hand. So real topics could be missing from Juristid for weeks while every night read as clean.
+
+**The list.** Every run that reads Lovable keeps, in `LovableSyncRun.left_out`, each live topic of its reading that no followed cohort holds: its Lovable id, number, reason code, the decision it had, and whether it is new on the list. A topic the same run creates is followed and is not on it. Never a title. «Kontrolli muudatusi» keeps no list.
+
+**The reasons** come from the ledger's own rules (`lovable_inventory._categorise`), asked with what the night has. For a topic it does not follow, the night reads the index only: id, number, year, version, scope. Nothing more is read from Lovable for this.
+
+| Told every night | Taken from the newest stored inventory, with its date | Otherwise |
+|---|---|---|
+| a Teema outside the cohorts holds the id; a tombstone holds the id or the number; the number is shared, taken, or on a Teema with no Lovable identity; no valid number; a new topic waiting to be created, or the hold the run gave it (§4) | an archive page; a near-identical title; proven absent | `NOT_KNOWN` |
+
+The middle column needs a title or the OneNote link, which the index does not hold. An inventory's reason is used only while the topic keeps the number it had then. Not finding a topic by id or number is never reported as proof that it is absent.
+
+**Clean.** A run is clean when its list is empty, or when the newest `LovableInventoryDecision` of every topic on it is EXCLUDE, or LINK to a Teema that is not deleted. NOT_SAME does not decide a topic. A new topic marked RESOLVED (§4) is not such a decision either: it stops the creation and stays on the list until it has one. Otherwise the run says how many are undecided:
+- `lovable_sync` summary, `sync_health` (and so `production_status`) and the Haldus Lovable pages, against the decisions recorded now;
+- the nightly step's reason, the monitor's first-night message and its weekly count of clean nights, as the night recorded it; Haldus's nightly pages show such a night as completed, not in green.
+
+**New topics are reported the same night** (`left_out_new`; the monitor's `lovable_left_out` message). New means not on the previous list a run kept. The first run that keeps a list has nothing before it and reports all of it.
+
+**What does not change.** The run's status, its breakers, what it writes and its exit code; `production_status` does not fail on it. If the list cannot be built, the run keeps everything else and says the number is not known, which is not clean. A decision still changes nothing by itself (§1). An earlier run has no list and is shown as before.
+
+**Migration** `legacy_import/0043`: one nullable column, no backfill. Tests: `tests/test_lovable_left_out.py`.

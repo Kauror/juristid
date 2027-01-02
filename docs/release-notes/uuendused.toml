@@ -53,6 +53,10 @@ basis = "deployment"
 changes = [
   # KO 2.1.2027 («Can you run the check every 20 minutes?»): ADR 0288. Rida kirjutatud KO volitusel 31.12.2026. Kuupäev = paigalduse päev; tõsta õigesse kirjesse, kui see on hiljem.
   "Haldus: andmete sünkroonimise, OneNote'i impordi ja ekspordi taotlus käivitub nüüd kuni 20 minuti jooksul, varem kuni 5 minuti jooksul.",
+  # KO 31.12.2026 («move away from OneNote»; Uuenduste read: «You can write the line in [Uuendused] yourself»): ajalooliste teemade OneNote'i lehed. Lehe uued tekstid ootavad KO kinnitust. Kuupäev = paigalduse päev; tõsta õigesse kirjesse, kui see on hiljem.
+  "Haldus → OneNote: eraldi on näha, mitu ajalooliste teemade OneNote'i lehte on Juristidisse kogutud ja mitu on veel kogumata.",
+  # KO 31.12.2026 (väljaspool sünkroonitavaid teemad nimekirjana): ADR 0213 §18. Rea tekst ootab KO kinnitust. Kuupäev = paigalduse päev; tõsta õigesse kirjesse, kui see on hiljem.
+  "Haldus → Lovable: iga öö järel on näha, millised Lovable'i teemad jäid sünkroonimisest välja ja miks. «Korras» on seis alles siis, kui iga sellise teema kohta on otsus.",
   # KO 2.1.2027 («There is no new 2027 plan»; «we go on as we used to»): ADR 0199 muudatus 2.1.2027. Rida kirjutatud KO volitusel 31.12.2026. Kuupäev = paigalduse päev; tõsta õigesse kirjesse, kui see on hiljem.
   "«Majanduspoliitika ülevaade»: Wordi faili saab teha ka 2027. aasta ja hilisemate perioodide kohta. Esilehe tekst on sama mis seni, aasta on vahetatud.",
 ]

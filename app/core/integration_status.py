@@ -87,6 +87,10 @@ class NightStep:
     def problem(self) -> bool:
         return self.record is not None and self.record.outcome in nightly_outcome.PROBLEMS
 
+    @property
+    def left_out(self) -> bool:
+        return self.record is not None and nightly_outcome.topics_left_out(self.record.reason)
+
 
 @dataclass
 class Night:
@@ -113,6 +117,11 @@ class Night:
     @property
     def problems(self) -> int:
         return sum(1 for s in self.steps if s.problem or s.missing)
+
+    @property
+    def left_out(self) -> bool:
+        """Completed, and not clean (docs/adr/0213 §18)."""
+        return any(s.left_out for s in self.steps)
 
 
 @dataclass

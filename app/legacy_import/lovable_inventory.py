@@ -121,6 +121,8 @@ NO_VALID_REFERENCE = "NO_VALID_REFERENCE"
 REFERENCE_YEAR_MISMATCH = "REFERENCE_YEAR_MISMATCH"
 
 NEAR_IDENTICAL_TEEMA_TITLE = "NEAR_IDENTICAL_TEEMA_TITLE"
+#: ABSENT although the archive holds its page: a person decided no Teema is it.
+ARCHIVE_PAGE_DECIDED = "ARCHIVE_PAGE_DECIDED"
 #: A person's `LovableInventoryDecision` decided the row.
 DECIDED_EXCLUDE = "DECIDED_EXCLUDE"
 DECIDED_LINK = "DECIDED_LINK"
@@ -131,12 +133,19 @@ TOMBSTONE_REFERENCE = "TOMBSTONE_REFERENCE"
 RENUMBERED_IN_SOURCE = "RENUMBERED_IN_SOURCE"
 SHARED_SOURCE_REFERENCE = "SHARED_SOURCE_REFERENCE"
 DECIDED_NOT_SAME = "DECIDED_NOT_SAME"
+DECIDED_RECREATE = "DECIDED_RECREATE"
+#: The kinds that say the topic needs a Teema of its own. RECREATE says it of a
+#: topic whose earlier Teema was a deleted import copy (docs/adr/0213 §17).
+OWN_TOPIC_KINDS = frozenset({InventoryDecisionKind.NOT_SAME, InventoryDecisionKind.RECREATE})
 #: A decision on an EXACT row is recorded but never overrides approved provenance.
 DECISION_NOT_APPLIED = "DECISION_NOT_APPLIED"
 
 #: Candidate bases a person's NOT_SAME can settle: title similarity only, never
 #: an identity or reference collision.
 TITLE_BASES = frozenset({"NEAR_IDENTICAL_TITLE", "NEAR_IDENTICAL_TEEMA_TITLE"})
+#: A live Teema that links the topic's archive page. NOT_SAME settles it only
+#: when the decision says which Teema was meant (`_apply_decisions`).
+SHARED_ARCHIVE_PAGE = "SHARED_ARCHIVE_PAGE"
 
 # Continuation mismatch codes.
 SOURCE_ONLY_CONTINUATION = "SOURCE_ONLY_CONTINUATION"
@@ -323,6 +332,8 @@ class _Juristid:
     unreferenced: dict[int, list[tuple[str, str]]] = field(default_factory=dict)
     #: Lovable UUID → the newest person's decision on it.
     decisions: dict[str, dict[str, Any]] = field(default_factory=dict)
+    #: Lovable UUID → the Teemad on its archive page that its decision was made on.
+    pages_decided: dict[str, set[str]] = field(default_factory=dict)
     decision_index: list[list[str]] = field(default_factory=list)
 
 
@@ -438,20 +449,10 @@ def _read_juristid() -> _Juristid:
             continue
         out.unreferenced.setdefault(year, []).append((pk, title))
 
-    for decision in (
-        _decisions()
-        .order_by("created_at", "id")
-        .values("id", "source_id", "decision", "matter_id", "reason")
-    ):
-        decided = str(decision["source_id"]).lower()
-        out.decision_index.append([str(decision["id"]), decided, decision["decision"]])
-        out.decisions[decided] = {  # append-only: the newest decision stands
-            "id": str(decision["id"]),
-            "kind": decision["decision"],
-            "matter_id": str(decision["matter_id"]) if decision["matter_id"] else None,
-            "reason": decision["reason"],
-        }
-    out.decision_index.sort()
+    recorded = _recorded_decisions()
+    out.decisions = standing_decisions(recorded)
+    out.pages_decided = _pages_decided(out.decisions, recorded)
+    out.decision_index = decision_index(recorded)
     return out
 
 
@@ -467,12 +468,66 @@ def _decisions() -> Any:
     return LovableInventoryDecision.objects.all()
 
 
-def decision_index() -> list[list[str]]:
+def _recorded_decisions() -> list[dict[str, Any]]:
+    """Every inventory decision ever recorded, oldest first. Reads only."""
+    return list(
+        _decisions()
+        .order_by("created_at", "id")
+        .values("id", "source_id", "decision", "matter_id", "reason", "run_id")
+    )
+
+
+def standing_decisions(
+    recorded: list[dict[str, Any]] | None = None,
+) -> dict[str, dict[str, Any]]:
+    """Lovable UUID → the person's decision that stands on it. Append-only: the
+    newest one, and none once it is WITHDRAWN. Reads only."""
+    out: dict[str, dict[str, Any]] = {}
+    for decision in _recorded_decisions() if recorded is None else recorded:
+        decided = str(decision["source_id"]).lower()
+        out.pop(decided, None)
+        if decision["decision"] != InventoryDecisionKind.WITHDRAWN:
+            out[decided] = {
+                "id": str(decision["id"]),
+                "kind": decision["decision"],
+                "matter_id": str(decision["matter_id"]) if decision["matter_id"] else None,
+                "reason": decision["reason"],
+            }
+    return out
+
+
+def _pages_decided(
+    decisions: dict[str, dict[str, Any]], recorded: list[dict[str, Any]]
+) -> dict[str, set[str]]:
+    """Per topic, the Teemad sharing its archive page in the stored ledger its
+    NOT_SAME or RECREATE decision was made on (``run``). A Teema linked to the page
+    later is not among them, so it holds the topic again."""
+    kept = {d["id"]: sid for sid, d in decisions.items() if d["kind"] in OWN_TOPIC_KINDS}
+    runs: dict[Any, set[str]] = defaultdict(set)
+    for decision in recorded:
+        if decision["run_id"] and str(decision["id"]) in kept:
+            runs[decision["run_id"]].add(kept[str(decision["id"])])
+    out: dict[str, set[str]] = {}
+    for run_id, rows in LovableInventoryRun.objects.filter(pk__in=list(runs)).values_list(
+        "id", "rows"
+    ):
+        for row in rows:
+            if row["source_id"] in runs[run_id]:
+                out[row["source_id"]] = shared_page_teemad(row["candidates"])
+    return out
+
+
+def shared_page_teemad(candidates: Iterable[dict[str, Any]]) -> set[str]:
+    """The live Teemad (ids) that link the topic's own archive page."""
+    return {str(c["matter_id"]) for c in candidates if c["basis"] == SHARED_ARCHIVE_PAGE}
+
+
+def decision_index(recorded: list[dict[str, Any]] | None = None) -> list[list[str]]:
     """Every inventory decision as ``[id, source_id, kind]``, sorted — what a
     ledger and a backfill package bind. Reads only."""
     return sorted(
-        [str(pk), str(source_id).lower(), kind]
-        for pk, source_id, kind in _decisions().values_list("id", "source_id", "decision")
+        [str(d["id"]), str(d["source_id"]).lower(), d["decision"]]
+        for d in (_recorded_decisions() if recorded is None else recorded)
     )
 
 
@@ -729,7 +784,7 @@ def _categorise(
         for page in pages:
             for pk in sorted(held.page_links.get(page, set())):
                 row.candidates.append(
-                    _candidate("", held.matters[pk]["reference"], pk, "SHARED_ARCHIVE_PAGE")
+                    _candidate("", held.matters[pk]["reference"], pk, SHARED_ARCHIVE_PAGE)
                 )
 
 
@@ -849,9 +904,16 @@ def _apply_decisions(rows: dict[str, LedgerRow], held: _Juristid) -> None:
     LINK → reported as a decided link to the named Teema (LINK_ENRICHMENT,
     ``DECIDED_LINK``), never backfilled; NOT_SAME → the title-similarity
     candidates it settles (that Teema's, or every one when it names none) are
-    dropped, and a row they alone made POSSIBLE_DUPLICATE is ABSENT again. An
-    identity or reference collision is never settled by a decision, and an
-    EXACT row (approved provenance) is never overridden."""
+    dropped, and a row they alone made POSSIBLE_DUPLICATE is ABSENT again. The
+    same for an ARCHIVE_UNLINKED row (``ARCHIVE_PAGE_DECIDED``, its archive pages
+    kept on the row): the page is the topic's own. A live Teema linking that page
+    is settled only when the decision was made on it — it names the Teema, or the
+    ledger it was recorded with (``run``) held that candidate. An identity or
+    reference collision is never settled by a decision, and an EXACT row (approved
+    provenance) is never overridden. RECREATE settles exactly what a NOT_SAME
+    naming no Teema does: its ``matter_id`` is the deleted copy, never a candidate.
+    The tombstone notes stay on the row whatever was decided; only
+    `lovable_backfill.eligible` lets a proven copy's topic past them."""
     for source_id, decision in held.decisions.items():
         row = rows.get(source_id)
         if row is None:
@@ -871,21 +933,26 @@ def _apply_decisions(rows: dict[str, LedgerRow], held: _Juristid) -> None:
                 if decision["matter_id"]
                 else ""
             )
-        elif kind == InventoryDecisionKind.NOT_SAME:
+        elif kind in OWN_TOPIC_KINDS:
+            recreate = kind == InventoryDecisionKind.RECREATE
+            meant = None if recreate else decision["matter_id"]
             settled = [
                 c
                 for c in row.candidates
-                if c["basis"] in TITLE_BASES
-                and (decision["matter_id"] is None or c["matter_id"] == decision["matter_id"])
+                if (c["basis"] in TITLE_BASES and (meant is None or c["matter_id"] == meant))
+                or (
+                    c["basis"] == SHARED_ARCHIVE_PAGE
+                    and c["matter_id"] in {meant, *held.pages_decided.get(source_id, set())}
+                )
             ]
             row.candidates = [c for c in row.candidates if c not in settled]
-            row.notes.append(DECIDED_NOT_SAME)
-            if (
-                row.category == Category.POSSIBLE_DUPLICATE
-                and row.reason in TITLE_BASES
-                and not any(c["basis"] in TITLE_BASES for c in row.candidates)
-            ):
+            row.notes.append(DECIDED_RECREATE if recreate else DECIDED_NOT_SAME)
+            if any(c["basis"] in {*TITLE_BASES, SHARED_ARCHIVE_PAGE} for c in row.candidates):
+                continue
+            if row.category == Category.POSSIBLE_DUPLICATE and row.reason in TITLE_BASES:
                 row.category, row.reason = Category.ABSENT, PROVEN_ABSENT
+            elif row.category == Category.ARCHIVE_UNLINKED:
+                row.category, row.reason = Category.ABSENT, ARCHIVE_PAGE_DECIDED
 
 
 def _teema_named_twice(rows: dict[str, LedgerRow]) -> None:

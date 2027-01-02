@@ -9,7 +9,7 @@ note. Everything else is left out and listed with its reason:
   never the backfill (``OPERATIONAL``);
 * a UUID or reference that lives on a tombstone (``TOMBSTONE_HELD``): the
   importer counts a deleted Teema's reference as taken (docs/adr/0191 §5) and a
-  re-creation is an owner decision;
+  re-creation is an owner decision (``RECREATE``, below);
 * a topic the machine reader could not read into a topic, or whose topic the
   importer's own validation refuses (``READER_REFUSED``, ``NOT_HISTORICAL``,
   ``VALIDATION``) — counted and visible, never forced;
@@ -51,6 +51,17 @@ existing Teema, and a second apply writes nothing.
 
 Enrolment afterwards is `lovable_sync enroll --cohort lovable-history` (agent B
 adds the key), after `lovable_pilot preserved --before`.
+
+**The topics a person decided** (docs/adr/0213 §17). A row the inventory held back and a
+person then decided is a topic of its own (`NOT_SAME` or `RECREATE`, recorded with
+``lovable_inventory decide``) is ABSENT to the ledger, and goes into a package of its
+own, cohort ``lovable-history-decided`` (``build_package(cohort=…)``), since an enrolled
+cohort is one package. That package holds decided topics only, ``lovable-history`` never
+holds one, and every other rule here is the same for both. A topic on a tombstone stays
+out whatever was decided, with one exception: a standing `RECREATE` whose named copy
+`lovable_recreation.recreation_problems` proves to be only an automatic import copy.
+`eligible` asks for that proof when the package is built and `decision_problems` when it
+is planned, again under the apply's lock.
 """
 
 from __future__ import annotations
@@ -67,6 +78,7 @@ from zoneinfo import ZoneInfo
 from app.legacy_import import lovable_pilot
 from app.legacy_import.integrity import canonical_sha256
 from app.legacy_import.lovable_inventory import (
+    OWN_TOPIC_KINDS,
     READING_MODULE,
     TOMBSTONE_REFERENCE,
     TOMBSTONE_UUID,
@@ -74,19 +86,24 @@ from app.legacy_import.lovable_inventory import (
     Ledger,
     LedgerRow,
     decision_index,
+    standing_decisions,
 )
 from app.legacy_import.lovable_pilot import (
     ACTIVE_FORMAT_VERSION,
     CREATE,
+    DECIDED_HISTORY_COHORT,
     HISTORY_COHORT,
+    HISTORY_COHORTS,
     PACKAGE_FORMAT,
     READY,
     LovablePilotError,
     LovablePlan,
+    package_cohort,
     parse_reference,
     topic_action,
     validate_package,
 )
+from app.legacy_import.lovable_recreation import on_a_tombstone, recreation_problems
 
 TALLINN = ZoneInfo("Europe/Tallinn")
 OPERATIONAL = "OPERATIONAL"
@@ -97,6 +114,9 @@ READER_REFUSED = "READER_REFUSED"
 NOT_HISTORICAL = "NOT_HISTORICAL"
 VALIDATION = "VALIDATION"
 INVALID_REFERENCE = "INVALID_REFERENCE"
+#: Which of the two packages a free topic belongs in (docs/adr/0213 §17).
+NOT_DECIDED = "NOT_DECIDED"
+IN_DECIDED_COHORT = "IN_DECIDED_COHORT"
 #: Decisions that keep a topic out of the backfill whatever its category.
 DECIDED_OUT = frozenset({"LINK", "EXCLUDE"})
 DECISIONS_CHANGED = "the inventory decisions changed since the package was built"
@@ -123,6 +143,7 @@ class Selection:
     left_out: list[dict[str, Any]] = field(default_factory=list)
     reader_version: str = ""
     review: list[dict[str, Any]] = field(default_factory=list)
+    cohort: str = HISTORY_COHORT
 
     def counts(self) -> dict[str, Any]:
         return {
@@ -133,7 +154,7 @@ class Selection:
 
     def report(self) -> dict[str, Any]:
         return {
-            "cohort": HISTORY_COHORT,
+            "cohort": self.cohort,
             "reader_version": self.reader_version,
             "package_sha256": (
                 lovable_pilot.package_digest(self.package) if self.package else None
@@ -207,8 +228,27 @@ def distribution(package: dict[str, Any] | None) -> dict[str, dict[str, int]]:
     }
 
 
-def eligible(row: LedgerRow) -> str:
-    """``""`` when the row may be backfilled, else the reason it is left out."""
+def _decided_own_topic(decision: Mapping[str, Any] | None) -> bool:
+    return decision is not None and decision["kind"] in OWN_TOPIC_KINDS
+
+
+def _tombstone_problems(
+    source_id: str, reference: str, decision: Mapping[str, Any] | None
+) -> list[str]:
+    """Why a deleted Teema keeps the topic out; for a RECREATE, what of the
+    proof is missing. Reads the database as it is now."""
+    if decision is not None and decision["kind"] == "RECREATE":
+        return recreation_problems(
+            source_id=source_id, reference=reference, copy_id=decision["matter_id"]
+        )
+    if on_a_tombstone(source_id, reference):
+        return ["a deleted Teema held this topic or its number."]
+    return []
+
+
+def eligible(row: LedgerRow, cohort: str = HISTORY_COHORT) -> str:
+    """``""`` when the row may be backfilled into ``cohort``, else the reason it
+    is left out."""
     if row.decision and row.decision.get("kind") in DECIDED_OUT:
         # A person linked or excluded it (`LovableInventoryDecision`).
         return f"DECIDED_{row.decision['kind']}"
@@ -216,10 +256,18 @@ def eligible(row: LedgerRow) -> str:
         return NOT_ABSENT
     if row.operational:
         return OPERATIONAL
-    if {TOMBSTONE_UUID, TOMBSTONE_REFERENCE} & set(row.notes):
+    if row.decision and row.decision["kind"] == "RECREATE":
+        if _tombstone_problems(row.source_id, row.reference, row.decision):
+            return TOMBSTONE_HELD
+    elif {TOMBSTONE_UUID, TOMBSTONE_REFERENCE} & set(row.notes):
         return TOMBSTONE_HELD
     if parse_reference(row.reference) is None:
         return INVALID_REFERENCE
+    decided = _decided_own_topic(row.decision)
+    if cohort == DECIDED_HISTORY_COHORT and not decided:
+        return NOT_DECIDED
+    if cohort == HISTORY_COHORT and decided:
+        return IN_DECIDED_COHORT
     return ""
 
 
@@ -277,14 +325,17 @@ def reader_problems(package: dict[str, Any]) -> list[str]:
 
 def package_problems(package: dict[str, Any]) -> list[str]:
     """A backfill package is exactly a CREATE-only, historical ``lovable-history``
-    package; anything else is refused before the importer is asked."""
+    (or ``lovable-history-decided``) package; anything else is refused before the
+    importer is asked."""
     out: list[str] = []
     if package.get("format") != PACKAGE_FORMAT or package.get("format_version") != (
         ACTIVE_FORMAT_VERSION
     ):
         out.append("a backfill package is format 2 of the Lovable package.")
-    if package.get("cohort") != HISTORY_COHORT:
-        out.append(f"a backfill package names the {HISTORY_COHORT} cohort.")
+    if package.get("cohort") not in HISTORY_COHORTS:
+        out.append(
+            f"a backfill package names the {HISTORY_COHORT} cohort or {DECIDED_HISTORY_COHORT}."
+        )
     if package.get("replace") is not None:
         out.append("a backfill never replaces or retires anything.")
     if package.get("reserve_through"):
@@ -294,11 +345,13 @@ def package_problems(package: dict[str, Any]) -> list[str]:
     return out
 
 
-def _header(document: dict[str, Any], ledger: Ledger, people: Mapping[str, str], version: str):
+def _header(
+    document: dict[str, Any], ledger: Ledger, people: Mapping[str, str], version: str, cohort: str
+):
     return {
         "format": PACKAGE_FORMAT,
         "format_version": ACTIVE_FORMAT_VERSION,
-        "cohort": HISTORY_COHORT,
+        "cohort": cohort,
         "reviewer": f"machine reader {version}"[:200],
         "mapping_version": version,
         "snapshot": {
@@ -310,7 +363,12 @@ def _header(document: dict[str, Any], ledger: Ledger, people: Mapping[str, str],
         "selection": {
             "ledger_sha256": ledger.sha256(),
             "inventory_version": ledger.version,
-            "criteria": "ABSENT, non-operational, valid reference, no tombstone note",
+            "criteria": "ABSENT, non-operational, valid reference, no tombstone note"
+            + (
+                ", decided NOT_SAME; or decided RECREATE of a proven import copy"
+                if cohort == DECIDED_HISTORY_COHORT
+                else ""
+            ),
             # Every person's decision the ledger applied: a later decision makes
             # a different package (and `plan` refuses this one).
             "decisions": ledger.decisions,
@@ -327,9 +385,11 @@ def build_package(
     people: Mapping[str, str] | None = None,
     reader: Reader | None = None,
     reader_version: str = "",
+    cohort: str = HISTORY_COHORT,
 ) -> Selection:
     """The CREATE package for the eligible rows, and every row left out with its
-    reason. Reads the reading and the ledger only; writes nothing."""
+    reason. ``cohort`` says which of the two historical packages. Reads the reading
+    and the ledger only; writes nothing."""
     if ledger.source_sha256 != document.get("sha256"):
         raise BackfillError("The ledger was not built from this reading (digests differ).")
     if reader is None:
@@ -338,8 +398,10 @@ def build_package(
     bundles = document.get("bundles") or {}
     taken = dt.datetime.fromisoformat(str(document["taken_at"]))
     as_of = taken.astimezone(TALLINN).date() if taken.tzinfo else taken.date()
-    header = _header(document, ledger, people, reader_version)
-    selection = Selection(package=None, reader_version=reader_version)
+    if cohort not in HISTORY_COHORTS:
+        raise BackfillError(f"{cohort!r} is not a historical cohort.")
+    header = _header(document, ledger, people, reader_version, cohort)
+    selection = Selection(package=None, reader_version=reader_version, cohort=cohort)
 
     # Lovable id → reference for every live topic, so a stage link can name its
     # successor; the importer links it only inside this package (`build_plan`).
@@ -354,10 +416,15 @@ def build_package(
             continue
         if row.category in REVIEW_CATEGORIES and not row.decision:
             selection.review.append(_review(row))
-        reason = eligible(row)
+        reason = eligible(row, cohort)
         if reason:
-            if reason != NOT_ABSENT:
-                selection.left_out.append(_left(row, reason))
+            # A decided row that is held all the same is never passed over in silence.
+            held = row.category in REVIEW_CATEGORIES and _decided_own_topic(row.decision)
+            if reason != NOT_ABSENT or held:
+                why = []
+                if reason == TOMBSTONE_HELD and _decided_own_topic(row.decision):
+                    why = _tombstone_problems(row.source_id, row.reference, row.decision)
+                selection.left_out.append(_left(row, reason, " ".join(why)))
             continue
         bundle = bundles.get(row.source_id)
         if bundle is None:
@@ -458,14 +525,53 @@ def validate(path_or_package: str | Path | dict[str, Any]) -> list[str]:
 
 def decision_problems(package: dict[str, Any]) -> list[str]:
     """A package bound to other inventory decisions than today's is stale (reads
-    the database: `lovable_pilot.build_plan` asks it of every history package)."""
+    the database: `lovable_pilot.build_plan` asks it of every history package).
+    A ``lovable-history-decided`` package holds only topics whose standing
+    decision is NOT_SAME and that no deleted Teema held, or RECREATE of a copy
+    still proven to be only an automatic import copy, whoever assembled it."""
     bound = (package.get("selection") or {}).get("decisions_sha256")
     if bound != canonical_sha256(decision_index()):
         return [
             f"{DECISIONS_CHANGED}; build the package again from the reading "
             "(lovable_inventory backfill --step package)."
         ]
-    return []
+    if package_cohort(package) != DECIDED_HISTORY_COHORT:
+        return []
+    standing = standing_decisions()
+    out: list[str] = []
+    for topic in package.get("topics") or []:
+        source_id, reference = _named(topic)
+        decision = standing.get(source_id)
+        if not _decided_own_topic(decision):
+            out.append(f"{reference}: no person decided it is a topic of its own.")
+            continue
+        out.extend(f"{reference}: {p}" for p in _tombstone_problems(source_id, reference, decision))
+    return out
+
+
+def _named(topic: Mapping[str, Any]) -> tuple[str, str]:
+    source = topic.get("source") or {}
+    return str(source.get("id") or "").lower(), str(topic.get("reference") or "")
+
+
+def recreated_references(package: dict[str, Any]) -> set[str]:
+    """The numbers the importer may give out again although a deleted Teema held
+    them: a ``lovable-history-decided`` package's topics with a standing RECREATE
+    whose copy is proven now. Empty for every other package."""
+    if package_cohort(package) != DECIDED_HISTORY_COHORT:
+        return set()
+    standing = standing_decisions()
+    out: set[str] = set()
+    for topic in package.get("topics") or []:
+        source_id, reference = _named(topic)
+        decision = standing.get(source_id)
+        if (
+            decision is not None
+            and decision["kind"] == "RECREATE"
+            and not _tombstone_problems(source_id, reference, decision)
+        ):
+            out.add(reference)
+    return out
 
 
 def plan(path_or_package: str | Path | dict[str, Any]) -> LovablePlan:
@@ -496,10 +602,13 @@ def apply(
     backup_set: str,
 ) -> lovable_pilot.ApplyReport:
     """Every gate is `lovable_pilot.apply_plan`'s; nothing here relaxes one."""
-    if operator_intent != HISTORY_COHORT:
-        raise BackfillError(f"Type --operator-intent {HISTORY_COHORT} to apply the backfill.")
+    package = _load(path_or_package)
+    named = package_cohort(package)
+    intent = named if named in HISTORY_COHORTS else HISTORY_COHORT
+    if operator_intent != intent:
+        raise BackfillError(f"Type --operator-intent {intent} to apply the backfill.")
     return lovable_pilot.apply_plan(
-        plan(path_or_package),
+        plan(package),
         operator_intent=operator_intent,
         expect_package_sha256=expect_package_sha256,
         expect_plan_sha256=expect_plan_sha256,

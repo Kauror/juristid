@@ -166,6 +166,10 @@ class LovableSyncRun(BaseModel):
     backup_set = models.CharField(max_length=40, blank=True)
     #: Aggregate counts only (`lovable_sync.RunCounts`); never a title or a name.
     counts = models.JSONField(default=dict, blank=True)
+    #: Every topic outside the followed cohorts, with its number and reason code
+    #: (`lovable_left_out.build`); ``None`` for a check, an earlier run, or a list
+    #: that could not be built.
+    left_out = models.JSONField(null=True, blank=True)
     verified = models.BooleanField(default=False)
     #: A short code and a sentence with no business content.
     error = models.CharField(max_length=300, blank=True)
