@@ -19,7 +19,7 @@
         {% if row.result.matter.stage %}
           <span class="badge">{{ row.result.matter.stage.label_et }}</span>
         {% endif %}
-        {% if row.result.matter.record_mode == "ARCHIVE" %}
+        {% if row.result.matter.shows_archive_mark %}
           <span class="badge badge--archive">Arhiiv</span>
         {% endif %}
         {% with status=row.result.matter.work_status %}

@@ -14,11 +14,12 @@ import threading
 
 import pytest
 from django.db import connection, transaction
+from django.urls import reverse
 from django.utils import timezone
 
 from app.audit.enums import ChangeEventType
 from app.audit.models import ChangeEvent
-from app.audit.visibility import scope_change_events
+from app.audit.visibility import READER_LINE_EVENT_TYPES, change_log_event_types
 from app.core.enums import Visibility
 from app.core.errors import DomainError
 from app.documents.containers import DDOC_MIME_TYPE, SIGNED_CONTAINER_MIME_TYPE
@@ -65,6 +66,13 @@ from tests.test_ddoc_container import ddoc
 pytestmark = pytest.mark.django_db
 
 LETTER = b"%PDF-1.4 arvamus"  # what `factories.send_opinion_through_services` sends
+
+SIGNED_ORIGINAL_EVENTS = frozenset(
+    {
+        ChangeEventType.SUBMISSION_SIGNED_ORIGINAL_ADDED,
+        ChangeEventType.SUBMISSION_SIGNED_ORIGINAL_REMOVED,
+    }
+)
 
 
 @pytest.fixture
@@ -187,10 +195,20 @@ def test_a_closed_matter_is_not_refused(matter, opinion, specialist, container):
     assert _row(matter) == before and before["is_open"] is False
 
 
-def test_the_event_is_shown_to_whoever_may_see_the_opinion(matter, opinion, specialist, container):
-    add_signed_original(submission=opinion, version=container())
-    events = ChangeEvent.objects.filter(event_type=ChangeEventType.SUBMISSION_SIGNED_ORIGINAL_ADDED)
-    assert scope_change_events(events, specialist).count() == 1
+def test_no_history_says_it_came(matter, opinion, specialist, container, client):
+    """The file is simply there (owner, 2.1.2027): recorded for the undo, shown nowhere."""
+    version = container()
+    client.force_login(specialist)
+    pages = [reverse(f"matters:{n}", args=[matter.pk]) for n in ("matter_detail", "matter_changes")]
+    add_signed_original(submission=opinion, version=version)
+    remove_signed_original(submission=opinion, version=version)
+    add_signed_original(submission=opinion, version=version)
+    kept = ChangeEvent.objects.filter(event_type__in=SIGNED_ORIGINAL_EVENTS)
+    assert kept.count() == 3
+    assert not SIGNED_ORIGINAL_EVENTS & (change_log_event_types() | READER_LINE_EVENT_TYPES)
+    for url in pages:
+        text = client.get(url).content.decode()
+        assert not [e.get_event_type_display() for e in kept if e.get_event_type_display() in text]
 
 
 # -- what it refuses -------------------------------------------------------

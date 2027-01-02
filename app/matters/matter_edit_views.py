@@ -827,7 +827,9 @@ def _immutable_facts(matter: Matter) -> list[tuple[str, str]]:
     What stays is provenance a colleague can act on: which kind of record this
     is, and which source row it came from.
     """
-    facts: list[tuple[str, str]] = [("Päritolu", matter.get_origin_display())]
+    facts: list[tuple[str, str]] = []
+    if not matter.is_made_from_onenote_page:  # an ordinary Teema (docs/adr/0285 §8)
+        facts.append(("Päritolu", matter.get_origin_display()))
     reference = matter.source_references.order_by("created_at").first()
     if reference is not None:
         where = reference.source_file_name or reference.source_system

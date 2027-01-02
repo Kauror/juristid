@@ -41,7 +41,6 @@ from django.db.models import Count, Max, prefetch_related_objects
 from django.utils import timezone
 
 from app.core.dates import format_estonian_date
-from app.matters.enums import RecordMode
 from app.matters.models import Matter
 from app.workflow.dates import format_at_precision, is_approximate
 from app.workflow.enums import Track
@@ -413,7 +412,7 @@ def _source(matter: Matter, facts: Facts) -> str:
 
 
 def _state(matter: Matter, facts: Facts) -> str:
-    archive = matter.record_mode == RecordMode.ARCHIVE
+    archive = matter.shows_archive_mark
     if matter.is_open:
         return "Arhiiv, avatud" if archive else "Avatud"
     word = "Arhiiv, suletud" if archive else "Suletud"

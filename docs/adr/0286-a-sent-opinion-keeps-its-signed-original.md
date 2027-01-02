@@ -27,8 +27,9 @@ file it is unconnected to its opinion. As an opinion's working document (`Docume
 5. **The opinion is not written.** Its letter, day, status, title and addressees stay, so no count moves.
 6. **`remove_signed_original` takes back only this.** It finds the row through the event that added it. A file recorded
    with the send cannot be taken off this way. The document stays on the Matter.
-7. **Both are audited,** as `SUBMISSION_SIGNED_ORIGINAL_ADDED` and `SUBMISSION_SIGNED_ORIGINAL_REMOVED`, seen in «Kõik
-   muudatused» by whoever may see the opinion, and not in `Teema käik`.
+7. **Both are recorded and shown nowhere,** as `SUBMISSION_SIGNED_ORIGINAL_ADDED` and `SUBMISSION_SIGNED_ORIGINAL_REMOVED`:
+   the undo needs the rows, a reader does not. The file is simply there, beside the letter (owner, 2.1.2027), so neither
+   `Teema käik` nor «Kõik muudatused» has a line for it (`HIDDEN_BY_DESIGN_EVENT_TYPES`).
 
 No signature is verified, as everywhere else (0015, 0125). There is no page and no command.
 

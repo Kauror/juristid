@@ -124,11 +124,11 @@ class ChangeEventType(models.TextChoices):
     # taken back (docs/adr/0286). Not a correction: no stated fact of the send moves.
     SUBMISSION_SIGNED_ORIGINAL_ADDED = (
         "SUBMISSION_SIGNED_ORIGINAL_ADDED",
-        "Arvamuse allkirjastatud originaal lisatud",
+        "Arvamuse saadetud fail seotud",
     )
     SUBMISSION_SIGNED_ORIGINAL_REMOVED = (
         "SUBMISSION_SIGNED_ORIGINAL_REMOVED",
-        "Arvamuse allkirjastatud originaal eemaldatud",
+        "Arvamuse saadetud faili seos eemaldatud",
     )
     # -- docs/adr/0093: what one letter argued about, and where it was written up
     #

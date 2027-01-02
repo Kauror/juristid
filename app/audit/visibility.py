@@ -119,8 +119,6 @@ def _child_families() -> tuple[tuple[tuple[str, ...], Any, dict[str, str]], ...]
                 ChangeEventType.SUBMISSION_SUPERSEDED,
                 ChangeEventType.SUBMISSION_RECIPIENTS_CHANGED,
                 ChangeEventType.SUBMISSION_CORRECTED,
-                ChangeEventType.SUBMISSION_SIGNED_ORIGINAL_ADDED,
-                ChangeEventType.SUBMISSION_SIGNED_ORIGINAL_REMOVED,
             ),
             Submission,
             direct,
@@ -394,6 +392,10 @@ HIDDEN_BY_DESIGN_EVENT_TYPES: frozenset[str] = frozenset(
         ChangeEventType.SUBMISSION_TAG_REMOVED,
         ChangeEventType.SUBMISSION_OVERVIEW_LINKED,
         ChangeEventType.SUBMISSION_OVERVIEW_UNLINKED,
+        # The signed file is simply there, beside the letter: no history says it
+        # came (owner, 2.1.2027; docs/adr/0286 §7). The rows are kept for the undo.
+        ChangeEventType.SUBMISSION_SIGNED_ORIGINAL_ADDED,
+        ChangeEventType.SUBMISSION_SIGNED_ORIGINAL_REMOVED,
         # The department's reference vocabulary: these name no Matter.
         ChangeEventType.ORGANISATION_CREATED,
         ChangeEventType.ORGANISATION_RENAMED,

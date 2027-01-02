@@ -19,7 +19,16 @@ from tests import factories
 pytestmark = pytest.mark.django_db
 
 TITLE = "Kuukivimi leht"
-BANNER = "Arhiveeritud OneNote'i leht. Teema on suletud."
+#: What no page says about one of these (docs/adr/0285 §8).
+MARKS = (
+    "Arhiveeritud",
+    "Arhiivikirje",
+    "Imporditud OneNote'ist",
+    "Kirje liik",
+    "Päritolu",
+    "pole allikas kirjas",
+    "badge--archive",
+)
 
 
 def make(*titles: str) -> list[Matter]:
@@ -142,15 +151,30 @@ def test_search_and_the_address_find_them(ours, client, specialist):
     client.force_login(specialist)
     page = client.get(reverse("matters:matter_detail", args=[ours.pk]))
     assert page.status_code == 200
-    text = page.content.decode().replace("&#x27;", "'")
-    assert text.count(BANNER) == 1
+    found = client.get(reverse("search:search"), {"q": "Kuukivimi"}).content.decode()
+    assert TITLE in found and "Lõpetatud" in found and "badge--archive" not in found
 
 
-def test_the_banner_is_theirs_alone(ours, older, client, specialist):
+def _said_about(client: Any, matter: Matter) -> str:
+    """Everything the Teema's pages say, its history and its edit page included."""
+    names = ("matter_detail", "matter_documents", "matter_changes", "matter_edit")
+    pages = [client.get(reverse(f"matters:{name}", args=[matter.pk])) for name in names]
+    assert {page.status_code for page in pages} == {200}
+    return " ".join(page.content.decode().replace("&#x27;", "'") for page in pages)
+
+
+def test_to_a_reader_it_is_a_finished_teema_and_nothing_more(ours, older, client, specialist):
+    """Owner, 2.1.2027: «It is a topic. If it's finished, it says it's finished.»"""
     client.force_login(specialist)
-    page = client.get(reverse("matters:matter_detail", args=[older.pk])).content.decode()
-    assert BANNER not in page.replace("&#x27;", "'")
-    assert older.shows_register_archive_notice and not ours.shows_register_archive_notice
+    assert ours.work_status.label == "Lõpetatud"
+    said = _said_about(client, ours)
+    assert "Lõpetatud" in said and "Teema on suletud." in said
+    for word in MARKS:
+        assert word not in said, word
+    # An older OneNote-only record is not ours to reword.
+    assert older.shows_register_archive_notice and older.shows_archive_mark
+    assert older.work_status.label == "Mitteaktiivne"
+    assert "Arhiivikirje." in _said_about(client, older)
 
 
 def test_the_search_filters_do_not_hide_them(ours, client, specialist):
@@ -300,7 +324,6 @@ def test_a_reopened_one_is_an_ordinary_teema_for_good(ours, client, specialist, 
     client.force_login(specialist)
     page = reverse("matters:matter_detail", args=[ours.pk])
     assert not any(_on_the_lists(client).values())
-    assert BANNER in client.get(page).content.decode()
 
     Matter.objects.filter(pk=ours.pk).update(owner=specialist)
     ours.refresh_from_db()
@@ -320,11 +343,10 @@ def test_a_reopened_one_is_an_ordinary_teema_for_good(ours, client, specialist, 
     assert ours in full_population(specialist)
     assert readers.list_matters(specialist, is_open=True, record_mode="FULL")["total"] == 1
     body = client.get(page).content.decode()
-    assert BANNER not in body and "Arhiivikirje" not in body
+    assert "Arhiveeritud" not in body and "Arhiivikirje" not in body
 
     close_matter(matter=ours, disposition=Disposition.COMPLETED, actor=specialist)
     assert Matter.objects.without_onenote_archive().filter(pk=ours.pk).exists()
     assert _on_the_lists(client)["closed"]
-    assert BANNER not in client.get(page).content.decode()
     # The mark alone, for the Lovable replacement, its inventory and the undo.
     assert list(Matter.objects.made_from_onenote_page()) == [ours]

@@ -23,7 +23,7 @@ Teemad would put old, undated, ownerless rows into every list and every yearly f
    AI helpers, reminders, the bulk hand-over and the Lovable inventory. It is never the default manager: search, the
    Teema page, permissions, file checks and deletion must still see them. **Only while nobody has reopened it:** «Ava
    uuesti» makes it a full record for good, and from then on it is an ordinary Teema everywhere, open or closed again,
-   without the sentence of point 8.
+   which its page already looked like (point 8).
 4. **`?paritolu=LEGACY_ONENOTE` shows them**, because that address asks for them. With `andmed=paris`, the address a
    statistic opens, it does not: a figure's list holds what the figure counted.
 5. **The register's replacement and the Lovable inventory go by the mark alone**
@@ -36,7 +36,10 @@ Teemad would put old, undated, ownerless rows into every list and every yearly f
    `app/matters/deletion.py`, `undo_onenote_archive`. It refuses the whole undo if a person has done anything on one of
    them, and if files have come since unless `--allow-files` says so. The stored bytes stay as orphans, so a database
    restore reverses it.
-8. **The Teema says what it is:** «Arhiveeritud OneNote'i leht. Teema on suletud.»
+8. **To a reader it is a finished Teema like any other** (owner, 2.1.2027: «It is a topic. If it's finished, it says it's
+   finished»). Its badge is «Lõpetatud», its files are in the file list, and no page calls it an archive record, an import
+   or a OneNote page: no banner, no «Arhiiv» badge in search, no «Kirje liik», no «Päritolu», no creation row in `Teema
+   käik` (`Matter.shows_archive_mark`). The mark stays in the database for points 3, 5 and 7.
 
 ## Consequences
 

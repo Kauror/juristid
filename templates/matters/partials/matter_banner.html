@@ -44,7 +44,7 @@ paragraph. The banner's own action slot keeps it inside and at the right.
         badge beside the title, and is not said a second time here (P7-008,
         owner's plan of 22.12.2026; it was, since QA-03 / F-08).
       {% endcomment %}
-      {% if continuations.successor %}Jätkub teemas <a href="{% url 'matters:matter_detail' pk=continuations.successor.pk %}">{% continuation_label continuations.successor %}</a>{% if continuations.successor.display_reference %} ({{ continuations.successor.title|truncatechars:60 }}){% endif %}{% elif continuations.hidden_after %}Jätkub teemas, mida siit avada ei saa{% elif matter.closure_reason_label %}{{ matter.closure_reason_label }}{% elif matter.record_mode == 'ARCHIVE' %}Lõpetamise põhjus pole allikas kirjas.{% endif %}{% if matter.disposition_reason %} — {{ matter.disposition_reason }}{% endif %}
+      {% if continuations.successor %}Jätkub teemas <a href="{% url 'matters:matter_detail' pk=continuations.successor.pk %}">{% continuation_label continuations.successor %}</a>{% if continuations.successor.display_reference %} ({{ continuations.successor.title|truncatechars:60 }}){% endif %}{% elif continuations.hidden_after %}Jätkub teemas, mida siit avada ei saa{% elif matter.closure_reason_label %}{{ matter.closure_reason_label }}{% elif matter.shows_archive_mark %}Lõpetamise põhjus pole allikas kirjas.{% endif %}{% if matter.disposition_reason %} — {{ matter.disposition_reason }}{% endif %}
       {% if matter.closed_at %}<span class="muted">({{ matter.closed_at|date:"j.n.Y" }})</span>{% endif %}
     </p>
     {% comment %}
@@ -130,11 +130,7 @@ paragraph. The banner's own action slot keeps it inside and at the right.
   which is ARCHIVE only because its undated closure can be held no other way
   (`Matter.shows_register_archive_notice`, docs/adr/0148 §5).
 {% endcomment %}
-{% if matter.is_onenote_archive %}
-  <div class="banner banner--archive">
-    <p class="banner__text">Arhiveeritud OneNote'i leht. Teema on suletud.</p>
-  </div>
-{% elif matter.shows_register_archive_notice %}
+{% if matter.shows_register_archive_notice %}
   <div class="banner banner--archive">
     <p class="banner__text">
       <strong>Arhiivikirje.</strong>

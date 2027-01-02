@@ -800,6 +800,15 @@ class Matter(BaseModel):
         return work_status_of(self)
 
     @property
+    def shows_archive_mark(self) -> bool:
+        """Whether a page may call this an archive record.
+
+        Never one made from a OneNote page: to a reader that is a finished Teema
+        like any other (docs/adr/0285 §8).
+        """
+        return self.record_mode == RecordMode.ARCHIVE and not self.is_made_from_onenote_page
+
+    @property
     def is_onenote_archive(self) -> bool:
         """Whether this is a OneNote page's archive Teema nobody has reopened (docs/adr/0285)."""
         return self.record_mode == RecordMode.ARCHIVE and self.is_made_from_onenote_page
@@ -830,7 +839,7 @@ class Matter(BaseModel):
         if self.record_mode != RecordMode.ARCHIVE:
             return False
         if self.is_made_from_onenote_page:
-            return False  # never the register's; its own sentence while archived (docs/adr/0285)
+            return False  # a finished Teema, and nothing more is said (docs/adr/0285 §8)
         if self.pilot_imports.exists():
             return False
         # Every Lovable cohort (docs/adr/0202 §1; the historical backfill's
