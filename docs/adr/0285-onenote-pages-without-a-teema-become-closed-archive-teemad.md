@@ -42,6 +42,11 @@ Teemad would put old, undated, ownerless rows into every list and every yearly f
    or a OneNote page: no banner, no «Arhiiv» badge in search, no «Kirje liik», no «Päritolu» (both cells empty in the Excel), no creation row in `Teema
    käik` (`Matter.shows_archive_mark`). The mark stays in the database for points 3, 5 and 7.
 
+9. **A finished subject that has no OneNote page may come the same way** (owner, 2.1.2027, on the subjects the
+   department's file folders hold and the register does not: «let's add them all»). Its row names a `source` key
+   («set/key») instead of pages, once in all lists, and there is no `PAGE` record. Everything else above holds: the same
+   mark, the same gates, the same undo. Its files come by their own import and are taken back by that one first.
+
 ## Consequences
 
 - A new figure, suggestion or work surface must name the method. `tests/test_onenote_archive_surfaces.py` and
