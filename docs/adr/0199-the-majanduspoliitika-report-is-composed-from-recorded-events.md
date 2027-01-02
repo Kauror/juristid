@@ -123,10 +123,10 @@ fetched) is the department's report as it has been sent to the board (owner,
 2026-11-02): A4 portrait, 2.5 cm margins, Times New Roman 12; the fixed opening
 of the action plan **of the report's year** (`report_builder/plan_text.py`,
 `PLANS` — two bold lines, «Tegevused ja eesmärgid» and the two-column plan
-table; a newly approved year is one more `Plan` there). Only 2026 is
-registered. A period in a year without a plan, or across New Year, says so on
-the page and is refused for export (`plan_text.problem_for`), the draft kept —
-no other year's plan is ever put in front of a period; «Täitmine: 01.10.2026 – 31.10.2026» in bold; one table
+table). Only 2026 is registered, and a later year opens with the same text
+under its own year (amendment of 2027-01-02). A period before 2026, or across
+New Year, says so on the page and is refused for export
+(`plan_text.problem_for`), the draft kept; «Täitmine: 01.10.2026 – 31.10.2026» in bold; one table
 «Teema | Kuupäev | Kellele | Selgitus», nothing merged, the header row repeated
 (`w:tblHeader`), no `cantSplit` on any row; then the day it was made and the
 signers in bold. The signers are a field of the draft («Allkirjastajad», default
@@ -185,3 +185,20 @@ as a registered letter — with identities `L<outcome id>` and `T<deadline id>`.
 own same-act merge (ADR 0216 §5) already drops an imported statement within seven days of a
 registered send, and an imported statement on a source-4 `VÄLJA` day on the same Teema is
 that row. Read as the requesting user over visible real Teemad, as every other source.
+
+## Amendment 2027-01-02 — the opening text stays until it changes
+
+- Status: accepted (owner, 2.1.2027: «There is no new 2027 plan. … If they change, we will
+  make those changes if need be. But currently, we go on as we used to.»). No migration, no
+  new wording on any page.
+
+§4 refused every period in a year without a registered plan, so that no year's plan stood
+in front of another year. The department writes no new plan each year: the text stays the
+same until somebody changes it, and the refusal would have stopped the Word report from
+1 February 2027, and again every January after.
+
+A year without a `Plan` of its own now opens with the latest earlier one, its year changed
+in the headings and nothing else touched (`plan_text.plan_for`). A changed text is one more
+`Plan`, which holds from its year on; earlier years keep theirs. A period before the first
+registered year, or across New Year, is still refused. The year is written in the headings
+only, and a test holds that.
