@@ -15,11 +15,11 @@
   <nav class="segmented" aria-label="Seotuse järgi">
     <a class="segmented__option {% if not tied %}is-active{% endif %}"
        {% if not tied %}aria-current="true"{% endif %}
-       href="{{ list_path }}{% querystring seotud=None leht=None aasta=None %}">Teemata
+       href="{{ list_path }}{% querystring seotud=None leht=None aasta=None kaust=None %}">Teemata
       <span class="segmented__count">{{ loose_total }}</span></a>
     <a class="segmented__option {% if tied %}is-active{% endif %}"
        {% if tied %}aria-current="true"{% endif %}
-       href="{{ list_path }}{% querystring seotud='jah' leht=None aasta=None %}">Seotud
+       href="{{ list_path }}{% querystring seotud='jah' leht=None aasta=None kaust=None %}">Seotud
       <span class="segmented__count">{{ tied_total }}</span></a>
   </nav>
 
@@ -40,6 +40,16 @@
               <option value="{{ found }}" {% if year == found|stringformat:"s" %}selected{% endif %}>{{ found }}</option>
             {% endfor %}
             <option value="teadmata" {% if year == "teadmata" %}selected{% endif %}>Kuupäev teadmata</option>
+          </select>
+        </label>
+        <label class="field field--wide">
+          <span class="field__label">Kaust</span>
+          <select class="field__input" name="kaust">
+            <option value="">Kõik</option>
+            {% if folder and folder not in folders %}<option value="{{ folder }}" selected>{{ folder|truncatechars:110 }}</option>{% endif %}
+            {% for found in folders %}
+              <option value="{{ found }}" {% if folder == found %}selected{% endif %}>{{ found|truncatechars:110 }}</option>
+            {% endfor %}
           </select>
         </label>
       </div>
@@ -90,7 +100,7 @@
                 {% endif %}
               </td>
               <td class="table__title"><a href="{% url 'submissions:loose_detail' pk=file.pk %}">{{ file.original_filename|truncatechars:110 }}</a></td>
-              <td>{{ file.source_folder|default:"—" }}</td>
+              <td>{% if file.source_folder %}<a href="{{ list_path }}{% querystring kaust=file.source_folder leht=None %}">{{ file.source_folder }}</a>{% else %}—{% endif %}</td>
               {% if tied %}<td><a href="{% url 'matters:matter_detail' pk=file.document.matter_id %}">{% if file.document.matter.display_reference %}{{ file.document.matter.display_reference }} · {% endif %}{{ file.document.matter.title|truncatechars:80 }}</a></td>{% endif %}
             </tr>
           {% endfor %}
@@ -100,6 +110,6 @@
     </div>
     {% include "components/pagination.html" with page=page query_string=query_string nouns="fail,faili" %}
   {% else %}
-    <p class="empty">{% if term or year %}Ühtegi sellist faili ei leitud.{% else %}Ühtegi faili ei ole.{% endif %}</p>
+    <p class="empty">{% if term or year or folder %}Ühtegi sellist faili ei leitud.{% else %}Ühtegi faili ei ole.{% endif %}</p>
   {% endif %}
 {% endblock %}

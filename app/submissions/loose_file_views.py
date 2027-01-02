@@ -73,6 +73,7 @@ def loose_list(request: HttpRequest) -> HttpResponse:
     tied = request.GET.get("seotud") == "jah"
     term = clean_query(request.GET.get("q", ""))
     year = request.GET.get("aasta", "").strip()
+    folder = request.GET.get("kaust", "").replace("\x00", "")
 
     rows: QuerySet[LooseFile] = visible.on_a_teema() if tied else visible.without_teema()
     if term:
@@ -81,6 +82,16 @@ def loose_list(request: HttpRequest) -> HttpResponse:
         rows = rows.filter(document_date__year=int(year))
     elif year == "teadmata":
         rows = rows.filter(document_date=None)
+    # The whole folder and nothing else, so that «all on this page» can be tied at once;
+    # the search also finds files that only mention its words.
+    folders = list(
+        rows.exclude(source_folder="")
+        .order_by("source_folder")
+        .values_list("source_folder", flat=True)
+        .distinct()
+    )
+    if folder:
+        rows = rows.filter(source_folder=folder)
     page = Paginator(
         rows.select_related("document__matter").defer(
             "body", "search_words", "search_estonian", "search_simple"
@@ -99,6 +110,8 @@ def loose_list(request: HttpRequest) -> HttpResponse:
             "tied": tied,
             "term": term,
             "year": year,
+            "folder": folder,
+            "folders": folders,
             "years": [
                 found
                 for found in visible.annotate(found=ExtractYear("document_date"))

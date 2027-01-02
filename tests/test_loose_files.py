@@ -73,6 +73,16 @@ def test_the_year_filter_and_an_unknown_date(signed_in):
     assert listed(signed_in, aasta="²019") == ["KMS_eelnou-2019.txt", "kuupaevata.txt"]
 
 
+def test_the_folder_filter_takes_the_folder_and_nothing_that_mentions_it(signed_in):
+    keep("a.txt", b"Pakendid", folder="Pakendid")
+    read(keep("b.txt", b"Siin on juttu: Pakendid", folder="Maksud"))
+    keep("c.txt", b"c", folder="Pakendid / 2019")
+    assert len(listed(signed_in, q="Pakendid")) == 3
+    assert listed(signed_in, kaust="Pakendid") == ["a.txt"]
+    page = signed_in.get(reverse("submissions:loose_files")).content.decode()
+    assert '<option value="Pakendid / 2019"' in page and "?kaust=Pakendid" in page
+
+
 def test_the_tab_is_there_only_while_there_are_files(signed_in):
     address = reverse("submissions:loose_files")
     assert address not in signed_in.get(reverse("submissions:sent")).content.decode()
