@@ -807,7 +807,7 @@ def test_the_plan_uses_the_central_evidence_registry():
     from app.documents.references import EVIDENCE_REFERENCES
 
     labels = {reference.label for reference in EVIDENCE_REFERENCES}
-    assert labels == {"DocumentVersion", "OpinionArchiveBinary"}
+    assert labels == {"DocumentVersion", "OpinionArchiveBinary", "LooseFile"}
 
 
 def test_an_empty_plan_is_safe_and_says_nothing_about_real_matters(specialist):
