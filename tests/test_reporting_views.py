@@ -12,6 +12,7 @@ import pytest
 from django.urls import reverse
 
 from app.accounts.enums import AuthMode
+from app.matters.models import Matter
 from app.reporting.context import DEFAULT_PERIOD, parse_period, period_options
 from tests.synthetic_statistics import RESTRICTED_ONLY_WORD
 
@@ -67,6 +68,9 @@ def test_the_address_of_seis_opens_ulevaade_with_its_period_and_person(client, w
     assert client.get(seis, {"periood": "2025"}).url == "/statistika/?periood=aasta&aasta=2025"
     # A year Ülevaade cannot show is not carried.
     assert client.get(seis, {"periood": "2008"}).url == "/statistika/"
+    # Ülevaade opens on the twelve months up to today; in January nothing else of
+    # Martin's has arrived yet.
+    Matter.objects.filter(pk=world.native_waiting.pk).update(received_date=world.today)
     person = client.get(seis, {"vastutaja": str(world.martin.pk)}, follow=True)
     assert person.context["jurist"] == f"u:{world.martin.pk}"
     assert person.context["side"]["people"].segments

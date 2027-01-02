@@ -332,12 +332,11 @@ def build_world(today: date | None = None) -> World:
     previous = current - 1
     archive = current - 8
 
-    def this_year(month: int, day: int) -> date:
+    def sent_this_year(month: int, day: int) -> date:
         """That day of the current year, or today while it still lies ahead.
 
-        The product refuses a send or an arrival in the future, and its lists
-        stop at today. Until spring a fixed day of this year is such a day, and
-        every Statistika count disagreed with its list from 1 January 2027.
+        The product refuses a send in the future and its list of sent opinions
+        stops at today, so until May the count and its list disagreed.
         """
         return min(date(current, month, day), today)
 
@@ -382,7 +381,7 @@ def build_world(today: date | None = None) -> World:
         owner=sandra,
         stage=stage,
         track=Track.DOMESTIC,
-        received_date=this_year(2, 3),
+        received_date=date(current, 2, 3),
         response_deadline=today + timedelta(days=10),
     )
     # A relation, so it is written after the row exists rather than passed to
@@ -398,7 +397,7 @@ def build_world(today: date | None = None) -> World:
         reference_year=current,
         reference_number=2,
         reporting_year=current,
-        received_date=this_year(3, 1),
+        received_date=date(current, 3, 1),
     )
 
     native_waiting = Matter.objects.create(
@@ -412,7 +411,7 @@ def build_world(today: date | None = None) -> World:
         stage=stage,
         track=Track.EU_INITIATIVE,
         addressee_organisation=ministry,
-        received_date=this_year(1, 15),
+        received_date=date(current, 1, 15),
     )
     native_waiting.policy_areas.add(area_env)
 
@@ -466,7 +465,7 @@ def build_world(today: date | None = None) -> World:
         stage=stage,
         track=Track.DOMESTIC,
         visibility=Visibility.RESTRICTED,
-        received_date=this_year(4, 4),
+        received_date=date(current, 4, 4),
     )
     restricted.source_organisations.set([partner])
     restricted.policy_areas.add(area_tax)
@@ -575,39 +574,39 @@ def build_world(today: date | None = None) -> World:
         matter=native_open,
         author=sandra,
         kind=EntryKind.MEETING,
-        occurred_at=_at(this_year(2, 10)),
+        occurred_at=_at(date(current, 2, 10)),
         body="<p>Kohtumine ministeeriumi esindajatega.</p>",
     )
     Entry.objects.create(
         matter=native_open,
         author=sandra,
         kind=EntryKind.NOTE,
-        occurred_at=_at(this_year(2, 12)),
+        occurred_at=_at(date(current, 2, 12)),
         body="<p>Sisemine märkus seisukoha kohta.</p>",
     )
     Entry.objects.create(
         matter=restricted,
         author=sandra,
         kind=EntryKind.NOTE,
-        occurred_at=_at(this_year(4, 5)),
+        occurred_at=_at(date(current, 4, 5)),
         body=f"<p>Liikme konfidentsiaalne {RESTRICTED_ONLY_WORD}.</p>",
     )
 
     # -- submissions -------------------------------------------------------
 
     submissions = {
-        "first": _submission(native_open, title="Esimene arvamus", sent_on=this_year(3, 5)),
+        "first": _submission(native_open, title="Esimene arvamus", sent_on=sent_this_year(3, 5)),
         "second": _submission(
             native_open,
             title="Taiendav arvamus",
-            sent_on=this_year(5, 6),
+            sent_on=sent_this_year(5, 6),
             kind=SubmissionKind.SUPPLEMENTARY_OPINION,
         ),
         "previous_year": _submission(
             native_closed, title="Eelmise aasta arvamus", sent_on=date(previous, 9, 9)
         ),
         "restricted": _submission(
-            restricted, title="Konfidentsiaalne arvamus", sent_on=this_year(4, 20)
+            restricted, title="Konfidentsiaalne arvamus", sent_on=sent_this_year(4, 20)
         ),
         "draft": _submission(native_waiting, title="Koostamisel arvamus", sent_on=None),
     }
@@ -665,7 +664,7 @@ def build_world(today: date | None = None) -> World:
         key="restricted",
         title="Liikme materjalid",
         section=SECTION_RESTRICTED,
-        created=this_year(4, 4),
+        created=date(current, 4, 4),
         order=3,
         text=f"Konfidentsiaalne {RESTRICTED_ONLY_WORD} liikme kohta.",
     )
