@@ -124,6 +124,7 @@ from app.matters.response_deadlines import (
     change_response_deadline,
     resolve_response_deadline,
 )
+from app.matters.return_link import return_query
 from app.matters.source_ownership import (
     SOURCE_OWNED_NOTICE,
 )
@@ -759,6 +760,8 @@ def _edit_context(
         "matter": matter,
         "form": form,
         "source_owned_notice": SOURCE_OWNED_NOTICE,
+        # The Teemad list the Teema was opened from, kept across a refused save.
+        "return_query": return_query(request),
         # Under the name `procedural_link_create.html` reads, because it is the
         # same block: `Uus teema` and `Muuda teemat` draw one control from one
         # partial, which is what stops `Link` and `Nimetus` drifting apart
