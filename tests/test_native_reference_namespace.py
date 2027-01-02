@@ -418,10 +418,14 @@ def test_a_reader_is_still_refused(lovable_is_source, url):
 
 
 def test_after_cutover_creation_continues_lovables_sequence(lovable_is_source, specialist):
+    from django.utils import timezone
+
+    year = timezone.localdate().year
+    MatterReferenceSequence.objects.update_or_create(year=year, defaults={"last_number": 240})
     _mode(SyncMode.OFF, cut_over=True)
     response = _create_through_the_form(_client(specialist), "Pärast üleminekut")
     assert response.status_code == 302
-    assert Matter.objects.get(title="Pärast üleminekut").display_reference == "2026_241"
+    assert Matter.objects.get(title="Pärast üleminekut").display_reference == f"{year}_241"
 
 
 # ---------------------------------------------------------------------------

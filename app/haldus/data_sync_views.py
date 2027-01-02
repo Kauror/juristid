@@ -89,7 +89,7 @@ def recorded_message(lane: str, done: str) -> str:
     runner is there to do it (`sync_admin.runner_status`)."""
     runner = sync_admin.runner_status(lane)
     if runner.active:
-        soon = "Taotlus on salvestatud; serveri käivitaja võtab selle üles mõne minuti jooksul."
+        soon = "Taotlus on salvestatud; serveri käivitaja võtab selle üles kuni 20 minuti jooksul."
         return f"{soon} {done}"
     return f"Taotlus on salvestatud, kuid seda pole veel käivitatud. {runner.note}"
 
