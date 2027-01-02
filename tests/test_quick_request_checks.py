@@ -1,4 +1,4 @@
-"""The one question each request job asks before it starts Django (docs/adr/0285).
+"""The one question each request job asks before it starts Django (docs/adr/0288).
 
 The SQL is taken from `scripts/deploy/lib.sh` itself and put to the real tables, so a
 renamed column or state fails here and not as a slower server. What matters is the one

@@ -194,7 +194,7 @@ class DataSyncRequest(BaseModel):
 
 
 #: A heartbeat older than this means the on-demand runner is not firing.
-#: The cron line fires every 20 minutes (docs/adr/0285): one missed firing is not silence, two are.
+#: The cron line fires every 20 minutes (docs/adr/0288): one missed firing is not silence, two are.
 RUNNER_SILENT_AFTER_MINUTES = 45
 
 

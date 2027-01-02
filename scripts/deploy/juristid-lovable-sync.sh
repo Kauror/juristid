@@ -44,7 +44,7 @@
 # On demand (docs/adr/0213; brief 2026-11-09 §7 «Sünkrooni nüüd»): the web never
 # reaches Lovable and never runs a synchronisation itself; it records a
 # `DataSyncRequest`. This mode first asks the database container one question (lib.sh
-# `quick_sync_sql`, docs/adr/0285): with no open request it writes the heartbeat's time and
+# `quick_sync_sql`, docs/adr/0288): with no open request it writes the heartbeat's time and
 # the firing ends, without a container. Otherwise, and whenever that question is not
 # answered, it asks the application, per lane, whether one waits (`manage.py data_sync_requests poll --kind <lane>`: no credentials, no
 # Lovable; it also records the runner's heartbeat, so Haldus can say plainly

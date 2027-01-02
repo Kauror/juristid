@@ -223,7 +223,7 @@ POLL = "data_export_requests poll"
 
 
 def test_with_nothing_to_do_the_application_is_not_asked(asked):
-    """docs/adr/0285: one question to the running database, and the firing ends."""
+    """docs/adr/0288: one question to the running database, and the firing ends."""
     kept = "juristid-eksport-2026-12-23-1200-zip"
     (asked.out / "eksport" / kept).mkdir()
     (asked.fake / "quick").write_text(f"NOTHING {kept}\n")

@@ -188,7 +188,7 @@ def _quick(host: dict[str, Path]) -> list[str]:
 
 
 def test_on_demand_with_nothing_waiting_starts_no_container(host):
-    """docs/adr/0285: one question to the running database, and the firing ends."""
+    """docs/adr/0288: one question to the running database, and the firing ends."""
     (host["fake"] / "quick").write_text("NOTHING\n")
     result = run(host, "--on-demand")
     assert result.returncode == 0, result.stdout + result.stderr

@@ -610,7 +610,7 @@ database_owner_now() {
     </dev/null 2>/dev/null
 }
 
-# -- is there anything to do? (docs/adr/0285) --
+# -- is there anything to do? (docs/adr/0288) --
 #
 # The two jobs behind Haldus -> Andmete sünkroonimine and Haldus -> Eksport ask the database
 # this first, inside its running container, and start Django only for work. `NOTHING` is the

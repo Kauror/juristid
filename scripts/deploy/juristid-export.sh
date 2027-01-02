@@ -16,7 +16,7 @@
 # minutes (deploy/unraid-main/cron/juristid-export.cron): it deletes exports past their
 # days (once an hour outside the export's hours), and makes one only when an administrator asked for it.
 # With nothing to delete and nothing asked for, one question to the database container ends it
-# (lib.sh `quick_export_sql`, docs/adr/0285). What keeps an export from
+# (lib.sh `quick_export_sql`, docs/adr/0288). What keeps an export from
 # starting (the hour, a held lock) is then no failure: the request waits for the next firing.
 #
 # For a test only: JURISTID_HOST_LOCK, JURISTID_CYCLE_LOCK, JURISTID_EXPORT_NOW

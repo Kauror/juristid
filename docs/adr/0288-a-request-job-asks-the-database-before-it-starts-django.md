@@ -1,4 +1,4 @@
-# 0285 — A request job asks the database before it starts Django
+# 0288 — A request job asks the database before it starts Django
 
 Date: 2027-01-02 · Status: **Proposed** (asked for by the owner, 02.01.2027: lighter checks, every 20 minutes). No migration.
 Amends how often 0213 §9.6 and 0268 §10 ask and what an idle firing costs, not what they run.

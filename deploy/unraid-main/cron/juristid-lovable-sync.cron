@@ -1,4 +1,4 @@
-# Haldus -> Andmete sünkroonimine, the on-demand lane (docs/adr/0213 §9.6, docs/adr/0285): every
+# Haldus -> Andmete sünkroonimine, the on-demand lane (docs/adr/0213 §9.6, docs/adr/0288): every
 # 20 minutes, run the synchronisation or OneNote import an administrator asked for, if any.
 # The nightly run is the cycle's (juristid-nightly.cron, docs/adr/0229), not this file's.
 # Installed by an authorised deployment as
