@@ -346,6 +346,7 @@ def _verify(
     namespace: str = "juristid-release-live",
     after: bytes | None = None,
     paper: bytes | None = None,
+    published_too: bool = True,
     publisher: tuple[str, str] = ("publisher", "juristid-publish-live"),
     **options: str,
 ) -> subprocess.CompletedProcess[str]:
@@ -368,7 +369,7 @@ def _verify(
         "--publication-signature": f"{published.as_posix()}.sig",
         **{"--" + k.replace("_", "-"): v for k, v in options.items()},
     }
-    if chosen["--key-class"] == "test":
+    if chosen["--key-class"] == "test" or not published_too:
         chosen.pop("--publication")
         chosen.pop("--publication-signature")
     return subprocess.run(  # noqa: S603
@@ -498,6 +499,19 @@ def test_a_test_release_is_for_the_test_server_only(tmp_path, keys):
     # Signed by the live key and still saying `test`: the document's own word counts as well.
     done = _verify(tmp_path, keys, raw)
     assert done.returncode == 1 and "it is for a test server" in done.stderr
+
+
+@needs_tools
+def test_a_server_that_wants_one_signature_takes_one_and_not_a_second(tmp_path, keys):
+    one = ("--signatures", "1")
+    assert _verify(tmp_path, keys, _raw(_doc()), *one, published_too=False).returncode == 0
+    assert _verify(tmp_path, keys, _raw(_doc()), published_too=False).returncode != 0
+    # A paper that would not be read is not passed over in silence.
+    assert _verify(tmp_path, keys, _raw(_doc()), *one).returncode == 64
+    # And it is for live servers: a test server's release is never taken on one signature.
+    raw = _raw(_doc(key_class="test"))
+    signed = {"key": "test", "namespace": "juristid-release-test", "key_class": "test"}
+    assert _verify(tmp_path, keys, raw, *one, **signed).returncode != 0
 
 
 @needs_tools

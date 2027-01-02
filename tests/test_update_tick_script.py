@@ -434,7 +434,7 @@ def test_a_false_signature_is_told_once_a_day_and_never_installed(site, name):
 
 
 def test_a_release_that_needs_newer_host_files_waits_and_says_so(site):
-    site.upload(host_version=2)
+    site.upload(host_version=99)
     assert site.tick().returncode == 0
     offer = site.report()["offer"]
     assert offer["sequence"] == 5 and offer["needs_host_files"]
@@ -444,6 +444,41 @@ def test_a_release_that_needs_newer_host_files_waits_and_says_so(site):
     site.now += 60
     site.tick()
     assert site.serves(OLD_TAG) and site.heard() == ["NOT_STARTED WITHDRAWN"]
+
+
+def _signed_once(site: Site, sequence: int = 5) -> Path:
+    """What sign-release.yml leaves at GitHub: `test-<N>`, which no person published."""
+    site.settings(UPDATE_SIGNATURES="1")
+    site.upload(sequence, tag=f"test-{sequence}")
+    there = site.fake / "web" / f"test-{sequence}"
+    for name in ("publication.json", "publication.json.sig"):
+        (there / name).unlink()
+    for name in ("release.json", "release.json.sig"):
+        (there / name).rename(there / f"live-{name}")
+        (there / name).write_text("the document for a test server")
+    return there / "live-release.json"
+
+
+def test_with_one_signature_what_github_signed_is_offered_and_waits_for_the_press(site):
+    document = _signed_once(site)
+    assert site.tick().returncode == 0
+    offer = site.report()["offer"]
+    assert (offer["sequence"], offer["version"], offer["urgent"]) == (5, "r200", False)
+    assert site.serves(OLD_TAG)
+    assert not [url for url in site.asked() if "publication" in url]
+
+    site.press(fingerprint=hashlib.sha256(document.read_bytes()).hexdigest())
+    done = site.tick()
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert site.serves(NEW_TAG)
+    assert site.heard() == ["STARTED", "WATCHING ", "INSTALLED "]
+
+
+def test_with_two_signatures_a_release_nobody_published_is_not_seen(site):
+    _signed_once(site)
+    site.settings()
+    assert site.tick().returncode == 0
+    assert site.report()["offer"] is None and site.told() == []
 
 
 def test_no_contact_is_told_after_three_days(site):

@@ -329,7 +329,8 @@ def test_a_good_update(server):
     calls = server.calls()
     order = ["load", f"run {NEW_TAG} web showmigrations", f"run {OLD_TAG} web recovery_fingerprint"]
     order.insert(2, f"run {OLD_TAG} web deployment_readiness")
-    order += ["backup", "verify", f"run {NEW_TAG} web migrate", f"run {NEW_TAG} web trial"]
+    order += ["backup", "verify", f"run {NEW_TAG} web migrate", f"run {NEW_TAG} web mcp_db_role"]
+    order += [f"run {NEW_TAG} web trial", f"run {NEW_TAG} mcp check"]
     order += [f"up {NEW_TAG} {' '.join(RUNNING)}"]
     assert [c for c in calls if not c.startswith("stop")] == order
     stopped = next(i for i, c in enumerate(calls) if c.startswith("stop"))
@@ -377,7 +378,8 @@ def test_data_steps_and_the_search_index_run_before_the_trial(server):
     server.publish(data_steps=[["data_step_apply_list", "--file=x.json"]], search_rebuild=True)
     assert server.run().returncode == 0
     words = [c.split()[-1] for c in server.calls() if c.startswith("run ")]
-    assert words[3:] == ["migrate", "data_step_apply_list", "rebuild_search_index", "trial"]
+    steps = ["data_step_apply_list", "rebuild_search_index"]
+    assert words[3:] == ["migrate", "mcp_db_role", *steps, "trial", "check"]
 
 
 def test_split_database_roles_migrate_through_the_migrator(server):
@@ -392,6 +394,9 @@ def test_split_database_roles_migrate_through_the_migrator(server):
     assert server.run().returncode == 0
     assert f"run {NEW_TAG} migrate migrate" in server.calls()
     assert f"run {NEW_TAG} migrate database_roles" in server.calls()
+    # The application's account may not set a role any more; the start-up check still asks.
+    assert f"run {NEW_TAG} web mcp_db_role" not in server.calls()
+    assert f"run {NEW_TAG} mcp check" in server.calls()
 
 
 # -- refused or waiting: the site is not touched --------------------
@@ -415,7 +420,7 @@ def test_split_database_roles_migrate_through_the_migrator(server):
         (lambda s: s.settings(UPDATE_MINIMUM_FREE_GIB="99999"), 1, "free space"),
         (lambda s: s.settings(UPDATE_SIGNERS_FILE=""), 1, "not complete"),
         (lambda s: (s.state / "PAUSED").touch(), 3, "paused"),
-        (lambda s: s.publish(host_version=2), 3, "host files"),
+        (lambda s: s.publish(host_version=99), 3, "host files"),
         (
             lambda s: _write(s.root / "host-lock" / "owner", "owner=backup pid=1 x\n"),
             3,
@@ -466,6 +471,64 @@ def test_a_running_version_that_is_unwell_is_named_and_the_site_stays_open(serve
     assert done.returncode == 1
     assert "not ready itself: 16 organisations are missing." in done.stdout
     assert _untouched(server)
+
+
+@pytest.mark.parametrize("step", ["mcp_db_role", "trial", "check"])
+def test_a_connection_or_a_page_that_would_not_work_goes_back_before_the_site_opens(server, step):
+    server.put(f"fail-{step}")
+    done = server.run()
+    assert done.returncode == 4, done.stdout + done.stderr
+    assert server.serves(OLD_TAG)
+    assert not any(call.startswith(f"up {NEW_TAG}") for call in server.calls())
+
+
+def test_the_trial_runs_the_checks_the_release_brought(server):
+    assert "python manage.py release_checks" in (server.scripts / "juristid-update.sh").read_text()
+    assert (ROOT / "app/core/management/commands/release_checks.py").is_file()
+
+
+# -- one signature: a live server with no test server before it (docs/adr/0287) --------------------
+
+
+def test_one_signature_is_enough_only_where_the_server_says_so(server):
+    (server.release / "publication.json").unlink()
+    (server.release / "publication.json.sig").unlink()
+    assert server.run().returncode == 1
+    assert _untouched(server)
+    server.settings(UPDATE_SIGNATURES="1")
+    done = server.run()
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert server.serves(NEW_TAG)
+
+
+@pytest.mark.parametrize(
+    "change",
+    [{"UPDATE_SIGNATURES": "0"}, {"UPDATE_SIGNATURES": "1", "UPDATE_KEY_CLASS": "test"}],
+)
+def test_no_other_number_of_signatures_is_taken(server, change):
+    server.settings(**change)
+    done = server.run()
+    assert done.returncode == 1 and "UPDATE_SIGNATURES" in done.stdout + done.stderr
+    assert _untouched(server)
+
+
+def test_with_one_signature_that_signature_is_still_wanted(server):
+    server.settings(UPDATE_SIGNATURES="1")
+    release = server.release / "release.json"
+    release.write_bytes(release.read_bytes().replace(b'"r200"', b'"r201"'))
+    assert server.run().returncode == 1
+    assert _untouched(server)
+
+
+def test_with_one_signature_an_unwell_version_can_be_repaired(server):
+    """Nobody can mark a release urgent there, so the trial start decides."""
+    server.settings(UPDATE_SIGNATURES="1")
+    server.put("readiness", "This deployment is not ready:\n  - 16 organisations are missing.\n")
+    server.put("fail-deployment_readiness")
+    done = server.run()
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert "WARNING: the running version is not ready itself: 16 organ" in done.stdout + done.stderr
+    assert server.serves(NEW_TAG)
 
 
 def test_an_urgent_release_may_be_the_repair(server):

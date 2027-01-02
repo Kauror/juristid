@@ -5,7 +5,7 @@
 #   juristid-update.sh --config FILE --resume
 #
 # DIR holds release.json, release.json.sig and the image archive, and for a live server
-# publication.json and publication.json.sig. WHERE they came from proves
+# publication.json and publication.json.sig, unless UPDATE_SIGNATURES is 1. WHERE they came from proves
 # nothing, and who else can write there does not matter: the files are first copied into a
 # folder only this account can write to, the COPIES are verified (juristid-verify-release.sh),
 # and only the copies are used after that. The archive is hashed, then loaded, and then the
@@ -56,7 +56,8 @@
 #
 # The settings file (root, 600; KEY=value, never executed): UPDATE_KEY_CLASS (live|test),
 # UPDATE_SIGNERS_FILE, UPDATE_COMPOSE_FILE, UPDATE_DATA_ROOT, UPDATE_BACKUP_ROOT; optional
-# UPDATE_COMPOSE_ENV_FILE and UPDATE_MINIMUM_FREE_GIB (10). Without the file there are no updates.
+# UPDATE_COMPOSE_ENV_FILE, UPDATE_MINIMUM_FREE_GIB (10) and UPDATE_SIGNATURES (2; 1 for a live server
+# with no test server before it, docs/adr/0287). Without the file there are no updates.
 set -euo pipefail
 
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
@@ -98,10 +99,13 @@ DATA_ROOT="$(setting UPDATE_DATA_ROOT)"
 BACKUP_ROOT="$(setting UPDATE_BACKUP_ROOT)"
 MINIMUM_FREE_GIB="$(setting UPDATE_MINIMUM_FREE_GIB)"
 MINIMUM_FREE_GIB="${MINIMUM_FREE_GIB:-10}"
+SIGNATURES="$(setting UPDATE_SIGNATURES)"
+SIGNATURES="${SIGNATURES:-2}"
 for name in KEY_CLASS SIGNERS JURISTID_COMPOSE_FILE DATA_ROOT BACKUP_ROOT; do
   [ -n "${!name}" ] || refuse "$CONFIG is not complete: updates are off"
 done
 [[ "$MINIMUM_FREE_GIB" =~ ^[0-9]{1,5}$ ]] || refuse "UPDATE_MINIMUM_FREE_GIB is not a whole number"
+[[ "$KEY_CLASS-$SIGNATURES" =~ ^(live-[12]|test-2)$ ]] || refuse "UPDATE_SIGNATURES is 2, or 1 on a live server"
 [ -f "$JURISTID_COMPOSE_FILE" ] || refuse "no Compose file at $JURISTID_COMPOSE_FILE"
 [ -d "$DATA_ROOT" ] && [ -d "$BACKUP_ROOT" ] || refuse "the data root or the backup root is not there"
 for tool in docker jq flock gzip sha256sum timeout; do
@@ -430,7 +434,9 @@ verify() {
 }
 take_copy release.json
 take_copy release.json.sig
-if [ "$KEY_CLASS" = live ]; then
+if [ "$SIGNATURES" = 1 ]; then
+  PUBLISHED=(--signatures 1)
+elif [ "$KEY_CLASS" = live ]; then
   take_copy publication.json
   take_copy publication.json.sig
   PUBLISHED=(--publication "$WORK/publication.json" --publication-signature "$WORK/publication.json.sig")
@@ -530,11 +536,15 @@ cmp -s "$WORK/planned-migrations" "$WORK/to-apply" ||
 # A version that is not ready before the update would make the new one's trial start fail too:
 # better to say so than to close the site for nothing. Not asked before an urgent release, which
 # may be the repair, or a return, nor when the running version is older than its database.
+# With one signature nobody can mark a release urgent, so the reason is written down and the trial
+# start decides: a repair must be able to get in, and one that is none goes back by itself.
 urgent=false
-[ "$KEY_CLASS" = test ] || urgent="$(jq -r .urgent "$WORK/publication.json")"
-if [ "$urgent" = false ] && [ "$IS_RETURN" = false ] && [ ! -s "$WORK/applied-already" ]; then
-  once "$PREVIOUS_TAG" 600 web python manage.py deployment_readiness --quiet </dev/null >"$WORK/ready" 2>&1 ||
-    refuse "the running version is not ready itself: $(sed -nE 's/^ +- //p' "$WORK/ready" | head -n 1 | cut -c1-300)"
+[ ! -f "$WORK/publication.json" ] || urgent="$(jq -r .urgent "$WORK/publication.json")"
+if [ "$urgent" = false ] && [ "$IS_RETURN" = false ] && [ ! -s "$WORK/applied-already" ] &&
+  ! once "$PREVIOUS_TAG" 600 web python manage.py deployment_readiness --quiet </dev/null >"$WORK/ready" 2>&1; then
+  unready="the running version is not ready itself: $(sed -nE 's/^ +- //p' "$WORK/ready" | head -n 1 | cut -c1-300)"
+  [ "$SIGNATURES" = 1 ] || refuse "$unready"
+  note "WARNING: $unready"
 fi
 
 if [ "$CHECK" = 1 ]; then
@@ -589,6 +599,20 @@ if [ -s "$WORK/signed-migrations" ]; then
     manage 600 migrate database_roles --apply-runtime-grants || go_back "the runtime's grants failed"
   fi
 fi
+# What the ChatGPT connection's roles may read is a list in the code, and a new table may belong on it: the new
+# version's own list is set again, without a password, so the roles keep theirs. After the database-role cutover
+# `web` may not do this; the start-up check below then says so before the site opens (docs/adr/0287).
+if [ -s "$WORK/signed-migrations" ] && [ "$MIGRATOR" = web ]; then
+  while read -r service command variable; do
+    [[ " $SERVICES " == *" $service "* ]] || continue
+    limit="$(sed -n "s/^$variable=//p" "$DATA_ROOT/config/juristid-$service.env" 2>/dev/null | tail -n 1)" || limit=""
+    [[ "$limit" =~ ^[1-9][0-9]{0,4}$ ]] || limit=""
+    manage 600 web "$command" --apply ${limit:+--statement-timeout-seconds "$limit"} || go_back "$command failed"
+  done <<'ROLES'
+mcp mcp_db_role MCP_CALL_TIMEOUT_SECONDS
+mcp-writer mcp_writer_db_role MCP_WRITE_CALL_TIMEOUT_SECONDS
+ROLES
+fi
 if [ "$(field '.data_steps | length')" != 0 ]; then
   stored_files >"$ATTEMPT/files-before.new" || go_back "the stored files could not be listed"
   mv -- "$ATTEMPT/files-before.new" "$ATTEMPT/files-before"
@@ -609,9 +633,13 @@ fi
 # is there to refuse; the checks and the server still have to pass.
 readiness='python manage.py deployment_readiness --quiet'
 [ "$IS_RETURN" = false ] || readiness=true
+# The release's own checks, from its own image: the pages people open, read as they would and with nothing kept
+# (docs/adr/0287). A version older than the command has none.
+own_checks='[ ! -f app/core/management/commands/release_checks.py ] || python manage.py release_checks'
 trial="set -e
 python manage.py check --deploy --database default --fail-level ERROR
 $readiness
+$own_checks
 gunicorn config.wsgi:application --bind 127.0.0.1:8000 --workers 1 --timeout 60 & server=\$!
 python - <<'PY'
 import json, sys, time, urllib.error, urllib.request
@@ -645,6 +673,11 @@ PY
 kill \$server"
 note "$(date -u +%FT%TZ) trial start"
 once "$TARGET_TAG" 900 web sh -c "$trial" </dev/null || go_back "the trial start failed"
+for service in mcp mcp-writer; do
+  [[ " $SERVICES " != *" $service "* ]] ||
+    once "$TARGET_TAG" 300 "$service" python manage.py check --fail-level ERROR </dev/null ||
+    go_back "$service would not start"
+done
 
 # -- 6. the site opens -------------------------------------------------------------------------------
 
