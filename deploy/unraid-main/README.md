@@ -18,6 +18,7 @@ to it, in one system. This is the environment that holds the real thing.
 | Source corpus | `/mnt/user/juristid-main/source/` — **read-only**, mounted `:ro` |
 | Secrets | `/mnt/user/appdata/juristid-main/config/juristid.env`, mode 600, never in Git |
 | Backup and recovery | [`RECOVERY.md`](RECOVERY.md) — how to back up, verify, restore and roll back |
+| Releases that the server installs itself | [`UPDATES.md`](UPDATES.md) — setting the updater up, and renewing the server's own files |
 | Reaching the host, and running commands on it | [`OPERATOR.md`](OPERATOR.md) — access paths, proving which host answered, and why a deploy script is never piped into `ssh` |
 | Where the operational register comes from | Lovable, read-only — see below |
 

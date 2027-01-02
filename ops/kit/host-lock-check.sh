@@ -6,7 +6,7 @@
 #   bash $REL/host-lock-check.sh --clear-if-stale --reason "TEXT"  removes the lock ONLY when ALL hold:
 #       1. the lock names an owner pid (file form: the kit's «… token=r96 MODE pid=N DATE»; directory form: owner/«owner=NAME pid=N DATE»);
 #       2. that pid is gone (kill -0 fails and /proc/PID does not exist);
-#       3. no d1 / d2 / rollback / backup / verify-backup / nightly-cycle / lovable-sync / update / restore / retention / export /
+#       3. no d1 / d2 / rollback / backup / verify-backup / nightly-cycle / lovable-sync / update / host-files / restore / retention / export /
 #          release-artifacts process runs (any pid but the script that asks: d1 runs this check itself);
 #       4. the nightly cycle lock (/tmp/juristid-nightly-cycle.lock, flock) is free;
 #       5. the lock is byte-for-byte the one just proven (device, inode, mtime, size and its owner line, before and after the proof).
@@ -30,7 +30,7 @@ while [ $# -gt 0 ]; do
   esac
 done
 if [ "$CLEAR" = 1 ] && [ -z "$REASON" ]; then echo "usage: --clear-if-stale needs --reason \"why (who decided)\""; exit 2; fi
-PATTERN='d1-gates\.sh|d2-migrate\.sh|d1-preflight-load-plan\.sh|d2-backup-swap\.sh|rollback-code-only\.sh|juristid-backup\.sh|juristid-verify-backup\.sh|juristid-nightly-cycle\.sh|juristid-lovable-sync|lovable_sync( |$)|juristid-(update|restore|retention|export|release-artifacts)\.sh'
+PATTERN='d1-gates\.sh|d2-migrate\.sh|d1-preflight-load-plan\.sh|d2-backup-swap\.sh|rollback-code-only\.sh|juristid-backup\.sh|juristid-verify-backup\.sh|juristid-nightly-cycle\.sh|juristid-lovable-sync|lovable_sync( |$)|juristid-(update|host-files|restore|retention|export|release-artifacts)\.sh'
 
 identity() {  # the lock's identity: device:inode:mtime:size of the file that names the owner, then its line
   local f="$1"

@@ -11,7 +11,8 @@
 #      `<class>-<sequence>`, and offer the app the newest one that is genuine, follows the
 #      running version and is downloaded in full. The tag is only a hint: the signatures decide
 #      (juristid-verify-release.sh). A release whose own return release is published too is
-#      called off, and is not offered;
+#      called off, and is not offered. A live server with UPDATE_SIGNATURES=1 reads the releases tagged
+#      `test-<sequence>`, where the document GitHub signed for live servers lies (docs/adr/0287);
 #   4. when a request is due, compare it with the release verified here, and run
 #      juristid-update.sh, which checks everything again on its own copy.
 #
@@ -51,10 +52,11 @@ NIGHT_FROM="$(setting UPDATE_NIGHT_FROM)"
 NIGHT_UNTIL="$(setting UPDATE_NIGHT_UNTIL)"
 NOTIFY="$(setting UPDATE_NOTIFY)"
 MINIMUM_FREE_GIB="$(setting UPDATE_MINIMUM_FREE_GIB)"
+SIGNATURES="$(setting UPDATE_SIGNATURES)"
 clock='^([01][0-9]|2[0-3]):[0-5][0-9]$'
 if ! [[ "$KEY_CLASS" =~ ^(live|test)$ && "$REPOSITORY" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ &&
   "$NIGHT_FROM" =~ $clock && "$NIGHT_UNTIL" =~ $clock && -d "$DATA_ROOT" &&
-  "${MINIMUM_FREE_GIB:=10}" =~ ^[0-9]{1,5}$ ]]; then
+  "${MINIMUM_FREE_GIB:=10}" =~ ^[0-9]{1,5}$ && "$KEY_CLASS-${SIGNATURES:=2}" =~ ^(live-[12]|test-2)$ ]]; then
   note "$CONFIG is not complete: updates are off"
   exit 1
 fi
@@ -182,13 +184,20 @@ fi
 
 # -- 3. what can be installed ------------------------------------------------------------------
 
-PAPERS=(release.json release.json.sig)
-[ "$KEY_CLASS" = test ] || PAPERS+=(publication.json publication.json.sig)
+PAPERS=(release.json release.json.sig) TAGGED="$KEY_CLASS" PREFIX=""
+if [ "$SIGNATURES" = 1 ]; then
+  TAGGED=test PREFIX=live- # a file's name there; here it is release.json
+elif [ "$KEY_CLASS" = live ]; then
+  PAPERS+=(publication.json publication.json.sig)
+fi
 # genuine SEQUENCE REVISION: may it follow REVISION here? The verifier's own status.
 genuine() {
   local rc=0 dir="$DOWNLOADS/$1" also=()
-  [ "$KEY_CLASS" = test ] ||
+  if [ "$SIGNATURES" = 1 ]; then
+    also=(--signatures 1)
+  elif [ "$KEY_CLASS" = live ]; then
     also=(--publication "$dir/publication.json" --publication-signature "$dir/publication.json.sig")
+  fi
   "$SCRIPT_DIR/juristid-verify-release.sh" --release "$dir/release.json" \
     --signature "$dir/release.json.sig" --signers "$SIGNERS" --key-class "$KEY_CLASS" \
     --installed-sequence "$INSTALLED" --running-revision "$2" \
@@ -209,7 +218,7 @@ archive() {
     tell "space-$1" WARN "$(field "$1" .version) cannot be downloaded: not enough free space"
     return 1
   fi
-  fetch "https://github.com/$REPOSITORY/releases/download/$KEY_CLASS-$1/$name" \
+  fetch "https://github.com/$REPOSITORY/releases/download/$TAGGED-$1/$name" \
     "$DOWNLOADS/$1/$name" "$bytes" || { note "sequence $1 could not be downloaded yet"; return 1; }
 }
 
@@ -228,13 +237,13 @@ look() {
     note "GitHub did not answer"
     return 1
   fi
-  for sequence in $(sed -nE "s/^$KEY_CLASS-([1-9][0-9]{0,8})\$/\1/p" <<<"$tags" | sort -rnu | head -n 20); do
+  for sequence in $(sed -nE "s/^$TAGGED-([1-9][0-9]{0,8})\$/\1/p" <<<"$tags" | sort -rnu | head -n 20); do
     [ "$sequence" -gt "$INSTALLED" ] || break
     ! grep -qx "$sequence" "$STATE/failed" 2>/dev/null || continue
     mkdir -p "$DOWNLOADS/$sequence"
     for file in "${PAPERS[@]}"; do
       [ -f "$DOWNLOADS/$sequence/$file" ] ||
-        fetch "https://github.com/$REPOSITORY/releases/download/$KEY_CLASS-$sequence/$file" \
+        fetch "https://github.com/$REPOSITORY/releases/download/$TAGGED-$sequence/$PREFIX$file" \
           "$DOWNLOADS/$sequence/$file" 65536 || { note "sequence $sequence is not complete yet"; continue 2; }
     done
     rc=0

@@ -17,6 +17,7 @@ while read -r command; do
   grep -qE "^app/[a-z_]+/management/commands/$command\.py\$" "$DIR/files" || { echo "REFUSED $TARGET has no command $command" >&2; exit 1; }
 done < <(jq -r '.data_steps[][0]' "$DIR/said.json")
 read -ra versions <<<"$FOLLOWS"
+bash scripts/ci/assert_host_version.sh "$TARGET" "${versions[@]}"
 follows=()
 rebuild=()
 for version in "${versions[@]}"; do

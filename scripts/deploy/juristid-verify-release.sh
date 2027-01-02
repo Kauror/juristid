@@ -3,7 +3,7 @@
 #
 #   juristid-verify-release.sh --release FILE --signature FILE --signers FILE
 #       --key-class live|test --installed-sequence N --running-revision SHA
-#       --host-version N [--publication FILE --publication-signature FILE]
+#       --host-version N [--publication FILE --publication-signature FILE | --signatures 1]
 #       [--archive FILE] [--loaded-image-id sha256:HEX]
 #
 # In this order, and the first failure ends it:
@@ -13,7 +13,8 @@
 #      namespace and in the signer's name, so a test signature is not a live one even if a
 #      key were listed under the wrong name. A live server wants a second one, by another key:
 #      publication.json, which names exactly this release.json. The first says GitHub built it
-#      from main, the second that it ran on the test server and a person published it there;
+#      from main, the second that it ran on the test server and a person published it there.
+#      `--signatures 1` is for a live server that has no test server before it (docs/adr/0287);
 #   2. the shape: every field, and no other (the rules of scripts/ci/release_json.py);
 #   3. this server: its class, a sequence number above the installed one, a running version
 #      the release may follow, host files new enough;
@@ -30,7 +31,7 @@ usage() { sed -n '4,7p' "$0" >&2; exit 64; }
 refuse() { echo "release refused: $*" >&2; exit 1; }
 
 RELEASE="" SIGNATURE="" SIGNERS="" CLASS="" INSTALLED="" RUNNING="" HOST="" ARCHIVE="" LOADED=""
-PUBLICATION="" PUBLICATION_SIGNATURE=""
+PUBLICATION="" PUBLICATION_SIGNATURE="" SIGNATURES=2
 while [ "$#" -gt 0 ]; do
   [ "$#" -ge 2 ] || usage
   case "$1" in
@@ -43,6 +44,7 @@ while [ "$#" -gt 0 ]; do
     --host-version) HOST="$2" ;;
     --publication) PUBLICATION="$2" ;;
     --publication-signature) PUBLICATION_SIGNATURE="$2" ;;
+    --signatures) SIGNATURES="$2" ;;
     --archive) ARCHIVE="$2" ;;
     --loaded-image-id) LOADED="$2" ;;
     *) usage ;;
@@ -50,14 +52,15 @@ while [ "$#" -gt 0 ]; do
   shift 2
 done
 case "$CLASS" in live | test) ;; *) usage ;; esac
+case "$CLASS-$SIGNATURES" in live-2) PUBLISHED=1 ;; live-1 | test-2) PUBLISHED="" ;; *) usage ;; esac
 [[ "$INSTALLED" =~ ^(0|[1-9][0-9]{0,8})$ ]] || usage
 [[ "$HOST" =~ ^[1-9][0-9]{0,3}$ ]] || usage
 [[ "$RUNNING" =~ ^[0-9a-f]{40}$ ]] || usage
 needed=("$RELEASE" "$SIGNATURE" "$SIGNERS")
-if [ "$CLASS" = live ]; then
+if [ -n "$PUBLISHED" ]; then
   needed+=("$PUBLICATION" "$PUBLICATION_SIGNATURE")
 elif [ -n "$PUBLICATION$PUBLICATION_SIGNATURE" ]; then
-  usage # a test server is where a release is published from
+  usage # a test server is where a release is published from, and a server of one signature has none
 fi
 for file in "${needed[@]}"; do
   [ -f "$file" ] || refuse "missing file: ${file:-(not named)}"
@@ -66,7 +69,7 @@ for tool in ssh-keygen jq sha256sum; do
   command -v "$tool" >/dev/null 2>&1 || refuse "$tool is not installed"
 done
 [ "$(wc -c <"$RELEASE")" -le 65536 ] || refuse "release.json is larger than 64 KiB"
-[ "$CLASS" = test ] || [ "$(wc -c <"$PUBLICATION")" -le 4096 ] || refuse "publication.json is larger than 4 KiB"
+[ -z "$PUBLISHED" ] || [ "$(wc -c <"$PUBLICATION")" -le 4096 ] || refuse "publication.json is larger than 4 KiB"
 
 # One copy, so the bytes that were signed are the bytes that are read.
 WORK="$(mktemp -d)"
@@ -79,7 +82,7 @@ ssh-keygen -Y verify -f "$SIGNERS" -I "juristid-release-$CLASS" -n "juristid-rel
   -s "$SIGNATURE" <"$DOC" >/dev/null 2>&1 ||
   refuse "no valid $CLASS signature"
 
-if [ "$CLASS" = live ]; then
+if [ -n "$PUBLISHED" ]; then
   cp -- "$PUBLICATION" "$WORK/publication.json"
   PAPER="$WORK/publication.json"
   # One key under both names would make two signatures out of one.
@@ -164,7 +167,7 @@ field() { jq -r "$1" "$DOC"; }
 # -- 3. this server
 [ "$(field .key_class)" = "$CLASS" ] || refuse "it is for a $(field .key_class) server, this is a $CLASS one"
 sequence="$(field .sequence)"
-[ "$CLASS" = test ] || [ "$(jq -r .sequence "$PAPER")" = "$sequence" ] || refuse "publication.json is for another release"
+[ -z "$PUBLISHED" ] || [ "$(jq -r .sequence "$PAPER")" = "$sequence" ] || refuse "publication.json is for another release"
 [ "$sequence" -gt "$INSTALLED" ] || refuse "sequence $sequence is not above the installed $INSTALLED"
 [ "$(jq -r --arg r "$RUNNING" '.follows | index($r) != null' "$DOC")" = true ] ||
   refuse "it does not follow the running version ${RUNNING:0:12}"

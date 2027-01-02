@@ -451,8 +451,15 @@ CURL
   check "the next version runs" runs table
   check "nothing anybody wrote is lost" test "$(data_now)" = "$written"
 
-  begin data-step
+  # On a live server with no test server before it, GitHub's signature is the only one (docs/adr/0287).
+  begin one-signature-and-a-data-step
+  rm "$W/releases/steps/"publication.json*
+  update steps 1
+  check "without a second signature nothing was touched" runs old
+  echo UPDATE_SIGNATURES=1 >>"$ETC/update.env"
   update steps 0
+  sed -i /^UPDATE_SIGNATURES=/d "$ETC/update.env"
+  check "the release's own checks opened its pages" grep -q "^release checks: [1-9][0-9]* pages open" "$OUT/$SCENARIO.log"
   check "the new version runs" runs table
   check "the data step added its file" test -f "$DATA/evidence/e2e-added.txt"
 
