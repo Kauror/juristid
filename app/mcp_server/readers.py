@@ -4370,7 +4370,7 @@ def list_matters(
     today = _today()
 
     queryset = selectors.matter_list_queryset(user)
-    # On no list: found by search and by id (ADR 0285).
+    # Not listed here: found by search and by id (ADR 0285).
     queryset = queryset.without_onenote_archive()  # type: ignore[attr-defined]
     if not include_test_data:
         # After authorization, as the register's `?andmed=paris` (selectors).

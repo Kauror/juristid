@@ -43,7 +43,7 @@ from app.core.authorization import distinct_if_fans_out
 from app.core.dates import format_estonian_date, parse_flexible_date
 from app.legacy_import.source_pages import MatterSourcePage
 from app.matters import selectors
-from app.matters.enums import MatterOrigin, RecordMode
+from app.matters.enums import RecordMode
 from app.matters.models import Matter
 from app.workflow.dates import year_from
 
@@ -1040,14 +1040,6 @@ def _apply_multi_value(queryset: QuerySet[Matter], user: Any, params: Any) -> Qu
     return queryset
 
 
-def _asks_for_onenote_archive(params: Any) -> bool:
-    """Whether the address itself asks for the OneNote archive Teemad (docs/adr/0285)."""
-    return (
-        MatterOrigin.LEGACY_ONENOTE.value in (params.get("paritolu") or "").split(",")
-        and params.get("andmed") != selectors.DATA_CLASS_REAL
-    )
-
-
 def apply_register_filters(
     queryset: QuerySet[Matter],
     user: Any,
@@ -1055,7 +1047,6 @@ def apply_register_filters(
     *,
     today: date | None = None,
     shared_items: list[Any] | None = None,
-    keep_onenote_archive: bool = False,
 ) -> tuple[QuerySet[Matter], dict[str, str]]:
     """Narrow an already-authorized register queryset by every `?` parameter.
 
@@ -1067,13 +1058,11 @@ def apply_register_filters(
     ``shared_items`` is forwarded untouched to :func:`filter_by_work_state`,
     which documents what it must be. It is read only when `?too=` is present.
 
-    The closed archive Teemad made from OneNote pages (docs/adr/0285) are on no
-    list, «Suletud» and «Kõik» included, unless `?paritolu=` names their origin.
-    A statistic's drill-through (`?andmed=paris`) leaves them out even then: it
-    opens what the figure counted, and no figure counts them.
-    ``keep_onenote_archive`` is for «Täpsem otsing» alone, where search finds them.
+    The closed Teemad made from OneNote pages (docs/adr/0285) are finished Teemad
+    like any other here. Only a statistic's drill-through (`?andmed=paris`) leaves
+    them out: it opens what the figure counted, and no figure counts them.
     """
-    if not keep_onenote_archive and not _asks_for_onenote_archive(params):
+    if params.get("andmed") == selectors.DATA_CLASS_REAL:
         queryset = queryset.without_onenote_archive()  # type: ignore[attr-defined]
     queryset = queryset.filter(status_q(params.get("olek", "avatud")))
 

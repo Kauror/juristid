@@ -1,6 +1,6 @@
-"""Where the closed archive Teemad made from OneNote pages are not (docs/adr/0285): no
-list, figure, suggestion or nightly job; search and the address find them. Every name
-is invented."""
+"""Where the closed Teemad made from OneNote pages are (docs/adr/0285): in the Teemad
+table and search like any finished Teema, in no figure, suggestion or nightly job.
+Every name is invented."""
 
 from __future__ import annotations
 
@@ -96,49 +96,75 @@ def _rows(client: Any, query: str) -> str:
 
 
 @pytest.mark.parametrize(
-    "query",
+    ("query", "shown"),
     [
-        "",
-        "?olek=suletud",
-        "?olek=koik",
-        "?olek=koik&aasta=teadmata",
-        "?olek=koik&q=Kuukivimi",
-        "?olek=koik&paritolu=LEGACY_IMPORT",
-        "?olek=koik&paritolu=LEGACY_ONENOTE&andmed=paris",
+        ("", False),  # closed, so not among the open ones
+        ("?olek=suletud", True),
+        ("?olek=koik", True),
+        ("?olek=koik&aasta=teadmata", True),
+        ("?olek=koik&q=Kuukivimi", True),
+        ("?olek=koik&paritolu=LEGACY_ONENOTE", True),
+        ("?olek=koik&paritolu=LEGACY_IMPORT", False),
+        # What a figure of Statistika opens: no figure counts them.
+        ("?olek=koik&andmed=paris", False),
+        ("?olek=koik&paritolu=LEGACY_ONENOTE&andmed=paris", False),
     ],
 )
-def test_no_list_shows_them(ours, client, specialist, query):
+def test_the_teemad_table_has_them_like_any_other_finished_teema(
+    ours, older, client, specialist, query, shown
+):
     client.force_login(specialist)
-    assert TITLE not in _rows(client, query)
+    page = _rows(client, query)
+    assert (TITLE in page) is shown
+    if "suletud" in query or "ONENOTE" in query:
+        assert older.title in page
 
 
-def test_the_address_filter_shows_them_beside_the_older_ones(ours, older, client, specialist):
-    client.force_login(specialist)
-    page = _rows(client, "?olek=koik&paritolu=LEGACY_ONENOTE")
-    assert TITLE in page and older.title in page
+@pytest.mark.parametrize("extra", [{}, {"q": "Kuukivimi"}, {"andmed": "paris"}])
+def test_the_number_on_each_tab_is_the_number_of_rows(ours, older, specialist, extra):
+    from django.http import QueryDict
 
-
-def test_the_older_ones_stay_on_the_lists(ours, older, client, specialist):
-    client.force_login(specialist)
-    assert older.title in _rows(client, "?olek=suletud")
-    assert older.title in _rows(client, "?olek=koik")
-    assert older.title in _rows(client, "?olek=koik&paritolu=LEGACY_ONENOTE&andmed=paris")
-
-
-def test_the_segment_counts_leave_them_out(older, specialist):
+    from app.matters.register_selection import register_rows
     from app.matters.register_views import _segment_counts
 
-    before = _segment_counts(specialist), _segment_counts(specialist, {"olek": "koik"})
-    make(TITLE)
-    assert (_segment_counts(specialist), _segment_counts(specialist, {"olek": "koik"})) == before
+    factories.MatterFactory()
+    for status in ("avatud", "suletud", "koik"):
+        params = QueryDict(mutable=True)
+        params.update({**extra, "olek": status})
+        rows = register_rows(specialist, params).values("pk").distinct().count()
+        assert _segment_counts(specialist, params)[status] == rows, status
+    assert _segment_counts(specialist)["suletud"] == 2
 
 
-def test_the_whole_register_export_leaves_them_out(ours, older, specialist):
-    from app.matters.register_export import full_population
+def test_both_excel_files_have_them_and_call_them_nothing_else(ours, older, specialist):
+    from io import BytesIO
+
+    from openpyxl import load_workbook
+
+    from app.matters.register_export import full_population, full_workbook
     from app.reporting.legacy_workbook import legacy_population
 
-    assert list(full_population(specialist)) == [older]
-    assert list(legacy_population(specialist)) == [older]
+    assert set(full_population(specialist)) == {ours, older}
+    assert list(legacy_population(specialist)) == [older]  # a figure's workbook
+    book, total = full_workbook(specialist)
+    book.save(saved := BytesIO())
+    row = next(
+        [str(cell) for cell in line if cell not in (None, "")]
+        for sheet in load_workbook(saved).worksheets
+        for line in sheet.iter_rows(values_only=True)
+        if TITLE in line
+    )
+    assert total == 2
+    assert not any("rhiiv" in cell or "OneNote" in cell for cell in row), row
+
+
+def test_a_table_of_them_costs_no_query_a_row(ours, older, django_assert_num_queries):
+    from app.matters.models import tell_onenote_pages
+
+    rows = list(Matter.objects.filter(pk__in=[ours.pk, older.pk]))
+    with django_assert_num_queries(1):
+        tell_onenote_pages(rows)
+        assert {m.pk: m.shows_archive_mark for m in rows} == {ours.pk: False, older.pk: True}
 
 
 # -- search and the page ---------------------------------------------------------------
@@ -323,7 +349,7 @@ def test_a_reopened_one_is_an_ordinary_teema_for_good(ours, client, specialist, 
 
     client.force_login(specialist)
     page = reverse("matters:matter_detail", args=[ours.pk])
-    assert not any(_on_the_lists(client).values())
+    assert {name for name, there in _on_the_lists(client).items() if there} == {"closed"}
 
     Matter.objects.filter(pk=ours.pk).update(owner=specialist)
     ours.refresh_from_db()

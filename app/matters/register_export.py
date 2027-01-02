@@ -182,14 +182,27 @@ def table_workbook(
 # Export 2 — every supported field
 # ---------------------------------------------------------------------------
 
-#: The record's identity, before the catalogue columns.
+#: The record's identity, before the catalogue columns. Where a Teema made from a
+#: finished OneNote page came from is said nowhere (docs/adr/0285 §8).
 _IDENTITY = (
     register_columns.Cell("Teema ID", lambda m, f: str(m.pk), 38),
     register_columns.Cell(
-        "Päritolu", lambda m, f: dict(MatterOrigin.choices).get(m.origin, m.origin), 18
+        "Päritolu",
+        lambda m, f: (
+            ""
+            if m.is_made_from_onenote_page
+            else dict(MatterOrigin.choices).get(m.origin, m.origin)
+        ),
+        18,
     ),
     register_columns.Cell(
-        "Kirje liik", lambda m, f: dict(RecordMode.choices).get(m.record_mode, m.record_mode), 12
+        "Kirje liik",
+        lambda m, f: (
+            ""
+            if m.is_made_from_onenote_page
+            else dict(RecordMode.choices).get(m.record_mode, m.record_mode)
+        ),
+        12,
     ),
     register_columns.Cell("Loodud", lambda m, f: timezone.localtime(m.created_at).date(), 12),
     register_columns.Cell(
@@ -202,7 +215,7 @@ ALL_KEYS: tuple[str, ...] = tuple(column.key for column in register_columns.CATA
 
 def full_population(user: Any) -> Any:
     """Every Teema this reader may see, real data only, without the table's narrowing."""
-    return Matter.objects.visible_to(user).real_data().without_onenote_archive()
+    return Matter.objects.visible_to(user).real_data()
 
 
 def _year_groups(user: Any) -> tuple[dict[int, list[Any]], list[Any]]:

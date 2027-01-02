@@ -10,6 +10,7 @@ so that archive rows never have to invent a stage, an owner or a date
 from __future__ import annotations
 
 import re
+from collections.abc import Iterable
 from datetime import date
 from typing import Any, cast
 
@@ -102,13 +103,31 @@ class MatterQuerySet(models.QuerySet):
         return self.filter(pk__in=_onenote_archive_ids())
 
     def without_onenote_archive(self) -> MatterQuerySet:
-        """Every list, count, suggestion and nightly job: without those Teemad.
+        """Every figure, suggestion, work surface and nightly job: without those Teemad.
 
-        They are found by search and by address only (docs/adr/0285). Named by
+        The Teemad table, search and the address have them (docs/adr/0285). Named by
         each surface, never folded into the default manager: search, the Teema
         page, permissions, integrity checks and deletion must still see them.
         """
         return self.exclude(pk__in=_onenote_archive_ids())
+
+
+def tell_onenote_pages(matters: Iterable[Matter]) -> None:
+    """Answer `is_made_from_onenote_page` for a whole page of rows in one query.
+
+    The property asks per Teema, and only of a OneNote origin; a table of them
+    would pay a query a row.
+    """
+    rows = [matter for matter in matters if matter.origin == MatterOrigin.LEGACY_ONENOTE]
+    if not rows:
+        return
+    made = set(
+        _made_from_onenote_page_ids()
+        .filter(pk__in=[matter.pk for matter in rows])
+        .values_list("pk", flat=True)
+    )
+    for matter in rows:
+        matter.__dict__["is_made_from_onenote_page"] = matter.pk in made
 
 
 def _onenote_archive_ids() -> models.QuerySet[Any]:

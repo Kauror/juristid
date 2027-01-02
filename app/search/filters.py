@@ -253,9 +253,7 @@ class SearchFilters:
         if advanced := self._advanced_params():
             asked = QueryDict(mutable=True)
             asked.update({**advanced, "olek": "koik"})
-            teemad, _ = apply_register_filters(
-                Matter.objects.all(), user, asked, keep_onenote_archive=True
-            )
+            teemad, _ = apply_register_filters(Matter.objects.all(), user, asked)
             condition &= Q(matter_id__in=teemad.order_by().values("pk"))
         return condition if condition.children else None
 

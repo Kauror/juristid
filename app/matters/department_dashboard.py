@@ -1484,7 +1484,7 @@ def build_digest(
         status=WorkVictoryStatus.CONFIRMED,
         matter__data_class=MatterDataClass.REAL,
     )
-    archived = Matter.objects.onenote_archive()  # on no list (docs/adr/0285)
+    archived = Matter.objects.onenote_archive()  # in no figure (docs/adr/0285)
     victory_population = victory_population.exclude(matter__in=archived)
     victories = list(
         victory_population.select_related("matter__owner", "confirmed_by").order_by(

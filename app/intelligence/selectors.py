@@ -160,7 +160,7 @@ def work_victories(*, user: Any, status: str = "", year: str | int | None = None
     )
     from app.matters.models import Matter
 
-    # On no list (docs/adr/0285).
+    # No figure or agenda has them (docs/adr/0285).
     queryset = queryset.exclude(matter__in=Matter.objects.onenote_archive())
     if status:
         if status not in WorkVictoryStatus.values:

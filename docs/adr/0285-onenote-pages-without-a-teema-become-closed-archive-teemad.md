@@ -17,15 +17,16 @@ Teemad would put old, undated, ownerless rows into every list and every yearly f
 2. **The import's own record is the mark, not the origin.** The historical importer made OneNote-only Teemad of the same
    origin, and those stay exactly where they are. Ours carry an `EvidencePilotRecord` with `pilot="onenote-archive"`,
    `record_kind="MATTER"`, and one `PAGE` record per page GUID.
-3. **They are on no list and in no figure; search and the address find them.** One queryset method,
-   `MatterQuerySet.without_onenote_archive()`, is named by each surface: the register («Suletud» and «Kõik» too), the
-   exports, Osakond, Statistika, ChatGPT's lists and counts, suggestions, news and overview matching, «Ootab otsust», the
-   AI helpers, reminders, the bulk hand-over and the Lovable inventory. It is never the default manager: search, the
-   Teema page, permissions, file checks and deletion must still see them. **Only while nobody has reopened it:** «Ava
+3. **They are in the Teemad table and in no figure** (owner, 2.1.2027, replacing «on no list» of 31.12.2026). «Suletud»,
+   «Kõik», the numbers on those tabs, every filter, both Excel exports and search have them, like any other finished
+   Teema. One queryset method, `MatterQuerySet.without_onenote_archive()`, is named by each surface that leaves them out:
+   Osakond, Statistika and its exports, ChatGPT's lists and counts, suggestions, news and overview matching, «Ootab otsust», the
+   AI helpers, reminders, the bulk hand-over and the Lovable inventory. It is never the default manager: the table,
+   search, the Teema page, permissions, file checks and deletion must still see them. **Only while nobody has reopened it:** «Ava
    uuesti» makes it a full record for good, and from then on it is an ordinary Teema everywhere, open or closed again,
    which its page already looked like (point 8).
-4. **`?paritolu=LEGACY_ONENOTE` shows them**, because that address asks for them. With `andmed=paris`, the address a
-   statistic opens, it does not: a figure's list holds what the figure counted.
+4. **With `andmed=paris`, the address a statistic opens, the table leaves them out**: a figure's list holds what the
+   figure counted.
 5. **The register's replacement and the Lovable inventory go by the mark alone**
    (`MatterQuerySet.made_from_onenote_page()`), reopened or not: they are not the register's, so nothing retires them,
    no Lovable topic is tied to one, and the check after a replacement does not count them.
@@ -38,12 +39,12 @@ Teemad would put old, undated, ownerless rows into every list and every yearly f
    restore reverses it.
 8. **To a reader it is a finished Teema like any other** (owner, 2.1.2027: «It is a topic. If it's finished, it says it's
    finished»). Its badge is «Lõpetatud», its files are in the file list, and no page calls it an archive record, an import
-   or a OneNote page: no banner, no «Arhiiv» badge in search, no «Kirje liik», no «Päritolu», no creation row in `Teema
+   or a OneNote page: no banner, no «Arhiiv» badge in search, no «Kirje liik», no «Päritolu» (both cells empty in the Excel), no creation row in `Teema
    käik` (`Matter.shows_archive_mark`). The mark stays in the database for points 3, 5 and 7.
 
 ## Consequences
 
-- A new surface that lists or counts Teemad must name the method. `tests/test_onenote_archive_surfaces.py` and
+- A new figure, suggestion or work surface must name the method. `tests/test_onenote_archive_surfaces.py` and
   `tests/test_onenote_archive_statistics.py` hold the present ones; the second compares every metric of the catalogue.
 - The kept Statistika facts now read the import records, so a write to that table moves their version too
   (`reporting/0012`); no column and no row changes.
