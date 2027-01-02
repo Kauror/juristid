@@ -62,7 +62,7 @@ point at, without their text, so that they can be loaded.
 ## Making one in Haldus
 
 Haldus → Andmed → Eksport, for a signed-in administrator who administers accounts. Write the reason and press «Koosta
-eksport». The server starts it within five minutes between 8:00 and 19:59; asked for later, it starts at 8:00. The page
+eksport». The server starts it within 20 minutes between 8:00 and 19:59; asked for later, it starts at 8:09. The page
 then lists the ZIP files. Starting and downloading ask for the password and the phone code when the last proof is older
 than ten minutes. The files are deleted after seven days, or at once with «Kustuta».
 

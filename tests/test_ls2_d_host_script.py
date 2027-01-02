@@ -31,6 +31,10 @@ case "$1" in
   inspect)
     if [[ "$*" == *Health* ]]; then cat "$FAKE_DIR/health"; exit 0; fi
     echo "sha256:0123456789abcdef0123"; exit 0 ;;
+  exec) # lib.sh `quick_ask`: only the database container, only psql
+    [[ "$*" == *"juristid-main-db psql "* ]] || exit 97
+    [ -e "$FAKE_DIR/quick" ] || exit 2
+    cat "$FAKE_DIR/quick"; exit 0 ;;
   run) ;;
   *) exit 97 ;;
 esac
@@ -106,6 +110,7 @@ def host(tmp_path: Path) -> dict[str, Path]:
     fake = tmp_path / "fake"
     fake.mkdir()
     (fake / "health").write_text("healthy\n")
+    (fake / "quick").write_text("ASK\n")
     (fake / "poll-onenote").write_text("NOT_DUE NO_REQUEST\n")
     (fake / "poll-lovable").write_text("NOT_DUE NO_REQUEST\n")
     (fake / "due").write_text("NOT_DUE NOT_MIDNIGHT_IN_TALLINN\n")
@@ -176,6 +181,59 @@ def test_on_demand_with_nothing_waiting_asks_twice_and_leaves_no_trace(host):
     assert not any(_with_credentials(c) for c in calls(host))
     assert logs(host) == "", "a firing with nothing to do keeps no log"
     assert not host["lock"].exists(), "the release lock is released"
+
+
+def _quick(host: dict[str, Path]) -> list[str]:
+    return [c for c in calls(host) if c.startswith("exec ")]
+
+
+def test_on_demand_with_nothing_waiting_starts_no_container(host):
+    """docs/adr/0285: one question to the running database, and the firing ends."""
+    (host["fake"] / "quick").write_text("NOTHING\n")
+    result = run(host, "--on-demand")
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert containers(host) == []
+    assert len(_quick(host)) == 1
+    assert logs(host) == ""
+    assert not host["lock"].exists()
+
+
+@pytest.mark.parametrize("answer", [None, "", "\n", "ASK\n", "NOTHING ELSE\n", "0\n"])
+def test_only_a_plain_nothing_ends_the_firing(host, answer):
+    """The database away (None), or any other answer: the application is asked, and a
+    waiting request runs."""
+    quick = host["fake"] / "quick"
+    quick.unlink() if answer is None else quick.write_text(answer)
+    (host["fake"] / "poll-lovable").write_text("DUE COMPARE\n")
+    result = run(host, "--on-demand")
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert containers(host)[-1] == "data_sync_requests run-next --kind lovable"
+    assert ("WARN the quick question failed" in logs(host)) is (answer is None)
+
+
+def test_with_the_database_away_the_firing_fails_and_keeps_its_log(host):
+    (host["fake"] / "quick").unlink()
+    for lane in ("onenote", "lovable"):
+        (host["fake"] / f"poll-{lane}").write_text("")
+    result = run(host, "--on-demand")
+    assert result.returncode == 1
+    assert "WARN the quick question failed" in logs(host)
+    assert "FAIL the Lovable poll gave no answer" in logs(host)
+
+
+def test_the_quick_question_carries_the_hosts_problem(host):
+    _pause(host)
+    (host["fake"] / "quick").write_text("NOTHING\n")
+    assert run(host, "--on-demand").returncode == 0
+    assert "lane = 'lovable' AND problem = 'HOST_PAUSED'" in (
+        (host["fake"] / "calls").read_text(encoding="utf-8")
+    )
+
+
+def test_the_night_never_asks_the_quick_question(host):
+    (host["fake"] / "quick").write_text("NOTHING\n")
+    run(host)
+    assert _quick(host) == []
 
 
 def test_on_demand_runs_only_the_request_runner_in_compare(host):

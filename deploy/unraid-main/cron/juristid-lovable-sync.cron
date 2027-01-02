@@ -1,0 +1,10 @@
+# Haldus -> Andmete sünkroonimine, the on-demand lane (docs/adr/0213 §9.6, docs/adr/0285): every
+# 20 minutes, run the synchronisation or OneNote import an administrator asked for, if any.
+# The nightly run is the cycle's (juristid-nightly.cron, docs/adr/0229), not this file's.
+# Installed by an authorised deployment as
+# /boot/config/plugins/dynamix/juristid-lovable-sync.cron, then `update_cron`.
+#
+# Minutes 17, 37 and 57: never :00, :15, :30 or :45, and never the export's 9, 29 and 49.
+# With nothing asked for it asks the database one question, writes the heartbeat Haldus
+# shows and keeps no log. Pause: touch /mnt/user/appdata/juristid-main/l100/sync/PAUSED.
+17-59/20 * * * * bash /mnt/user/appdata/juristid-main/repo/scripts/deploy/juristid-lovable-sync.sh --on-demand &> /dev/null

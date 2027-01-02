@@ -43,7 +43,7 @@ named by key. Neither answers «give me this Teema, whole»: the first has no fi
 10. **A page, Haldus → Eksport** (owner, 23.12.2026, to the drawing: «Export in Haldus … that is good as well»). An
    administrator of accounts asks for an export with a reason and downloads the ZIP files there. **Additive migrations**
    `data_export/0001`, `audit/0049`.
-   * **The page only writes the request down.** `juristid-export.sh --requested`, from cron every five minutes, makes it
+   * **The page only writes the request down.** `juristid-export.sh --requested`, from cron every 20 minutes ([0285](0285-a-request-job-asks-the-database-before-it-starts-django.md)), makes it
      with the container, locks and hours of point 6. So no page waits, and a request made in the evening starts at 8.
      One request can be open at a time; the database refuses a second.
    * **Starting and every download ask for a proof of the person (password and phone code) no older than ten minutes**,

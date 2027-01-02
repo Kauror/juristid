@@ -610,6 +610,55 @@ database_owner_now() {
     </dev/null 2>/dev/null
 }
 
+# -- is there anything to do? (docs/adr/0285) --
+#
+# The two jobs behind Haldus -> Andmete sünkroonimine and Haldus -> Eksport ask the database
+# this first, inside its running container, and start Django only for work. `NOTHING` is the
+# only answer that ends a firing. Any other answer, or none, means: ask the application, as
+# before. So a database that is away, or a table that changed, can cost a slow question and
+# never a request.
+
+# quick_ask SQL [PGOPTION…]: the answer, or a failure.
+quick_ask() {
+  local sql="$1" options="-c statement_timeout=10s -c lock_timeout=5s"
+  shift
+  [ $# = 0 ] || options="$options $*"
+  timeout --kill-after=5 30 docker exec -e PGOPTIONS="$options" juristid-main-db \
+    psql -X -q -v ON_ERROR_STOP=1 -U juristid -d juristid -At -c "$sql" </dev/null
+}
+
+# quick_sync_sql ONENOTE_PROBLEM LOVABLE_PROBLEM: NOTHING when no request is open in either
+# lane and both heartbeats already say what this firing would say; their time is then
+# written, which is all `data_sync_requests poll` would have changed. A heartbeat that is
+# missing or says something else (the host was paused, or is no longer) is the application's.
+# A problem is one of this repository's own codes, never a value from outside.
+quick_sync_sql() {
+  [[ "$1$2" =~ ^[A-Z_]*$ ]] || return 1
+  cat <<SQL
+WITH waiting AS (
+  SELECT count(*) AS n FROM legacy_import_datasyncrequest WHERE status IN ('PENDING', 'RUNNING')
+), beaten AS (
+  UPDATE legacy_import_datasyncrunnerbeat SET seen_at = now(), updated_at = now()
+  WHERE (SELECT n FROM waiting) = 0 AND answer LIKE 'NOT\_DUE %'
+    AND ((lane = 'onenote' AND problem = '$1') OR (lane = 'lovable' AND problem = '$2'))
+  RETURNING lane
+)
+SELECT CASE WHEN n = 0 AND (SELECT count(*) FROM beaten) = 2 THEN 'NOTHING' ELSE 'ASK' END FROM waiting
+SQL
+}
+
+# quick_export_sql: NOTHING, then the folders finished exports own, when no export is asked
+# for, made or past its days. A folder on the disk that is not among them is for `tidy`.
+quick_export_sql() {
+  cat <<'SQL'
+SELECT CASE WHEN count(*) FILTER (
+    WHERE state IN ('PENDING', 'RUNNING') OR (state = 'READY' AND (expires_at IS NULL OR expires_at <= now()))
+  ) = 0 THEN 'NOTHING' ELSE 'ASK' END
+  || coalesce(string_agg(' ' || folder, '') FILTER (WHERE state = 'READY'), '')
+FROM data_export_exportrequest
+SQL
+}
+
 # What `deployment_plan` is told about AI access: running, stopped or absent.
 #
 # Reads one container's state by its fixed name and nothing else; prints

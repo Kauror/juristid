@@ -29,6 +29,9 @@ if [ "$1" = inspect ]; then
   exit 0
 fi
 if [ "$1" = rm ]; then exit 0; fi
+if [ "$1" = exec ] && [[ "$*" == *"juristid-main-db psql "* ]]; then
+  cat "$FAKE/quick" 2>/dev/null; exit
+fi
 if [ "$1" = exec ]; then [[ "$*" != *poll ]] || cat "$FAKE/answer"; exit 0; fi
 echo "tag=$JURISTID_IMAGE_TAG" >> "$FAKE/docker"
 cat "$JURISTID_HOST_LOCK/owner" > "$FAKE/lock-during"
@@ -211,8 +214,56 @@ def asked(host):
     folder = host.out / "eksport"
     folder.mkdir()
     (host.fake / "mount").write_text(folder.as_posix() + "\n")
+    (host.fake / "quick").write_text("ASK\n")
     (host.fake / "answer").write_text("DUE\n")
     return host
+
+
+POLL = "data_export_requests poll"
+
+
+def test_with_nothing_to_do_the_application_is_not_asked(asked):
+    """docs/adr/0285: one question to the running database, and the firing ends."""
+    kept = "juristid-eksport-2026-12-23-1200-zip"
+    (asked.out / "eksport" / kept).mkdir()
+    (asked.fake / "quick").write_text(f"NOTHING {kept}\n")
+
+    result = asked.run(requested=True)
+
+    assert (result.returncode, result.stdout, result.stderr) == (0, "", "")
+    assert asked.docker().count("psql ") == 1
+    assert POLL not in asked.docker()
+
+
+@pytest.mark.parametrize("answer", ["", "ASK\n", "ASK juristid-eksport-a\n", "NOTHINGS\n"])
+def test_any_other_answer_asks_the_application(asked, answer):
+    (asked.fake / "quick").write_text(answer)
+
+    result = asked.run(requested=True)
+
+    assert result.returncode == 0, result.stderr
+    assert "data_export_requests run-next" in asked.docker()
+
+
+@pytest.mark.parametrize("answer", ["NOTHING\n", "NOTHING juristid-eksport-ab\n"])
+def test_a_folder_no_finished_export_owns_is_the_applications_to_delete(asked, answer):
+    (asked.out / "eksport" / "juristid-eksport-a").mkdir()
+    (asked.fake / "quick").write_text(answer)
+    (asked.fake / "answer").write_text("NOTHING\n")
+
+    assert asked.run(requested=True).returncode == 0
+    assert asked.docker().count(POLL) == 1
+
+
+def test_with_the_database_away_the_application_is_asked_and_it_is_said(asked):
+    (asked.fake / "quick").unlink()
+    (asked.fake / "answer").unlink()
+
+    result = asked.run(requested=True)
+
+    assert result.returncode != 0
+    assert "the quick question failed" in result.stdout
+    assert "unexpected answer" in result.stderr
 
 
 def test_a_request_is_made_into_the_applications_own_folder(asked):
