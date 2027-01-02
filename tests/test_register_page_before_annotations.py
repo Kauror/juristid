@@ -53,7 +53,8 @@ pytestmark = pytest.mark.django_db
 #: 31 since 22.12.2026: the steps scheduled on each row (P3-022), one read for the page.
 #: 32 since 26.12.2026: whether Lovable alone may set the owner of the page's ownerless
 #: rows, one read for the page and only when it shows such a row.
-REGISTER_QUERY_BUDGET = 32
+#: 33 since 02.01.2027: the «Failid teemata» tab's figure, one count (docs/adr/0289).
+REGISTER_QUERY_BUDGET = 33
 
 #: How the row query names the page it reads: its primary keys, as literals.
 PAGE_IDS = '"matters_matter"."id" IN (\''
@@ -278,7 +279,7 @@ def test_the_row_query_reads_only_the_page_it_shows(
 def test_the_register_stays_within_its_query_budget(
     signed_in, specialist, other_specialist, organisation, population
 ):
-    """≤ 32 queries for the whole Teemad page, flat in the number of Matters.
+    """≤ 33 queries for the whole Teemad page, flat in the number of Matters.
 
     On the varied world above (restricted and TEST Matters, sent opinions,
     restricted entries), plus another ``population`` ordinary ones.
