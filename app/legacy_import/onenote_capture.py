@@ -262,6 +262,9 @@ class PageMatter:
     #: that one. Read by the text import only (`onenote_page_texts`); a capture
     #: whose link names another page stays refused.
     earlier_page_guid: str = ""
+    #: The page was read and its Teema settled by what it says, not by a link.
+    #: Read by the text import only, as above.
+    reviewed: bool = False
 
 
 @dataclass(frozen=True)
@@ -480,6 +483,7 @@ def _page(
             str(m["lovable_source_id"] or ""),
             str(m["reference"]),
             str(m.get("earlier_page_guid") or "").upper(),
+            m.get("reviewed") is True,
         )
         for m in raw["matters"]
     )

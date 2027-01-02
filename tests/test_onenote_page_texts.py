@@ -340,6 +340,41 @@ def test_a_moved_page_is_refused_without_its_earlier_guid(enabled, tmp_path):
         run_import(root, pages=1, links=1)
 
 
+# -- a page read and placed by review ------------------------------------------------------
+
+
+def test_a_reviewed_page_joins_the_teema_its_package_names(enabled, tmp_path):
+    """The link names another page; the Teema keeps that one and gains this."""
+    matter = teema("2021_1", _guid(70))
+    root = build_package(tmp_path / "pkg", [page(1, [{**entry(matter), "reviewed": True}])])
+    assert run_import(root, pages=1, links=1, write=False)["proven_by"] == {pt.BASIS_REVIEWED: 1}
+    batch = run_import(root, pages=1, links=1)["batch_id"]
+    link = MatterSourcePage.objects.get()
+    assert link.matter_id == matter.pk
+    assert link.match_method == SourceMatchMethod.REVIEWED_MATCH
+    assert link.match_class == SourceMatchClass.REVIEWED
+    run_undo(batch, pages=1, links=1)
+    assert not MatterSourcePage.objects.exists()
+
+
+@pytest.mark.parametrize("said", ["false", 1, None])
+def test_only_a_plain_true_is_a_review(enabled, tmp_path, said):
+    matter = teema("2021_1", _guid(70))
+    root = build_package(tmp_path / "pkg", [page(1, [{**entry(matter), "reviewed": said}])])
+    with pytest.raises(CommandError, match="does not name exactly this page"):
+        run_import(root, pages=1, links=1)
+    assert nothing_written()
+
+
+def test_a_review_does_not_excuse_another_teemas_topic(enabled, tmp_path):
+    matter, other = teema("2021_1", _guid(70)), teema("2021_2", _guid(71))
+    wrong = {**entry(matter), "matter_id": str(other.pk), "reviewed": True}
+    root = build_package(tmp_path / "pkg", [page(1, [wrong])])
+    with pytest.raises(CommandError, match="not this Teema's"):
+        run_import(root, pages=1, links=1)
+    assert nothing_written()
+
+
 # -- an archive Teema, which Lovable does not know -------------------------------------------
 
 

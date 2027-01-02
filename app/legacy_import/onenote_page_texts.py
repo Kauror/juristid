@@ -78,6 +78,12 @@ JOURNAL_KIND = "onenote-page-texts"
 BASIS_EXACT = "LINK_NAMES_PAGE"
 BASIS_MOVED = "LINK_NAMES_PAGE_BEFORE_ITS_MOVE"
 BASIS_ARCHIVE = "ARCHIVE_TEEMA_MADE_FOR_PAGE"
+BASIS_REVIEWED = "PAGE_READ_AND_REVIEWED"
+
+_MATCH_METHOD = {
+    BASIS_ARCHIVE: "ONENOTE_ONLY_MATTER",
+    BASIS_REVIEWED: "REVIEWED_MATCH",
+}
 
 #: A cut-off link title proves a moved page only when this much of it is there.
 MOVED_TITLE_MINIMUM = 40
@@ -266,6 +272,8 @@ def build_plan(package: Capture) -> TextPlan:
                 plan.problems.append(f"{label}: its link names a page with another title")
                 continue
             basis = BASIS_MOVED
+        elif pm.reviewed:
+            basis = BASIS_REVIEWED
         else:
             plan.problems.append(
                 f"{label}: the Teema's stored OneNote link does not name exactly this page"
@@ -437,13 +445,11 @@ def _write(package: Capture, *, backup_set: str, label: str, stored: list[Stored
             matter_id=pm.matter_id,
             source_page=rows[page.page_key],
             relationship_kind=SourceRelationshipKind.PRIMARY,
-            match_method=(
-                SourceMatchMethod.ONENOTE_ONLY_MATTER
-                if basis == BASIS_ARCHIVE
-                else SourceMatchMethod.LOVABLE_EXACT_PAGE_GUID
-            ),
+            match_method=_MATCH_METHOD.get(basis, SourceMatchMethod.LOVABLE_EXACT_PAGE_GUID),
             match_class=(
-                SourceMatchClass.REVIEWED if basis == BASIS_MOVED else SourceMatchClass.EXACT
+                SourceMatchClass.REVIEWED
+                if basis in {BASIS_MOVED, BASIS_REVIEWED}
+                else SourceMatchClass.EXACT
             ),
             source_audit_reference=f"{package.capture_id}/{page.tag}{moved}"[:200],
         )
