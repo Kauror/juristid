@@ -478,6 +478,12 @@ def _matters_of(model: type[models.Model], ids: Iterable[Any]) -> tuple[str, ...
     return tuple(sorted({str(pk) for pk in found if pk}))
 
 
+#: The one pointer that may be cleared. A file of «Failid teemata» was there before
+#: somebody tied it to the Teema, and without its document it is back on that list
+#: (docs/adr/0289): nothing else about the row depends on what is deleted.
+LET_GO: frozenset[tuple[str, str]] = frozenset({("documents.LooseFile", "document")})
+
+
 def _outside_references(owned: _Owned) -> list[DeletionBlocker]:
     """Rows outside the owned set that point into it.
 
@@ -489,7 +495,7 @@ def _outside_references(owned: _Owned) -> list[DeletionBlocker]:
     All four deletion behaviours are refused, not only the loud ones. A cascade
     would destroy the outside row, a PROTECT would abort the deletion halfway,
     and a cleared pointer would change an outside record with nothing failing.
-    The quiet one is the worst of them.
+    The quiet one is the worst of them. `LET_GO` names the exception.
 
     The Matter row is deliberately **not** a source here: it is not deleted, so
     nothing pointing at it is disturbed, and scanning it would report every
@@ -506,6 +512,8 @@ def _outside_references(owned: _Owned) -> list[DeletionBlocker]:
             continue
         for relation in reverse_relations(model):
             child_label = relation.related_model._meta.label
+            if (child_label, relation.field.name) in LET_GO:
+                continue
             outside = owned.referring_ids(relation, target) - owned.ids.get(child_label, set())
             if not outside:
                 continue

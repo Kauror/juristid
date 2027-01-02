@@ -261,6 +261,7 @@ OTHER_TABLES = frozenset(
         "ai_helpers.SurveyMatch",
         "documents.DocumentDerivative",
         "documents.DocumentTextFragment",
+        "documents.LooseFile",
         "legacy_import.ImportBatch",
         "legacy_import.LegacySourcePage",
         "legacy_import.LegacySourceResource",
@@ -371,10 +372,16 @@ def undecided_models() -> tuple[str, ...]:
 
 
 def exported_fields(model: Any) -> tuple[Any, ...]:
-    """The columns of `model` that leave, in the model's own order."""
+    """The columns of `model` that leave, in the model's own order.
+
+    Not one the database works out from the others (a search vector): loading
+    the row makes it again.
+    """
     allowed = ONLY_FIELDS.get(model._meta.label)
     return tuple(
-        field for field in model._meta.concrete_fields if allowed is None or field.name in allowed
+        field
+        for field in model._meta.concrete_fields
+        if (allowed is None or field.name in allowed) and not field.generated
     )
 
 

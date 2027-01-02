@@ -472,7 +472,7 @@ def _run(
         return _hand_back(version, fence=fence, started=started)
     except EvidenceUnreadable as error:
         logger.error("evidence unreadable version=%s (%s)", version.pk, error)
-        if _store_is_down(version):
+        if store_is_down(version.pk):
             return _hand_back(version, fence=fence, started=started)
         # Recorded on this file, so the ones behind it are still read.
         return _record_failure(
@@ -483,7 +483,7 @@ def _run(
             fence=fence,
         )
 
-    if outcome.error_code == EVIDENCE_MISSING and _store_is_down(version):
+    if outcome.error_code == EVIDENCE_MISSING and store_is_down(version.pk):
         # A store that is not mounted has no files at all.
         return _hand_back(version, fence=fence, started=started)
 
@@ -630,14 +630,14 @@ def _from_store[T](read: Callable[[], T]) -> T:
         raise EvidenceUnreadable(type(error).__name__) from error
 
 
-def _store_is_down(version: DocumentVersion) -> bool:
-    """Whether the store fails for other files too, rather than for this one.
+def store_is_down(but: Any) -> bool:
+    """Whether the store fails for other files too, rather than for the row ``but``.
 
     Asked only after a failed read, of a few of the oldest and the newest other
     files: one that opens is a store that works. With no other file to ask,
     the failure is this file's.
     """
-    others = DocumentVersion.objects.exclude(pk=version.pk).order_by("created_at")
+    others = DocumentVersion.objects.exclude(pk=but).order_by("created_at")
     keys = [
         *others.values_list("storage_key", flat=True)[:STORE_PROBES],
         *others.reverse().values_list("storage_key", flat=True)[:STORE_PROBES],
@@ -653,7 +653,7 @@ def _store_is_down(version: DocumentVersion) -> bool:
     return bool(keys)
 
 
-#: How many other files, from each end, answer for the store (`_store_is_down`).
+#: How many other files, from each end, answer for the store (`store_is_down`).
 STORE_PROBES = 3
 
 

@@ -117,7 +117,8 @@ def of_sources(sources: Iterable[ids.SourceId | str]) -> dict[str, str]:
     out: dict[str, str] = {}
     for prefix, pks in by_prefix.items():
         family = _family(prefix)
-        if family is None:  # pragma: no cover - every prefix has a family
+        if family is None:  # a file with no Teema: nothing it could be restricted by
+            out.update((f"{prefix}:{pk}", NORMAL) for pk in pks)
             continue
         model, path, raisers = family
         if prefix == ids.MATTER:

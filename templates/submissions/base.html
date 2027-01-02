@@ -41,6 +41,12 @@
          href="{% url 'submissions:archive' %}">Arhiivikirjad
         <span class="segmented__count">{{ archive_total }}</span></a>
     {% endif %}
+    {% if loose_tab %}
+      <a class="segmented__option {% if active_tab == 'failid' %}is-active{% endif %}"
+         {% if active_tab == 'failid' %}aria-current="page"{% endif %}
+         href="{% url 'submissions:loose_files' %}">Failid teemata
+        <span class="segmented__count">{{ loose_total }}</span></a>
+    {% endif %}
   </nav>
 
   {% block workspace %}{% endblock %}

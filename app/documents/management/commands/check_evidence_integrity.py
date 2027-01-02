@@ -50,8 +50,8 @@ DEFAULT_SAMPLE = 20
 
 class Command(BaseCommand):
     help = (
-        "Check that the bytes of every evidence holder (DocumentVersion, OpinionArchiveBinary) "
-        "exist, and report what does not."
+        "Check that the bytes of every evidence holder (DocumentVersion, OpinionArchiveBinary, "
+        "LooseFile) exist, and report what does not."
     )
 
     def add_arguments(self, parser: Any) -> None:

@@ -63,10 +63,10 @@ def test_every_link_in_the_workbook_opens_something(world, tmp_path):
     assert counted["Teemad"] == (2, 4)
     assert counted["Teemata kirjad"] == (1, 1)
     assert counted["Teemata OneNote"] == (1, 1)
-    assert counted["Teemata failid"] == (1, 1)
-    # Five documents, three archive files, the shared page's two files twice, two XML
-    # originals; the file that never came has no link, once for each Teema.
-    assert counted["Failid"] == (14, 12)
+    assert counted["Teemata failid"] == (2, 2)
+    # Five documents, three archive files, a file with no Teema, the shared page's two files
+    # twice, two XML originals; the file that never came has no link, once for each Teema.
+    assert counted["Failid"] == (15, 13)
     assert counted["Puudu"] == (2, 0)
 
 

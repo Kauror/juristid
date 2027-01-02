@@ -26,6 +26,7 @@ from app.documents.file_scan import locked_contents
 HELD_FILES = (
     ("Dokumentide failid", "documents.DocumentVersion"),
     ("Arhiivikirjade failid", "legacy_import.OpinionArchiveBinary"),
+    ("Failid teemata", "documents.LooseFile"),
     ("OneNote'i lehtede failid", "legacy_import.LegacySourceResource"),
 )
 #: Listed from the pages, not held by Juristid as its own: a few were never taken

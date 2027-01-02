@@ -22,6 +22,12 @@ nothing has read the new ones since. This step reads them every night, **bounded
   (`extraction.orchestrator`): one bad file ends FAILED and the step goes on; a killed step
   loses nothing (its claim goes stale and is taken again).
 
+The files with no Teema («Failid teemata», docs/adr/0289) are read after them, with what is
+left of the same limit and the same deadline, and only on a night the Teemad's own queue
+ends empty. They are in the same counts. Each gets `FIRST_SECONDS`; one that needs more ends
+FAILED here, and is read with the full limit once it is tied to a Teema, or by
+`manage.py loose_files --read --again`.
+
 The 2026-09-10 incident that demoted the worker (a 16,000-file drain saturating a USB array)
 does not repeat here: the database is on the NVMe disk since 4.12, the 9.12 drain of 5,502
 files showed no slow fsync, and a night reads hundreds at most.
@@ -97,6 +103,10 @@ def run(*, limit: int, dry_run: bool = False) -> dict[str, Any]:
         put_back_note,
         was_put_back,
     )
+    from app.documents.loose_files import waiting_to_be_read
+
+    def left() -> int:
+        return int(pending_versions().count() + waiting_to_be_read().count())
 
     counts: dict[str, Any] = {
         "dry_run": dry_run,
@@ -105,7 +115,7 @@ def run(*, limit: int, dry_run: bool = False) -> dict[str, Any]:
         "not_applicable": 0,
         "failed_files": 0,
         "put_back": 0,
-        "pending_before": pending_versions().count(),
+        "pending_before": left(),
     }
     stopped = EMPTY
     if dry_run:
@@ -181,13 +191,42 @@ def run(*, limit: int, dry_run: bool = False) -> dict[str, Any]:
                 counts["not_applicable"] += 1
             else:
                 counts["failed_files"] += 1
+        if stopped == EMPTY:
+            stopped = _read_loose_files(counts, limit=limit, deadline=deadline)
     except Exception as exc:  # by type only, never a message: it may quote a file
         logger.error("nightly documents: stopped by %s", type(exc).__name__)
         stopped = ERROR
-    counts["pending_left"] = pending_versions().count()
+    counts["pending_left"] = left()
     counts["stopped"] = stopped
     counts["status"] = FAILED if stopped in (PARSER, ERROR) else OK
     return counts
+
+
+def _read_loose_files(counts: dict[str, Any], *, limit: int, deadline: float | None) -> str:
+    """Read the files with no Teema until the night's limit or time is out; why it stopped."""
+    from app.documents.enums import ExtractionState
+    from app.documents.extraction.isolation import ParserUnavailable
+    from app.documents.loose_files import read_file, waiting_to_be_read
+
+    while True:
+        if limit and counts["read"] >= limit:
+            return LIMIT
+        if deadline is not None and time.time() > deadline - MARGIN_SECONDS:
+            return DEADLINE
+        file = waiting_to_be_read().defer("body").first()
+        if file is None:
+            return EMPTY
+        try:
+            state = read_file(file, wall_seconds=FIRST_SECONDS)
+        except ParserUnavailable:
+            return PARSER
+        counts["read"] += 1
+        if state == ExtractionState.DONE:
+            counts["done"] += 1
+        elif state == ExtractionState.NOT_APPLICABLE:
+            counts["not_applicable"] += 1
+        else:
+            counts["failed_files"] += 1
 
 
 class Command(BaseCommand):

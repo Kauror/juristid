@@ -17,7 +17,7 @@ The ordinal means one thing per family:
   fragments after it. Issued only when one fragment is longer than a whole
   fetch, so the rest of it is still reachable;
 * every other family — ``matter``, ``entry``, ``sub``, ``hist``, ``dev``,
-  ``eng``, ``pos``, ``ovw``, ``date``, ``eff``, ``win`` — a character offset into
+  ``eng``, ``pos``, ``ovw``, ``date``, ``eff``, ``win``, ``loose`` — a character offset into
   the plain text `fetch` returned, for the next bounded part.
 
 The server issues every id with an ordinal itself (`metadata.next_id`); a
@@ -42,6 +42,7 @@ WEBSITE_OVERVIEW = "ovw"
 IMPORTANT_DATE = "date"
 EFFECTIVE_DATE = "eff"
 WORK_VICTORY = "win"
+LOOSE_FILE = "loose"
 
 PREFIXES: frozenset[str] = frozenset(
     {
@@ -58,6 +59,7 @@ PREFIXES: frozenset[str] = frozenset(
         IMPORTANT_DATE,
         EFFECTIVE_DATE,
         WORK_VICTORY,
+        LOOSE_FILE,
     }
 )
 

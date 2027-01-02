@@ -97,6 +97,7 @@ FILE_ROUTES = {
     "legacy_import:source_xml",
     "legacy_import:source_original",
     "legacy_import:opinion_archive_file",
+    "submissions:loose_file",
 }
 
 

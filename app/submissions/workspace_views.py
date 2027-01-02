@@ -17,6 +17,9 @@ says why rather than looking like a failed query.
 Nothing here widens that boundary; ``docs/adr/0028`` decides it, and a workspace
 wanting a fuller-looking page is not a reason to revisit an access decision.
 
+**Failid teemata** is a third list while there are any: files that belong to no
+Teema yet (`app/submissions/loose_file_views.py`, docs/adr/0289).
+
 The two tabs never merge. An archive letter is not a Submission, and the day P4
 canonicalises the defensible ones it will create real Submission rows that
 appear in Saadetud on their own — which is why this module has no code that
@@ -34,6 +37,7 @@ from django.shortcuts import render
 from django.views.decorators.http import require_safe
 
 from app.core.decorators import viewer_for
+from app.documents.loose_models import LooseFile
 from app.legacy_import.opinion_access import may_read_archive, require_archive_reader
 from app.legacy_import.opinion_search import (
     ArchiveFilters,
@@ -59,8 +63,11 @@ TABS: tuple[tuple[str, str, str], ...] = (
     ("arhiiv", "Arhiivikirjad", "submissions:archive"),
 )
 
+#: The third tab, whose views are `app/submissions/loose_file_views.py`.
+LOOSE_TAB = "failid"
 
-def _shell(request: HttpRequest, viewer: Any, tab: str) -> dict[str, Any]:
+
+def workspace_shell(request: HttpRequest, viewer: Any, tab: str) -> dict[str, Any]:
     """Everything both tabs need around their own content.
 
     ``can_read_archive`` is computed once here and used both to render the tab
@@ -75,6 +82,8 @@ def _shell(request: HttpRequest, viewer: Any, tab: str) -> dict[str, Any]:
         "can_read_archive": can_read_archive,
         "archive_total": archive_counts(viewer).get("total", 0) if can_read_archive else 0,
         "sent_counts": workspace.sent_counts(viewer),
+        "loose_tab": tab == LOOSE_TAB or LooseFile.objects.visible_to(viewer).exists(),
+        "loose_total": LooseFile.objects.visible_to(viewer).without_teema().count(),
         # Teemad, not an `arvamused` of its own: the bar no longer carries an
         # Arvamused item, and a page that marked a destination nobody can see
         # would leave the bar with nothing current on it while the reader is
@@ -130,7 +139,7 @@ def sent(request: HttpRequest) -> HttpResponse:
         request,
         "submissions/sent.html",
         {
-            **_shell(request, viewer, "saadetud"),
+            **workspace_shell(request, viewer, "saadetud"),
             "ai_mark": koda_said.AI_MARK,
             "filters": filters,
             "refusal": refusal,
@@ -190,7 +199,7 @@ def archive(request: HttpRequest) -> HttpResponse:
         request,
         "submissions/archive.html",
         {
-            **_shell(request, viewer, "arhiiv"),
+            **workspace_shell(request, viewer, "arhiiv"),
             "filters": filters,
             "refusal": refusal,
             "page": page,

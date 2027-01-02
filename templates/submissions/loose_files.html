@@ -1,0 +1,115 @@
+{% extends "submissions/base.html" %}
+{% load counts %}
+{% block title %}Arvamused · Failid teemata — {{ application_name|lower }}{% endblock %}
+
+{% comment %}
+  «Failid teemata»: files that belong to no Teema yet (docs/adr/0289).
+
+  The ticks belong to `form#failivalik`; the Teemad found below the bar are its
+  submit buttons (`partials/loose_teema_choices.html`). The bar appears with the
+  first tick (`static/js/ux.js`). Without JavaScript a file is tied on its own page.
+{% endcomment %}
+
+{% block workspace %}
+  {% url 'submissions:loose_files' as list_path %}
+  <nav class="segmented" aria-label="Seotuse järgi">
+    <a class="segmented__option {% if not tied %}is-active{% endif %}"
+       {% if not tied %}aria-current="true"{% endif %}
+       href="{{ list_path }}{% querystring seotud=None leht=None aasta=None kaust=None %}">Teemata
+      <span class="segmented__count">{{ loose_total }}</span></a>
+    <a class="segmented__option {% if tied %}is-active{% endif %}"
+       {% if tied %}aria-current="true"{% endif %}
+       href="{{ list_path }}{% querystring seotud='jah' leht=None aasta=None kaust=None %}">Seotud
+      <span class="segmented__count">{{ tied_total }}</span></a>
+  </nav>
+
+  <div class="card card--tight">
+    <form class="form" method="get" role="search">
+      {% if tied %}<input type="hidden" name="seotud" value="jah">{% endif %}
+      <div class="formgrid">
+        <label class="field field--wide" for="failide-otsing">
+          <span class="field__label">Otsi failidest</span>
+          <input class="field__input" type="search" name="q" id="failide-otsing"
+                 value="{{ term }}" maxlength="500" placeholder="Nimi, kaust või sisu">
+        </label>
+        <label class="field">
+          <span class="field__label">Aasta</span>
+          <select class="field__input" name="aasta">
+            <option value="">Kõik</option>
+            {% for found in years %}
+              <option value="{{ found }}" {% if year == found|stringformat:"s" %}selected{% endif %}>{{ found }}</option>
+            {% endfor %}
+            <option value="teadmata" {% if year == "teadmata" %}selected{% endif %}>Kuupäev teadmata</option>
+          </select>
+        </label>
+        <label class="field field--wide">
+          <span class="field__label">Kaust</span>
+          <select class="field__input" name="kaust">
+            <option value="">Kõik</option>
+            {% if folder and folder not in folders %}<option value="{{ folder }}" selected>{{ folder|truncatechars:110 }}</option>{% endif %}
+            {% for found in folders %}
+              <option value="{{ found }}" {% if folder == found %}selected{% endif %}>{{ found|truncatechars:110 }}</option>
+            {% endfor %}
+          </select>
+        </label>
+      </div>
+      <div class="form__actions">
+        <button type="submit" class="button button--primary">Otsi</button>
+        <a class="button button--quiet" href="{{ list_path }}{% if tied %}?seotud=jah{% endif %}">Lähtesta</a>
+      </div>
+    </form>
+  </div>
+
+  {% if page.object_list %}
+    <div data-looseselect>
+    {% if may_tie %}
+      <form id="failivalik" method="post" action="{% url 'submissions:loose_tie' %}">
+        {% csrf_token %}
+        <input type="hidden" name="paring" value="{{ request.GET.urlencode }}">
+      </form>
+      <div class="looseselect" data-looseselect-bar hidden>
+        <div class="looseselect__row">
+          <span class="regselect__count"><strong data-looseselect-count>0</strong> valitud</span>
+          {% include "submissions/partials/loose_teema_search.html" with label_hidden=True %}
+          <button type="button" class="regselect__link regselect__clear" data-looseselect-clear>Tühista valik</button>
+        </div>
+      </div>
+    {% endif %}
+    <p class="cardnote">{{ page.paginator.count|counted:"fail,faili" }}.</p>
+    <div class="tablewrap tablewrap--evidence tablewrap--contained">
+      <table class="table table--loose">
+        <caption class="visually-hidden">Failid teemata</caption>
+        <thead>
+          <tr>
+            {% if may_tie %}<th scope="col" class="table__tick"><input type="checkbox" data-looseselect-page aria-label="Vali kõik failid sellel lehel"></th>{% endif %}
+            <th scope="col">Kuupäev</th>
+            <th scope="col">Fail</th>
+            <th scope="col">Kaust</th>
+            {% if tied %}<th scope="col">Teema</th>{% endif %}
+          </tr>
+        </thead>
+        <tbody>
+          {% for file in page.object_list %}
+            <tr>
+              {% if may_tie %}<td class="table__tick"><input type="checkbox" form="failivalik" name="failid" value="{{ file.pk }}" data-looseselect-row aria-label="Vali {{ file.original_filename }}"></td>{% endif %}
+              <td class="table__date">
+                {% if file.document_date %}
+                  <time datetime="{{ file.document_date|date:'Y-m-d' }}">{{ file.document_date|date:"j.n.Y" }}</time>
+                {% else %}
+                  <span class="table__missing">—</span>
+                {% endif %}
+              </td>
+              <td class="table__title"><a href="{% url 'submissions:loose_detail' pk=file.pk %}">{{ file.original_filename|truncatechars:110 }}</a></td>
+              <td>{% if file.source_folder %}<a href="{{ list_path }}{% querystring kaust=file.source_folder leht=None %}">{{ file.source_folder }}</a>{% else %}—{% endif %}</td>
+              {% if tied %}<td><a href="{% url 'matters:matter_detail' pk=file.document.matter_id %}">{% if file.document.matter.display_reference %}{{ file.document.matter.display_reference }} · {% endif %}{{ file.document.matter.title|truncatechars:80 }}</a></td>{% endif %}
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    </div>
+    {% include "components/pagination.html" with page=page query_string=query_string nouns="fail,faili" %}
+  {% else %}
+    <p class="empty">{% if term or year or folder %}Ühtegi sellist faili ei leitud.{% else %}Ühtegi faili ei ole.{% endif %}</p>
+  {% endif %}
+{% endblock %}

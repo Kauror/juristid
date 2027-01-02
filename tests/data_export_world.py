@@ -13,6 +13,8 @@ from django.core.files.base import ContentFile
 from django.core.files.storage import storages
 from django.utils import timezone
 
+from app.documents import loose_files
+from app.documents.upload_body import BytesBody
 from app.legacy_import.opinion_binary import OpinionArchiveBinary
 from app.legacy_import.postipoiss_models import (
     PairingState,
@@ -149,4 +151,11 @@ def make_world(capture_evidence, specialist) -> SimpleNamespace:
     _on_page(shared, "jagatud.docx", b"jagatud leht")
     _on_page(shared, "kadunud.docx", b"pole kuskil")
     _page("p2", "Teemata leht")
+    loose_files.store(
+        body=BytesBody(b"teemata fail"),
+        filename="vana memo.txt",
+        mime_type="text/plain",
+        folder="Muud teemad/Maksud",
+        batch="proov",
+    )
     return SimpleNamespace(administrator=administrator, first=first, second=second)

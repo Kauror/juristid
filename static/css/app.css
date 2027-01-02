@@ -20215,6 +20215,71 @@ a.statpanel__note {
   }
 }
 
+/* «Failid teemata» (templates/submissions/loose_files.html): the selection bar
+   follows the list, and the Teemad it finds open under it. */
+.looseselect {
+  position: sticky;
+  top: calc(var(--layout-topbar) + var(--spacing-2));
+  z-index: 5;
+  margin: 0 0 var(--spacing-3);
+  padding: var(--spacing-2) var(--spacing-3);
+  background: var(--surface-elevated);
+  border: 1px solid var(--accent-border);
+  border-radius: var(--radius-control);
+  box-shadow: var(--shadow-menu);
+}
+
+.looseselect[hidden] {
+  display: none;
+}
+
+.looseselect__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--spacing-2) var(--spacing-3);
+}
+
+.looseselect .looseteema {
+  flex: 1 1 18rem;
+}
+
+.looseselect .looseteema__found {
+  flex: 1 0 100%;
+  order: 1;
+  max-height: 40vh;
+  overflow-y: auto;
+}
+
+.looseteema {
+  display: flex;
+  gap: var(--spacing-2);
+  margin: 0;
+}
+
+.looseteema__field {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.looseteema__field .field__input {
+  width: 100%;
+}
+
+.looseteema__found:empty {
+  display: none;
+}
+
+.table--loose .table__tick {
+  width: 36px;
+  padding-right: 0;
+}
+
+.table--loose .table__tick input {
+  display: block;
+  margin: 0;
+}
+
 /* Search filters (templates/search/results.html, QoL 2026-12-14): the kind
    chips, then the Teema filters, on one line that wraps on a narrow screen. */
 .searchfilters {

@@ -1,0 +1,14 @@
+{% comment %} «Seo teemaga»: type, and the Teemad that match come below as buttons. {% endcomment %}
+<form class="looseteema" method="get" role="search"
+      hx-get="{% url 'submissions:loose_teemad' %}"
+      hx-target="#seo-teemad" hx-swap="innerHTML"
+      hx-trigger="input changed delay:250ms from:#seo-teema-otsing, submit">
+  <label class="looseteema__field" for="seo-teema-otsing">
+    <span class="{% if label_hidden %}visually-hidden{% else %}field__label{% endif %}">Seo teemaga</span>
+    <input class="field__input" type="search" name="teema_q" id="seo-teema-otsing"
+           value="{{ teema_q|default:'' }}" maxlength="500" autocomplete="off"
+           placeholder="Otsi teemat: pealkiri või viide">
+  </label>
+  <noscript><button class="button button--quiet" type="submit">Otsi</button></noscript>
+</form>
+<div id="seo-teemad" class="looseteema__found" aria-live="polite">{% include "submissions/partials/loose_teema_choices.html" %}</div>

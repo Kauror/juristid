@@ -1,6 +1,6 @@
 """`check_evidence_integrity` checks the bytes of every holder of evidence (ENG-049).
 
-`EVIDENCE_REFERENCES` names two canonical holders of evidence bytes:
+`EVIDENCE_REFERENCES` named two canonical holders of evidence bytes:
 `DocumentVersion` and the opinion archive's `OpinionArchiveBinary`. The orphan
 half of the checker read that registry; the half that checks each row's bytes
 kept its own `DocumentVersion` query. So a missing, truncated or altered archive
@@ -18,8 +18,10 @@ from io import StringIO
 import pytest
 from django.core.management import call_command
 
+from app.documents import loose_files
 from app.documents.integrity import MISSING_OBJECT, SHA_MISMATCH, SIZE_MISMATCH, check_evidence
 from app.documents.references import EVIDENCE_REFERENCES
+from app.documents.upload_body import BytesBody
 from app.legacy_import.opinion_binary import OpinionArchiveBinary
 from tests.test_opinion_archive_evidence import held  # noqa: F401 - fixture
 
@@ -109,6 +111,9 @@ def test_a_document_version_is_still_checked(archive_binary, normal_matter, capt
 def test_every_registered_holder_is_checked(archive_binary, normal_matter, capture_evidence):
     """A holder added to the registry is checked without anybody remembering to."""
     capture_evidence(normal_matter, b"%PDF-1.4 kontroll", "kontroll.pdf", "application/pdf")
+    loose_files.store(
+        body=BytesBody(b"teemata"), filename="a.txt", mime_type="text/plain", folder="", batch="x"
+    )
 
     report = check_evidence()
 

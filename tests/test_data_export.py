@@ -138,6 +138,8 @@ def test_what_belongs_to_no_teema_has_its_own_place(world, tmp_path):
     assert len(list(root.glob("teemata/onenote/*/leht.html"))) == 1
     (rest,) = (root / "teemata" / "arhiivifailid").iterdir()
     assert rest.read_bytes() == b"arhiiv 3"
+    (loose,) = (root / "teemata" / "failid-teemata").iterdir()
+    assert (loose.name, loose.read_bytes()) == ("vana memo.txt", b"teemata fail")
     assert len(list((root / "andmed" / "onenote-xml").iterdir())) == 2
 
 

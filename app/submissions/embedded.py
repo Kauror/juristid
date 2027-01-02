@@ -45,6 +45,7 @@ from django.urls import reverse
 from django.utils.http import urlencode
 
 from app.core.decorators import viewer_for
+from app.documents.loose_models import LooseFile
 from app.legacy_import.opinion_access import may_read_archive
 from app.legacy_import.opinion_search import (
     ArchiveFilters,
@@ -278,6 +279,7 @@ def embedded_context(request: HttpRequest) -> dict[str, Any]:
         "opinion_refusal": refusal,
         "opinion_sent_count": sent_count,
         "opinion_archive_total": archive_total,
+        "opinion_loose_total": LooseFile.objects.visible_to(viewer).without_teema().count(),
         "opinion_can_read_archive": can_read_archive,
         "opinion_full_url": full_url,
         "opinion_size_options": size_options(params),
