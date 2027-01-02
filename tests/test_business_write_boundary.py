@@ -1210,6 +1210,22 @@ WRITE_ROUTES: tuple[WriteRoute, ...] = (
         request=lambda w: ({"pk": w["matter"].pk}, {"allikas": "ADR_RAM", "sonad": "kindlustus"}),
         probe=lambda w: _phrase_state(w),
     ),
+    # «Failid teemata» (docs/adr/0289): a file with no Teema is tied to one, and taken back.
+    WriteRoute(
+        name="submissions:loose_tie",
+        label="Teemata faili sidumine teemaga",
+        request=lambda w: (
+            {},
+            {"failid": str(w["loose_file"].pk), "teema": str(w["matter"].pk)},
+        ),
+        probe=lambda w: _tied_to(w["loose_file"]),
+    ),
+    WriteRoute(
+        name="submissions:loose_untie",
+        label="Teemata faili seose eemaldamine",
+        request=lambda w: ({"pk": w["tied_file"].pk}, {}),
+        probe=lambda w: _tied_to(w["tied_file"]),
+    ),
 )
 
 
@@ -1220,6 +1236,10 @@ def _waiting_token(world):
     kind = next(kind for kind in KINDS if kind.key == "valdkond")
     row = kind.find(world["matter"].owner, world["suggestion"].pk)
     return row.token if row else ""
+
+
+def _tied_to(file):
+    return type(file).objects.values_list("document_id", "document__removed_at").get(pk=file.pk)
 
 
 def _letter_pairing_state(world):
@@ -1513,8 +1533,31 @@ def _build_world():
         "tag": factories.TagFactory(),
         "suggestion": _suggestion(matter),
         "letter_pairing": _letter_pairing(),
+        "loose_file": _loose_file("sidumata.txt"),
+        "tied_file": _tied_file(closed, author),
         "finding": _finding(matter),
     }
+
+
+def _loose_file(name):
+    from app.documents import loose_files
+    from app.documents.upload_body import BytesBody
+
+    return loose_files.store(
+        body=BytesBody(name.encode()),
+        filename=name,
+        mime_type="text/plain",
+        folder="Muud teemad",
+        batch="proov",
+    )
+
+
+def _tied_file(matter, actor):
+    from app.documents import loose_files
+
+    file = _loose_file("seotud.txt")
+    loose_files.tie_files(files=[file], matter=matter, actor=actor)
+    return file
 
 
 def _letter_pairing():
