@@ -11,6 +11,11 @@ section, every page — is covered: ``coverage_summary()["archive_complete"]`` i
 always ``False``, and sections are reported only as far as a section mark (the
 section-by-section process, brief §10) has recorded them.
 
+**The closed historical register** (``lovable_pilot.HISTORY_COHORTS``) is counted beside it,
+under ``historical``: its Teemad name OneNote pages too, and until 31.12.2026 no
+count said that most of those pages had never been read. It has its own numbers;
+the operational ones and the worklist do not change.
+
 **State of a page.** Its latest mark; with none, what the records prove:
 
 * no catalogued page row → ``NOT_INSPECTED``;
@@ -27,6 +32,7 @@ register has not accepted, and pages a mark sends back for inspection.
 from __future__ import annotations
 
 from collections import Counter
+from collections.abc import Iterable
 from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any
@@ -114,8 +120,10 @@ class RegisterMap:
     page_of: dict[str, str] = field(default_factory=dict)
 
 
-def register_page_map() -> RegisterMap:
-    """Read the register's own OneNote links (applied, else the source reference).
+def register_page_map(cohorts: Iterable[str] | None = None) -> RegisterMap:
+    """Read a register's own OneNote links (applied, else the source reference).
+
+    ``cohorts`` is the live register unless given.
 
     The same reading the capture plan checks (``onenote_capture._stored_onenote_link``
     and ``register_page_guids``): a link names a page only through the last GUID
@@ -127,7 +135,10 @@ def register_page_map() -> RegisterMap:
     from app.legacy_import.onenote_capture import REGISTER_COHORT, register_page_guids
 
     states = list(
-        LovableSyncState.objects.filter(cohort=REGISTER_COHORT, matter__deleted_at__isnull=True)
+        LovableSyncState.objects.filter(
+            cohort__in=[REGISTER_COHORT] if cohorts is None else list(cohorts),
+            matter__deleted_at__isnull=True,
+        )
         .select_related("matter")
         .only("matter_id", "source_id", "reference", "applied", "matter__is_open")
         .order_by("reference")
@@ -510,6 +521,27 @@ def _shared_decisions(resource_ids: Any = None) -> dict[Any, list[tuple[str, set
     return out
 
 
+def _historical_summary(catalogued: dict[str, CataloguedPage]) -> dict[str, int]:
+    """The closed historical register's pages: read, or never read.
+
+    A page an operational Teema names as well is counted in both places.
+    """
+    from app.legacy_import.lovable_pilot import HISTORY_COHORTS
+
+    history = register_page_map(HISTORY_COHORTS)
+    missing = [guid for guid in history.pages if guid not in catalogued]
+    return {
+        "teemad": history.teemad,
+        "teemad_with_exact_page": len(history.page_of),
+        "teemad_without_page_link": history.without_page_link,
+        "teemad_with_ambiguous_link": history.ambiguous_link,
+        "teemad_without_capture": sum(len(history.pages[guid]) for guid in missing),
+        "pages": len(history.pages),
+        "pages_captured": len(history.pages) - len(missing),
+        "pages_not_captured": len(missing),
+    }
+
+
 def coverage_summary() -> dict[str, Any]:
     """Operational coverage, the other catalogued pages, sections, the last capture.
 
@@ -622,6 +654,7 @@ def coverage_summary() -> dict[str, Any]:
                 page_id__in=[catalogued[g].page_id for g in captured]
             ).count(),
         },
+        "historical": _historical_summary(catalogued),
         "other_pages": {
             "pages": len(other),
             "states": dict(Counter(state_of(g) for g in other)),

@@ -20,6 +20,7 @@ from app.core.errors import ImmutableRecordError
 from app.documents.models import Document
 from app.legacy_import import onenote_capture as oc
 from app.legacy_import import onenote_coverage as cov
+from app.legacy_import.lovable_pilot import DECIDED_HISTORY_COHORT, HISTORY_COHORT
 from app.legacy_import.lovable_sync_models import (
     LovableSyncDecision,
     LovableSyncRun,
@@ -110,6 +111,32 @@ def test_coverage_counts_equal_the_records(world):
     assert op["states"][PageState.AWAITING_ASSOCIATION] == 1
     assert op["states"][PageState.NOT_INSPECTED] == 1
     assert summary["last_capture"]["capture_id"] == "cap-1"
+
+
+def test_unread_pages_of_the_historical_register_are_counted_apart(world):
+    before = cov.coverage_summary()
+    assert before["historical"]["pages"] == 0
+    # A shares its page with an operational Teema (read); X is read by nobody.
+    for reference, guid in (("2019_1", G_A), ("2019_2", G_X), ("2019_3", G_X), ("2019_4", None)):
+        state = linked(reference, guid, is_open=False).lovable_sync_state
+        # Both historical cohorts are the one register the page counts.
+        state.cohort = DECIDED_HISTORY_COHORT if reference == "2019_3" else HISTORY_COHORT
+        state.save(update_fields=["cohort"])
+
+    after = cov.coverage_summary()
+    assert after["historical"] == {
+        "teemad": 4,
+        "teemad_with_exact_page": 3,
+        "teemad_without_page_link": 1,
+        "teemad_with_ambiguous_link": 0,
+        "teemad_without_capture": 2,
+        "pages": 2,
+        "pages_captured": 1,
+        "pages_not_captured": 1,
+    }
+    # The operational numbers and the capture worklist are the live register's alone.
+    assert after["operational"] == before["operational"]
+    assert G_X not in {item.page_guid for item in cov.worklist()}
 
 
 def test_apply_records_a_mark_per_page_with_its_capture(world):

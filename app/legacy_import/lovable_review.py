@@ -665,7 +665,9 @@ def nightly_history(
     moment = now or timezone.now()
     window = moment - dt.timedelta(days=SNAPSHOT_RETENTION_DAYS)
     scheduled = list(
-        LovableSyncRun.objects.filter(trigger=SyncTrigger.SCHEDULED).order_by("-started_at")
+        LovableSyncRun.objects.filter(trigger=SyncTrigger.SCHEDULED)
+        .defer("left_out")
+        .order_by("-started_at")
     )
     in_window = [r for r in scheduled if r.started_at >= window]
     shown_runs = in_window if show_all else in_window[:DEFAULT_NIGHTS]
@@ -914,7 +916,9 @@ def persist_night_derivations(*, now: dt.datetime | None = None) -> DerivationRe
     moment = now or timezone.now()
     window = moment - dt.timedelta(days=SNAPSHOT_RETENTION_DAYS)
     scheduled = list(
-        LovableSyncRun.objects.filter(trigger=SyncTrigger.SCHEDULED).order_by("-started_at")
+        LovableSyncRun.objects.filter(trigger=SyncTrigger.SCHEDULED)
+        .defer("left_out")
+        .order_by("-started_at")
     )
     in_window = [r for r in scheduled if r.started_at >= window]
     baseline_of = _baselines_of(scheduled, in_window)

@@ -272,6 +272,8 @@ LOVABLE_COHORT_LABELS = {
     "lovable-operational": "Operatiivne register",
     "lovable-register": "Lovable'i register",
     "lovable-history": "Lovable'i ajalugu",
+    # The same register, enrolled later (docs/adr/0213 §17): the same words.
+    "lovable-history-decided": "Lovable'i ajalugu",
 }
 
 #: The readiness simulation's categories: what the *existing* rules would do

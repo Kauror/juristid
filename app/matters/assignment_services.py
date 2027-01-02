@@ -14,6 +14,7 @@ from django.utils import timezone
 from app.audit.enums import ChangeEventType
 from app.audit.services import record_change_event
 from app.core.errors import DomainError
+from app.matters.enums import RecordMode
 from app.matters.models import (
     Matter,
     MatterAssignmentNotice,
@@ -139,7 +140,7 @@ def _settle_assignment_notice_at_reopening(matter: Matter, *, closed_at: Any) ->
 LOVABLE_SYNC_PROVENANCE = "LOVABLE_SYNC"
 
 
-def raise_lovable_handover_notice(*, matter: Matter, owner: Any) -> None:
+def raise_lovable_handover_notice(*, matter: Matter, owner: Any, first_owner: bool = False) -> None:
     """«Uus asi» for a hand-over that arrived from Lovable (docs/adr/0051, amendment of 2026-11-19).
 
     Since r55 a synchronised Teema's owner changes only in Lovable, so the sync
@@ -147,8 +148,14 @@ def raise_lovable_handover_notice(*, matter: Matter, owner: Any) -> None:
     (QA26-LS-03; owner, 19.11.2026: notify). The same row a colleague's hand-over
     raises, with no person as its sender. A Teema the sync creates for a lawyer
     is a hand-over too. Every other system assignment stays silent.
+
+    ``first_owner``: the Teema had nobody. On a closed archive record that is the
+    register's own history being filled in after its import, not a hand-over
+    (docs/adr/0051, amendment of 2026-12-31).
     """
     if owner is None or not getattr(owner, "is_active", False):
+        return
+    if first_owner and not matter.is_open and matter.record_mode == RecordMode.ARCHIVE:
         return
     # One unread notice per Teema and person: the night that creates a Teema
     # also converges it, and that write names the same owner again.
@@ -368,5 +375,5 @@ def assign_matter(
     if provenance is None:
         _raise_assignment_notice(matter=matter, owner=owner, actor=actor)
     elif provenance.get("provenance_source") == LOVABLE_SYNC_PROVENANCE:
-        raise_lovable_handover_notice(matter=matter, owner=owner)
+        raise_lovable_handover_notice(matter=matter, owner=owner, first_owner=previous is None)
     return matter

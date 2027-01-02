@@ -186,3 +186,43 @@ def test_a_cycle_still_inside_its_six_hours_is_not_judged_yet(nightly: dict) -> 
     result = _daily(nightly, dt.datetime(2026, 1, 15, 3, 30, tzinfo=dt.UTC))
     assert "ok nightly: night 2026-01-14 completed" in result.stdout
     assert _nightly_lines(nightly) == []
+
+
+def _left_out(text: str) -> str:
+    return GOOD.replace("rc=0 300s -\n", f"rc=0 300s {text}\n")
+
+
+def test_topics_newly_left_out_are_told_the_same_night(nightly: dict) -> None:
+    """ADR 0213 §18: the night is not a problem, and it is not called clean."""
+    _state(nightly, f"{NIGHT}.completed", _left_out("near limit: x; left out: 12 undecided, 3 new"))
+    result = _daily(nightly)
+    assert result.returncode == 0, result.stderr
+    assert "Lovable topics left out without a decision: 12." in result.stdout
+    assert _nightly_lines(nightly) == []
+    (sent,) = [line for line in _sent(nightly) if " lovable_left_out | " in line]
+    assert "INFO" in sent and "3 new Lovable topics" in sent and "without a decision: 12" in sent
+
+
+@pytest.mark.parametrize("text", ["left out: 12 undecided, 0 new", "left out: not known", "-"])
+def test_nothing_new_left_out_sends_nothing(nightly: dict, text: str) -> None:
+    _state(nightly, f"{NIGHT}.completed", _left_out(text))
+    assert _daily(nightly).returncode == 0
+    assert [line for line in _sent(nightly) if "lovable_left_out" in line] == []
+
+
+def test_a_night_with_undecided_topics_is_not_counted_clean(nightly: dict) -> None:
+    nights = {
+        "2026-01-15": "left out: 12 undecided, 3 new",
+        "2026-01-14": "left out: 0 undecided, 1 new",
+        "2026-01-13": "left out: not known",
+        **{f"2026-01-{day:02d}": "-" for day in range(9, 13)},
+    }
+    for night, text in nights.items():
+        _state(nightly, f"{night}.completed", _left_out(text))
+    result = _run(nightly, "--tier", "weekly", JURISTID_MONITOR_NOW=str(int(MORNING.timestamp())))
+    assert result.returncode == 0, result.stderr
+    (digest,) = [line for line in _sent(nightly) if " INFO digest | " in line]
+    assert (
+        "5/7 nights clean, 01-15 12 Lovable topics left out, "
+        "01-13 Lovable topics left out not known;"
+    ) in digest

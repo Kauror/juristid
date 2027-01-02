@@ -47,6 +47,7 @@ from app.audit.enums import SecurityEventType
 from app.audit.services import record_security_event
 from app.core.errors import DomainError
 from app.legacy_import.lovable_display import JuristidNames, juristid_names, juristid_text
+from app.legacy_import.lovable_left_out import LeftOut
 from app.legacy_import.lovable_sync import (
     FIELD_POLICY,
     STEP_FIELDS,
@@ -504,19 +505,27 @@ def request_view(
 
 def history_part(run_counts: Any) -> dict[str, Any] | None:
     """The historical register's part of a run's stored counts (``by_cohort``),
-    or None when the run did not check it. Reads only what the run stored."""
-    from app.legacy_import.lovable_sync import HISTORY_COHORT
+    or None when the run did not check it: its cohorts' numbers added up
+    (docs/adr/0213 §17). Reads only what the run stored."""
+    from app.legacy_import.lovable_sync import HISTORY_COHORTS
 
     by_cohort = _as_mapping(_as_mapping(run_counts).get("by_cohort"))
-    part = by_cohort.get(HISTORY_COHORT)
-    return part if isinstance(part, dict) else None
+    parts = [p for key in sorted(HISTORY_COHORTS) if isinstance(p := by_cohort.get(key), dict)]
+    if len(parts) < 2:
+        return parts[0] if parts else None
+    keys = {key for part in parts for key in part}
+    return {
+        key: sum(numbers)
+        for key in sorted(keys)
+        if (numbers := [n for part in parts if (n := _count(part, key)) is not None])
+    }
 
 
 def historical_review_teemad(run_ids: Iterable[Any]) -> dict[Any, int]:
     """Per run: the «vajab ülevaatamist» Teemad whose every REVIEW_REQUIRED field
     is the historical register's import hold (`lovable_sync.historical_hold`) —
     the field-level rule, counted per Teema. One query for all the runs."""
-    from app.legacy_import.lovable_sync import HISTORY_COHORT, historical_hold_q
+    from app.legacy_import.lovable_sync import HISTORY_COHORTS, historical_hold_q
 
     ids = [i for i in run_ids if i is not None]
     if not ids:
@@ -524,7 +533,9 @@ def historical_review_teemad(run_ids: Iterable[Any]) -> dict[Any, int]:
     review = Q(outcome=SyncOutcome.REVIEW_REQUIRED)
     out: dict[Any, int] = {}
     for row in (
-        LovableSyncDecision.objects.filter(run_id__in=ids, state__cohort=HISTORY_COHORT)
+        LovableSyncDecision.objects.filter(
+            run_id__in=ids, state__cohort__in=sorted(HISTORY_COHORTS)
+        )
         .values("run_id", "state_id")
         .annotate(
             review=Count("pk", filter=review),
@@ -555,7 +566,11 @@ def _split_reviews(views: list[RequestView]) -> list[RequestView]:
 
 
 def _recent(lane: str, now: dt.datetime, runner: RunnerStatus) -> list[RequestView]:
-    rows = DataSyncRequest.objects.filter(lane=lane).select_related("requested_by", "sync_run")
+    rows = (
+        DataSyncRequest.objects.filter(lane=lane)
+        .select_related("requested_by", "sync_run")
+        .defer("sync_run__left_out")
+    )
     return _split_reviews(
         [
             request_view(r, now=now, runner=runner)
@@ -639,6 +654,84 @@ def inventory_coverage() -> Coverage:
     )
 
 
+@dataclass(frozen=True)
+class LeftOutRow:
+    number: str
+    reason: str
+    #: The decision that leaves it out, or "".
+    decision: str
+    new: bool
+
+
+@dataclass(frozen=True)
+class LeftOutList:
+    known: bool
+    undecided: int
+    rows: list[LeftOutRow]
+
+
+def left_out_reason(code: str) -> str:
+    """Why a topic is not followed, in the words the pages already use."""
+    from app.legacy_import import lovable_inventory as inventory
+    from app.legacy_import import lovable_left_out, lovable_sync
+    from app.legacy_import.lovable_sync_models import NewTopicStatus
+
+    words: dict[str, Any] = {
+        inventory.EXACT_NOT_ENROLLED: LOVABLE_REASONS[lovable_sync.NEW_UUID_LIVE],
+        inventory.EXACT_COHORT_RETIRED: LOVABLE_REASONS[lovable_sync.NEW_UUID_LIVE],
+        inventory.EXACT_ENROLLED: LOVABLE_REASONS[lovable_sync.NEW_UUID_LIVE],
+        inventory.TOMBSTONE_UUID: LOVABLE_REASONS[lovable_sync.NEW_UUID_TOMBSTONE],
+        inventory.TOMBSTONE_REFERENCE: LOVABLE_REASONS[lovable_sync.NEW_REFERENCE_DELETED],
+        inventory.REFERENCE_HELD_BY_OTHER_IDENTITY: LOVABLE_REASONS[
+            lovable_sync.NEW_REFERENCE_TAKEN
+        ],
+        inventory.SAME_REFERENCE_NO_IDENTITY: inventory.Category.LINK_ENRICHMENT.label,
+        inventory.ARCHIVE_PAGE_GUID: inventory.Category.ARCHIVE_UNLINKED.label,
+        inventory.PROVEN_ABSENT: inventory.Category.ABSENT.label,
+        inventory.NO_VALID_REFERENCE: "Teema number puudub või ei vasta aastale",
+        inventory.REFERENCE_YEAR_MISMATCH: "Teema number puudub või ei vasta aastale",
+        lovable_left_out.AWAITING_CREATION: NewTopicStatus.PLANNED.label,
+        lovable_left_out.NOT_KNOWN: "Teadmata",
+        **dict.fromkeys(
+            (
+                inventory.UUID_ON_SEVERAL_TEEMAD,
+                inventory.SOURCE_REFERENCE_SHARED,
+                inventory.REFERENCE_ON_SEVERAL_TEEMAD,
+                inventory.NEAR_IDENTICAL_TITLE,
+                inventory.NEAR_IDENTICAL_TEEMA_TITLE,
+            ),
+            inventory.Category.POSSIBLE_DUPLICATE.label,
+        ),
+    }
+    return str(words.get(code) or LOVABLE_REASONS.get(code, code)).rstrip(".")
+
+
+def left_out_list(found: LeftOut | None) -> LeftOutList | None:
+    """The list as the page shows it, the undecided first. Numbers and reasons,
+    never a title."""
+    from app.legacy_import.lovable_inventory_models import InventoryDecisionKind
+
+    if found is None:
+        return None
+    read = ""
+    if found.inventory_taken_at:
+        day = timezone.localtime(dt.datetime.fromisoformat(found.inventory_taken_at))
+        read = f" (inventuur {day.day}.{day.month}.{day.year})"
+    return LeftOutList(
+        known=found.known,
+        undecided=found.undecided,
+        rows=[
+            LeftOutRow(
+                number=t["nr"] or t["id"],
+                reason=left_out_reason(t["reason"]) + (read if t["from_inventory"] else ""),
+                decision=str(InventoryDecisionKind(t["decision"]).label) if t["decision"] else "",
+                new=bool(t["new"]),
+            )
+            for t in sorted(found.topics, key=lambda t: bool(t["decision"]))
+        ],
+    )
+
+
 @dataclass
 class LovablePanel:
     mode: str
@@ -656,6 +749,8 @@ class LovablePanel:
     source_live: int | None
     source_operational: int | None
     outside_cohort: int | None
+    #: The newest list of them (`lovable_left_out`); None before a run kept one.
+    left_out: LeftOutList | None
     operational_not_in_juristid: int | None
     cohort_size: int
     coverage: Coverage
@@ -679,7 +774,7 @@ class LovablePanel:
 
 @dataclass(frozen=True)
 class HistoricalPanel:
-    """The historical register (cohort ``lovable-history``) on the overview: its
+    """The historical register (cohorts ``lovable-history*``) on the overview: its
     run counts and its import holds, never added to the operational numbers
     (docs/adr/0213 §9, amendment 2026-11-10). Counts only."""
 
@@ -733,10 +828,12 @@ def _count(counts: dict[str, Any], key: str) -> int | None:
 
 
 def lovable_panel(user: Any, *, now: dt.datetime | None = None) -> LovablePanel:
+    from app.legacy_import import lovable_left_out
     from app.legacy_import import lovable_observability as obs
 
     moment = now or timezone.now()
-    status = obs.status(user, now=moment)
+    topics = lovable_left_out.latest()
+    status = obs.status(user, now=moment, left_out=topics)
     ctl = _control()
     runs = LovableSyncRun.objects.exclude(trigger=SyncTrigger.CHECK)
     run = _reference_run()
@@ -749,13 +846,13 @@ def lovable_panel(user: Any, *, now: dt.datetime | None = None) -> LovablePanel:
     counts = (run.counts or {}) if run is not None else {}
     raw_cohorts = counts.get("by_cohort")
     by_cohort: dict[str, Any] = raw_cohorts if isinstance(raw_cohorts, dict) else {}
-    from app.legacy_import.lovable_sync import HISTORY_COHORT
+    from app.legacy_import.lovable_sync import HISTORY_COHORTS
 
     held_fields: int | None = None
     if run is not None:
         held_fields = 0
         for key, part in by_cohort.items():
-            if isinstance(part, dict) and key != HISTORY_COHORT:
+            if isinstance(part, dict) and key not in HISTORY_COHORTS:
                 held_fields += int(part.get("import_held_fields") or 0)
     decisions, held_decisions = decision_counts(run)
     history = history_part(counts)
@@ -789,6 +886,7 @@ def lovable_panel(user: Any, *, now: dt.datetime | None = None) -> LovablePanel:
         if run is not None
         else status.operational_topics,
         outside_cohort=_count(counts, "outside_cohort"),
+        left_out=left_out_list(topics),
         operational_not_in_juristid=_count(counts, "operational_not_in_juristid"),
         cohort_size=status.cohort_size,
         coverage=inventory_coverage(),
@@ -829,6 +927,15 @@ ONENOTE_COUNTS: tuple[tuple[str, str], ...] = (
     ("teemad_with_ambiguous_link", "Mitmetähendusliku lingiga teemasid"),
 )
 
+#: `coverage_summary()["historical"]`: the closed historical register's pages.
+ONENOTE_HISTORICAL_COUNTS: tuple[tuple[str, str], ...] = (
+    ("teemad_with_exact_page", "Teemasid täpse lehelingiga"),
+    ("pages", "Lehti"),
+    ("pages_captured", "Neist kogutud ja kontrollitud"),
+    ("pages_not_captured", "Kogumata lehti"),
+    ("teemad_without_capture", "Teemasid ilma kogumita"),
+)
+
 #: Why an attachment was catalogued but not filed (`onenote_capture` hold codes).
 ONENOTE_HOLDS: dict[str, str] = {
     "SHARED_PAGE_AWAITING_REVIEW": "Ühisleht, ootab seose otsust",
@@ -851,6 +958,7 @@ class OneNotePanel:
     scope_note: str
     last_capture: dict[str, Any]
     counts: list[tuple[str, int | None]]
+    historical: list[tuple[str, int | None]]
     per_state: list[tuple[str, int]]
     held: list[tuple[str, int]]
     other_pages: int | None
@@ -947,6 +1055,10 @@ def onenote_panel(*, now: dt.datetime | None = None) -> OneNotePanel:
         if last
         else {},
         counts=[(label, _count(operational, key)) for key, label in ONENOTE_COUNTS],
+        historical=[
+            (label, _count(_part(data, "historical"), key))
+            for key, label in ONENOTE_HISTORICAL_COUNTS
+        ],
         per_state=[(labels.get(k, k), n) for k, n in states.items()],
         held=[
             (ONENOTE_HOLDS.get(code, code), n)
@@ -1382,7 +1494,9 @@ HISTORY_COUNTS = ("checked", "unchanged", "updated", "conflicts", "review", "fai
 
 def history(*, page: int = 1) -> Any:
     """Every run, newest first, a page at a time, with the counts the ledger kept."""
-    paginator = Paginator(LovableSyncRun.objects.order_by("-started_at"), HISTORY_PAGE_SIZE)
+    paginator = Paginator(
+        LovableSyncRun.objects.defer("left_out").order_by("-started_at"), HISTORY_PAGE_SIZE
+    )
     chosen = paginator.get_page(page)
     runs = list(chosen.object_list)
     tallies: dict[Any, dict[str, int]] = {}
@@ -1410,9 +1524,9 @@ def history(*, page: int = 1) -> Any:
 
 def request_history(*, page: int = 1) -> Any:
     paginator = Paginator(
-        DataSyncRequest.objects.select_related("requested_by", "sync_run").order_by(
-            "-requested_at"
-        ),
+        DataSyncRequest.objects.select_related("requested_by", "sync_run")
+        .defer("sync_run__left_out")
+        .order_by("-requested_at"),
         HISTORY_PAGE_SIZE,
     )
     chosen = paginator.get_page(page)
