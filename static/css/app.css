@@ -8725,11 +8725,6 @@ button.opinionmenu__item {
   letter-spacing: var(--typography-tracking-title);
 }
 
-.topband__context {
-  font-size: var(--typography-size-base);
-  color: var(--text-muted);
-}
-
 /* What the band says about the page, pushed to the far end. */
 .topband__aside {
   margin-left: auto;
