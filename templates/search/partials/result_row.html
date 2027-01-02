@@ -22,9 +22,13 @@
         {% if row.result.matter.shows_archive_mark %}
           <span class="badge badge--archive">Arhiiv</span>
         {% endif %}
-        {% with status=row.result.matter.work_status %}
-          <span class="badge badge--state badge--{{ status.modifier }}"><span class="badge__dot" aria-hidden="true"></span>{{ status.label }}</span>
-        {% endwith %}
+        {% if row.result.matter.is_other_work %}
+          {% if not row.result.matter.is_open %}{% include "other_work/_ended.html" %}{% endif %}
+        {% else %}
+          {% with status=row.result.matter.work_status %}
+            <span class="badge badge--state badge--{{ status.modifier }}"><span class="badge__dot" aria-hidden="true"></span>{{ status.label }}</span>
+          {% endwith %}
+        {% endif %}
       {% endif %}
     </span>
 

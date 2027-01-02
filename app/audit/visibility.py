@@ -325,6 +325,13 @@ MATTER_LEVEL_EVENT_TYPES: frozenset[str] = frozenset(
         # The payload's `reason` may name it (latent, docs/adr/0213 §10.12).
         ChangeEventType.MATTER_CLOSURE_REASON_CHANGED,
         ChangeEventType.MATTER_PROMOTED,
+        # A «Muud tööd» page's rows and years (docs/adr/0290): no visibility of their own.
+        ChangeEventType.OTHER_WORK_ROW_ADDED,
+        ChangeEventType.OTHER_WORK_ROW_CHANGED,
+        ChangeEventType.OTHER_WORK_ROW_REMOVED,
+        ChangeEventType.OTHER_WORK_YEAR_ADDED,
+        ChangeEventType.OTHER_WORK_YEAR_CHANGED,
+        ChangeEventType.OTHER_WORK_YEAR_REMOVED,
         ChangeEventType.MATTER_HISTORICAL_CUTOVER_CLOSED,
         ChangeEventType.MATTER_REGISTER_CUTOVER_RETIRED,
         ChangeEventType.MATTER_REGISTER_CUTOVER_ACTIVATED,

@@ -85,6 +85,8 @@ DESTINATIONS: tuple[Destination, ...] = (
     Destination("Minu asjad", "matters:my_work", "minu töö töölaud ülesanded tähtajad kalender"),
     Destination("Osakond", "matters:department", "osakonna ülevaade kalender osakonna kalender"),
     Destination("Teemad", "matters:matter_list", "kõik teemad register nimekiri"),
+    Destination("Muud tööd", "other_work:list", "muud tööd muu töö korduv küsitlus uuring", _reads),
+    Destination("Uus töö", "other_work:create", "lisa loo uus töö muu töö", _writes),
     Destination("Uus teema", "matters:matter_create", "lisa loo uus teema", _writes),
     Destination("Statistika", "reporting:dashboard", "statistika arvamused aruandlus numbrid"),
     Destination(

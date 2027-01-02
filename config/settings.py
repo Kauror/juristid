@@ -88,6 +88,8 @@ LOCAL_APPS = [
     "app.stats_chat",
     # Tagasiside (docs/adr/0263): comments left on any page, at a spot.
     "app.feedback",
+    # «Muud tööd» (docs/adr/0290): work that is no Teema, by year.
+    "app.other_work",
     "app.data_export",
     "app.version_update",
 ]

@@ -283,7 +283,7 @@ def search_index_state() -> SearchIndexState:
         index_version=INDEX_VERSION,
         current_rows=totals["current"],
         stale_rows=totals["stale"],
-        matters=Matter.objects.count(),
+        matters=Matter.with_other_work.count(),
         current_matter_rows=totals["current_matters"],
     )
 

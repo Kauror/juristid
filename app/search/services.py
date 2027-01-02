@@ -92,6 +92,7 @@ from app.core.derived_visibility import projected_derivation_q
 from app.core.text import normalize_for_matching
 from app.documents.inline import FileLink, file_link
 from app.matters.models import Matter
+from app.other_work.models import OTHER_WORK_LABEL
 from app.search.generations import active_generation_expression
 from app.search.models import (
     INDEX_VERSION,
@@ -574,6 +575,8 @@ class SearchResult:
 
     @property
     def source_label(self) -> str:
+        if self.is_matter and self.matter.is_other_work:
+            return OTHER_WORK_LABEL
         return SOURCE_LABELS.get(self.source_kind, "")
 
     @property
@@ -1834,7 +1837,12 @@ def _split_highlights(headline: str) -> tuple[SnippetRun, ...]:
 
 
 def search_matters(
-    *, query: str, user: Any, limit: int = RESULTS_PER_PAGE, open_first: bool = False
+    *,
+    query: str,
+    user: Any,
+    limit: int = RESULTS_PER_PAGE,
+    open_first: bool = False,
+    with_other_work: bool = False,
 ) -> list[SearchResult]:
     """Matter-level results only.
 
@@ -1843,8 +1851,12 @@ def search_matters(
     and stage are joined because the header's suggestions print them.
     ``open_first``: the open Teemad before the closed ones, each in rank order
     (the header's suggestions, KO 17.12.2026).
+    ``with_other_work``: the «Muud tööd» pages too (docs/adr/0290). Asked for by the
+    header alone; every picker here chooses a Teema.
     """
     documents = search_documents(query=query, user=user).filter(source_kind=SearchSourceKind.MATTER)
+    if not with_other_work:
+        documents = documents.filter(matter__is_other_work=False)
     if open_first:
         documents = documents.order_by(*ORDERINGS[ORDER_OPEN_FIRST])
     documents = documents.select_related(

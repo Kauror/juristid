@@ -130,7 +130,7 @@ def _expected_populations() -> list[tuple[str, str, int]]:
     """
     live = {"removed_at__isnull": True}
     return [
-        ("Teemad", SearchSourceKind.MATTER.value, Matter.objects.count()),
+        ("Teemad", SearchSourceKind.MATTER.value, Matter.with_other_work.count()),
         ("Sissekanded", SearchSourceKind.ENTRY.value, Entry.objects.filter(**live).count()),
         ("Arvamused", SearchSourceKind.SUBMISSION.value, Submission.objects.count()),
         (

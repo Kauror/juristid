@@ -1,0 +1,343 @@
+/* «Muud tööd» (docs/adr/0290): the list, one page and its forms. */
+
+.otherwork__bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--spacing-3);
+}
+
+.page > .otherwork__bar {
+  margin: var(--spacing-5) 0 var(--spacing-4);
+}
+
+.otherwork__search {
+  flex: 1 1 260px;
+  max-width: 420px;
+}
+
+.otherwork__barend {
+  display: flex;
+  gap: var(--spacing-2);
+  margin-left: auto;
+}
+
+/* -- a form on a page of its own ------------------------------------------ */
+
+.otherwork__formpage {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-5);
+  max-width: 720px;
+}
+
+.otherwork__card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-4);
+  padding: var(--spacing-5);
+}
+
+.field__input.otherwork__yearbox {
+  max-width: 120px;
+}
+
+.otherwork__actions {
+  display: flex;
+  gap: var(--spacing-2);
+}
+
+/* -- one page -------------------------------------------------------------- */
+
+.otherwork .matterhead {
+  padding-bottom: var(--spacing-5);
+}
+
+.otherwork__fact {
+  color: var(--text-primary);
+  font-weight: var(--typography-weight-semibold);
+}
+
+.otherwork__main {
+  gap: var(--spacing-25);
+  padding: var(--spacing-5) var(--spacing-8) var(--spacing-8);
+}
+
+.otherwork__main .otherwork__bar {
+  margin-bottom: var(--spacing-15);
+}
+
+.otherwork__section {
+  position: relative;
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-card);
+  background: var(--surface-panel);
+}
+
+.otherwork__head {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: var(--spacing-1) var(--spacing-3);
+  /* The room at the end is `.otherwork__tools`, which stands over it. */
+  padding: var(--spacing-3) 130px var(--spacing-3) var(--spacing-4);
+  cursor: pointer;
+  list-style: none;
+}
+
+.otherwork__head::-webkit-details-marker {
+  display: none;
+}
+
+.otherwork__head::before {
+  content: "▶";
+  width: 10px;
+  color: var(--text-muted);
+  font-size: 10px;
+}
+
+.otherwork__fold[open] > .otherwork__head::before {
+  content: "▼";
+}
+
+.otherwork__head:focus-visible {
+  outline: var(--focus-ring-width) solid var(--focus-ring);
+  outline-offset: var(--focus-ring-offset-width);
+}
+
+.otherwork__year {
+  min-width: 42px;
+  margin: 0;
+  font-size: var(--typography-size-lg);
+  font-weight: var(--typography-weight-semibold);
+  color: var(--text-primary);
+}
+
+.otherwork__facts {
+  font-size: var(--typography-size-meta);
+  color: var(--text-muted);
+}
+
+/* Beside the heading and not in it: a control inside a <summary> would fold the year. */
+.otherwork__tools {
+  position: absolute;
+  top: var(--spacing-15);
+  right: var(--spacing-3);
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-1);
+}
+
+.otherwork__row {
+  display: grid;
+  grid-template-columns: 84px minmax(0, 1fr) minmax(0, 1.25fr) 30px;
+  gap: var(--spacing-1) var(--spacing-4);
+  align-items: start;
+  padding: var(--spacing-25) var(--spacing-3) var(--spacing-25) 38px;
+  border-top: 1px solid var(--border-subtle);
+  font-size: var(--typography-size-base);
+  line-height: 1.5;
+}
+
+.otherwork__section--flat .otherwork__row {
+  padding-left: var(--spacing-4);
+}
+
+.otherwork__section--flat > .otherwork__row:first-child,
+.otherwork__section > .otherwork__form:first-child {
+  border-top: 0;
+}
+
+.otherwork__day {
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.otherwork__text {
+  overflow-wrap: anywhere;
+}
+
+.otherwork__files {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--spacing-1);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.otherwork__files a,
+.otherwork__topics a {
+  color: var(--accent-link);
+}
+
+.otherwork__files a:target,
+.otherwork__files span:target {
+  background: var(--surface-hover);
+  box-shadow: 0 0 0 3px var(--surface-hover);
+}
+
+.otherwork__menubutton {
+  width: 100%;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: var(--typography-size-meta);
+  text-align: left;
+  cursor: pointer;
+}
+
+.headmenu__link.otherwork__menubutton {
+  padding: 0;
+}
+
+.otherwork__confirm {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--spacing-1);
+  padding: var(--spacing-2);
+  white-space: nowrap;
+}
+
+/* -- the row's form -------------------------------------------------------- */
+
+.otherwork__form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-3);
+  padding: var(--spacing-4) var(--spacing-4) var(--spacing-4) 38px;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.otherwork__section > .otherwork__form {
+  padding-left: var(--spacing-4);
+}
+
+.otherwork__form > * {
+  width: 100%;
+  max-width: 740px;
+}
+
+.otherwork__pair {
+  display: grid;
+  grid-template-columns: 160px minmax(0, 1fr);
+  gap: var(--spacing-3);
+}
+
+.otherwork__tickfiles {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-1);
+  margin: 0 0 var(--spacing-2);
+  padding: 0;
+  list-style: none;
+  font-size: var(--typography-size-base);
+}
+
+.otherwork__tickfiles li {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--spacing-3);
+}
+
+.otherwork__filename {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.otherwork__tick {
+  flex: none;
+  color: var(--text-secondary);
+}
+
+/* -- related topics -------------------------------------------------------- */
+
+.otherwork__rail {
+  padding: var(--spacing-5);
+  border-left: 1px solid var(--border-subtle);
+}
+
+.otherwork__railhead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: var(--target-min);
+}
+
+.otherwork__railhead .railblock__label {
+  margin: 0;
+}
+
+.otherwork__topics {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-3);
+  margin: var(--spacing-3) 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--typography-size-base);
+  line-height: 1.5;
+}
+
+.otherwork__topics li {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--spacing-2);
+}
+
+.otherwork__topics .muted {
+  display: block;
+}
+
+.otherwork__relate {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-3);
+  margin-top: var(--spacing-3);
+}
+
+@media (max-width: 720px) {
+  .otherwork__main {
+    padding: var(--spacing-4);
+  }
+
+  .otherwork__rail {
+    border-left: 0;
+    border-top: 1px solid var(--border-subtle);
+    padding: var(--spacing-4);
+  }
+
+  .otherwork__row,
+  .otherwork__section--flat .otherwork__row {
+    grid-template-columns: minmax(0, 1fr) 30px;
+    padding-left: var(--spacing-4);
+  }
+
+  .otherwork__day,
+  .otherwork__text,
+  .otherwork__files {
+    grid-column: 1;
+  }
+
+  .otherwork__row > .rowmenu {
+    grid-column: 2;
+    grid-row: 1;
+  }
+
+  .otherwork__pair {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .otherwork__form {
+    padding-left: var(--spacing-4);
+  }
+
+  .otherwork__table th:nth-child(2),
+  .otherwork__table td:nth-child(2),
+  .otherwork__table th:nth-child(4),
+  .otherwork__table td:nth-child(4) {
+    display: none;
+  }
+}

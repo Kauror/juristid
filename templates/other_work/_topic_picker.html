@@ -1,0 +1,33 @@
+{% comment %}
+Choosing Teemad by hand: the control of «Uus teema» (`bindRelatedPicker`, static/js/app.js)
+and its search. Nothing is tied before the form around it is saved.
+{% endcomment %}
+<div class="relpick" hidden data-related-picker="{% url 'related_materials:draft_picker' %}">
+  <div class="field">
+    <label class="field__label" for="seotud-teema-otsing">{{ picker_label }}</label>
+    <ul class="relpick__chosen" data-related-chosen aria-label="Valitud seotud teemad">
+      {% for chosen in related_chosen %}
+        <li class="relpick__item" data-related-id="{{ chosen.pk }}">
+          <input type="hidden" name="seo_teemaga_valitud" value="{{ chosen.pk }}">
+          {% if chosen.display_reference %}<span class="relpick__ref">{{ chosen.display_reference }}</span>{% endif %}
+          <span class="relpick__title">{{ chosen.title }}</span>
+          <button class="button button--quiet button--tiny relpick__remove" type="button" data-related-remove
+                  aria-label="Eemalda valik: {{ chosen.title }}">×</button>
+        </li>
+      {% endfor %}
+    </ul>
+    <input class="field__input field__input--compact" id="seotud-teema-otsing" type="search"
+           autocomplete="off" spellcheck="false" aria-controls="seotud-teema-tulemused"
+           placeholder="Otsi teemat: pealkiri või viide">
+  </div>
+  <div id="seotud-teema-tulemused" class="relpick__found" aria-live="polite"></div>
+  <template data-related-chosen-template>
+    <li class="relpick__item" data-related-id="">
+      <input type="hidden" name="seo_teemaga_valitud" value="">
+      <span class="relpick__ref"></span>
+      <span class="relpick__title"></span>
+      <button class="button button--quiet button--tiny relpick__remove" type="button" data-related-remove
+              aria-label="Eemalda valik">×</button>
+    </li>
+  </template>
+</div>

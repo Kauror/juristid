@@ -1,0 +1,7 @@
+{% load form_labels %}
+{# One labelled control with its refusal under it. The caller says `required=True`. #}
+<div class="field">
+  <label class="field__label" for="{{ field.id_for_label }}">{{ field.label }}{% if required %}{% required_mark %}{% endif %}</label>
+  {{ field }}
+  {% if field.errors %}<span class="field__error" id="{{ field.auto_id }}_error" role="alert">{{ field.errors|first }}</span>{% endif %}
+</div>

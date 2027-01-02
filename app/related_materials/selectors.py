@@ -70,8 +70,11 @@ class BackgroundItem:
 
 
 def confirmed_relations(matter: Matter, viewer: Any) -> list[ConfirmedRelation]:
-    """The Matters this one is confirmed related to, that this reader may open."""
-    visible = Matter.objects.visible_to(viewer).values("pk")
+    """The Matters this one is confirmed related to, that this reader may open.
+
+    A «Muud tööd» page among them (docs/adr/0290): the Teema it was tied to shows it.
+    """
+    visible = Matter.with_other_work.visible_to(viewer).values("pk")
     rows = MatterRelation.objects.filter(
         Q(matter_a=matter, matter_b__in=visible) | Q(matter_b=matter, matter_a__in=visible)
     ).select_related(

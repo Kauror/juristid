@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% load people %}
+{% block title %}Muud tööd — {{ application_name|lower }}{% endblock %}
+
+{% block content %}
+<div class="page">
+  <h1 class="visually-hidden">Muud tööd</h1>
+  {% include "matters/_teemad_tabs.html" with teemad_tab="muud" %}
+
+  <div class="otherwork__bar">
+    <form class="otherwork__search" method="get" role="search">
+      <label class="visually-hidden" for="otsi-toodest">Otsi töödest</label>
+      <input class="field__input" id="otsi-toodest" type="search" name="otsi" value="{{ query }}" placeholder="Otsi töödest">
+    </form>
+    {% if can_write %}<a class="button button--primary" href="{% url 'other_work:create' %}">+ Uus töö</a>{% endif %}
+  </div>
+
+  {% if lines %}
+    <div class="tablewrap">
+      <table class="table otherwork__table">
+        <thead>
+          <tr>
+            <th scope="col">Pealkiri</th>
+            <th scope="col">Vastutaja</th>
+            <th scope="col">Aastad</th>
+            <th scope="col">Faile</th>
+            <th scope="col">Viimati</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for line in lines %}
+            <tr>
+              <td class="table__title">
+                <a href="{% url 'other_work:detail' pk=line.work.pk %}">{{ line.work.title }}</a>
+                {% if not line.work.is_open %}{% include "other_work/_ended.html" %}{% endif %}
+              </td>
+              <td>{{ line.work.owner.display_name|default:"—" }}</td>
+              <td>{{ line.years|default:"—" }}</td>
+              <td>{{ line.files }}</td>
+              <td class="table__date">{{ line.last|date:"j.n.Y"|default:"—" }}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% elif query %}
+    <p class="muted">Midagi ei leitud.</p>
+  {% endif %}
+</div>
+{% endblock %}

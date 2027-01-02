@@ -1,0 +1,10 @@
+{% comment %}
+The Teemad page's header band: «Teemad» and «Muud tööd» (docs/adr/0290).
+`teemad_tab` names the active one; `other_work_count` is how many pages there are.
+{% endcomment %}
+{% load counts %}
+<nav class="tabs topband" aria-label="Teemad ja muud tööd">
+  <a class="tabs__tab{% if teemad_tab == 'teemad' %} is-active{% endif %}" href="{% url 'matters:matter_list' %}"{% if teemad_tab == 'teemad' %} aria-current="page"{% endif %}>Teemad</a>
+  <a class="tabs__tab{% if teemad_tab == 'muud' %} is-active{% endif %}" href="{% url 'other_work:list' %}"{% if teemad_tab == 'muud' %} aria-current="page"{% endif %}>Muud tööd <span class="tabs__count">· {{ other_work_count }}</span></a>
+  {% if teemad_total is not None %}<span class="topband__aside">{{ teemad_total|counted:"teema,teemat" }}</span>{% endif %}
+</nav>

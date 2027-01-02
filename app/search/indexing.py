@@ -41,6 +41,7 @@ from app.matters.models import (
     MatterProceduralDevelopment,
 )
 from app.organisations.services import continuity_names
+from app.other_work.selectors import page_text
 from app.search.child_indexing import _generations, bounded_body
 from app.search.models import INDEX_VERSION, INITIAL_GENERATION, SearchDocument, SearchSourceKind
 from app.submissions.models import Submission
@@ -241,7 +242,9 @@ def indexable_matters() -> QuerySet[Matter]:
     authorization filters. An index that only held rows the indexing user could
     see would silently differ between operators.
     """
-    return Matter.objects.select_related("addressee_organisation", "owner").prefetch_related(
+    return Matter.with_other_work.select_related(
+        "addressee_organisation", "owner"
+    ).prefetch_related(
         "source_organisations",
         "source_organisations__aliases",
         "addressee_organisation__aliases",
@@ -396,6 +399,8 @@ def indexed_text_for(matter: Matter) -> dict[str, str]:
                     matter.brief_summary,
                     matter.position_summary,
                     matter.rationale_summary,
+                    # A «Muud tööd» page's years and what was done (docs/adr/0290).
+                    page_text(matter) if matter.is_other_work else "",
                     # `Kaasamine` is deliberately absent. It has its own row kind
                     # now, because it has its own visibility and this row does not
                     # (app/search/child_indexing.py, AUTH-003). A MATTER row may

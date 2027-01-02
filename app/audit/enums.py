@@ -470,6 +470,13 @@ class ChangeEventType(models.TextChoices):
     PLAN_STEP_RESTORED = "PLAN_STEP_RESTORED", "Tööplaani samm taastati"
     PLAN_STEP_ACTIVATED = "PLAN_STEP_ACTIVATED", "Tööplaani samm alustati"
     PLAN_STEP_COMPLETED = "PLAN_STEP_COMPLETED", "Tööplaani samm tehtud"
+    # -- «Muud tööd» (docs/adr/0290): a page's dated rows and its years ------
+    OTHER_WORK_ROW_ADDED = "OTHER_WORK_ROW_ADDED", "Muu töö rida lisatud"
+    OTHER_WORK_ROW_CHANGED = "OTHER_WORK_ROW_CHANGED", "Muu töö rida muudetud"
+    OTHER_WORK_ROW_REMOVED = "OTHER_WORK_ROW_REMOVED", "Muu töö rida kustutatud"
+    OTHER_WORK_YEAR_ADDED = "OTHER_WORK_YEAR_ADDED", "Muu töö aasta lisatud"
+    OTHER_WORK_YEAR_CHANGED = "OTHER_WORK_YEAR_CHANGED", "Muu töö aasta muudetud"
+    OTHER_WORK_YEAR_REMOVED = "OTHER_WORK_YEAR_REMOVED", "Muu töö aasta kustutatud"
     # An `Arvamuse tähtaeg` stopped being the current one, and how
     # (`MatterResponseDeadline`). Matter-level: the deadline is a fact about
     # the file, and the payload names no restricted record.

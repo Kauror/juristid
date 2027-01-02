@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block title %}{% if work %}Muuda · {{ work.title|truncatechars:60 }}{% else %}Uus töö{% endif %} — {{ application_name|lower }}{% endblock %}
+
+{# «Uus töö», and «Muuda» when there is a `work`: the same card with two fields fewer. #}
+{% block content %}
+<div class="page">
+  <div class="otherwork__formpage">
+    <h1 class="pagehead__title">{% if work %}Muuda{% else %}Uus töö{% endif %}</h1>
+    <form class="card otherwork__card" method="post">
+      {% csrf_token %}
+      {% if form.non_field_errors %}<p class="formerror" role="alert">{{ form.non_field_errors|first }}</p>{% endif %}
+      {% include "other_work/_field.html" with field=form.title required=True %}
+      {% if form.owner %}{% include "other_work/_field.html" with field=form.owner %}{% endif %}
+      {% if not work %}
+        {% include "matters/partials/add/save_once.html" %}
+        {% include "other_work/_field.html" with field=form.year %}
+        {% include "other_work/_topic_picker.html" with picker_label="Seotud teema" %}
+      {% endif %}
+      <div class="otherwork__actions">
+        <button class="button button--primary" type="submit">Salvesta</button>
+        <a class="button button--quiet" href="{% if work %}{% url 'other_work:detail' pk=work.pk %}{% else %}{% url 'other_work:list' %}{% endif %}">Tühista</a>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}

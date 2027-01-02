@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% load counts %}
+{% block title %}Kustuta töö — {{ application_name|lower }}{% endblock %}
+
+{# The confirmation of «Kustuta teema» (matters/matter_delete.html), for a «Muud tööd» page. #}
+{% block content %}
+<div class="page page--create">
+  <div class="pagehead"><h1 class="pagehead__title">Kustuta töö</h1></div>
+  {% if error %}<p class="formerror" role="alert">{{ error }}</p>{% endif %}
+  <div class="dangerzone" role="alertdialog" aria-modal="false" aria-labelledby="kustuta-pealkiri" aria-describedby="kustuta-hoiatus">
+    <h2 class="dangerzone__title" id="kustuta-pealkiri">{% if plan.is_blocked %}Seda tööd ei saa kustutada{% else %}Kas kustutada see töö jäädavalt?{% endif %}</h2>
+    <p class="dangerzone__subject">{{ work.title }}</p>
+    {% if plan.is_blocked %}
+      <ul class="dangerzone__list" id="kustuta-hoiatus">
+        {% for refusal in plan.refusals %}<li>{{ refusal }}</li>{% endfor %}
+      </ul>
+      <div class="dangerzone__actions"><a class="button button--quiet" href="{% url 'other_work:detail' pk=work.pk %}">Tagasi</a></div>
+    {% else %}
+      <div id="kustuta-hoiatus">
+        {% if files %}<ul class="dangerzone__list" aria-label="Kustutatakse"><li>{{ files|counted:"fail,faili" }}</li></ul>{% endif %}
+        <p class="dangerzone__help"><strong>Seda tegevust ei saa tagasi võtta.</strong></p>
+      </div>
+      <form class="dangerzone__actions" method="post">
+        {% csrf_token %}
+        <input type="hidden" name="confirm_digest" value="{{ plan.digest }}">
+        <a class="button button--quiet" autofocus href="{% url 'other_work:detail' pk=work.pk %}">Tühista</a>
+        <button class="button button--danger button--danger-strong" type="submit">Kustuta jäädavalt</button>
+      </form>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

@@ -358,7 +358,8 @@ def _read_juristid() -> _Juristid:
     marked = ExpressionWrapper(
         Q(pk__in=Matter.objects.made_from_onenote_page().values("pk")), output_field=BooleanField()
     )
-    for m in Matter.all_objects.filter(deleted_at__isnull=True).values(
+    # Nor is a «Muud tööd» page: it is no Teema (docs/adr/0290).
+    for m in Matter.objects.values(
         "pk",
         "reference_year",
         "reference_number",
