@@ -84,6 +84,10 @@ class MatterQuerySet(models.QuerySet):
         """Records made while developing or testing the system."""
         return self.filter(data_class=MatterDataClass.TEST)
 
+    def other_work(self) -> MatterQuerySet:
+        """The «Muud tööd» pages (docs/adr/0290). `Matter.objects` has none."""
+        return self.filter(is_other_work=True)
+
     def made_from_onenote_page(self) -> MatterQuerySet:
         """Every Teema the archive import made from a OneNote page, whatever became of it.
 
@@ -176,7 +180,22 @@ class MatterManager(models.Manager.from_queryset(MatterQuerySet)):  # type: igno
     so `ChangeEvent.matter` still resolves for the audit trail. Reverse
     accessors (`organisation.matters`) use the default manager and therefore
     close as well.
+
+    **Nor a «Muud tööd» page** (docs/adr/0290): work that is not a Teema shares this
+    table for its files, search and permissions, and must be in no list, count or nightly
+    job. Closed here for the reason a tombstone is; the few places that do want such a
+    page ask `Matter.with_other_work`.
     """
+
+    def get_queryset(self) -> MatterQuerySet:
+        return cast(
+            MatterQuerySet,
+            super().get_queryset().filter(deleted_at__isnull=True, is_other_work=False),
+        )
+
+
+class AnyWorkManager(models.Manager.from_queryset(MatterQuerySet)):  # type: ignore[misc]
+    """Live Teemad and live «Muud tööd» pages both (docs/adr/0290)."""
 
     def get_queryset(self) -> MatterQuerySet:
         return cast(MatterQuerySet, super().get_queryset().filter(deleted_at__isnull=True))
@@ -601,10 +620,16 @@ class Matter(BaseModel):
         related_name="deleted_matters",
         verbose_name="kustutaja",
     )
+    #: A «Muud tööd» page (docs/adr/0290): recurring or one-off work that is no Teema.
+    #: It never becomes one and a Teema never becomes it. `db_default`, so older code
+    #: that does not know the column can still insert a Teema.
+    is_other_work = models.BooleanField(default=False, db_default=False, verbose_name="muu töö")
 
-    #: Live Matters only. See `MatterManager` for why the exclusion is here.
+    #: Live Teemad only. See `MatterManager` for why the exclusion is here.
     objects = MatterManager()
-    #: Every row, tombstones included. For `app.matters.deletion` and for the
+    #: Live Teemad and «Muud tööd» pages.
+    with_other_work = AnyWorkManager()
+    #: Every row of either kind, tombstones included. For `app.matters.deletion` and for the
     #: integrity checks that have to be able to assert a tombstone is empty.
     all_objects = models.Manager.from_queryset(MatterQuerySet)()
 
@@ -648,6 +673,19 @@ class Matter(BaseModel):
                     )
                 ),
                 name="matters_native_reference_together",
+            ),
+            # A «Muud tööd» page holds no number of either register (docs/adr/0290).
+            models.CheckConstraint(
+                condition=(
+                    models.Q(is_other_work=False)
+                    | models.Q(
+                        reference_year__isnull=True,
+                        reference_number__isnull=True,
+                        native_reference_year__isnull=True,
+                        native_reference_number__isnull=True,
+                    )
+                ),
+                name="matters_other_work_unnumbered",
             ),
             models.CheckConstraint(
                 condition=~models.Q(title=""),

@@ -73,6 +73,7 @@ from app.matters.return_link import results_return_url
 from app.matters.view_support import (
     get_visible_matter,
 )
+from app.other_work.selectors import redirect_to_other_work
 from app.submissions.forms import (
     REGISTER_PREFIX,
     MarkSentForm,
@@ -95,7 +96,11 @@ from app.submissions.opinions import (
 @require_safe
 @login_required
 def matter_detail(request: HttpRequest, pk: Any) -> HttpResponse:
-    matter = get_visible_matter(request, pk)
+    try:
+        matter = get_visible_matter(request, pk)
+    except Http404:
+        # Search, ChatGPT and related materials address every record here (docs/adr/0290).
+        return redirect_to_other_work(request, pk)
     context = _overview_context(request, matter)
     context.update(_header_context(request, matter))
     # The `Saatja` checkboxes iterate the institution catalogue the bar's forms
@@ -621,7 +626,10 @@ def matter_documents(request: HttpRequest, pk: Any) -> HttpResponse:
     that is not rendered. The history is in the document's panel, which loads
     it for the one document a reader is looking at.
     """
-    matter = get_visible_matter(request, pk)
+    try:
+        matter = get_visible_matter(request, pk)
+    except Http404:
+        return redirect_to_other_work(request, pk)  # docs/adr/0290
     documents = (
         Document.objects.filter(matter=matter)
         .visible_to(request.user)

@@ -309,6 +309,10 @@ PARAMETER = {
     "follow_up_id": "follow_up",
     # A personal deadline notification (docs/adr/0198): the recipient's alone.
     "notification_id": "deadline_notification",
+    # A «Muud tööd» page's own (docs/adr/0290).
+    "year_id": "other_work_year",
+    "row_id": "other_work_row",
+    "other_id": "matter",
 }
 
 #: Objects that carry no visibility of their own: they are hidden exactly when
@@ -398,6 +402,8 @@ def _key_for(route: str, param: str) -> str | None:
     namespace, name = route.split(":")
     if namespace in ("matters", "related_materials"):
         return "matter"
+    if namespace == "other_work":
+        return "other_work"
     if namespace == "submissions":
         return "submission"
     if namespace == "intelligence":
@@ -543,7 +549,17 @@ def _objects(matter: Any, made: dict[str, Any], world: dict[str, Any], *, restri
         kind="INFO",
         due_on=effective_date.date_value - timedelta(days=7),
     )
+    # A «Muud tööd» page (docs/adr/0290) hidden as a Teema is, in both worlds.
+    work = model("matters", "Matter").all_objects.create(
+        title=HIDDEN_TITLE, owner=owner, is_other_work=True, visibility=Visibility.RESTRICTED.value
+    )
+    year = model("other_work", "OtherWorkYear").objects.create(matter=work, label="2026")
     return {
+        "other_work": work,
+        "other_work_year": year,
+        "other_work_row": model("other_work", "OtherWorkRow").objects.create(
+            matter=work, year=year, text=HIDDEN_PHRASE
+        ),
         "restricted_matter": not restrict,
         "matter": matter,
         "deadline_notification": deadline_notification,
@@ -631,6 +647,9 @@ WATCHED = (
     "notifications.DeadlineNotification",
     "notifications.NotificationPreference",
     "notifications.NotificationSettings",
+    "other_work.OtherWorkYear",
+    "other_work.OtherWorkRow",
+    "related_materials.MatterRelation",
     "audit.ChangeEvent",
 )
 

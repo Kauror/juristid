@@ -1,0 +1,147 @@
+{% extends "base.html" %}
+{% load counts people %}
+{% block title %}{{ work.title|truncatechars:60 }} — {{ application_name|lower }}{% endblock %}
+
+{% comment %}
+One «Muud tööd» page (docs/adr/0290): with years a section per year under «Kõik aastad»,
+without them one plain list. Nothing here says the work is going on: no badge while it is
+open, no next step and no deadline.
+{% endcomment %}
+{% block content %}
+<div class="teema otherwork">
+  <header class="matterhead">
+    <div class="matterhead__crumbs">
+      {% if can_write %}
+        {% if can_add %}<a class="button button--quiet button--tiny matterhead__edit" href="{% url 'other_work:edit' pk=work.pk %}">Muuda</a>{% endif %}
+        <details class="headmenu">
+          <summary class="headmenu__trigger" aria-label="Rohkem tegevusi">⋯</summary>
+          <div class="headmenu__panel">
+            <form method="post" action="{% if work.is_open %}{% url 'other_work:end' pk=work.pk %}{% else %}{% url 'other_work:reopen' pk=work.pk %}{% endif %}">
+              {% csrf_token %}
+              <button class="headmenu__link otherwork__menubutton" type="submit">{% if work.is_open %}Lõpeta{% else %}Ava uuesti{% endif %}</button>
+            </form>
+            {% if can_delete %}<a class="headmenu__link" href="{% url 'other_work:delete' pk=work.pk %}">Kustuta</a>{% endif %}
+          </div>
+        </details>
+      {% endif %}
+    </div>
+    <h1 class="matterhead__title"><span class="matterhead__titletext" title="{{ work.title }}">{{ work.title }}</span>{% if not work.is_open %}{% include "other_work/_ended.html" %}{% endif %}</h1>
+    <div class="metaline">
+      <span class="metaline__item"><span class="metaline__label">Vastutaja</span> <span class="otherwork__fact"{% if work.owner %} title="{{ work.owner.display_name }}"{% endif %}>{{ work.owner|name_among:owners|default:"—" }}</span></span>
+      <span class="metaline__item"><span class="metaline__label">Viimati</span> <span class="otherwork__fact">{{ page.last|date:"j.n.Y"|default:"—" }}</span></span>
+    </div>
+  </header>
+
+  <div class="teemagrid">
+    <div class="teemamain otherwork__main">
+      {% if error %}<p class="formerror" role="alert">{{ error }}</p>{% endif %}
+      <div class="otherwork__bar">
+        {% if page.has_rows %}
+          <form method="get">
+            <label class="visually-hidden" for="otsi-failinime">Otsi failinime järgi</label>
+            <input class="field__input field__input--compact" id="otsi-failinime" type="search" name="otsi" value="{{ filename }}" placeholder="Otsi failinime järgi…">
+          </form>
+        {% endif %}
+        {% if can_add %}
+          <span class="otherwork__barend">
+            {% if page.has_years %}
+              <a class="button button--primary" href="?lisa=uus#rea-vorm">+ Uus aasta</a>
+            {% else %}
+              <a class="button button--quiet" href="?lisa=uus#rea-vorm">+ Uus aasta</a>
+              <a class="button button--primary" href="?lisa=koik#rea-vorm">+ Lisa</a>
+            {% endif %}
+          </span>
+        {% endif %}
+      </div>
+
+      {% if adding == "uus" %}
+        <section class="otherwork__section">{% include "other_work/_row_form.html" with line=None section=None %}</section>
+      {% endif %}
+
+      {% if page.has_years %}
+        {% for section in page.sections %}
+          {% if section.year or section.rows or can_add and not filename %}
+            <section class="otherwork__section" aria-label="{% if section.year %}{{ section.year.label }}{% else %}Kõik aastad{% endif %}">
+              <details class="otherwork__fold"{% if section.is_open %} open{% endif %}>
+                <summary class="otherwork__head">
+                  <h2 class="otherwork__year">{% if section.year %}{{ section.year.label }}{% else %}Kõik aastad{% endif %}</h2>
+                  <span class="otherwork__facts">{{ section.files|counted:"fail,faili" }}</span>
+                  {% if section.span %}<span class="otherwork__facts">{{ section.span }}</span>{% endif %}
+                </summary>
+                {% if section.year and editing_year == section.year.pk %}
+                  <form class="otherwork__form" id="rea-vorm" method="post" action="{% url 'other_work:year_edit' pk=work.pk year_id=section.year.pk %}">
+                    {% csrf_token %}
+                    {% include "other_work/_field.html" with field=form.label required=True %}
+                    <div class="otherwork__actions">
+                      <button class="button button--primary" type="submit">Salvesta</button>
+                      <a class="button button--quiet" href="?ava={{ section.key }}">Tühista</a>
+                    </div>
+                  </form>
+                {% endif %}
+                {% include "other_work/_rows.html" %}
+              </details>
+              {% if can_add %}
+                <span class="otherwork__tools">
+                  <a class="button button--quiet button--tiny" href="?lisa={{ section.key }}#rea-vorm">+ Lisa<span class="visually-hidden">: {% if section.year %}{{ section.year.label }}{% else %}Kõik aastad{% endif %}</span></a>
+                  {% if section.year %}
+                    <details class="rowmenu">
+                      <summary class="rowmenu__trigger" aria-label="Aasta tegevused: {{ section.year.label }}">⋯</summary>
+                      <div class="rowmenu__menu">
+                        <a class="rowmenu__item" href="?aasta={{ section.key }}#rea-vorm">Muuda</a>
+                        {% if not section.rows and not filename %}
+                          <form method="post" action="{% url 'other_work:year_remove' pk=work.pk year_id=section.year.pk %}">
+                            {% csrf_token %}
+                            <button class="rowmenu__item otherwork__menubutton" type="submit">Kustuta</button>
+                          </form>
+                        {% endif %}
+                      </div>
+                    </details>
+                  {% endif %}
+                </span>
+              {% endif %}
+            </section>
+          {% endif %}
+        {% endfor %}
+      {% elif page.has_rows or adding == "koik" %}
+        {% for section in page.sections %}
+          <section class="otherwork__section otherwork__section--flat">{% include "other_work/_rows.html" %}</section>
+        {% endfor %}
+      {% endif %}
+      {% if filename and not page.sections %}<p class="muted">Midagi ei leitud.</p>{% endif %}
+    </div>
+
+    <aside class="otherwork__rail" aria-labelledby="seotud-teemad">
+      <div class="otherwork__railhead">
+        <h2 class="railblock__label" id="seotud-teemad">Seotud teemad</h2>
+        {% if can_add and not relating %}<a class="button button--quiet button--tiny" href="?seo=1#seotud-teemad">+ Lisa<span class="visually-hidden"> seotud teema</span></a>{% endif %}
+      </div>
+      {% if related %}
+        <ul class="otherwork__topics">
+          {% for topic in related %}
+            <li>
+              <span><a href="{% url 'matters:matter_detail' pk=topic.pk %}">{{ topic.title }}</a>
+              {% if topic.display_reference %}<span class="muted">{{ topic.display_reference }}</span>{% endif %}</span>
+              {% if can_add %}
+                <form method="post" action="{% url 'other_work:unrelate' pk=work.pk other_id=topic.pk %}">
+                  {% csrf_token %}
+                  <button class="quietbutton" type="submit" aria-label="Kustuta seos: {{ topic.title }}" title="Kustuta seos">×</button>
+                </form>
+              {% endif %}
+            </li>
+          {% endfor %}
+        </ul>
+      {% endif %}
+      {% if relating %}
+        <form class="otherwork__relate" method="post" action="{% url 'other_work:relate' pk=work.pk %}">
+          {% csrf_token %}
+          {% include "other_work/_topic_picker.html" with picker_label="Seotud teema" %}
+          <div class="otherwork__actions">
+            <button class="button button--primary button--tiny" type="submit">Salvesta</button>
+            <a class="button button--quiet button--tiny" href="{% url 'other_work:detail' pk=work.pk %}">Tühista</a>
+          </div>
+        </form>
+      {% endif %}
+    </aside>
+  </div>
+</div>
+{% endblock %}

@@ -635,7 +635,11 @@ def _matter_text_pool(
         return {}
     rows = (
         visible_documents(viewer)
-        .filter(source_kind=SearchSourceKind.MATTER, matter__data_class=profile.data_class)
+        .filter(
+            source_kind=SearchSourceKind.MATTER,
+            matter__data_class=profile.data_class,
+            matter__is_other_work=False,
+        )
         .exclude(matter_id__in=list(profile.excluded_matter_ids))
         .exclude(matter__in=Matter.objects.onenote_archive())
     )

@@ -112,8 +112,13 @@ def lock_matter_for_write(matter_id: Any) -> Matter:
     Returns the row as it is under the lock. A deleted Matter is not returned:
     the default manager excludes tombstones, so the caller gets
     `Matter.DoesNotExist`, which every view already answers with its 404.
+
+    A «Muud tööd» page is returned (docs/adr/0290): its files go through the same
+    document services. No Teema view can bring one here: each has read its Matter through
+    `Matter.objects` first, and the document routes, which start from a file, refuse a
+    page's (`app.documents.views._document_to_change`).
     """
-    return Matter.objects.select_for_update(no_key=True).get(pk=matter_id)
+    return Matter.with_other_work.select_for_update(no_key=True).get(pk=matter_id)
 
 
 def lock_matters_in_order(*matter_ids: Any) -> dict[Any, Matter]:

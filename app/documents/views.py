@@ -80,9 +80,16 @@ def _document_to_change(request: HttpRequest, pk: Any) -> Any:
     A colleague who removed the file while this page was open left its reader
     with «Lehte ei leitud» (UI test 22.12.2026, P6-010). Said only about a file
     the reader could read until it was removed; anything else is a 404.
+
+    A file of a «Muud tööd» page is changed on its row, never here: these doors know
+    neither the row nor whether the page has ended (docs/adr/0290).
     """
-    document = Document.objects.visible_to(request.user).filter(pk=pk).first()
+    document = (
+        Document.objects.visible_to(request.user).select_related("matter").filter(pk=pk).first()
+    )
     if document is not None:
+        if document.matter.is_other_work:
+            raise Http404
         return document
     removed = Document.objects.removed_for(request.user).filter(pk=pk).first()
     if removed is None:
@@ -675,13 +682,15 @@ def document_panel(request: HttpRequest, pk: Any) -> HttpResponse:
     """One document's panel, as the fragment the drawer beside the list loads.
 
     The same scope as every other document route, so a file this reader may not
-    see is a 404 here too (`app/documents/panel.py`).
+    see is a 404 here too (`app/documents/panel.py`). So is a file of a «Muud tööd»
+    page, which has no such drawer (docs/adr/0290).
     """
     document = get_object_or_404(
         Document.objects.visible_to(viewer_for(request)).select_related(
             "matter", "current_version"
         ),
         pk=pk,
+        matter__is_other_work=False,
     )
     part = request.GET.get(panel.PANEL_PARAM, "")
     response = render(

@@ -51,6 +51,8 @@
 date = 2027-01-02
 basis = "deployment"
 changes = [
+  # KO 2.1.2027 («this is a survey that we do each year … We have to create something for this»; kaardil «Build it as drawn»): ADR 0290. Rida kirjutatud KO volitusel 31.12.2026. Kuupäev = paigalduse päev; tõsta õigesse kirjesse, kui see on hiljem.
+  "Teemade lehel on teine vahekaart «Muud tööd»: korduvad ja ühekordsed tööd, mis ei ole teemad, näiteks iga-aastased küsitlused. Lehel on failid aastate kaupa. Otsing leiab need, teemade loendites ja statistikas neid ei ole.",
   # KO 2.1.2027 («Can you run the check every 20 minutes?»): ADR 0288. Rida kirjutatud KO volitusel 31.12.2026. Kuupäev = paigalduse päev; tõsta õigesse kirjesse, kui see on hiljem.
   "Haldus: andmete sünkroonimise, OneNote'i impordi ja ekspordi taotlus käivitub nüüd kuni 20 minuti jooksul, varem kuni 5 minuti jooksul.",
   # KO 31.12.2026 («move away from OneNote»; Uuenduste read: «You can write the line in [Uuendused] yourself»): ajalooliste teemade OneNote'i lehed. Lehe uued tekstid ootavad KO kinnitust. Kuupäev = paigalduse päev; tõsta õigesse kirjesse, kui see on hiljem.

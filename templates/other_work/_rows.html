@@ -1,0 +1,37 @@
+{% load document_files %}
+{# The rows of one section, and the form being filled in it. #}
+{% if adding and adding == section.key %}{% include "other_work/_row_form.html" with line=None %}{% endif %}
+{% for line in section.rows %}
+  {% if editing_row == line.row.pk %}
+    {% include "other_work/_row_form.html" %}
+  {% else %}
+    <div class="otherwork__row" id="rida-{{ line.row.pk }}">
+      <span class="otherwork__day">{{ line.row.happened_on|date:"j.n.Y" }}</span>
+      <span class="otherwork__text">{{ line.row.text }}</span>
+      <span class="otherwork__files">
+        {% for file in line.files %}
+          {% with link=file.version|file_link %}
+            {% if link %}<a id="dokument-{{ file.document.pk }}" href="{{ link.href }}"{% new_tab_attrs link.opens_inline %}>{{ file.name }}{% new_tab_note link.opens_inline %}</a>{% else %}<span id="dokument-{{ file.document.pk }}">{{ file.name }}</span>{% endif %}
+          {% endwith %}
+        {% endfor %}
+        {% if line.row.url %}<a href="{{ line.row.url }}"{% new_tab_attrs True %}>{{ line.link_label|truncatechars:60 }} ↗{% new_tab_note True %}</a>{% endif %}
+      </span>
+      {% if can_add %}
+        <details class="rowmenu">
+          <summary class="rowmenu__trigger" aria-label="Rea tegevused: {{ line.row.happened_on|date:'j.n.Y' }} {{ line.row.text|truncatechars:60 }}">⋯</summary>
+          <div class="rowmenu__menu">
+            <a class="rowmenu__item" href="?rida={{ line.row.pk }}#rea-vorm">Muuda</a>
+            <details class="rowmenu__shift">
+              <summary class="rowmenu__item">Kustuta</summary>
+              <form class="otherwork__confirm" method="post" action="{% url 'other_work:row_remove' pk=work.pk row_id=line.row.pk %}">
+                {% csrf_token %}
+                <button class="button button--danger button--tiny" type="submit">{% if line.files %}Kustuta rida ja {{ line.files|length }} {% if line.files|length == 1 %}fail{% else %}faili{% endif %}{% else %}Kustuta rida{% endif %}</button>
+                <button class="button button--quiet button--tiny" type="button" data-close-disclosure>Tühista</button>
+              </form>
+            </details>
+          </div>
+        </details>
+      {% endif %}
+    </div>
+  {% endif %}
+{% endfor %}

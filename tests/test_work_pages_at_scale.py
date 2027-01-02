@@ -141,7 +141,8 @@ STATISTIKA_BUDGET = 41  # L-158 +1
 #: prefetch for the page, never per row.
 #: +1 for whether Lovable alone may set the owner of the page's ownerless rows
 #: (26.12.2026): one read, only when the page shows such a row, never per row.
-TEEMAD_BUDGET = 32
+#: +1 for the number on the «Muud tööd» tab (2.1.2027, docs/adr/0290), one count.
+TEEMAD_BUDGET = 33
 
 
 def _days_ago(days: int) -> datetime.datetime:

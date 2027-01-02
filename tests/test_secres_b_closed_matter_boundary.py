@@ -32,6 +32,7 @@ import pytest
 from app.audit.models import ChangeEvent
 from app.matters.closure_services import close_matter
 from app.matters.models import Matter
+from app.other_work.services import end_work
 from tests import factories
 from tests.test_business_write_boundary import WRITE_ROUTES, _build_world, _post
 
@@ -42,6 +43,9 @@ CORRECTIONS_ALLOWED_WHEN_CLOSED: dict[tuple[str, str], str] = {
     # Not bound to any Matter's state.
     ("matters:matter_create", "Uus teema"): "creates a new Matter",
     ("matters:intake_stage", "Uus teema: faili ettevalmistamine"): "staging session, no Matter",
+    ("other_work:create", "Uus töö"): "creates a new page",
+    # «Ava uuesti» is how an ended page is opened again (docs/adr/0290).
+    ("other_work:reopen", "Töö avamine uuesti"): "app/other_work/services.py `reopen_work`",
     # Personal data, outside the business-write boundary.
     ("matters:save_note", "Isikliku märkme salvestamine"): "docs/adr/0076 §6 «Personal notes»",
     # Documented corrections on a closed file. («Arvamuse tähtaja määramine»
@@ -107,7 +111,8 @@ def closed_world():
             close_matter(
                 matter=matter, actor=author, disposition="COMPLETED", follow_ups_confirmed=True
             )
-    assert not Matter.objects.filter(is_open=True).exists()
+    end_work(work=world["work"], actor=author)
+    assert not Matter.with_other_work.filter(is_open=True).exists()
     return world
 
 

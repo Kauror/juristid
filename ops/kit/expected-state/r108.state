@@ -51,11 +51,12 @@ KIT_READER_WITHHELD="accounts_accountcredentialtoken accounts_authenticationthro
 # ADR 0255, amendment 27.12.2026: + submissions_opinionsubjects (an opinion's subject words): readable, the search reads it. 211 reader tables, 230 public.
 # ADR 0278, amendment 28.12.2026 (2): + register_watch_registernoteseen (who has seen a warning): withheld. 231 public.
 # ADR 0264, amendment 31.12.2026: + ai_helpers_positionseen (whose dot is cleared): withheld. 232 public.
-KIT_PUBLIC_TABLES=232
-KIT_READER_READABLE_TABLES=211
+# ADR 0290: + other_work_otherworkyear, _otherworkrow, _otherworkfile («Muud tööd»): readable, the page and the search read them. 214 reader tables, 235 public.
+KIT_PUBLIC_TABLES=235
+KIT_READER_READABLE_TABLES=214
 KIT_READER_VIEWS="accounts_user_mcp"
-# The same figures the r104 catalogue query (relkind r,p,v,m) prints: readable|total = (211 + 1)|(232 + 1)
-KIT_READER_RELATIONS="212|233"
+# The same figures the r104 catalogue query (relkind r,p,v,m) prints: readable|total = (214 + 1)|(235 + 1)
+KIT_READER_RELATIONS="215|236"
 
 # The writer: SELECT on exactly these 21 relations (the view included), INSERT/UPDATE exactly as below, nothing else.
 KIT_WRITER_READABLE="accounts_breakglassgrant accounts_user_mcp audit_securityauditevent legacy_import_currentregisterstate legacy_import_lovablesynccohort legacy_import_lovablesynccontrol legacy_import_lovablesyncstate matters_matter matters_matterprocedurallink matters_matterresponsedeadline mcp_access_mcpaccessgrant mcp_access_mcptoken mcp_writes_mcpwriteapproval mcp_writes_mcpwritecounter mcp_writes_mcpwriteevent mcp_writes_mcpwriteproposal mcp_writes_mcptoolcall organisations_organisation submissions_submission workflow_nextaction workflow_stagevocabulary"

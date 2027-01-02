@@ -17,11 +17,9 @@ localStorage (Stage-2E.1 brief 12).
 
 {% block content %}
 <div class="page">
-  {# The header band, as on every top-level page; Teemad has no sub-menu, so the band carries its title. #}
-  <div class="topband">
-    <h1 class="topband__title">Teemad</h1>
-    <span class="topband__context">{{ total|counted:"teema,teemat" }}</span>
-  </div>
+  {# The header band, as on every top-level page: «Teemad» and «Muud tööd» (docs/adr/0290). #}
+  <h1 class="visually-hidden">Teemad</h1>
+  {% include "matters/_teemad_tabs.html" with teemad_tab="teemad" teemad_total=total %}
 
   {% comment %}
     Saved views. The four predefined chips are named links whose query string is

@@ -159,6 +159,7 @@ def documents_since(since: dt.date) -> dict[str, list[tuple[Any, dt.date]]]:
             acquired_at__date__gte=since,
             document__removed_at__isnull=True,
             document__matter__deleted_at__isnull=True,
+            document__matter__is_other_work=False,
         )
         .exclude(document__visibility_override=Visibility.RESTRICTED)
         # An archived OneNote page takes no news or overview (docs/adr/0285).

@@ -89,6 +89,7 @@ from app.matters.view_support import (
     get_visible_matter,
 )
 from app.organisations.models import Organisation
+from app.other_work.selectors import visible_works
 from app.search import services as search_services
 from app.submissions import embedded as opinions
 from app.taxonomy.models import LegalInstrumentType, PolicyArea
@@ -1606,6 +1607,7 @@ def matter_list(request: HttpRequest) -> HttpResponse:
     # workspace uses. This page decides where the section sits and nothing else
     # (app/submissions/embedded.py, docs/adr/0047).
     context |= opinions.embedded_context(request)
+    context["other_work_count"] = visible_works(request.user).count()
 
     return render(request, "matters/matter_list.html", context)
 

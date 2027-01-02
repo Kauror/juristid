@@ -409,7 +409,7 @@ def _refuse_if_restricted(user: Any, lookup: Mapping[str, Any]) -> None:
     # The one read here that does not go through the scope: it answers with the name to ask.
     # Only for one that is not NORMAL: hidden for any other reason is `NotFound`.
     matter = (
-        Matter.objects.filter(**lookup)
+        Matter.with_other_work.filter(**lookup)
         .exclude(visibility=Visibility.NORMAL)
         .select_related("owner")
         .first()
@@ -3563,11 +3563,66 @@ def _child_heading(matter: Any, label: str, detail: str) -> str:
     )
 
 
+def _other_work_answer(user: Any, work: Any, source: ids.SourceId) -> dict[str, Any]:
+    """A «Muud tööd» page (docs/adr/0290): its years, what was done, and each file's id.
+
+    Not a Teema: no reference, stage, next step or deadline to report, and in no count.
+    """
+    from app.other_work.models import OTHER_WORK_LABEL
+    from app.other_work.selectors import related_topics, work_page
+
+    page = work_page(work, user)
+    parts = [
+        _lines(
+            ("Kind", f"{OTHER_WORK_LABEL} (recurring or one-off work that is not a Teema)"),
+            ("Owner", _person(work.owner)),
+            ("State", None if work.is_open else "ended"),
+            ("Latest date", _iso(page.last)),
+        )
+    ]
+    topics = related_topics(work, user)
+    if topics:
+        parts.append(
+            "Related Teemad:\n"
+            + "\n".join(
+                f"- {_matter_heading(topic)} ({ids.format_source_id(ids.MATTER, topic.pk)})"
+                for topic in topics
+            )
+        )
+    for section in page.sections:
+        if not section.rows:
+            continue
+        heading = section.year.label if section.year is not None else "Kõik aastad"
+        rows = [f"## {heading}"] if page.has_years else []
+        for line in section.rows:
+            rows.append(
+                "- "
+                + " · ".join(
+                    filter(None, [_iso(line.row.happened_on), line.row.text, line.row.url])
+                )
+            )
+            rows.extend(
+                f"  - {file.name} ({ids.format_source_id(ids.DOCUMENT, file.document.pk)})"
+                for file in line.files
+            )
+        parts.append("\n".join(rows))
+    return _answer(
+        source_id=ids.format_source_id(ids.MATTER, work.pk),
+        title=_matter_heading(work),
+        body="\n\n".join(parts),
+        url=links.matter_url(work.pk),
+        metadata={"kind": "other_work", "matter": _matter_ref(work)},
+        prefix=ids.MATTER,
+        pk=work.pk,
+        offset=source.ordinal or 0,
+    )
+
+
 def _fetch_matter(user: Any, source: ids.SourceId) -> dict[str, Any]:
     from app.matters.models import Matter
 
     matter = (
-        Matter.objects.visible_to(user)
+        Matter.with_other_work.visible_to(user)
         .select_related("owner", "stage", "addressee_organisation")
         .filter(pk=source.pk)
         .first()
@@ -3575,6 +3630,8 @@ def _fetch_matter(user: Any, source: ids.SourceId) -> dict[str, Any]:
     if matter is None:
         _refuse_if_restricted(user, {"pk": source.pk})
         raise NotFound()
+    if matter.is_other_work:
+        return _other_work_answer(user, matter, source)
     snapshot = _snapshot(user, matter, _today())
     return _answer(
         source_id=ids.format_source_id(ids.MATTER, matter.pk),

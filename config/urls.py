@@ -53,6 +53,8 @@ urlpatterns = [
         "",
         include(("app.related_materials.urls", "related_materials"), namespace="related_materials"),
     ),
+    # «Muud tööd» (docs/adr/0290): work that is no Teema, by year.
+    path("muud-tood/", include(("app.other_work.urls", "other_work"), namespace="other_work")),
     path("konto/", include(("app.accounts.urls", "accounts"), namespace="accounts")),
     # Haldus → Kasutajad. Under `/haldus/` with the other internal tooling, and
     # 404 for everybody without a verified administrator: a personal sign-in

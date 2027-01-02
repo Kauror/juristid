@@ -30,6 +30,7 @@ from app.matters.continuation_lines import continuation_lines
 from app.matters.models import Matter, tell_onenote_pages
 from app.matters.register_filters import COMMENCEMENT_LABELS, OPINION_LABELS, VICTORY_LABELS
 from app.matters.selectors import current_action_of, open_action_prefetch
+from app.other_work.models import OTHER_WORK_LABEL
 from app.search import destinations
 from app.search.filters import (
     CHANGED_CHOICES,
@@ -548,7 +549,11 @@ def suggestions(request: HttpRequest) -> JsonResponse:
     # the same LIMIT instead of a second COUNT over the whole match set.
     # The open Teemad first, then the closed ones (KO 17.12.2026).
     found = search_matters(
-        query=query, user=request.user, limit=SUGGESTION_LIMIT + 1, open_first=True
+        query=query,
+        user=request.user,
+        limit=SUGGESTION_LIMIT + 1,
+        open_first=True,
+        with_other_work=True,
     )
     shown = found[:SUGGESTION_LIMIT]
 
@@ -588,6 +593,8 @@ def _suggestion_context(matter: Matter) -> str:
     (`app/matters/matter_edit_views.py`, `_immutable_facts`; review of PR #72 §2).
     """
     owner = matter.owner
+    if matter.is_other_work:
+        return " · ".join(filter(None, [OTHER_WORK_LABEL, owner.display_name if owner else ""]))
     addressee = matter.addressee_organisation
     stage = matter.stage
     parts = [
