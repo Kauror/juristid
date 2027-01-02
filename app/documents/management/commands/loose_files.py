@@ -180,6 +180,10 @@ class Command(BaseCommand):
                 raise CommandError(
                     "The file reader cannot be reached; nothing was lost."
                 ) from error
+            except loose_files.StoreUnavailable as error:
+                raise CommandError(
+                    "The evidence store cannot be read; nothing was lost."
+                ) from error
         for state, count in states.most_common():
             self.stdout.write(f"  {count:>6}  {state}")
         self.stdout.write(f"{loose_files.waiting_to_be_read().count()} file(s) left to read.")

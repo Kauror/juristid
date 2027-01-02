@@ -277,13 +277,40 @@ def waiting_to_be_read() -> QuerySet[LooseFile]:
     )
 
 
+class StoreUnavailable(RuntimeError):
+    """The evidence store answers for no file at all, which says nothing about this one."""
+
+
 def read_file(file: LooseFile, *, wall_seconds: float | None = None) -> str:
     """Read one file's text with the documents' own parsers; returns its new state.
 
-    `ParserUnavailable` is the caller's: a parser that cannot be reached says
-    nothing about the file, which keeps waiting.
+    The file never keeps waiting after this, whatever went wrong with it: both
+    reading loops take the first waiting file, and one that failed every night
+    would hold back all behind it. Two failures are the caller's, because they
+    say nothing about the file: `ParserUnavailable` and `StoreUnavailable`.
     """
-    from app.documents.extraction.orchestrator import parse_source
+    from app.documents.extraction.isolation import ParserUnavailable
+    from app.documents.extraction.orchestrator import store_is_down
+
+    try:
+        return _read(file, wall_seconds)
+    except (ParserUnavailable, StoreUnavailable):
+        raise
+    except Exception as error:
+        if isinstance(error, OSError) and store_is_down(file.pk):
+            raise StoreUnavailable from error
+        # By type only: a message may quote the file.
+        logger.error("loose file %s could not be read (%s)", file.pk, type(error).__name__)
+        return _read_as(file, ExtractionState.FAILED, "Faili ei õnnestunud lugeda.")
+
+
+def _read(file: LooseFile, wall_seconds: float | None) -> str:
+    from app.documents.extraction.base import storable_text
+    from app.documents.extraction.orchestrator import (
+        EVIDENCE_MISSING,
+        parse_source,
+        store_is_down,
+    )
     from app.documents.services import evidence_storage
 
     def load() -> bytes:
@@ -297,17 +324,24 @@ def read_file(file: LooseFile, *, wall_seconds: float | None = None) -> str:
         reference=f"loose-file:{file.pk}",
         wall_seconds=wall_seconds,
     )
+    if outcome.error_code == EVIDENCE_MISSING and store_is_down(file.pk):
+        raise StoreUnavailable
     body = ""
     if outcome.result is not None and not outcome.failed:
         parts = [_text_of(outcome.result), *_inside(outcome.result)]
-        body = "\n\n".join(part for part in parts if part)[:MAX_TEXT]
+        body = storable_text("\n\n".join(part for part in parts if part))[:MAX_TEXT]
+    return _read_as(file, outcome.state, outcome.note, body)
+
+
+@transaction.atomic
+def _read_as(file: LooseFile, state: str, note: str, body: str = "") -> str:
     LooseFile.objects.filter(pk=file.pk).update(
-        extraction_state=outcome.state,
-        extraction_note=outcome.note[:300],
+        extraction_state=state,
+        extraction_note=note[:300],
         body=body,
         updated_at=timezone.now(),
     )
-    return str(outcome.state)
+    return str(state)
 
 
 def _text_of(result: Any) -> str:

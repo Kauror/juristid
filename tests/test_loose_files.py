@@ -368,6 +368,52 @@ def test_a_broken_file_is_failed_and_read_again_on_request():
     assert "FAILED" in run(read=True, again=True)
 
 
+@pytest.mark.parametrize("error", [PermissionError("x"), ValueError("x"), KeyError("x")])
+def test_whatever_goes_wrong_the_files_behind_it_are_read(monkeypatch, error):
+    """A file that stopped the run would be the first one again every night."""
+    bad, good = keep("a.txt", b"a"), keep()
+    text_of = loose_files._text_of
+
+    def fails_for_the_first(result):
+        if LooseFile.objects.get(pk=bad.pk).extraction_state == ExtractionState.PENDING:
+            raise error
+        return text_of(result)
+
+    monkeypatch.setattr(loose_files, "_text_of", fails_for_the_first)
+    counts = nightly_read_documents.run(limit=10)
+    assert (counts["failed_files"], counts["done"], counts["pending_left"]) == (1, 1, 0)
+    good.refresh_from_db()
+    assert "Kaibemaksuseaduse" in good.body
+
+
+def test_text_the_database_refuses_fails_that_file_only(monkeypatch):
+    file = keep()
+    monkeypatch.setattr(loose_files, "MAX_TEXT", 9_000_000)
+    monkeypatch.setattr(
+        loose_files, "_text_of", lambda result: " ".join(f"s{n}x" for n in range(400_000))
+    )
+    assert read(file).extraction_state == ExtractionState.FAILED
+
+
+def test_a_store_that_is_down_fails_no_file(specialist, normal_matter, monkeypatch):
+    document = create_document(matter=normal_matter, title="x", created_by=specialist)
+    version = add_evidence_version(
+        document=document,
+        content=b"teema fail",
+        original_filename="x.txt",
+        mime_type="text/plain",
+        uploaded_by=specialist,
+    )
+    DocumentVersion.objects.filter(pk=version.pk).update(extraction_state=ExtractionState.DONE)
+    file = keep()
+    for stored in (file.storage_key, version.storage_key):
+        evidence_storage().delete(stored)
+    counts = nightly_read_documents.run(limit=10)
+    assert (counts["stopped"], counts["pending_left"]) == ("error", 1)
+    with pytest.raises(CommandError, match="store cannot be read"):
+        run(read=True)
+
+
 # -- ChatGPT ----------------------------------------------------------------------------
 
 

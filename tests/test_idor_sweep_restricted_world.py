@@ -56,8 +56,10 @@ from django.urls import URLPattern, URLResolver, get_resolver, reverse
 
 from app.accounts.enums import UserRole
 from app.core.enums import Visibility
+from app.documents import loose_files
 from app.documents.derivatives import DerivativeKind, DerivativeStatus, DocumentDerivative
 from app.documents.models import Document, DocumentVersion
+from app.documents.upload_body import BytesBody
 from app.matters.models import MatterAssignmentNotice
 from app.matters.removal import removable_kinds
 from app.workflow.models import MatterPlanStep, NextAction, OpinionFollowUp
@@ -396,6 +398,9 @@ def _key_for(route: str, param: str) -> str | None:
     if param != "pk":
         return None
     namespace, name = route.split(":")
+    if route in ("submissions:loose_detail", "submissions:loose_file", "submissions:loose_untie"):
+        # «Failid teemata» (docs/adr/0289): tied to a Teema, as visible as its document there.
+        return "loose_file"
     if namespace in ("matters", "related_materials"):
         return "matter"
     if namespace == "submissions":
@@ -543,8 +548,19 @@ def _objects(matter: Any, made: dict[str, Any], world: dict[str, Any], *, restri
         kind="INFO",
         due_on=effective_date.date_value - timedelta(days=7),
     )
+    loose_file = loose_files.store(
+        body=BytesBody(f"sweep {matter.pk}".encode()),
+        filename=HIDDEN_FILE,
+        mime_type="text/plain",
+        folder=HIDDEN_PHRASE,
+        batch="sweep",
+    )
+    model("documents", "LooseFile").objects.filter(pk=loose_file.pk).update(
+        document=made["document"]
+    )
     return {
         "restricted_matter": not restrict,
+        "loose_file": loose_file,
         "matter": matter,
         "deadline_notification": deadline_notification,
         "other_matter": world["first"],
@@ -622,6 +638,7 @@ WATCHED = (
     "workflow.OpinionFollowUp",
     "documents.Document",
     "documents.DocumentVersion",
+    "documents.LooseFile",
     "submissions.Submission",
     "intelligence.MatterImportantDate",
     "intelligence.MatterEffectiveDate",
