@@ -12,9 +12,11 @@
 # The export gets a container of its own, from the image the live `web` runs, with
 # its own memory ceiling: running out of memory ends the export, not the register.
 #
-# With --requested it is the server's side of Haldus -> Eksport, run by cron every five
+# With --requested it is the server's side of Haldus -> Eksport, run by cron every 20
 # minutes (deploy/unraid-main/cron/juristid-export.cron): it deletes exports past their
-# days (once an hour outside the export's hours), and makes one only when an administrator asked for it. What keeps an export from
+# days (once an hour outside the export's hours), and makes one only when an administrator asked for it.
+# With nothing to delete and nothing asked for, one question to the database container ends it
+# (lib.sh `quick_export_sql`, docs/adr/0288). What keeps an export from
 # starting (the hour, a held lock) is then no failure: the request waits for the next firing.
 #
 # For a test only: JURISTID_HOST_LOCK, JURISTID_CYCLE_LOCK, JURISTID_EXPORT_NOW
@@ -135,11 +137,23 @@ outside_hours=0
 if [ "$hour" -lt "$FIRST_HOUR" ] || [ "$hour" -gt "$LAST_HOUR" ]; then outside_hours=1; fi
 
 if [ "$REQUESTED" = 1 ]; then
-  # Asking starts Django, and no export starts at night: then one question an hour, for
-  # the exports that are past their days.
-  if [ "$outside_hours" = 1 ] && [ "$((10#${clock:14:2}))" -ge 5 ]; then exit 0; fi
+  # No export starts at night: then one question an hour, for the exports that are past
+  # their days. The hour's first firing asks it, so this is the cron line's interval.
+  if [ "$outside_hours" = 1 ] && [ "$((10#${clock:14:2}))" -ge 20 ]; then exit 0; fi
   # Docker makes a missing folder as root's, and the application has to write here.
   install -d -m 0700 -o "$APP_USER" -g "$APP_USER" "$OUT"
+  # NOTHING, and every folder there is a finished export's: this firing has no work.
+  if quick="$(quick_ask "$(quick_export_sql)" -c default_transaction_read_only=on)"; then
+    idle=0
+    case "$quick" in NOTHING | "NOTHING "*) idle=1 ;; esac
+    for path in "$OUT"/juristid-eksport-*; do
+      [ -e "$path" ] || [ -L "$path" ] || continue
+      case "$quick " in *" ${path##*/} "*) ;; *) idle=0 ;; esac
+    done
+    if [ "$idle" = 1 ]; then exit 0; fi
+  else
+    note "the quick question failed; asking the application"
+  fi
   answer="$(docker exec "$WEB" python manage.py data_export_requests poll </dev/null)" \
     || die "$WEB did not say whether an export is asked for"
   case "$answer" in

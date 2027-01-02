@@ -5,7 +5,7 @@
 #                                        # cycle (scripts/deploy/juristid-nightly-cycle.sh,
 #                                        # cron 0 21,22 * * * UTC; docs/adr/0229)
 #   juristid-lovable-sync.sh --manual    # now, with every check the nightly run makes
-#   juristid-lovable-sync.sh --on-demand # from juristid-lovable-sync.cron every few minutes:
+#   juristid-lovable-sync.sh --on-demand # from juristid-lovable-sync.cron every 20 minutes:
 #                                        # runs only an administrator's waiting request
 #
 # A short-lived container of the image the site is serving now runs
@@ -43,8 +43,10 @@
 #
 # On demand (docs/adr/0213; brief 2026-11-09 §7 «Sünkrooni nüüd»): the web never
 # reaches Lovable and never runs a synchronisation itself; it records a
-# `DataSyncRequest`. This mode asks the database, per lane, whether one waits
-# (`manage.py data_sync_requests poll --kind <lane>`: no credentials, no
+# `DataSyncRequest`. This mode first asks the database container one question (lib.sh
+# `quick_sync_sql`, docs/adr/0288): with no open request it writes the heartbeat's time and
+# the firing ends, without a container. Otherwise, and whenever that question is not
+# answered, it asks the application, per lane, whether one waits (`manage.py data_sync_requests poll --kind <lane>`: no credentials, no
 # Lovable; it also records the runner's heartbeat, so Haldus can say plainly
 # whether a server runner exists) and, only then, runs it through `manage.py
 # data_sync_requests run-next` — for Lovable the same engine as the night,
@@ -57,7 +59,7 @@
 # a backup set is taken and verified to level 2 and handed to the run as
 # LOVABLE_SYNC_BACKUP_SET. The on-demand mode skips the observation's retention
 # and the wider observation (both are the night's), and a firing with nothing to
-# do leaves no log file behind. Its `2-59/5` line is the only line left in
+# do leaves no log file behind. Its `17-59/20` line is the only line left in
 # juristid-lovable-sync.cron (docs/adr/0229 §7); the nightly run comes from the
 # cycle, and the two never run side by side (the runner's flock).
 #
@@ -140,7 +142,7 @@ say() { echo "$(date -u +%FT%TZ) $*"; }
 
 # A test instance never reads the older register, whoever starts this (docs/adr/0271). Nor
 # does one whose role is a mistake, but that is a failure: the daily monitor reads FAIL here,
-# and the on-demand firing, every few minutes, leaves it to the monitor's `instance_role`.
+# and the on-demand firing, every 20 minutes, leaves it to the monitor's `instance_role`.
 case "$(instance_kind "$ENV_FILE")" in
   live) ;;
   test) say "SKIP not the live instance (JURISTID_INSTANCE_ROLE in $ENV_FILE)"; exit 0 ;;
@@ -309,6 +311,18 @@ orc_onenote=0
 if [ "$ON_DEMAND" = 1 ]; then
   ONOTE_PROBLEM=""
   if [ ! -d "$CAPTURE_SOURCE" ]; then ONOTE_PROBLEM=NO_CAPTURE_SOURCE; fi
+  # The Lovable lane: its host-side gates become the poll's problem code.
+  LOVABLE_PROBLEM=""
+  if [ -e "$SYNC_DIR/PAUSED" ]; then LOVABLE_PROBLEM=HOST_PAUSED; else LOVABLE_PROBLEM="$(credentials_problem)"; fi
+
+  # Nothing waits in either lane: the firing ends here, without starting Django.
+  if QUICK="$(quick_ask "$(quick_sync_sql "$ONOTE_PROBLEM" "$LOVABLE_PROBLEM")")"; then
+    if [ "$QUICK" = NOTHING ]; then exit 0; fi
+  else
+    KEEP_LOG=1
+    say "WARN the quick question failed; asking the application"
+  fi
+
   ONOTE="$(plain_manage data_sync_requests poll --kind onenote ${ONOTE_PROBLEM:+--problem "$ONOTE_PROBLEM"} | tail -1)" || ONOTE=""
   case "$ONOTE" in
     "DUE ONENOTE")
@@ -342,8 +356,7 @@ if [ "$ON_DEMAND" = 1 ]; then
     *) KEEP_LOG=1; say "FAIL the OneNote poll gave no answer (${ONOTE:-none})"; orc_onenote=1 ;;
   esac
 
-  # The Lovable lane: its host-side gates become the poll's problem code.
-  LOVABLE_PROBLEM=""
+  # Asked again: a OneNote import may have taken an hour.
   if [ -e "$SYNC_DIR/PAUSED" ]; then LOVABLE_PROBLEM=HOST_PAUSED; else LOVABLE_PROBLEM="$(credentials_problem)"; fi
   DUE="$(plain_manage data_sync_requests poll --kind lovable ${LOVABLE_PROBLEM:+--problem "$LOVABLE_PROBLEM"} | tail -1)" || DUE=""
   case "$DUE" in
