@@ -148,10 +148,11 @@ def test_the_page_is_back_before_the_run_ends_and_a_second_press_starts_none(
     assert "Tulemus ilmub siia." not in page
     assert not background.running()
     for _ in range(50):  # a closed session leaves the server's list a moment later
-        if _sessions() == before:
+        if _sessions() <= before:
             break
         time.sleep(0.1)
-    assert _sessions() == before
+    # Fewer is fine: one that an earlier test closed may still have been listed at the start.
+    assert _sessions() <= before
 
 
 @LIVE

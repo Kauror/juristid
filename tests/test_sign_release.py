@@ -289,6 +289,22 @@ def test_the_two_servers_get_the_same_release(release):
     assert len(list((release.dir / "out").iterdir())) == 2
 
 
+def test_changed_files_of_the_server_raise_their_version_or_nothing_is_signed(release):
+    """An updater never changes its own files; it only compares the number (ADR 0287)."""
+    script = "scripts/deploy/juristid-backup.sh"
+    release.more(**{script: "echo new\n", "docs/adr/x.md": "x"})
+    said = release.write(3, [2], ok=False)
+    assert "scripts/deploy/HOST_VERSION is still 3" in said and script in said
+    release.more(**{script: "echo new\n", "scripts/deploy/HOST_VERSION": "4\n"})
+    release.write(4, [2])
+    assert release.out("live-release")["host_version"] == 4
+
+
+def test_prose_beside_the_servers_files_raises_nothing(release):
+    release.more(**{"deploy/unraid-main/README.md": "words\n"})
+    release.write(3, [2])
+
+
 def test_the_next_one_has_its_way_back_when_it_is_proved(release):
     release.write(1, [0])
     release.released(2)

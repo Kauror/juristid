@@ -7,7 +7,8 @@ name: Sign a release
 #
 # It makes the public release `test-<number>`: the image, the document for the test server, and the document for the live
 # server with GitHub's signature. A live server wants a second signature, which only the test server can make, so nothing
-# here can offer a live server anything.
+# here can offer it anything. The exception is a live server that has no test server before it and says so itself
+# (UPDATE_SIGNATURES=1, docs/adr/0287): that one is offered what this makes, and installs it when a person presses.
 #
 # The version's name and its data steps are in deploy/release.toml of the commit that is signed. They cannot be typed.
 #

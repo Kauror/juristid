@@ -1,0 +1,11 @@
+# Juristid's updater on Unraid (docs/adr/0287): every minute, did an administrator press «Uuenda»?
+#
+# Unraid has no systemd, so this line does what deploy/linux-server/juristid-update.timer does elsewhere. Unraid rebuilds /
+# at every boot and joins every /boot/config/plugins/dynamix/*.cron into its schedule, so the file survives a restart.
+# Installed by `juristid-host-files.sh --config … --cron juristid-update.cron`, and only once the updater is set up
+# (deploy/unraid-main/UPDATES.md). Without config/update.env it does nothing.
+#
+# A minute that comes while the one before still works ends at once: the script holds a lock of its own. An update runs
+# inside the minute that started it, for as long as it takes. What it did is in the data root's update/ folder.
+# Stop: touch /mnt/user/appdata/juristid-main/update/PAUSED
+* * * * * bash /mnt/user/appdata/juristid-main/repo/scripts/deploy/juristid-update-tick.sh --config /mnt/user/appdata/juristid-main/config/update.env &> /dev/null
