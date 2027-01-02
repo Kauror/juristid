@@ -332,6 +332,14 @@ def build_world(today: date | None = None) -> World:
     previous = current - 1
     archive = current - 8
 
+    def sent_this_year(month: int, day: int) -> date:
+        """That day of the current year, or today while it still lies ahead.
+
+        The product refuses a send in the future and its list of sent opinions
+        stops at today, so until May the count and its list disagreed.
+        """
+        return min(date(current, month, day), today)
+
     sandra = _user("sandra@example.invalid", "Sandra Testjurist", UserRole.SPECIALIST)
     martin = _user("martin@example.invalid", "Martin Testjurist", UserRole.SPECIALIST)
     head = _user("juht@example.invalid", "Testosakonnajuht", UserRole.DEPARTMENT_HEAD)
@@ -587,18 +595,18 @@ def build_world(today: date | None = None) -> World:
     # -- submissions -------------------------------------------------------
 
     submissions = {
-        "first": _submission(native_open, title="Esimene arvamus", sent_on=date(current, 3, 5)),
+        "first": _submission(native_open, title="Esimene arvamus", sent_on=sent_this_year(3, 5)),
         "second": _submission(
             native_open,
             title="Taiendav arvamus",
-            sent_on=date(current, 5, 6),
+            sent_on=sent_this_year(5, 6),
             kind=SubmissionKind.SUPPLEMENTARY_OPINION,
         ),
         "previous_year": _submission(
             native_closed, title="Eelmise aasta arvamus", sent_on=date(previous, 9, 9)
         ),
         "restricted": _submission(
-            restricted, title="Konfidentsiaalne arvamus", sent_on=date(current, 4, 20)
+            restricted, title="Konfidentsiaalne arvamus", sent_on=sent_this_year(4, 20)
         ),
         "draft": _submission(native_waiting, title="Koostamisel arvamus", sent_on=None),
     }

@@ -48,8 +48,10 @@ pytestmark = pytest.mark.django_db
 
 CREATE = reverse("matters:matter_create")
 SAABUNUD = reverse("matters:intake")
-J = re.compile(r"^J-2026-\d{3}$")
-YYYY_N = re.compile(r"^2026_\d+$")
+#: A Teema made in the application is numbered in the year it is made.
+YEAR = timezone.localdate().year
+J = re.compile(rf"^J-{YEAR}-\d{{3}}$")
+YYYY_N = re.compile(rf"^{YEAR}_\d+$")
 
 #: (mode, cut_over, has_run) → the namespace a new Teema is numbered in.
 STATES = [
@@ -62,7 +64,7 @@ STATES = [
 
 def _state(mode: str, cut_over: bool, has_run: bool) -> None:
     LovableSyncControl.objects.update_or_create(pk=1, defaults={"mode": mode, "cut_over": cut_over})
-    MatterReferenceSequence.objects.update_or_create(year=2026, defaults={"last_number": 240})
+    MatterReferenceSequence.objects.update_or_create(year=YEAR, defaults={"last_number": 240})
     if has_run:
         LovableSyncRun.objects.create(
             run_key="2026-11-29",
@@ -219,7 +221,7 @@ def test_mcp_create_is_prepared_approved_on_the_trusted_page_and_receipted(
     assert matter.data_class == "REAL"
     assert str(matter.pk) in str(proposal.result)
     if reference is J:
-        assert MatterReferenceSequence.objects.get(year=2026).last_number == 240
+        assert MatterReferenceSequence.objects.get(year=YEAR).last_number == 240
 
 
 # ---------------------------------------------------------------------------

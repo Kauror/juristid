@@ -93,7 +93,9 @@ def _activity(matter: Matter, owner: Any, ministry: Any) -> None:
     from app.workflow.services import set_next_action_for_new_work
 
     change_response_deadline(matter=matter, deadline=day(-1), actor=owner)
-    send_koja_arvamus(matter, owner, [ministry], day(-2))
+    # The export opens on this year, so on 1 and 2 January the send is not two days back.
+    sent_on = max(day(-2), day(0).replace(month=1, day=1))
+    send_koja_arvamus(matter, owner, [ministry], sent_on)
     workspace.add_matter_meeting(
         matter=matter, author=owner, summary="Kohtumine ministeeriumiga", occurred_on=day(-3)
     )

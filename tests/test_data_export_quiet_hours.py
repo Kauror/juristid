@@ -1,6 +1,6 @@
-"""Outside the export's hours the application is asked once an hour, not every five minutes.
+"""Outside the export's hours the question is asked once an hour, not at every firing.
 
-Each question starts Django. Exports past their days are still deleted at night.
+Exports past their days are still deleted at night.
 """
 
 from __future__ import annotations
@@ -9,7 +9,7 @@ import pytest
 
 from tests.test_data_export_host_script import EVENING, NOON, Host
 
-FIRINGS = range(4 * 60, 60 * 60, 5 * 60)  # cron's own: 4-59/5
+FIRINGS = range(9 * 60, 60 * 60, 20 * 60)  # cron's own: 9-59/20
 
 
 @pytest.fixture
@@ -18,6 +18,7 @@ def asked(tmp_path) -> Host:
     folder = host.out / "eksport"
     folder.mkdir()
     (host.fake / "mount").write_text(folder.as_posix() + "\n")
+    (host.fake / "quick").write_text("ASK\n")
     (host.fake / "answer").write_text("NOTHING\n")
     return host
 

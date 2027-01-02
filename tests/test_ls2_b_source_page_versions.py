@@ -335,7 +335,8 @@ def test_another_pages_revision_id_is_not_found_here(two_captures, signed_in, no
 
 def test_each_version_says_when_it_was_stored_and_lists_the_others(two_captures, signed_in):
     flow = _flow(_get(signed_in, two_captures["link"]))
-    stored = timezone.localdate(two_captures["revision"].created_at).strftime("%d.%m.%Y")
+    day = timezone.localdate(two_captures["revision"].created_at)
+    stored = f"{day.day}.{day.month}.{day.year}"
     assert "salvestatud <time" in flow and stored in flow
     versions_list = flow.split("Varasemad versioonid", 1)[1]
     assert f'href="{_url(two_captures["link"], versions.ORIGINAL)}">Versioon 1</a>' in versions_list
