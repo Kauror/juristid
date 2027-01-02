@@ -31,6 +31,7 @@ The four answers, and what decides each:
   no reason at all. Nothing here asserts a Chamber closure that did not happen.
 * **Lõpetatud** — every other closure: the Chamber stopped monitoring, formed
   no position, finished its response, or closed it for a stated other reason.
+  A Teema made from a finished OneNote page is one too (docs/adr/0285 §8).
 """
 
 from __future__ import annotations
@@ -73,5 +74,9 @@ def work_status_of(matter: Any) -> WorkStatus:
     if getattr(matter, "superseded_by_id", None) or disposition == Disposition.SUPERSEDED:
         return CONTINUES
     if disposition in NOT_A_CHAMBER_DECISION:
+        # A finished OneNote page carries no reason, and is finished all the same
+        # (docs/adr/0285 §8). Asked last, so no other file pays for the question.
+        if not disposition and getattr(matter, "is_made_from_onenote_page", False):
+            return CONCLUDED
         return INACTIVE
     return CONCLUDED

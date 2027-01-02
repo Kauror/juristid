@@ -30,7 +30,9 @@ from django.utils import timezone
 from app.core import nightly_outcome
 from app.intelligence.enums import ImportantDateKind
 from app.intelligence.models import MatterImportantDate
-from app.legacy_import import lovable_sync  # noqa: F401 - marks this module as one that runs the sync (tests/conftest.py)
+from app.legacy_import import (
+    lovable_sync,  # noqa: F401 - marks this module as one that runs the sync (tests/conftest.py)
+)
 from app.legacy_import.lovable_sync_models import SyncOutcome, SyncRunStatus, SyncTrigger
 from app.matters.closure_work import juristid_only_work
 from app.register_watch.models import TargetOrigin, WatchSource, WatchTarget

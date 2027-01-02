@@ -294,7 +294,7 @@ def _matter_facts(user: Any, only: Any = None) -> dict[Any, MatterFacts]:
     from app.matters.models import Matter, MatterSourceOrganisation
     from app.workflow.enums import Track
 
-    population = Matter.objects.visible_to(user).real_data()
+    population = Matter.objects.visible_to(user).real_data().without_onenote_archive()
     if only is not None:
         population = population.filter(pk__in=only if isinstance(only, QuerySet) else list(only))
     matters = list(
@@ -388,7 +388,7 @@ def _scope(user: Any, matters: dict[Any, MatterFacts] | None, known: dict[Any, M
 
     if matters is not None and len(known) <= SCOPE_BY_ID_LIMIT:
         return list(known)
-    return Matter.objects.visible_to(user).real_data().values("pk")
+    return Matter.objects.visible_to(user).real_data().without_onenote_archive().values("pk")
 
 
 def owner_choices(matters: Any) -> list[tuple[str, str]]:

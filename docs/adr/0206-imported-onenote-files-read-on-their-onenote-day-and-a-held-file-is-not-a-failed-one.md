@@ -115,7 +115,9 @@ fact under its name, as Tegevused already does.
 «Originaal» shows «Lisatud OneNote'i: <day time>» (or «Lisamise kuupäev
 teadmata») next to «Saadi … · kopeeriti OneNote'ist». So when the file reached
 OneNote and when these bytes were copied out are two labelled facts. The
-block's later modification stays in «Päritolu», as metadata only.
+block's later modification stays in the document's `provenance_note`, as metadata
+only. Since 2.1.2027 no page shows that note (owner): it is kept in the data, for
+tracing a file back.
 
 ### 5. `onenote_capture_import verify` runs in bounded memory
 

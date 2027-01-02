@@ -59,6 +59,8 @@ changes = [
   "Haldus → Lovable: iga öö järel on näha, millised Lovable'i teemad jäid sünkroonimisest välja ja miks. «Korras» on seis alles siis, kui iga sellise teema kohta on otsus.",
   # KO 2.1.2027 («There is no new 2027 plan»; «we go on as we used to»): ADR 0199 muudatus 2.1.2027. Rida kirjutatud KO volitusel 31.12.2026. Kuupäev = paigalduse päev; tõsta õigesse kirjesse, kui see on hiljem.
   "«Majanduspoliitika ülevaade»: Wordi faili saab teha ka 2027. aasta ja hilisemate perioodide kohta. Esilehe tekst on sama mis seni, aasta on vahetatud.",
+  # KO 2.1.2027 («you can hide that»; ADR 0206 ja 0285): faili päritolumärge jääb andmetesse. Rida kirjutatud KO volitusel 31.12.2026. Kuupäev = paigalduse päev; tõsta õigesse kirjesse, kui see on hiljem.
+  "Dokumendi andmetes ei ole enam rida «Päritolu», mis ütles, kust fail on võetud.",
   # KO 2.1.2027 («Go ahead with the 4 small ones»): ADR 0130 muudatus 2.1.2027. Read kirjutatud KO volitusel 31.12.2026. Kuupäev = paigalduse päev; tõsta õigesse kirjesse, kui see on hiljem.
   "«Muuda teemat» küsib nüüd enne lahkumist üle, kui midagi on muudetud ja salvestamata, nagu «Uus teema».",
   "«Tagasi tulemustesse» jääb teema lehele alles ka pärast teema muutmist.",

@@ -339,9 +339,10 @@ def build_policy_area_plan(
 ) -> PolicyAreaPlan:
     """Read the corpus and decide everything. Writes nothing."""
     links = list(
-        MatterSourcePage.objects.select_related("source_page", "matter").order_by(
-            "matter_id", "source_page_id"
-        )
+        MatterSourcePage.objects.select_related("source_page", "matter")
+        # No bulk operation writes on the OneNote archive Teemad (docs/adr/0285).
+        .exclude(matter__in=Matter.objects.onenote_archive())
+        .order_by("matter_id", "source_page_id")
     )
 
     foreign = {
@@ -468,8 +469,10 @@ def inventory() -> list[dict[str, Any]]:
     """
     counts: Counter[tuple[str, str]] = Counter()
     matters: dict[tuple[str, str], set[UUID]] = {}
-    for link in MatterSourcePage.objects.select_related("source_page").filter(
-        relationship_kind__in=CLASSIFYING_RELATIONSHIPS
+    for link in (
+        MatterSourcePage.objects.select_related("source_page")
+        .filter(relationship_kind__in=CLASSIFYING_RELATIONSHIPS)
+        .exclude(matter__in=Matter.objects.onenote_archive())
     ):
         page = link.source_page
         key = (page.source_section_group, page.source_section)

@@ -27,7 +27,7 @@ from django.views.decorators.http import require_safe
 from app.core.decorators import viewer_for
 from app.core.extensions import menu_links
 from app.matters.continuation_lines import continuation_lines
-from app.matters.models import Matter
+from app.matters.models import Matter, tell_onenote_pages
 from app.matters.register_filters import COMMENCEMENT_LABELS, OPINION_LABELS, VICTORY_LABELS
 from app.matters.selectors import current_action_of, open_action_prefetch
 from app.search import destinations
@@ -176,6 +176,7 @@ def search_view(request: HttpRequest) -> HttpResponse:
     matters = [result.matter for result in results if result.is_matter]
     if matters:
         prefetch_related_objects(matters, open_action_prefetch(request.user))
+        tell_onenote_pages(matters)
 
     # Where a continued Teema's work went, for the whole page in one scoped
     # batch: «Jätkub teemas 2025_196» under a Matter result whose work continues
@@ -308,6 +309,7 @@ def _grouped(
     matters = [group.matter for group in found.groups]
     if matters:
         prefetch_related_objects(matters, open_action_prefetch(request.user))
+        tell_onenote_pages(matters)
     continued = continuation_lines(matters, viewer_for(request))
     open_first = filters.order == ORDER_OPEN_FIRST
     groups: list[dict[str, Any]] = []

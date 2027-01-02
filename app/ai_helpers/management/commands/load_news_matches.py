@@ -33,7 +33,9 @@ def _article(number: int, row: Any) -> news_match.Article:
     title = str(row.get("title") or "").strip()
     reason = str(row.get("reason") or "").strip()
     wanted = {uuid_or_none(str(value)) for value in row.get("matters") or []}
-    matters = list(Matter.objects.filter(pk__in=wanted - {None}).order_by("pk"))
+    matters = list(
+        Matter.objects.without_onenote_archive().filter(pk__in=wanted - {None}).order_by("pk")
+    )
     try:
         url = normalize_overview_news_url(row.get("url"))
         day = dt.date.fromisoformat(str(row.get("published_on")))

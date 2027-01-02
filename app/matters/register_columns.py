@@ -41,8 +41,7 @@ from django.db.models import Count, Max, prefetch_related_objects
 from django.utils import timezone
 
 from app.core.dates import format_estonian_date
-from app.matters.enums import RecordMode
-from app.matters.models import Matter
+from app.matters.models import Matter, tell_onenote_pages
 from app.workflow.dates import format_at_precision, is_approximate
 from app.workflow.enums import Track
 
@@ -135,6 +134,7 @@ def load_facts(
     ids = [matter.pk for matter in matters]
     if not ids:
         return facts
+    tell_onenote_pages(matters)
     # Many-to-many values the row partial does not already load, once for all
     # rows (a relation the queryset prefetched is not read again).
     relations = [
@@ -413,7 +413,7 @@ def _source(matter: Matter, facts: Facts) -> str:
 
 
 def _state(matter: Matter, facts: Facts) -> str:
-    archive = matter.record_mode == RecordMode.ARCHIVE
+    archive = matter.shows_archive_mark
     if matter.is_open:
         return "Arhiiv, avatud" if archive else "Avatud"
     word = "Arhiiv, suletud" if archive else "Suletud"

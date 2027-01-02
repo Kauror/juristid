@@ -2881,6 +2881,10 @@ def matter_timeline(
             payload__origin=_REGISTER_IMPORT_ORIGIN,
         ).values("pk")
     )
+    if matter.is_made_from_onenote_page:
+        # Nor is the day a finished OneNote page was brought over: the Teema reads
+        # as any other finished one (owner, 2.1.2027; docs/adr/0285 §8).
+        scoped_events = scoped_events.exclude(event_type=ChangeEventType.MATTER_CREATED)
     # The «Kontrolli, kas adressaat on … vastanud» check a deleted opinion had
     # scheduled goes with it (owner, 22.12.2026). One somebody carried out stays:
     # that is their act.

@@ -27,6 +27,7 @@ from app.matters.engagement_services import (
     close_open_feedback_waits_for_closure,
 )
 from app.matters.enums import (
+    RecordMode,
     StageEpisodeOrigin,
 )
 from app.matters.locks import (
@@ -951,9 +952,14 @@ def reopen_matter(
     # about a file that has stopped — leaving it behind would have the register
     # claiming both at once.
     matter.superseded_by = None
+    if matter.is_made_from_onenote_page:
+        # A OneNote page's archive Teema is ordinary work from here on, on every
+        # list and in every figure, and stays so when closed again (docs/adr/0285).
+        matter.record_mode = RecordMode.FULL
     matter.save(
         update_fields=[
             "is_open",
+            "record_mode",
             "disposition",
             "disposition_reason",
             "closed_at",

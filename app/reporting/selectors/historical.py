@@ -43,6 +43,7 @@ from django.urls import reverse
 
 from app.documents.pending import megabytes
 from app.legacy_import.source_pages import (
+    PAGE_TEXT_BATCH_SYSTEM,
     LegacySourcePage,
     LegacySourceResource,
     LegacySourceResourceImport,
@@ -200,6 +201,17 @@ def materialisation_q(context: ReportingContext, state: str) -> Q:
     if state == "unavailable":
         return ~Q(Exists(imported)) & Q(Exists(unmaterialised)) & Q(size_bytes__gt=0)
     raise ValueError(f"Unknown materialisation state {state!r}.")
+
+
+def _text_only_pages() -> QuerySet[LegacySourcePage]:
+    """Pages stored as text only (docs/adr/0205, amendment of 2026-12-31).
+
+    How many files stood on one is not known here, so it says nothing about files
+    per page: counted as zero, 259 of them halved a published median.
+    """
+    return LegacySourcePage.objects.filter(
+        import_batch__source_system=PAGE_TEXT_BATCH_SYSTEM, resources__isnull=True
+    )
 
 
 def _values(queryset: QuerySet[Any], field: str) -> list[int]:
@@ -522,7 +534,10 @@ def historical_signed_containers(context: ReportingContext) -> MetricResult:
 def resources_per_page(context: ReportingContext) -> MetricResult:
     spec = definition(keys.RESOURCES_PER_PAGE)
     values = _values(
-        visible_pages(context).annotate(files=grouped_count_over("resources")), "files"
+        visible_pages(context)
+        .exclude(pk__in=_text_only_pages().values("pk"))
+        .annotate(files=grouped_count_over("resources")),
+        "files",
     )
     distribution = distribution_from(values)
     return simple_result(
@@ -539,7 +554,11 @@ def resources_per_matter(context: ReportingContext) -> MetricResult:
     spec = definition(keys.RESOURCES_PER_MATTER)
     values = _values(
         visible_matters(context)
-        .filter(source_pages__isnull=False)
+        .filter(
+            pk__in=MatterSourcePage.objects.exclude(
+                source_page__in=_text_only_pages().values("pk")
+            ).values("matter")
+        )
         .annotate(files=grouped_count_over("source_pages__source_page__resources")),
         "files",
     )

@@ -128,6 +128,7 @@ def teemad_since(day: dt.date) -> list[Matter]:
     since = timezone.make_aware(dt.datetime.combine(day - NEAR_BEFORE, dt.time()))
     return list(
         Matter.objects.real_data()
+        .without_onenote_archive()
         .filter(
             Q(is_open=True)
             | Q(closed_at__gte=since)
