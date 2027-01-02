@@ -138,6 +138,13 @@ def nothing_made() -> bool:
         document({"title": "rida\u0007", "pages": [guid(1)]}),
         document({"title": "A", "pages": []}),
         document({"title": "A", "pages": ["mitte-guid"]}),
+        document({"title": "A"}),
+        document({"title": "A", "source": ""}),
+        document({"title": "A", "source": "kaust"}),
+        document({"title": "A", "source": "Kaust/1"}),
+        document({"title": "A", "source": 1}),
+        document({"title": "A", "source": "kaust/1", "pages": [guid(1)]}),
+        document({"title": "A", "source": "kaust/1"}, {"title": "B", "source": "kaust/1"}),
         document({"title": "A", "pages": guid(1)}),
         document({"title": "A", "pages": [guid(1), guid(1).lower()]}),
         document({"title": "A", "pages": [guid(1)]}, {"title": "B", "pages": [guid(1)]}),
@@ -345,6 +352,29 @@ def test_a_page_another_list_archived_refuses_the_whole_list(run):
     other = run.write(document({"title": "Sama leht uuesti", "pages": [guid(3)]}))
     refused("PAGES_TAKEN", archive.create, other)
     assert Matter.objects.count() == 3
+
+
+def test_a_subject_without_a_page_is_made_and_taken_back_the_same_way(run):
+    """A finished subject known only from file folders (docs/adr/0285, amendment)."""
+    listed = run.write(
+        document(
+            {"title": "Kausta teema (2016–2017)", "source": "kaust/1", "year": 2016},
+            {"title": "Kausta teine teema (2018)", "source": "kaust/2"},
+            {"title": "Lehe teema", "pages": [guid(1)]},
+        )
+    )
+    made = run.create(listed)
+    assert (made.state, made.teemad, made.pages) == ("CREATED", 3, 1)
+    assert Matter.objects.onenote_archive().filter(is_open=False, owner=None).count() == 3
+    assert not Matter.objects.without_onenote_archive().exists()
+    assert archive.create(listed).state == "ALREADY_DONE"
+
+    again = run.write(document({"title": "Sama kaust", "source": "kaust/2"}))
+    refused("PAGES_TAKEN", archive.create, again)
+
+    assert run.undo().state == "UNDONE"
+    assert not Matter.objects.exists()
+    assert archive.create(again).state == "WOULD_CREATE"
 
 
 def test_a_page_the_register_names_refuses_the_whole_list(run, monkeypatch):
