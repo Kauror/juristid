@@ -29,3 +29,13 @@ def test_the_setting_is_read_from_that_variable() -> None:
         encoding="utf-8"
     )
     assert 'env_int("DJANGO_DB_CONN_MAX_AGE"' in source
+
+
+def test_the_pictures_are_taken_on_one_fixed_day() -> None:
+    """The seed and both servers, or a new year turns fourteen baselines red again."""
+    job = yaml.safe_load(CI.read_text(encoding="utf-8"))["jobs"]["visual"]
+    assert job["env"]["VISUAL_CLOCK"].startswith("@20")
+    lines = [line for step in job["steps"] for line in step.get("run", "").splitlines()]
+    clocked = [line for line in lines if "seed_e2e_data" in line or "runserver" in line]
+    assert len(clocked) == 3
+    assert all('faketime -f "$VISUAL_CLOCK" .venv/bin/python' in line for line in clocked)
