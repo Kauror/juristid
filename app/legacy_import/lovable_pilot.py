@@ -1180,13 +1180,13 @@ def _read_database(plan: LovablePlan) -> None:
     if plan.replace:
         # Every live Teema but this package's own is retired, and the references
         # they hold — exactly those, and those this package already released —
-        # are free for it (docs/adr/0203 §1.2).
+        # are free for it (docs/adr/0203 §1.2). The Teemad made from OneNote pages are
+        # not the register's: they stay, reopened or not (docs/adr/0285).
         own = EvidencePilotRecord.objects.filter(
             pilot=plan.cohort, package_sha256=plan.digest, record_kind="MATTER"
         ).values_list("matter_id", flat=True)
-        retiring = list(
-            Matter.all_objects.filter(deleted_at__isnull=True).exclude(pk__in=own).order_by("pk")
-        )
+        kept = Matter.objects.made_from_onenote_page()
+        retiring = list(Matter.objects.exclude(pk__in=own).exclude(pk__in=kept).order_by("pk"))
         _plan_retirement(plan, retiring)
         waived = set(plan.released) | _released_by(plan.digest)
     elif plan.cohort == DECIDED_HISTORY_COHORT:
@@ -1520,7 +1520,7 @@ def _verify_replacement(plan: LovablePlan) -> list[str]:
 
     out: list[str] = []
     wanted = {t.reference for t in plan.topics}
-    live = list(Matter.all_objects.filter(deleted_at__isnull=True))
+    live = list(Matter.objects.exclude(pk__in=Matter.objects.made_from_onenote_page()))
     live_refs = {m.display_reference for m in live}
     if live_refs != wanted or len(live) != len(wanted):
         out.append(

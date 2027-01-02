@@ -303,12 +303,14 @@ def test_the_edit_page_states_no_questions_of_its_own(signed_in, specialist):
 
 
 def test_the_edit_page_keeps_its_own_order(signed_in, specialist):
-    """Pealkiri, kokkuvõte, Saabus, inimesed, kolm klassifikatsiooni, tähtaeg.
+    """Pealkiri, kokkuvõte, Saabus, inimesed, klassifikatsioonid, tähtaeg.
 
     This was the master's order until docs/adr/0130 §1 rearranged `Uus teema`
     for intake. That decision was about filing a new file; the correction page
     was deliberately left as it is, so its order is now its own and is held
-    here so that changing it is a decision rather than a side effect.
+    here so that changing it is a decision rather than a side effect. The
+    classifications follow `Uus teema` again since docs/adr/0130's amendment of
+    2027-01-02: the instrument before the stage it guides.
     """
     matter = factories.MatterFactory(owner=specialist)
     page = signed_in.get(edit_url(matter)).content.decode()
@@ -318,9 +320,9 @@ def test_the_edit_page_keeps_its_own_order(signed_in, specialist):
         page.index('name="brief_summary"'),
         page.index('name="received_date"'),
         page.index('name="owner"'),
-        page.index('name="policy_areas"'),
-        page.index('name="stage"'),
         page.index('name="legal_instruments"'),
+        page.index('name="stage"'),
+        page.index('name="policy_areas"'),
         page.index('name="response_deadline"'),
     ]
     assert positions == sorted(positions)

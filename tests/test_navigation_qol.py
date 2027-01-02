@@ -21,6 +21,7 @@ from __future__ import annotations
 import re
 import uuid
 from pathlib import Path
+from urllib.parse import urlencode
 
 import pytest
 from django.conf import settings
@@ -148,6 +149,69 @@ def test_a_deep_link_to_a_teema_shows_no_way_back(signed_in, specialist):
 
     assert RETURN_LINK not in plain
     assert RETURN_LINK not in elsewhere
+
+
+def _edit(matter) -> str:
+    return reverse("matters:matter_edit", kwargs={"pk": matter.pk})
+
+
+def test_coming_back_from_the_edit_page_keeps_the_way_back(signed_in, specialist):
+    matter = factories.MatterFactory(owner=specialist)
+    carried = urlencode({"tagasi": "/teemad/?q=kliima&olek=&leht=2"})
+
+    html = signed_in.get(
+        _detail(matter), HTTP_REFERER=f"http://testserver{_edit(matter)}?{carried}"
+    ).content.decode()
+
+    assert 'href="/teemad/?q=kliima&amp;olek=&amp;leht=2"' in html
+
+
+def test_the_edit_form_keeps_the_list_across_a_refused_save(signed_in, specialist):
+    matter = factories.MatterFactory(owner=specialist)
+    address = f"{_edit(matter)}?{urlencode({'tagasi': '/teemad/?q=kliima&leht=2'})}"
+
+    opened = signed_in.get(address).content.decode()
+    refused = signed_in.post(address, {"title": ""})
+
+    assert f'action="{address}"' in opened
+    assert refused.status_code == 400
+    assert f'action="{address}"' in refused.content.decode()
+
+
+@pytest.mark.parametrize(
+    "carried",
+    [
+        "https://evil.example/teemad/?q=x",
+        "//evil.example/teemad/?q=x",
+        "javascript:alert(1)",
+        "/minu-asjad/?q=x",
+        "/teemad/",
+        "/teemad/?",
+        "/teemad/?q=" + "a" * 3000,
+        "",
+    ],
+)
+def test_only_the_narrowed_list_is_carried_through_the_edit_page(signed_in, specialist, carried):
+    matter = factories.MatterFactory(owner=specialist)
+    address = f"{_edit(matter)}?{urlencode({'tagasi': carried})}"
+
+    back = signed_in.get(_detail(matter), HTTP_REFERER=f"http://testserver{address}")
+    form = signed_in.get(address)
+
+    assert RETURN_LINK not in back.content.decode()
+    assert f'action="{_edit(matter)}"' in form.content.decode()
+
+
+def test_another_teemas_edit_page_offers_no_way_back(signed_in, specialist):
+    matter = factories.MatterFactory(owner=specialist)
+    other = factories.MatterFactory(owner=specialist)
+    carried = urlencode({"tagasi": "/teemad/?q=kliima"})
+
+    html = signed_in.get(
+        _detail(matter), HTTP_REFERER=f"http://testserver{_edit(other)}?{carried}"
+    ).content.decode()
+
+    assert RETURN_LINK not in html
 
 
 # -- a link to one row ------------------------------------------------------------

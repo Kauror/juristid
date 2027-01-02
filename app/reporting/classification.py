@@ -60,9 +60,9 @@ def load(data: dict[str, Any], *, dry_run: bool = False) -> LoadReport:
     selectable = {area.key for area in selectable_policy_areas()}
     known = {
         str(pk)
-        for pk in Matter.objects.filter(pk__in=[row["matter"] for row in rows]).values_list(
-            "pk", flat=True
-        )
+        for pk in Matter.objects.without_onenote_archive()
+        .filter(pk__in=[row["matter"] for row in rows])
+        .values_list("pk", flat=True)
     }
     taken = {
         str(pk)
@@ -221,7 +221,11 @@ def refuse(matter_id: Any, keys: list[str], *, actor: Any) -> None:
 def pending_for(user: Any) -> QuerySet[ClassificationSuggestion]:
     """Open proposals on Teemad the reader may see, newest Teema year first."""
     return (
-        waiting(ClassificationSuggestion.objects.filter(matter__in=Matter.objects.visible_to(user)))
+        waiting(
+            ClassificationSuggestion.objects.filter(
+                matter__in=Matter.objects.visible_to(user).without_onenote_archive()
+            )
+        )
         .select_related("matter", "sender")
         .order_by("-matter__reporting_year", "matter__title", "pk")
     )

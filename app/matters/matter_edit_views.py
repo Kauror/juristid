@@ -124,6 +124,7 @@ from app.matters.response_deadlines import (
     change_response_deadline,
     resolve_response_deadline,
 )
+from app.matters.return_link import return_query
 from app.matters.source_ownership import (
     SOURCE_OWNED_NOTICE,
 )
@@ -759,6 +760,8 @@ def _edit_context(
         "matter": matter,
         "form": form,
         "source_owned_notice": SOURCE_OWNED_NOTICE,
+        # The Teemad list the Teema was opened from, kept across a refused save.
+        "return_query": return_query(request),
         # Under the name `procedural_link_create.html` reads, because it is the
         # same block: `Uus teema` and `Muuda teemat` draw one control from one
         # partial, which is what stops `Link` and `Nimetus` drifting apart
@@ -827,7 +830,9 @@ def _immutable_facts(matter: Matter) -> list[tuple[str, str]]:
     What stays is provenance a colleague can act on: which kind of record this
     is, and which source row it came from.
     """
-    facts: list[tuple[str, str]] = [("Päritolu", matter.get_origin_display())]
+    facts: list[tuple[str, str]] = []
+    if not matter.is_made_from_onenote_page:  # an ordinary Teema (docs/adr/0285 §8)
+        facts.append(("Päritolu", matter.get_origin_display()))
     reference = matter.source_references.order_by("created_at").first()
     if reference is not None:
         where = reference.source_file_name or reference.source_system

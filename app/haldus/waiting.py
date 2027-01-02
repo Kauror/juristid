@@ -510,7 +510,7 @@ class Areas(Kind):
 
     def visible(self, user: Any) -> QuerySet[Any]:
         return ClassificationSuggestion.objects.filter(
-            matter__in=Matter.objects.visible_to(user)
+            matter__in=Matter.objects.visible_to(user).without_onenote_archive()
         ).select_related("matter__owner", "decided_by")
 
     def waiting(self, user: Any) -> QuerySet[Any]:
@@ -620,7 +620,7 @@ class Tracks(Kind):
 
     def visible(self, user: Any) -> QuerySet[Any]:
         return ValdkondProposal.objects.filter(
-            matter__in=Matter.objects.visible_to(user)
+            matter__in=Matter.objects.visible_to(user).without_onenote_archive()
         ).select_related("matter__owner", "sender", "decided_by", "sender_decided_by")
 
     def waiting(self, user: Any) -> QuerySet[Any]:
@@ -741,7 +741,7 @@ class Surveys(Kind):
     def visible(self, user: Any) -> QuerySet[Any]:
         return SurveyMatch.objects.filter(
             engagement__in=MatterEngagement.objects.visible_to(user),
-            engagement__matter__in=Matter.objects.visible_to(user),
+            engagement__matter__in=Matter.objects.visible_to(user).without_onenote_archive(),
         ).select_related("engagement__matter__owner", "decided_by")
 
     def waiting(self, user: Any) -> QuerySet[Any]:

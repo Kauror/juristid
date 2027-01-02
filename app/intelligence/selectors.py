@@ -158,6 +158,10 @@ def work_victories(*, user: Any, status: str = "", year: str | int | None = None
     queryset = MatterWorkVictory.objects.visible_to(user).select_related(
         "matter", "matter__owner", "confirmed_by"
     )
+    from app.matters.models import Matter
+
+    # No figure or agenda has them (docs/adr/0285).
+    queryset = queryset.exclude(matter__in=Matter.objects.onenote_archive())
     if status:
         if status not in WorkVictoryStatus.values:
             raise ValueError(f"Unknown work victory status {status!r}")

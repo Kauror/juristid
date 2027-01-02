@@ -171,6 +171,8 @@ def source_page(request: HttpRequest, pk: Any) -> HttpResponse:
                 .select_related("matter")
             ),
             "dossier": dossier,
+            # A page stored as text only has no file waiting for a Teema.
+            "dossier_files_wait": status.files_known,
             "dossier_rows": [
                 {"teema": item, "relation": dossier.relation_of(item)} for item in dossier.teemad
             ]
@@ -244,7 +246,7 @@ def file_summary(status: ImportStatus) -> str:
     a shared page's files are on the page and are no Teema's Documents.
     """
     if not status.files:
-        return "Lehel ei ole faile."
+        return "Lehel ei ole faile." if status.files_known else ""
     imported = status.counts.get("imported", 0)
     if imported == status.files:
         own = "kõik on selle teema dokumendid" if imported > 1 else "see on selle teema dokument"
@@ -979,6 +981,7 @@ def historical_summary(matter: Matter, user: Any) -> dict[str, Any]:
         # The files the pages show now, every capture's (the same count as their
         # status chips), not the first capture's `file_count` (QA-E, 2026-11-05).
         "file_count": sum(status.files for status in statuses.values()),
+        "files_known": any(status.files_known for status in statuses.values()),
         "sections": sections,
         "first": links[0],
         "status": teema_import_status(list(statuses.values())),
@@ -1075,12 +1078,16 @@ class ImportStatus:
 
     counts: dict[str, int]
     files: int
+    #: False for a page stored as text only whose files stood on it in OneNote
+    #: (`onenote_page_texts`): their number here says nothing about the page, so
+    #: nothing is said about files at all.
+    files_known: bool = True
 
     @property
     def label(self) -> str:
         """The page row's chip: «Kõik 27 faili imporditud», «145 faili ootab teemaga seostamist»."""
         if not self.files:
-            return "Lehel ei ole faile"
+            return "Lehel ei ole faile" if self.files_known else ""
         imported = self.counts.get("imported", 0)
         empty = self.counts.get("empty", 0)
         if imported and imported + empty == self.files:
@@ -1134,7 +1141,15 @@ def import_statuses(links: list[Any]) -> dict[Any, ImportStatus]:
                 continue
             states.append(_file_state(resource, found))
         counts = {state: states.count(state) for state in set(states) if state != "superseded"}
-        out[link.pk] = ImportStatus(counts=counts, files=sum(counts.values()))
+        files = sum(counts.values())
+        out[link.pk] = ImportStatus(
+            counts=counts,
+            files=files,
+            files_known=bool(files)
+            or not any(
+                block.get("kind") == "FILE_NOT_CAPTURED" for block in link.source_page.blocks or []
+            ),
+        )
     return out
 
 

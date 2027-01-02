@@ -461,6 +461,24 @@ def test_exactly_one_category_per_row_and_totals_equal_rows(world):
     assert all(r.category in Category.values for r in ledger.rows)
 
 
+def test_the_onenote_archive_teemad_are_no_topics_candidate(world):
+    """docs/adr/0285: neither by a near-identical title nor by the page they came from."""
+    from tests.test_onenote_archive_surfaces import make, reopened
+
+    before = build_ledger(reading(world["fake"]))
+    archived = make("Viienda näidise teema", "Kuuenda näidise teema")
+    reopened(archived[1])  # by the mark alone, open or not
+    MatterSourcePage.objects.create(
+        matter=archived[0],
+        source_page=archive_page(5),
+        match_method=SourceMatchMethod.ONENOTE_ONLY_MATTER,
+    )
+    after = build_ledger(reading(world["fake"]))
+    for n in range(1, 17):
+        was, now = row_of(before, n), row_of(after, n)
+        assert (now.category, now.reason) == (was.category, was.reason), n
+
+
 def test_building_the_ledger_writes_nothing(world):
     document = reading(world["fake"])
     before = (

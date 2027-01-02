@@ -134,7 +134,7 @@
   {% if version %}
     {% comment %}
       The evidence detail: what identifies the file, that its bytes never
-      change, the checksum, where it came from, every version with its own open
+      change, the checksum, every version with its own open
       and download, and what it arrived in or carries. A link to another file
       here opens that file's panel in this one's place.
     {% endcomment %}
@@ -149,7 +149,8 @@
           OneNote, or that the source has no such time. `Saadi` stays what it
           is — when these bytes were copied out — and says so for an imported
           file, so the two never read as one date. The block's later
-          modification is source metadata in «Päritolu» only (owner decision D8).
+          modification is source metadata in `provenance_note`, which no page shows
+          (owner decisions D8 and 2.1.2027).
         {% endcomment %}
         {% if onenote_addition %}
           <div><dt>Lisatud OneNote'i</dt><dd>{% if onenote_addition.display %}{{ onenote_addition.display }}{% if onenote_addition.predates_page %} · lisatud enne praeguse lehe loomist{% endif %}{% else %}Lisamise kuupäev teadmata{% endif %}</dd></div>
@@ -164,9 +165,6 @@
           <dd><span class="statechip statechip--{{ preview.state_tone }}">{{ preview.state_label }}</span>{% if preview.search_note %}<br><span class="linklist__meta">{{ preview.search_note }}</span>{% endif %}{% if preview.pages_note %}<br><span class="linklist__meta">{{ preview.pages_note }}</span>{% endif %}</dd>
         </div>
         <div class="detailgrid__wide"><dt>SHA-256</dt><dd class="mono">{{ version.sha256 }}</dd></div>
-        {% if document.provenance_note %}
-          <div class="detailgrid__wide"><dt>Päritolu</dt><dd>{{ document.provenance_note|linebreaksbr }}</dd></div>
-        {% endif %}
       </dl>
 
       {% if left_out %}

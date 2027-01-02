@@ -68,6 +68,11 @@ class SourcePageRole(models.TextChoices):
     UNCLEAR = "UNCLEAR", "Ebaselge"
 
 
+#: ``ImportBatch.source_system`` of a run that stored page texts and no file
+#: (`onenote_page_texts`, docs/adr/0205 amendment of 2026-12-31).
+PAGE_TEXT_BATCH_SYSTEM = "ONENOTE_DESKTOP+TEXT"
+
+
 class SourceRelationshipKind(models.TextChoices):
     PRIMARY = "PRIMARY", "Peamine allikas"
     RELATED = "RELATED", "Seotud allikas"

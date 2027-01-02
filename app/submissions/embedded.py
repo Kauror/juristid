@@ -54,7 +54,6 @@ from app.legacy_import.opinion_search import (
 )
 from app.submissions import workspace
 from app.submissions.enums import SubmissionStatus
-from app.submissions.models import Submission
 from app.submissions.workspace import SentFilters, SubmissionQueryRefused
 
 #: How many opinion rows the embedded section shows before it hands over.
@@ -257,9 +256,7 @@ def embedded_context(request: HttpRequest) -> dict[str, Any]:
     if view == SENT_VIEW and not query and not refusal:
         sent_count = total
     else:
-        sent_count = (
-            Submission.objects.visible_to(viewer).filter(status=SubmissionStatus.SENT).count()
-        )
+        sent_count = workspace.listed(viewer).filter(status=SubmissionStatus.SENT).count()
     # Asked only of a reader who may read it, and through ``visible_archive``
     # rather than the manager: a refused reader must not learn the size of the
     # corpus from a tab they are not offered.

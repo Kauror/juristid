@@ -134,7 +134,7 @@ def legacy_population(user: object | None) -> QuerySet[Matter]:
     The Statistika exports' population (``reporting_population``), without a
     period or any other filter: the old workbook was the whole register.
     """
-    return Matter.objects.visible_to(user).real_data()
+    return Matter.objects.visible_to(user).real_data().without_onenote_archive()
 
 
 def _matters(population: QuerySet[Matter]) -> QuerySet[Matter]:

@@ -106,7 +106,9 @@ def _selection(request: HttpRequest, back_query: str) -> tuple[list[Matter], int
         # Cut below, with the count, so the answer says how many were left out.
         chosen = request.POST.getlist("teemad")
         population = population.filter(pk__in=[value for value in chosen if _is_uuid(value)])
-    population = population.filter(deleted_at__isnull=True).order_by("title", "pk")
+    # Closed archive pages are nobody's work, however they were ticked (docs/adr/0285).
+    population = population.filter(deleted_at__isnull=True).without_onenote_archive()
+    population = population.order_by("title", "pk")
     return list(population.select_related("owner")[:HANDOVER_LIMIT]), population.count()
 
 

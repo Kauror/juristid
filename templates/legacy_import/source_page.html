@@ -157,12 +157,14 @@
     {% endcomment %}
     <div class="dossiernote" role="note" aria-labelledby="toimik-heading">
       <p class="dossiernote__title" id="toimik-heading">Ühine toimik · {{ dossier.teemad|length }} teemat</p>
+      {% if dossier_files_wait %}
       <p class="dossiernote__text">
         Leht on tervikuna hõivatud ja siin täielikult loetav. Milline fail millisele
         teemale kuulub, ei ole otsustatud: failid ootavad teemaga seostamist ega ole
         ühegi teema dokumentide all; originaalid on lähtekorpuses alles. Faili juures
         on märgitud ainult see, mis sellest erineb.
       </p>
+      {% endif %}
       <ul class="dossiernote__teemad">
         {% for item in dossier.teemad %}
           <li>{% if item.link.pk == link.pk %}<strong aria-current="page">{{ item.matter.display_reference|default:"—" }}</strong>{% else %}<a href="{% url 'matters:matter_detail' pk=item.matter.pk %}">{{ item.matter.display_reference|default:"—" }}</a>{% endif %} {{ item.matter.title|truncatechars:70 }}</li>

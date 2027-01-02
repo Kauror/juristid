@@ -1335,6 +1335,44 @@ def retire_for_source_replacement(
     )
 
 
+#: The provenance source the undo below names; nothing else uses this door.
+ONENOTE_ARCHIVE_UNDO = "ONENOTE_ARCHIVE_UNDO"
+
+
+def undo_onenote_archive(
+    *, matters: Sequence[tuple[Matter, str]], provenance: dict[str, Any]
+) -> list[DeletionPlan]:
+    """Take back the archive Teemad one import made from OneNote pages (docs/adr/0285).
+
+    The third door onto `delete_matter`, a system one like the replacement's: no
+    person, the undo's provenance on both deletion events, every blocker and each
+    plan's digest still applied. All of ``matters`` or none, and only Teemad that
+    carry the import's own mark. The stored bytes stay as orphans, so a database
+    restore reverses it. Called only from `app.legacy_import.onenote_archive_teemad`,
+    which has proven the journal and that nobody worked on them.
+    """
+    if (provenance or {}).get("source") != ONENOTE_ARCHIVE_UNDO:
+        raise DomainError(DELETION_REFUSED)
+    with transaction.atomic():
+        marked = set(
+            Matter.objects.made_from_onenote_page()
+            .filter(pk__in=[matter.pk for matter, _ in matters])
+            .values_list("pk", flat=True)
+        )
+        if any(matter.pk not in marked or not digest for matter, digest in matters):
+            raise DomainError(DELETION_REFUSED)
+        return [
+            delete_matter(
+                matter=matter,
+                actor=None,
+                expected_digest=digest,
+                provenance=provenance,
+                forget_storage=False,
+            )
+            for matter, digest in matters
+        ]
+
+
 def permanently_delete_matter(
     *,
     matter: Matter,
