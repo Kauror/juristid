@@ -5,8 +5,9 @@
 The server's updater runs it on the new version before anybody can reach it
 (scripts/deploy/juristid-update.sh, docs/adr/0287), so the checks come with the release and
 not from a person's computer. It reads the main pages as the head of the department and as
-the lawyer with the most open Teemad, the newest open and the newest closed Teema included,
-through the whole application: the gate, the templates and the real data.
+the lawyer with the most open Teemad, the newest open and the newest closed Teema
+each of them may see included, through the whole application: the gate,
+the templates and the real data.
 
 Nothing is kept: every page is read inside a transaction that is rolled back, the session and
 the audit row of the visit with it. It prints page names, statuses and error classes, never a
@@ -76,7 +77,12 @@ def pages(person: User) -> Iterator[tuple[str, str]]:
     for name in (*PAGES, *(HEAD_PAGES if head else ())):
         yield name, reverse(name)
     for label, is_open in (("open", True), ("closed", False)):
-        found = Matter.objects.filter(is_open=is_open).order_by("-created_at").first()
+        found = (
+            Matter.objects.visible_to(person)
+            .filter(is_open=is_open)
+            .order_by("-created_at")
+            .first()
+        )
         if found is not None:
             yield f"the newest {label} Teema", reverse("matters:matter_detail", args=[found.pk])
 

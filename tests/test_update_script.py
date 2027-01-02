@@ -99,6 +99,7 @@ if [ "$verb" = run ]; then
   shift 5; service="$1"; shift
   case "$*" in
     *gunicorn*) word=trial ;;
+    *release_checks*) word=own-checks ;;
     *recovery_fingerprint*--compare*) word=compare; cat > /dev/null ;;
     *) word="$3" ;;
   esac
@@ -480,6 +481,34 @@ def test_a_connection_or_a_page_that_would_not_work_goes_back_before_the_site_op
     assert done.returncode == 4, done.stdout + done.stderr
     assert server.serves(OLD_TAG)
     assert not any(call.startswith(f"up {NEW_TAG}") for call in server.calls())
+
+
+def test_both_connections_get_the_new_versions_list(server):
+    running = (server.fake / "running").read_text()
+    server.put("running", f"{running}mcp-writer|juristid-main-web:{OLD_TAG}\n")
+    done = server.run()
+    assert done.returncode == 0, done.stdout + done.stderr
+    calls = server.calls()
+    for call in ("web mcp_db_role", "web mcp_writer_db_role", "mcp check", "mcp-writer check"):
+        assert f"run {NEW_TAG} {call}" in calls
+
+
+def test_a_page_that_does_not_open_closes_nothing_when_the_database_stays_as_it_is(server):
+    server.publish(migrations=[])
+    server.put("fail-own-checks")
+    done = server.run()
+    assert done.returncode == 1 and "a page does not open" in done.stdout + done.stderr
+    assert _untouched(server)
+    (server.fake / "fail-own-checks").unlink()
+    done = server.run("--release-dir", str(server.release), "--check")
+    assert done.returncode == 0 and _untouched(server)
+    assert server.calls().count(f"run {NEW_TAG} web own-checks") == 2
+
+
+def test_a_return_is_not_held_back_by_a_page(server):
+    server.publish(migrations=[], is_return=True)
+    server.put("fail-own-checks")
+    assert server.run().returncode == 0
 
 
 def test_the_trial_runs_the_checks_the_release_brought(server):

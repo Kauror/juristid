@@ -547,6 +547,15 @@ if [ "$urgent" = false ] && [ "$IS_RETURN" = false ] && [ ! -s "$WORK/applied-al
   note "WARNING: $unready"
 fi
 
+# The release's own checks, from its own image: the pages people open, read as they would and with nothing kept
+# (docs/adr/0287). Where the database stays as it is they run now too, beside the version people are using, so that a page
+# that does not open, or a check that is wrong, closes nothing. A return is never held back by them: what runs is worse.
+own_checks='[ ! -f app/core/management/commands/release_checks.py ] || python manage.py release_checks'
+[ "$IS_RETURN" = false ] || own_checks=true
+if [ "$IS_RETURN" = false ] && [ ! -s "$WORK/to-apply" ] && [ "$(field '.data_steps | length')" = 0 ]; then
+  once "$TARGET_TAG" 600 web sh -c "$own_checks" </dev/null || refuse "a page does not open in the new version (above)"
+fi
+
 if [ "$CHECK" = 1 ]; then
   note "MAY BE INSTALLED $VERSION over ${PREVIOUS_REVISION:0:12}; services: $SERVICES"
   exit 0
@@ -633,9 +642,6 @@ fi
 # is there to refuse; the checks and the server still have to pass.
 readiness='python manage.py deployment_readiness --quiet'
 [ "$IS_RETURN" = false ] || readiness=true
-# The release's own checks, from its own image: the pages people open, read as they would and with nothing kept
-# (docs/adr/0287). A version older than the command has none.
-own_checks='[ ! -f app/core/management/commands/release_checks.py ] || python manage.py release_checks'
 trial="set -e
 python manage.py check --deploy --database default --fail-level ERROR
 $readiness

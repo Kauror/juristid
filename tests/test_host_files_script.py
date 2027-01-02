@@ -13,7 +13,7 @@ from pathlib import Path
 
 import pytest
 
-from tests.test_release_json import NEW, ROOT, _image, needs_tools
+from tests.test_release_json import KEYGEN, NEW, OLD, ROOT, _image, needs_tools, sign
 from tests.test_update_script import BASH, Server, _write
 
 GIT = shutil.which("git") or "git"
@@ -221,3 +221,117 @@ def test_the_updaters_cron_line_runs_the_script_that_is_there():
     assert line.startswith("* * * * * bash /mnt/user/appdata/juristid-main/repo/")
     assert "scripts/deploy/juristid-update-tick.sh --config " in line
     assert line.endswith("&> /dev/null")
+
+
+# -- setting the updater up --------------------------------------------------------------------
+
+SETUP_DOCKER = f"""#!/usr/bin/env bash
+case "$1" in exec) [ "$2" = juristid-main-web ] && echo {OLD} ;; ps) exit 0 ;; *) exit 97 ;; esac
+"""
+
+
+class Fresh(Host):
+    """A server with a checkout and a running version, and nothing of the updater yet."""
+
+    def __init__(self, root: Path) -> None:
+        super().__init__(root)
+        self.app = root / "app"
+        self.app.mkdir()
+        self.repo = self.repo.rename(self.app / "repo")
+        cron = "deploy/unraid-main/cron/juristid-update.cron"
+        _write(self.repo / cron, (ROOT / cron).read_text(encoding="utf-8"))
+        git(self.repo, "remote", "set-url", "origin", "https://github.com/koda/juristid.git")
+        _write(self.app / "config" / "juristid.env", "JURISTID_INSTANCE_ROLE=live\n")
+        _write(root / "bin" / "docker", SETUP_DOCKER, run=True)
+        _write(root / "bin" / "curl", "#!/usr/bin/env bash\nexit 6\n", run=True)
+        (root / "memory").mkdir()
+
+    def setup(self, *arguments: str, answer: str = "saved\n") -> subprocess.CompletedProcess[str]:
+        return subprocess.run(  # noqa: S603
+            [BASH, str(self.repo / "scripts/deploy/juristid-updater-setup.sh"), *arguments],
+            input=answer,
+            capture_output=True,
+            text=True,
+            timeout=60,
+            check=False,
+            env={
+                **os.environ,
+                "PATH": f"{self.root / 'bin'}{os.pathsep}{os.environ['PATH']}",
+                "FAKE_DIR": str(self.fake),
+                "JURISTID_HOST_LOCK": str(self.root / "host-lock"),
+                "JURISTID_CYCLE_LOCK": str(self.root / "cycle-lock"),
+                "JURISTID_CRON_DIR": str(self.cron),
+                "JURISTID_BACKUP_ROOT": str(self.root / "backups"),
+                "JURISTID_MEMORY_DIR": str(self.root / "memory"),
+                "JURISTID_MONITOR_NOTIFY": str(self.root / "bin" / "notify"),
+            },
+        )
+
+
+@pytest.fixture
+def fresh(tmp_path: Path) -> Fresh:
+    return Fresh(tmp_path)
+
+
+def test_the_setup_leaves_a_server_that_believes_the_key_it_showed(fresh, tmp_path):
+    done = fresh.setup()
+    assert done.returncode == 0, done.stdout + done.stderr
+    config = fresh.app / "config"
+    shown = "-----BEGIN" + done.stderr.split("-----BEGIN")[1].split("END OPENSSH")[0]
+    key = tmp_path / "pasted"
+    _write(key, shown + "END OPENSSH PRIVATE KEY-----\n")
+    key.chmod(0o600)
+    _write(tmp_path / "paper.json", "{}\n")
+    sign(key, "juristid-release-live", tmp_path / "paper.json")
+    checked = subprocess.run(  # noqa: S603
+        [
+            str(KEYGEN),
+            "-Y",
+            "verify",
+            "-f",
+            str(config / "release-signers"),
+            *("-I", "juristid-release-live", "-n", "juristid-release-live"),
+            *("-s", str(tmp_path / "paper.json.sig")),
+        ],
+        input="{}\n",
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert checked.returncode == 0, checked.stderr
+    # The private half is nowhere on the server, and not in what a person would send on.
+    assert not list((tmp_path / "memory").iterdir())
+    assert not [
+        p
+        for p in fresh.app.rglob("*")
+        if p.is_file()
+        and "PRIVATE KEY" in p.read_text("utf-8", "ignore")
+        and "repo" not in p.relative_to(fresh.app).parts
+    ]
+    assert "PRIVATE" not in done.stdout
+    settings = (config / "update.env").read_text()
+    assert "UPDATE_SIGNATURES=1\n" in settings and "UPDATE_REPOSITORY=koda/juristid\n" in settings
+    assert (config / "update.env").stat().st_mode & 0o077 == 0
+    assert (fresh.app / "update" / "installed").read_text() == f"SEQUENCE=0\nREVISION={OLD}\n"
+    assert (fresh.cron / "juristid-update.cron").exists()
+
+    before = (config / "release-signers").read_text()
+    again = fresh.setup(answer="")
+    assert again.returncode == 0 and "BEGIN" not in again.stderr
+    assert (config / "release-signers").read_text() == before
+    assert fresh.setup("--new-key").returncode == 0
+    assert (config / "release-signers").read_text() != before
+
+
+def test_a_key_nobody_saved_leaves_nothing_behind(fresh, tmp_path):
+    assert fresh.setup(answer="\n").returncode == 1
+    assert not list((tmp_path / "memory").iterdir())
+    assert [p.name for p in (fresh.app / "config").iterdir()] == ["juristid.env"]
+    assert not (fresh.app / "update").exists()
+    assert not (fresh.cron / "juristid-update.cron").exists()
+
+
+def test_another_kind_of_server_is_left_alone(fresh):
+    _write(fresh.app / "config" / "juristid.env", "JURISTID_INSTANCE_ROLE=test\n")
+    done = fresh.setup()
+    assert done.returncode == 1 and "BEGIN" not in done.stderr

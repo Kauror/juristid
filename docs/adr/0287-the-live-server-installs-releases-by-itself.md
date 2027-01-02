@@ -29,7 +29,9 @@ never replaces the server's own scripts and Compose file, which every seventh or
 4. **A release carries its own checks.** `manage.py release_checks` opens the main pages, the newest open and the newest
    closed Teema as the head of the department and as the lawyer with the most open Teemad, on the real data, each in a
    transaction that is rolled back. The trial start runs it from the new image before the site opens; a page that does not
-   open sends the update back. It prints the names of the pages and the kind of error, never a title, a person or an
+   open sends the update back. A release that leaves the database as it is
+   has them run before the site closes as well, so there a false alarm closes nothing. A return is not held back by them.
+   It prints the names of the pages and the kind of error, never a title, a person or an
    address. What a release changes beyond that is checked by its tests before it is signed.
 5. **The ChatGPT connection is brought along.** After migrations the new version's list of what the connection's database
    roles may read is applied again, without touching their passwords, and each of its services has to pass its own start-up
@@ -39,7 +41,9 @@ never replaces the server's own scripts and Compose file, which every seventh or
    stops nothing. It refuses during an unfinished update, beside another job, over files changed by hand, and it takes the
    change back when the new Compose file can't be read. `--back` returns to the files before. Cron files are a second step
    (`--cron`), after the release is installed, because a new schedule may call something only the new version has.
-7. **A release can't forget to say that it needs newer files.** `scripts/ci/assert_host_version.sh` compares the server's
+7. **Setting it up is one script,** `juristid-updater-setup.sh`. It makes the signing key in the server's memory and shows
+   it once for a person to paste into GitHub, so no other computer is needed. The server keeps the public half.
+8. **A release can't forget to say that it needs newer files.** `scripts/ci/assert_host_version.sh` compares the server's
    files between the versions it may follow and the new one, and refuses to build or sign when they differ and
    `scripts/deploy/HOST_VERSION` was not raised. Text files for people do not count.
 
@@ -53,5 +57,8 @@ never replaces the server's own scripts and Compose file, which every seventh or
   connection's roles. The start-up check then stops a release that needs a wider list, and a person sets it first.
 - Whoever can sign at GitHub can offer this server a version. That is one lock fewer than a server with a test server
   before it has; the key lies in an environment of its own, `sign-release.yml` runs no code of ours beside it (ADR 0276),
-  and an offer does nothing until an administrator presses.
+  and an offer does nothing until an administrator presses, which takes
+  their password and a code from their phone again.
+  Whoever can merge to main can use that key (ADR 0276), and an administrator who presses can't see that from the page.
+- One key signs for both classes. The split into two served a server that believes the test class, and there is none.
 - When the Chamber's own servers take over, `UPDATE_SIGNATURES` goes back to 2 there and this exception ends.

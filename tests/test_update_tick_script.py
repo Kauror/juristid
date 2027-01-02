@@ -446,10 +446,10 @@ def test_a_release_that_needs_newer_host_files_waits_and_says_so(site):
     assert site.serves(OLD_TAG) and site.heard() == ["NOT_STARTED WITHDRAWN"]
 
 
-def _signed_once(site: Site, sequence: int = 5) -> Path:
+def _signed_once(site: Site, sequence: int = 5, **change) -> Path:
     """What sign-release.yml leaves at GitHub: `test-<N>`, which no person published."""
     site.settings(UPDATE_SIGNATURES="1")
-    site.upload(sequence, tag=f"test-{sequence}")
+    site.upload(sequence, tag=f"test-{sequence}", **change)
     there = site.fake / "web" / f"test-{sequence}"
     for name in ("publication.json", "publication.json.sig"):
         (there / name).unlink()
@@ -472,6 +472,17 @@ def test_with_one_signature_what_github_signed_is_offered_and_waits_for_the_pres
     assert done.returncode == 0, done.stdout + done.stderr
     assert site.serves(NEW_TAG)
     assert site.heard() == ["STARTED", "WATCHING ", "INSTALLED "]
+
+
+def test_with_one_signature_a_return_calls_off_the_update_that_has_not_run(site):
+    _signed_once(site, 5)
+    assert site.tick().returncode == 0 and site.report()["offer"]["sequence"] == 5
+    back = {"is_return": True, "migrations": [], "follows": [NEW]}
+    _signed_once(site, 6, revision=OLD, image=_image_of(OLD), **back)
+    site.now += 900
+    done = site.tick()
+    assert done.returncode == 0 and "called off" in done.stdout, done.stdout + done.stderr
+    assert site.report()["offer"] is None
 
 
 def test_with_two_signatures_a_release_nobody_published_is_not_seen(site):
