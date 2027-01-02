@@ -109,7 +109,7 @@ def matter_detail(request: HttpRequest, pk: Any) -> HttpResponse:
     context["nav_active"] = "teemad"
     # «Tagasi tulemustesse», only when this page was opened from a narrowed
     # Teemad list (`app.matters.return_link`).
-    context["results_return_url"] = results_return_url(request)
+    context["results_return_url"] = results_return_url(request, pk=matter.pk)
     return render(request, "matters/matter_detail.html", context)
 
 

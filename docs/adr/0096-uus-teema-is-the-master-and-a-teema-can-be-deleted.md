@@ -29,7 +29,8 @@ Packages 1–3 need no migration. Package 4 adds two nullable columns and one
 
 **Narrowed on 2026-10-01 by [0130](0130-uus-teema-is-a-lighter-intake-and-oigusakt-guides-hetkeseis.md) §2 and §8:** `brief_summary` is the one fact
 `Muuda teemat` asks and `Uus teema` does not (asked after creation), and the edit
-page keeps its own order rather than following `Uus teema`'s new one.
+page keeps its own order rather than following `Uus teema`'s new one. Since 2027-01-02 the
+classifications follow it again (0130's amendment of that day).
 
 ### Context
 

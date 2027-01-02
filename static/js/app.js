@@ -1309,8 +1309,9 @@
     return false;
   }
 
-  /* «Uus teema» (`data-leave-guard`): the whole page is one unsaved draft until
-     `Loo teema` succeeds, and nothing else keeps it. It is not a draft host:
+  /* «Uus teema» and «Muuda teemat» (`data-leave-guard`): the whole page is one
+     unsaved draft until `Loo teema` or `Salvesta` succeeds, and nothing else
+     keeps it. It is not a draft host:
      it is never inside a swap, so there is nothing to carry. It asks when
      - a control differs from how the server drew it (typed, ticked, chosen);
      - a file is staged into it (`#intake-failid`): the file has reached the
@@ -1338,7 +1339,9 @@
     return false;
   }
 
-  /* Reloading «Uus teema» keeps the typed text (KO 22.12.2026): what the
+  /* Reloading «Uus teema» (`data-draft-text`) keeps the typed text (KO
+     22.12.2026) — not «Muuda teemat», where the record may have moved on and the
+     old text would go over it unseen: what the
      visible text boxes held is put in this tab's `sessionStorage` on the way
      out and written back only when the page comes in as a reload. Read once and
      removed; any other way in starts empty. Choices, chips and files are not
@@ -1356,7 +1359,7 @@
   }
 
   window.addEventListener("pagehide", function () {
-    var form = document.querySelector("form[data-leave-guard]");
+    var form = document.querySelector("form[data-draft-text]");
     if (!form || (submittedNatively.form === form && Date.now() - submittedNatively.at < 2000)) {
       return;
     }
@@ -1378,7 +1381,7 @@
   });
 
   function restoreDraftText() {
-    var form = document.querySelector("form[data-leave-guard]");
+    var form = document.querySelector("form[data-draft-text]");
     if (!form) {
       return;
     }
@@ -1403,6 +1406,56 @@
       }
     });
   }
+
+  /* ---- «Muuda teemat» keeps the way back to the list ---------------------
+   * While the Teema page shows «Tagasi tulemustesse», every link from it to its
+   * own edit page carries that list's address along (`?tagasi=…`), so the link
+   * is there again after `Salvesta` or `Tühista` (app/matters/return_link.py).
+   * On the click, because the header that holds the link is redrawn by saves
+   * while the way back stands outside it. */
+  function carryReturnLink(event) {
+    var link = event.target && event.target.closest ? event.target.closest("a[href]") : null;
+    var back = document.querySelector(".teema__return a[href]");
+    if (!link || !back) {
+      return;
+    }
+    var to = new URL(link.href, window.location.href);
+    if (to.origin === window.location.origin && to.pathname === window.location.pathname + "muuda/") {
+      to.searchParams.set("tagasi", back.getAttribute("href"));
+      link.href = to.href;
+    }
+  }
+  document.addEventListener("click", carryReturnLink, true);
+  document.addEventListener("auxclick", carryReturnLink, true);
+
+  /* ---- A text box grows with its text ------------------------------------
+   * When the text no longer fits, the box gets taller, up to most of the
+   * window; past that it scrolls. It never gets shorter by itself, and a box
+   * somebody cannot see is left alone until it is typed in. */
+  function growTextBox(box) {
+    if (box.scrollHeight <= box.clientHeight) {
+      return;
+    }
+    var limit = Math.round(window.innerHeight * 0.6);
+    var wanted = box.scrollHeight + box.offsetHeight - box.clientHeight;
+    if (box.offsetHeight < limit) {
+      box.style.height = Math.min(wanted, limit) + "px";
+    }
+  }
+  function growTextBoxes(root) {
+    root.querySelectorAll("textarea").forEach(growTextBox);
+  }
+  document.addEventListener("input", function (event) {
+    if (event.target && event.target.tagName === "TEXTAREA") {
+      growTextBox(event.target);
+    }
+  });
+  growTextBoxes(document);
+  document.addEventListener("htmx:afterSettle", function (event) {
+    if (event.target && event.target.querySelectorAll) {
+      growTextBoxes(event.target);
+    }
+  });
 
   /* Asked from the page's one `beforeunload` listener, below the note's flush. */
   function askBeforeLeaving(event) {

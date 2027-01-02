@@ -1,6 +1,6 @@
 # 0130 — `Uus teema` is a lighter intake, and `Õigusakt` guides `Hetkeseis`
 
-**Status:** accepted, amended 2026-10-02, 2026-10-09 and 2026-12-24
+**Status:** accepted, amended 2026-10-02, 2026-10-09, 2026-12-24 and 2027-01-02
 **Date:** 2026-10-01
 
 The product owner's decisions after the latest round of lawyer feedback on the
@@ -690,3 +690,19 @@ merge*). It does not rewrite that amendment or the record's status.
    by the same matrix and union, drawn by the server: a dotted edge, the
    quieter words, and `ATYPICAL_STAGE_NOTE` as the button's description. Every
    stage stays pressable and the server refuses nothing.
+
+## Amendment, 2027-01-02 — «Muuda teemat» asks in the order `Uus teema` does, and asks before it is left
+
+- Status: accepted (product owner's decision of 2027-01-02, from a comparison with the
+  department's Lovable application), amending §8 and the amendment of 2026-10-09
+  («Muuda teemat»), which left the edit page's order alone. No migration, no new wording.
+
+1. **`Õigusakt`, `Menetlusliik`, `Hetkeseis`, `Valdkonnad`** on `Muuda teemat` too: the
+   instrument comes before the stage it guides, so the dimming happens below the choice
+   that causes it. The rest of the page keeps its order.
+2. **Leaving with an unsaved change asks first**, by the same mark and script as `Uus teema`
+   (`data-leave-guard`), in the browser's own words. Text is not put back after a reload
+   (`data-draft-text` is `Uus teema`'s only): the record may have been changed by somebody
+   else meanwhile, and the old text would go over it unseen.
+3. **«Tagasi tulemustesse» survives the edit page** (`app/matters/return_link.py`): the list
+   travels in the edit page's own address, and the Teema's address stays as it was.
