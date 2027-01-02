@@ -4,7 +4,7 @@ The server looks for a new version every 15 minutes, checks its two signatures, 
 (Haldus → Versiooni uuendamine). **Nothing installs until an administrator of the app presses the button there.** Then the
 server does the rest: backup, change, trial start, opening. When a step fails, it puts the previous version back by itself.
 Nobody signs in to the server for this, and the server needs no GitHub account. Why it is built this way: docs/adr/0272,
-0273 and 0275.
+0273 and 0275. What is different on Unraid: [`../unraid-main/UPDATES.md`](../unraid-main/UPDATES.md).
 
 ## What it needs
 
@@ -103,7 +103,8 @@ Never drop the one called `juristid`: that is the real one.
 ## When a message says that an update waits for IT
 
 The release needs newer host files. The updater never replaces its own scripts, the Compose file, settings or
-secrets. Install the host files you are sent as in step 1; the next run goes on by itself.
+secrets. Install the host files you are sent as in step 1; the next run goes on by itself. Where they are a Git checkout,
+`juristid-host-files.sh --config /etc/juristid/update.env` does it (docs/adr/0287).
 
 ## Only on the test server that publishes
 
