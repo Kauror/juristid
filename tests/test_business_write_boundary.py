@@ -1106,27 +1106,11 @@ WRITE_ROUTES: tuple[WriteRoute, ...] = (
         events=(ChangeEventType.MATTER_TITLE_CHANGED,),
     ),
     WriteRoute(
-        name="other_work:delete",
-        label="Töö kustutamine",
-        request=lambda w: ({"pk": w["work"].pk}, {}),
-        probe=lambda w: Matter.all_objects.values_list("deleted_at", flat=True).get(
-            pk=w["work"].pk
-        ),
-        events=(ChangeEventType.MATTER_DELETED,),
-    ),
-    WriteRoute(
         name="other_work:end",
         label="Töö lõpetamine",
         request=lambda w: ({"pk": w["work"].pk}, {}),
         probe=lambda w: Matter.with_other_work.get(pk=w["work"].pk).is_open,
         events=(ChangeEventType.MATTER_CLOSED,),
-    ),
-    WriteRoute(
-        name="other_work:reopen",
-        label="Töö avamine uuesti",
-        request=lambda w: ({"pk": w["ended_work"].pk}, {}),
-        probe=lambda w: Matter.with_other_work.get(pk=w["ended_work"].pk).is_open,
-        events=(ChangeEventType.MATTER_REOPENED,),
     ),
     WriteRoute(
         name="other_work:relate",
@@ -1185,6 +1169,24 @@ WRITE_ROUTES: tuple[WriteRoute, ...] = (
         request=lambda w: ({"pk": w["work"].pk, "row_id": w["work_row"].pk}, {}),
         probe=lambda w: w["work"].other_work_rows.count(),
         events=(ChangeEventType.OTHER_WORK_ROW_REMOVED,),
+    ),
+    # Last, so that the routes above meet an ended page in the closed-Teema matrix
+    # (tests/test_secres_b_closed_matter_boundary.py).
+    WriteRoute(
+        name="other_work:reopen",
+        label="Töö avamine uuesti",
+        request=lambda w: ({"pk": w["ended_work"].pk}, {}),
+        probe=lambda w: Matter.with_other_work.get(pk=w["ended_work"].pk).is_open,
+        events=(ChangeEventType.MATTER_REOPENED,),
+    ),
+    WriteRoute(
+        name="other_work:delete",
+        label="Töö kustutamine",
+        request=lambda w: ({"pk": w["work"].pk}, {}),
+        probe=lambda w: Matter.all_objects.values_list("deleted_at", flat=True).get(
+            pk=w["work"].pk
+        ),
+        events=(ChangeEventType.MATTER_DELETED,),
     ),
     # Seotud materjalid (docs/adr/0062). Six decisions, one gate.
     WriteRoute(
