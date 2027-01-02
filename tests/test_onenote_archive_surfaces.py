@@ -243,6 +243,18 @@ def with_file(ours, capture_evidence, pdf_bytes) -> Matter:
     return ours
 
 
+def test_a_files_details_do_not_say_where_it_was_taken_from(with_file, client, specialist):
+    """The note is kept in the data, for tracing a file back (owner, 2.1.2027)."""
+    from app.documents.models import Document
+
+    Document.objects.filter(matter=with_file).update(provenance_note="OneNote: Maksud → Kuukivimi")
+    client.force_login(specialist)
+    document = Document.objects.get(matter=with_file)
+    panel = client.get(reverse("documents:document_panel", args=[document.pk])).content.decode()
+    assert "SHA-256" in panel
+    assert "Päritolu" not in panel and "Maksud → Kuukivimi" not in panel
+
+
 def test_news_and_overviews_never_reach_them(with_file):
     from app.ai_helpers.news_watch import documents_since
     from app.ai_helpers.overview_watch import teemad_since
