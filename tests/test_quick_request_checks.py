@@ -123,7 +123,7 @@ def test_a_request_made_after_the_question_is_found_by_the_next(polled, person):
     assert ask_sync() == "ASK"
 
 
-@pytest.mark.django_db(transaction=True)
+@pytest.mark.django_db(transaction=True, serialized_rollback=True)
 def test_a_request_being_saved_during_the_question_is_found_by_the_next(person):
     """Its transaction is open when the question is put: not seen, not waited for, not lost."""
     import psycopg
