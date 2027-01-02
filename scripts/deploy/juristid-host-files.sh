@@ -90,7 +90,7 @@ waiting_revision() {
 }
 
 files() {
-  local before after compose file
+  local before after file
   git_here rev-parse --git-dir >/dev/null 2>&1 || refuse "$REPO is not a checkout of the repository"
   for file in journal NEEDS-A-PERSON; do
     [ ! -e "$STATE/$file" ] || refuse "an update is unfinished ($STATE/$file)"
@@ -122,7 +122,8 @@ files() {
     git_here checkout --quiet --force --detach "$before"
     refuse "Git could not change the files"
   }
-  compose="$(update_setting "$CONFIG" UPDATE_COMPOSE_FILE)"
+  JURISTID_PROJECT="$JURISTID_PRODUCTION_PROJECT" JURISTID_COMPOSE_FILE="$(update_setting "$CONFIG" UPDATE_COMPOSE_FILE)"
+  require_known_project "$JURISTID_PROJECT"
   # As the updater calls it. Its output would print every setting; only whether it can be read matters.
   local data
   data="$(update_setting "$CONFIG" UPDATE_DATA_ROOT)"
@@ -130,7 +131,7 @@ files() {
   export JURISTID_MIGRATE_ENV_FILE="$data/config/juristid-migrate.env"
   COMPOSE_ENV_FILES="$(update_setting "$CONFIG" UPDATE_COMPOSE_ENV_FILE)"
   if [ -n "$COMPOSE_ENV_FILES" ]; then export COMPOSE_ENV_FILES; else unset COMPOSE_ENV_FILES; fi
-  if ! docker compose -p "$JURISTID_PRODUCTION_PROJECT" -f "$compose" config --quiet >/dev/null 2>&1; then
+  if ! docker compose -p "$JURISTID_PROJECT" -f "$JURISTID_COMPOSE_FILE" config --quiet >/dev/null 2>&1; then
     git_here checkout --quiet --detach "$before"
     refuse "the new Compose file cannot be read with this server's settings"
   fi
