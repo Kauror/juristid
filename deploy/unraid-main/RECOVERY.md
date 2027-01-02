@@ -468,7 +468,7 @@ Re-read before acting; the numbers move with every nightly set.
 (`grep -c share_set_proof "$REPO/scripts/deploy/lib.sh"` = 1) — the owner's order:
 tighten after r96, so the private-write script and the proof share are in place
 first. (b) A window outside 20:30–23:00 UTC (backup 20:45, cycle 21:00/22:00; the
-on-demand sync polls every 5 minutes and skips while the host lock is held); no
+on-demand sync polls every 20 minutes and skips while the host lock is held); no
 `juristid-backup|verify-backup|restore|lovable-sync` process (`ps`); no
 `/tmp/juristid-host-lock`. (c) The last nightly set verified to level 2. The
 sync takes a **fresh** set for every APPLY and OneNote import and opens its own
@@ -570,7 +570,7 @@ the newest set too does not break the Lovable lane.
    (edit the files under `/boot/config/plugins/dynamix/`, then `update_cron`):
    `juristid.cron` — `45 20 * * * … juristid-backup-nightly.sh …`;
    `juristid-nightly.cron` — `0 21,22 * * * … juristid-nightly-cycle.sh …` (its sync
-   and backup children inherit it); `juristid-lovable-sync.cron` — `2-59/5 * * * *
+   and backup children inherit it); `juristid-lovable-sync.cron` — `17-59/20 * * * *
    … juristid-lovable-sync.sh --on-demand` (OneNote requests take their own set).
    Until then it is **unset**, the default is warn-only, and a destination opened
    up again only produces a warning.

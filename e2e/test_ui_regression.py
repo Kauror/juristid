@@ -108,6 +108,10 @@ PostgreSQL, its own migrations and its own `seed_e2e_data`, and nothing runs
 before the first screenshot. A page here therefore depends on exactly two
 things — the code, and what day it is. The second is what the masks and
 `NORMALISED_TEXT` are for, and it is the one that goes wrong quietly.
+
+Since January 2027 the job also fixes the day (`VISUAL_CLOCK` in `ci.yml`): a new
+year moves references, milestones and the order of rows, which no mask holds still.
+The masks stay, so moving that day on purpose costs few baselines.
 """
 
 from __future__ import annotations

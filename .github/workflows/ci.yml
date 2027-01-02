@@ -1281,6 +1281,13 @@ jobs:
       # with. Baselines have to come from this image, because font
       # rasterisation differs on every other machine.
       E2E_UPDATE_BASELINES: "0"
+      # The day it is for the seeded world and both servers. The seed takes its
+      # years from today, so on 1 January 2027 fourteen baselines went red for
+      # code nobody had changed: `2026_2` read `2027_2`, a timeline moved a
+      # year, a deadline in December grew its year and its row. This is the day
+      # the committed baselines last matched, so none had to be retaken. The
+      # browser and pytest keep the real clock.
+      VISUAL_CLOCK: "@2026-12-31 10:00:00"
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -1311,10 +1318,20 @@ jobs:
         timeout-minutes: 6
         run: uv run playwright install chromium
 
+      # One small package without dependencies, so the mirror is asked for
+      # nothing else; bounded, because apt is what has hung here before.
+      - name: Install the fixed clock
+        timeout-minutes: 6
+        run: |
+          set -euo pipefail
+          sudo apt-get install --no-install-recommends --yes faketime \
+            || { sudo apt-get update; sudo apt-get install --no-install-recommends --yes faketime; }
+          test "$(faketime -f "$VISUAL_CLOCK" date +%F)" = "$(echo "$VISUAL_CLOCK" | cut -c2-11)"
+
       - name: Migrate and seed the deterministic world
         run: |
           uv run python manage.py migrate --noinput
-          uv run python manage.py seed_e2e_data
+          faketime -f "$VISUAL_CLOCK" .venv/bin/python manage.py seed_e2e_data
 
       # The servers run on the synced environment's own interpreter, not
       # through `uv run`: a `uv run` process holds uv's cache lock for as long
@@ -1326,7 +1343,7 @@ jobs:
       - name: Start the application
         run: |
           mkdir -p artifacts
-          nohup .venv/bin/python manage.py runserver 127.0.0.1:8000 --noreload > artifacts/server.log 2>&1 &
+          nohup faketime -f "$VISUAL_CLOCK" .venv/bin/python manage.py runserver 127.0.0.1:8000 --noreload > artifacts/server.log 2>&1 &
           for attempt in $(seq 1 40); do
             if curl --fail --silent http://127.0.0.1:8000/healthz > /dev/null; then
               echo "server is up"; exit 0
@@ -1346,7 +1363,7 @@ jobs:
           # synthetic sign-in all live in the settings module, not here.
           DJANGO_SETTINGS_MODULE: config.e2e_gate_settings
         run: |
-          nohup .venv/bin/python manage.py runserver 127.0.0.1:8001 --noreload > artifacts/server-gate.log 2>&1 &
+          nohup faketime -f "$VISUAL_CLOCK" .venv/bin/python manage.py runserver 127.0.0.1:8001 --noreload > artifacts/server-gate.log 2>&1 &
           for attempt in $(seq 1 40); do
             if curl --fail --silent http://127.0.0.1:8001/healthz > /dev/null; then
               echo "shared-gate server is up"; exit 0
