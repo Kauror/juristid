@@ -71,6 +71,8 @@ fi
 # -- 3. the settings, what runs now, a first run, the schedule
 
 if [ -z "$NEW_KEY" ]; then
+  # The command the monitor sends its messages with takes the same arguments.
+  own="$(update_setting "$APP/config/monitor.env" MONITOR_NOTIFY 2>/dev/null)"
   [ -s "$SETTINGS" ] || {
     cat >"$SETTINGS.new" <<VALUES
 # The updater's settings (docs/adr/0287). What each line means: deploy/linux-server/juristid-update.env.example.
@@ -84,7 +86,7 @@ UPDATE_BACKUP_ROOT=$BACKUPS
 UPDATE_MINIMUM_FREE_GIB=10
 UPDATE_NIGHT_FROM=04:00
 UPDATE_NIGHT_UNTIL=05:30
-UPDATE_NOTIFY=$MONITOR
+UPDATE_NOTIFY=${own:-$MONITOR}
 VALUES
     mv -f -- "$SETTINGS.new" "$SETTINGS"
   }

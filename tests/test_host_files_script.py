@@ -311,6 +311,7 @@ def test_the_setup_leaves_a_server_that_believes_the_key_it_showed(fresh, tmp_pa
     assert "PRIVATE" not in done.stdout
     settings = (config / "update.env").read_text()
     assert "UPDATE_SIGNATURES=1\n" in settings and "UPDATE_REPOSITORY=koda/juristid\n" in settings
+    assert f"UPDATE_NOTIFY={tmp_path / 'bin' / 'notify'}\n" in settings
     assert (config / "update.env").stat().st_mode & 0o077 == 0
     assert (fresh.app / "update" / "installed").read_text() == f"SEQUENCE=0\nREVISION={OLD}\n"
     assert (fresh.cron / "juristid-update.cron").exists()
@@ -321,6 +322,13 @@ def test_the_setup_leaves_a_server_that_believes_the_key_it_showed(fresh, tmp_pa
     assert (config / "release-signers").read_text() == before
     assert fresh.setup("--new-key").returncode == 0
     assert (config / "release-signers").read_text() != before
+
+
+def test_messages_go_where_the_monitor_sends_its_own(fresh):
+    _write(fresh.app / "config" / "monitor.env", "MONITOR_NOTIFY=/boot/own notify\n")
+    assert fresh.setup().returncode == 0
+    settings = (fresh.app / "config" / "update.env").read_text()
+    assert "UPDATE_NOTIFY=/boot/own notify\n" in settings
 
 
 def test_a_key_nobody_saved_leaves_nothing_behind(fresh, tmp_path):
