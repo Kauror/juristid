@@ -34,7 +34,7 @@ agree() {
   local answer=""
   [ -z "$YES" ] || return 0
   printf '%s [y/N] ' "$1" >&2
-  read -r answer || true
+  read -r -t 600 answer || true # the locks are held: nobody here means no
   case "$answer" in y | Y | yes | j | J | jah) ;; *) refuse "you did not say yes" ;; esac
 }
 
