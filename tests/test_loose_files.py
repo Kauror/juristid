@@ -83,6 +83,14 @@ def test_the_folder_filter_takes_the_folder_and_nothing_that_mentions_it(signed_
     assert '<option value="Pakendid / 2019"' in page and "?kaust=Pakendid" in page
 
 
+def test_tying_returns_to_the_folder_while_it_has_files(signed_in, normal_matter):
+    first, second = keep("a.txt", b"a", folder="Pakendid"), keep("b.txt", b"b", folder="Pakendid")
+    address = reverse("submissions:loose_files")
+    for file, back in ((first, f"{address}?kaust=Pakendid"), (second, address)):
+        sent = {"failid": file.pk, "teema": normal_matter.pk, "paring": "kaust=Pakendid"}
+        assert signed_in.post(reverse("submissions:loose_tie"), sent)["Location"] == back
+
+
 def test_the_tab_is_there_only_while_there_are_files(signed_in):
     address = reverse("submissions:loose_files")
     assert address not in signed_in.get(reverse("submissions:sent")).content.decode()

@@ -266,7 +266,7 @@ def loose_tie(request: HttpRequest) -> HttpResponse:
         if result.done == 1
         else f"{result.done} faili on seotud teemaga {named}.",
     )
-    return redirect(back)
+    return redirect(_back(request))
 
 
 @login_required
@@ -299,10 +299,14 @@ def _back(request: HttpRequest) -> str:
     single = _uuids([request.POST.get("fail", "")])
     if single:
         return reverse("submissions:loose_detail", args=[single[0]])
-    narrowed = QueryDict(request.POST.get("paring", "")[:1000])
+    narrowed = QueryDict(request.POST.get("paring", "")[:4000])
     kept = QueryDict(mutable=True)
     for name in ("q", "aasta", "leht"):
         if narrowed.get(name):
             kept[name] = narrowed[name]
+    # A folder just emptied would be an empty page; the whole list comes instead.
+    folder = narrowed.get("kaust")
+    if folder and LooseFile.objects.without_teema().filter(source_folder=folder).exists():
+        kept["kaust"] = folder
     address = reverse("submissions:loose_files")
     return f"{address}?{kept.urlencode()}" if kept else address
