@@ -75,8 +75,10 @@
   </div>
   {% include "matters/partials/also_open.html" %}
 
+  {# Leaving with an unsaved change asks first, as on `Uus teema` (`holdsUnsavedPage`). The query is kept, so a refused save still knows the list the Teema was opened from (`app.matters.return_link`). #}
   <form class="form createform" method="post"
-        action="{% url 'matters:matter_edit' pk=matter.pk %}">
+        data-leave-guard{% if form.is_bound %} data-draft-refused{% endif %}
+        action="{% url 'matters:matter_edit' pk=matter.pk %}{{ return_query }}">
     {% csrf_token %}
     {% comment %}
       Which version of the record this page was filled from. Rendered rather
@@ -258,20 +260,23 @@
       </fieldset>
     </div>
 
-    {# 5, 6, 7 — the three classifications, through the master's own partials. #}
+    {# 5, 6, 7 — the classifications, through the master's own partials and in its order. #}
     {% comment %}
-      Three files, included by both pages, in the master's order: Valdkonnad,
-      Hetkeseis, Õigusakt. This page used to draw all three itself — chips in
-      one case, a different arrangement of the free text in another — and the
-      divergence was not a decision anybody took, it was two pages being
-      improved on different days (docs/adr/0096 §1).
+      Õigusakt, Menetlusliik, Hetkeseis, Valdkonnad — the instrument before the
+      stage it guides, as on `Uus teema` (docs/adr/0130, amendment of
+      2027-01-02). This page used to draw them itself, and the divergence was
+      not a decision anybody took (docs/adr/0096 §1).
 
       Each partial reads `retired_area_ids` / `retired_stage_ids` off the form,
       which is why a withdrawn vocabulary row still renders here and never does
       on `Uus teema`: the markup is the same, the data is not.
     {% endcomment %}
     <div class="createform__row">
-      {% include "matters/partials/valdkonnad_field.html" %}
+      {% include "matters/partials/oigusakt_field.html" %}
+    </div>
+
+    <div class="createform__row">
+      {% include "matters/partials/menetlusliik_field.html" %}
     </div>
 
     {% comment %}
@@ -288,11 +293,7 @@
     </div>
 
     <div class="createform__row">
-      {% include "matters/partials/oigusakt_field.html" %}
-    </div>
-
-    <div class="createform__row">
-      {% include "matters/partials/menetlusliik_field.html" %}
+      {% include "matters/partials/valdkonnad_field.html" %}
     </div>
 
     {# 8 — Arvamuse tähtaeg, the master's last question — on an initiative too. #}
