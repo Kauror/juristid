@@ -42,6 +42,7 @@ import re
 import uuid
 from collections import Counter
 from dataclasses import asdict, dataclass, field
+from types import EllipsisType
 from typing import Any
 
 from django.conf import settings
@@ -53,6 +54,8 @@ from app.core.authorization import may_read_business_content
 from app.core.templatetags.counts import counted
 from app.legacy_import import lovable_review, lovable_sync
 from app.legacy_import.lovable_display import JuristidNames, juristid_names, juristid_text
+from app.legacy_import.lovable_left_out import LeftOut
+from app.legacy_import.lovable_left_out import latest as latest_left_out
 from app.legacy_import.lovable_observation_models import (
     OBSERVATION_RETENTION_DAYS,
     AuditAccess,
@@ -870,7 +873,9 @@ def _sight(user: Any) -> _Sight:
     from app.matters.models import Matter
 
     states = list(
-        LovableSyncState.objects.select_related("matter", "matter__owner", "observed_run")
+        LovableSyncState.objects.select_related("matter", "matter__owner", "observed_run").defer(
+            "observed_run__left_out"
+        )
     )
     ids = [s.matter_id for s in states]
     live = {s.matter_id for s in states if getattr(s.matter, "deleted_at", None) is None}
@@ -1350,7 +1355,9 @@ def _visible_queue(
 def _baselines() -> dict[Any, LovableSyncRun | None]:
     """Each scheduled run's baseline, as `lovable_review.nightly_history` chooses it."""
     scheduled = list(
-        LovableSyncRun.objects.filter(trigger=SyncTrigger.SCHEDULED).order_by("-started_at")
+        LovableSyncRun.objects.filter(trigger=SyncTrigger.SCHEDULED)
+        .defer("left_out")
+        .order_by("-started_at")
     )
     with_snapshot = set(
         LovableSyncSnapshot.objects.filter(run__trigger=SyncTrigger.SCHEDULED).values_list(
@@ -1676,7 +1683,9 @@ def _indicator(
     return Indicator(key, label, value, denominator, window, reason if value is None else "")
 
 
-def status(user: Any, *, now: dt.datetime | None = None) -> SyncStatus:
+def status(
+    user: Any, *, now: dt.datetime | None = None, left_out: LeftOut | EllipsisType | None = ...
+) -> SyncStatus:
     """The mode, freshness, source counts and outstanding review, with warnings.
 
     Reads only — it never calls `lovable_sync.control()` (which creates the
@@ -1685,7 +1694,8 @@ def status(user: Any, *, now: dt.datetime | None = None) -> SyncStatus:
     count or a time, never a title or a value, so it answers a technical
     administrator too; the period's pilot changes are counted through
     `lovable_review` and so only as far as the reader may see them (the rest are
-    counted as hidden)."""
+    counted as hidden). ``left_out`` is `lovable_left_out.latest()` when the caller
+    has read it already."""
     moment = _now(now)
     ctl = LovableSyncControl.objects.filter(pk=1).first()
     mode = ctl.mode if ctl is not None else SyncMode.OFF
@@ -1715,7 +1725,7 @@ def status(user: Any, *, now: dt.datetime | None = None) -> SyncStatus:
         LovableSyncState.objects.select_related("matter", "observed_run")
         .filter(matter__deleted_at__isnull=True)
         # The pending fields read the observing run's start only, never its counts.
-        .defer("observed_run__counts")
+        .defer("observed_run__counts", "observed_run__left_out")
     )
     pending_items = _pending_fields(states)
     pending = len(pending_items)
@@ -1762,6 +1772,15 @@ def status(user: Any, *, now: dt.datetime | None = None) -> SyncStatus:
         warnings.append(
             f"Sulgemine ootel üle {lovable_sync.MAX_CLOSURE_HOLD_AGE_DAYS} päeva: "
             f"{counted(verdict.count, 'teema,teemat')}."
+        )
+    topics = latest_left_out() if left_out is ... else left_out
+    if cut_over:
+        topics = None
+    if topics is not None and not topics.known:
+        warnings.append("Väljaspool sünkroonitavaid teemade loendit ei õnnestunud koostada.")
+    elif topics is not None and topics.undecided:
+        warnings.append(
+            f"Väljaspool sünkroonitavaid on otsuseta {counted(topics.undecided, 'teema,teemat')}."
         )
     if _freshness(snapshot_at, moment) == STALE:
         warnings.append(

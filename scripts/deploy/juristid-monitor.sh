@@ -703,6 +703,33 @@ check_lovable() {
 #: an authorised --manual recovery of the night stands in for it.
 #: JURISTID_MONITOR_NOW (epoch seconds) is a test seam; cron sets none.
 NIGHTLY_COMPLETE_HOURS=6
+
+#: How many Lovable topics a night left out with no decision recorded, and how many of
+#: them are new («12 3»), from the line the cycle kept (docs/adr/0213 §18); «? 0» when
+#: the run could not list them, nothing when none are. Counts only.
+left_out_of() {
+  sed -nE '/^lovable /{
+    s/.*left out: ([0-9]+) undecided, ([0-9]+) new.*/\1 \2/p
+    s/.*left out: not known.*/? 0/p
+  }' "$1" 2>/dev/null | head -n 1
+}
+
+#: Topics newly left out of the synchronisation are told the same night, whatever the
+#: night's verdict; the ones already told wait in Haldus and in the weekly report.
+check_left_out() {
+  [ -n "$MONITOR_NIGHTLY_DIR" ] || return 0
+  local now night file undecided new
+  now="${JURISTID_MONITOR_NOW:-$(date -u +%s)}"
+  read -r night _ _ <<<"$(tallinn_clock "$((now - NIGHTLY_COMPLETE_HOURS * 3600))")"
+  file="$MONITOR_NIGHTLY_DIR/state/$night.recovered"
+  [ -f "$file" ] || file="$MONITOR_NIGHTLY_DIR/state/$night.completed"
+  [ -f "$file" ] || return 0
+  read -r undecided new <<<"$(left_out_of "$file")"
+  [ -n "$undecided" ] || return 0
+  note "night $night: Lovable topics left out without a decision: $undecided, new $new"
+  [ "$new" = 0 ] || inform lovable_left_out "night $night: $new new Lovable topics are left out of the synchronisation; without a decision: $undecided. Haldus, Lovable."
+}
+
 check_nightly() {
   [ -n "$MONITOR_NIGHTLY_DIR" ] || return 0
   local now night state verdict bad pid steps
@@ -748,7 +775,7 @@ check_nightly() {
     elif [ "$verdict" = "$state/$night.recovered" ]; then
       report nightly ok "night $night recovered by an authorised manual run."
     else
-      report nightly ok "night $night completed; every step succeeded or was skipped on purpose."
+      report nightly ok "night $night completed; every step succeeded or was skipped on purpose.$(left_out_of "$verdict" | awk '$1 != "0" { printf " Lovable topics left out without a decision: %s.", $1 }')"
     fi
     return 0
   done
@@ -814,7 +841,7 @@ run_release_check() {
 #: A night that did not complete is `nightly`'s to tell; the next one is then the first.
 check_first_night() {
   [ -n "$MONITOR_NIGHTLY_DIR" ] || return 0
-  local state="$STATE_DIR/first-night-reported" sha now night verdict started created steps newest message severity=INFO
+  local state="$STATE_DIR/first-night-reported" sha now night verdict started created steps newest message severity=INFO left
   sha="$(docker exec "$(container_name web)" cat /app/GIT_SHA 2>/dev/null </dev/null || true)"
   [[ "$sha" =~ ^[0-9a-f]{40}$ ]] || return 0
   [ "$(cat "$state" 2>/dev/null || true)" != "$sha" ] || return 0
@@ -842,7 +869,9 @@ check_first_night() {
   fi
   run_release_check "$MONITOR_DATA_ROOT/releases/${sha:0:12}"
   [ "$RELEASE_CHECK_OK" = 1 ] || severity=WARN
-  message="release ${sha:0:12}, first night $night: ${steps:-every step fine}; $newest; checks still failing: $(open_warnings)${RELEASE_CHECK_SAID:+; $RELEASE_CHECK_SAID}."
+  read -r left _ <<<"$(left_out_of "$verdict")"
+  case "$left" in "" | 0) left="" ;; "?") left="; Lovable topics left out not known" ;; *) left="; $left Lovable topics left out" ;; esac
+  message="release ${sha:0:12}, first night $night: ${steps:-every step fine}$left; $newest; checks still failing: $(open_warnings)${RELEASE_CHECK_SAID:+; $RELEASE_CHECK_SAID}."
   note "$severity first_night: $message"
   if send "$severity" first_night "$message" && [ "$DRY_RUN" != 1 ]; then
     printf '%s\n' "$sha" > "$state"
@@ -1206,7 +1235,7 @@ announce_updates() {
 #: failed backups (28.12.2026).
 nightly_week() {
   [ -n "$MONITOR_NIGHTLY_DIR" ] || return 0
-  local now i night state clean=0 others="" verdict file steps
+  local now i night state clean=0 others="" verdict file steps left
   now="${JURISTID_MONITOR_NOW:-$(date -u +%s)}"
   state="$MONITOR_NIGHTLY_DIR/state"
   for i in 0 1 2 3 4 5 6; do
@@ -1221,6 +1250,13 @@ nightly_week() {
       elif [ -f "$state/$night.recovered" ]; then
         verdict="recovered"
       fi
+      # Not clean while topics are left out and nobody has decided on them.
+      read -r left _ <<<"$(left_out_of "$file")"
+      case "$left" in
+        "" | 0) ;;
+        "?") verdict="${verdict:+$verdict, }Lovable topics left out not known" ;;
+        *) verdict="${verdict:+$verdict, }$left Lovable topics left out" ;;
+      esac
     elif [ -f "$state/$night.refused" ]; then
       verdict="refused"
     elif [ -f "$state/$night.started" ]; then
@@ -1317,6 +1353,7 @@ case "$TIER" in
     check_dump_age
     check_lovable
     check_nightly
+    check_left_out
     check_status
     check_db_roles
     check_new_errors

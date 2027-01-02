@@ -47,6 +47,21 @@
         <dt>Sünkroonitavaid eelnõude töölaual</dt><dd>{{ p.cohort_size }}</dd>
         <dt>Väljaspool sünkroonitavaid</dt><dd>{{ p.outside_cohort|default_if_none:"—" }}</dd>
       </dl>
+      {% if p.left_out.rows %}
+        <details class="techdetail" id="valjaspool" data-left-out>
+          <summary>Väljaspool sünkroonitavaid: {{ p.left_out.rows|length }}, otsuseta {{ p.left_out.undecided }}</summary>
+          <div class="accttable">
+            <table class="data-table">
+              <thead><tr><th scope="col">Teema</th><th scope="col">Põhjus</th><th scope="col">Otsus</th></tr></thead>
+              <tbody>
+                {% for row in p.left_out.rows %}
+                  <tr><td>{{ row.number }}{% if row.new %} <span class="statechip">uus</span>{% endif %}</td><td>{{ row.reason }}</td><td>{{ row.decision|default:"—" }}</td></tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        </details>
+      {% endif %}
 
       <h3 class="dsync__subtitle">Eelnõude töölaua katvus</h3>
       {% if p.coverage.available %}

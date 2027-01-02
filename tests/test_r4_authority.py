@@ -23,7 +23,13 @@ from django.utils import timezone
 
 from app.audit.models import ChangeEvent
 from app.legacy_import import lovable_sync
-from app.legacy_import.lovable_pilot import PILOT, REGISTER_COHORT, build_plan
+from app.legacy_import.lovable_pilot import (
+    DECIDED_HISTORY_COHORT,
+    HISTORY_COHORT,
+    PILOT,
+    REGISTER_COHORT,
+    build_plan,
+)
 from app.legacy_import.lovable_reading import step_kind, step_reading
 from app.legacy_import.lovable_sync import CONTINUATION, FIELD_POLICY
 from app.legacy_import.lovable_sync_labels import LOVABLE_REASONS
@@ -1044,10 +1050,16 @@ def test_a_technical_hold_is_never_restored_over(reference):
 # -- the historical register -----------------------------------------------------
 
 
-def _history(reference: dict[str, Any], rows: dict[str, dict[str, Any]]) -> None:
-    """Closed archive Teemad enrolled as `lovable-history`, the way the backfill
+#: The backfill's cohort and the later one of decided topics (docs/adr/0213 §17):
+#: the synchronisation keeps one rule for both.
+both_histories = pytest.mark.parametrize("cohort", [HISTORY_COHORT, DECIDED_HISTORY_COHORT])
+
+
+def _history(
+    reference: dict[str, Any], rows: dict[str, dict[str, Any]], cohort: str = HISTORY_COHORT
+) -> None:
+    """Closed archive Teemad enrolled as a historical cohort, the way the backfill
     wrote them (closed ARCHIVE, no step), with Lovable serving ``rows``."""
-    from app.legacy_import.lovable_pilot import HISTORY_COHORT
 
     topics = [
         _register_topic(
@@ -1066,18 +1078,16 @@ def _history(reference: dict[str, Any], rows: dict[str, dict[str, Any]]) -> None
     package["reserve_through"] = {"2025": 200, "2026": 260}
     digest = build_plan(package).digest
     _apply(package)
-    EvidencePilotRecord.objects.filter(package_sha256=digest).update(pilot=HISTORY_COHORT)
-    lovable_sync.enroll(
-        cohort=HISTORY_COHORT, package_sha256=digest, expect=len(topics), reason="Ajalugu"
-    )
+    EvidencePilotRecord.objects.filter(package_sha256=digest).update(pilot=cohort)
+    lovable_sync.enroll(cohort=cohort, package_sha256=digest, expect=len(topics), reason="Ajalugu")
     for topic in topics:
         reference["source"].put(
             topic["source"]["id"], copy.deepcopy(topic["source"]["row"]), version=3
         )
 
 
-def test_the_historical_register_follows_lovable_and_stays_closed_archive(reference):
-    from app.legacy_import.lovable_pilot import HISTORY_COHORT
+@both_histories
+def test_the_historical_register_follows_lovable_and_stays_closed_archive(reference, cohort):
     from app.matters.enums import RecordMode
 
     _history(
@@ -1086,6 +1096,7 @@ def test_the_historical_register_follows_lovable_and_stays_closed_archive(refere
             "2026_101": {"hetkeseis": "lõpetatud", "valja": "2019-05-02"},
             "2026_102": {"hetkeseis": "jõustunud", "jargmiseks": "Jõustus 2020"},
         },
+        cohort,
     )
     first = _run(reference, at=_at(0))
     assert first.status == SyncRunStatus.SUCCEEDED, first.error
@@ -1093,7 +1104,7 @@ def test_the_historical_register_follows_lovable_and_stays_closed_archive(refere
     stage = _decisions(first, "2026_101").get("stage")
     assert stage is None or stage.outcome in (SyncOutcome.UNCHANGED, SyncOutcome.ALREADY_CONVERGED)
     assert not first.decisions.filter(
-        state__cohort=HISTORY_COHORT, outcome=SyncOutcome.REVIEW_REQUIRED
+        state__cohort=cohort, outcome=SyncOutcome.REVIEW_REQUIRED
     ).exists()
     # The sent status is mirrored on the archive Teema.
     assert _outcome("2026_101").sent_on == dt.date(2019, 5, 2)
@@ -1111,12 +1122,26 @@ def test_the_historical_register_follows_lovable_and_stays_closed_archive(refere
     assert not third.decisions.filter(outcome=SyncOutcome.LOCAL_TEST_CHANGE).exists()
 
 
-def test_a_history_teema_lovable_reopens_inside_its_scope_joins_the_register(reference):
-    from app.legacy_import.lovable_pilot import HISTORY_COHORT
+def test_enrolling_a_cohort_with_many_former_staff_does_not_hold_the_night(reference):
+    """Owners nobody in Juristid answers to, on more Teemad than `MAX_NEW_HOLDS`:
+    unchanged since the import, they are no new hold, so the night is not held."""
+    _run(reference, at=_at(0))
+    gone = {f"2025_{n}": {"vastutaja": "Endine Töötaja"} for n in range(101, 131)}
+    assert len(gone) > lovable_sync.MAX_NEW_HOLDS
+    _history(reference, gone, DECIDED_HISTORY_COHORT)
+    first = _run(reference, at=_at(1))
+    assert first.status == SyncRunStatus.SUCCEEDED, (first.status, first.error, first.counts)
+    assert not first.decisions.filter(
+        state__cohort=DECIDED_HISTORY_COHORT, outcome__in=lovable_sync.HELD_OUTCOMES
+    ).exists()
+
+
+@both_histories
+def test_a_history_teema_lovable_reopens_inside_its_scope_joins_the_register(reference, cohort):
     from app.legacy_import.lovable_sync_models import LovableSyncMembership, MembershipBasis
     from app.matters.enums import RecordMode
 
-    _history(reference, {"2026_103": {}, "2026_104": {}})
+    _history(reference, {"2026_103": {}, "2026_104": {}}, cohort)
     _run(reference, at=_at(0))
     sizes = lovable_sync.expected_cohorts()
     reference["source"].edit("2026_103", hetkeseis="Riigikogus", operatiivne_ulatus=True)
@@ -1137,7 +1162,7 @@ def test_a_history_teema_lovable_reopens_inside_its_scope_joins_the_register(ref
     )
     after = lovable_sync.expected_cohorts()
     assert after[REGISTER_COHORT] == sizes[REGISTER_COHORT] + 1
-    assert after[HISTORY_COHORT] == sizes[HISTORY_COHORT] - 1
+    assert after[cohort] == sizes[cohort] - 1
     outside = _decisions(run, "2026_104")["stage"]
     assert (outside.outcome, outside.reason) == (
         SyncOutcome.REVIEW_REQUIRED,
@@ -1148,6 +1173,38 @@ def test_a_history_teema_lovable_reopens_inside_its_scope_joins_the_register(ref
     # The cohorts still add up: the next night runs.
     nxt = _run(reference, at=_at(2))
     assert nxt.status == SyncRunStatus.SUCCEEDED, nxt.error
+
+
+def _notices(ref: str) -> int:
+    from app.matters.models import MatterAssignmentNotice
+
+    return MatterAssignmentNotice.objects.filter(matter=_matter(ref)).count()
+
+
+def _unowned(ref: str) -> None:
+    """As the backfill leaves a Teema whose owner the package did not name."""
+    from app.matters.models import Matter
+
+    Matter.objects.filter(pk=_matter(ref).pk).update(owner=None)
+
+
+@both_histories
+def test_the_first_owner_of_a_closed_archive_teema_is_no_hand_over(reference, cohort):
+    _history(reference, {"2026_103": {}, "2026_104": {}}, cohort)
+    _run(reference, at=_at(0))
+    before = _notices("2026_103"), _notices("2026_104")
+    _unowned("2026_103")
+    _unowned("2026_104")
+    # The second one is reopened inside the scope the same night: that is news.
+    reference["source"].edit("2026_104", hetkeseis="Riigikogus", operatiivne_ulatus=True)
+    run = _run(reference, at=_at(1))
+    assert run.status == SyncRunStatus.SUCCEEDED, run.error
+    for ref in ("2026_103", "2026_104"):
+        assert _decisions(run, ref)["owner"].outcome == SyncOutcome.APPLIED, ref
+        assert _matter(ref).owner_id is not None
+    assert not _matter("2026_103").is_open
+    assert _matter("2026_104").is_open
+    assert (_notices("2026_103"), _notices("2026_104")) == (before[0], before[1] + 1)
 
 
 # -- commencements --------------------------------------------------------------------
@@ -1313,12 +1370,12 @@ def test_a_teema_closed_for_another_reason_takes_lovables_reason(reference):
     assert not again.decisions.filter(outcome=SyncOutcome.APPLIED).exists()
 
 
-def test_history_owners_who_are_not_users_are_one_grouped_class(reference):
+@both_histories
+def test_history_owners_who_are_not_users_are_one_grouped_class(reference, cohort):
     """D: former staff on archive Teemad are the historical register's own group;
     a name that resolves to an active user is mirrored."""
-    from app.legacy_import.lovable_pilot import HISTORY_COHORT
 
-    _history(reference, {"2026_105": {}, "2026_106": {}})
+    _history(reference, {"2026_105": {}, "2026_106": {}}, cohort)
     _run(reference, at=_at(0))
     reference["source"].edit("2026_105", vastutaja="Endine Töötaja")
     reference["source"].edit("2026_106", vastutaja="Jaan Näidis")
@@ -1328,7 +1385,7 @@ def test_history_owners_who_are_not_users_are_one_grouped_class(reference):
         SyncOutcome.REVIEW_REQUIRED,
         lovable_sync.HISTORY_OWNER_UNRESOLVED,
     )
-    assert lovable_sync.historical_hold(HISTORY_COHORT, held.reason, held.baseline, held.source)
+    assert lovable_sync.historical_hold(cohort, held.reason, held.baseline, held.source)
     assert LOVABLE_REASONS[lovable_sync.HISTORY_OWNER_UNRESOLVED]
     assert _matter("2026_106").owner == reference["world"]["jaan"]
     assert not _matter("2026_106").is_open
@@ -1531,12 +1588,12 @@ def test_an_initiative_with_no_recorded_track_is_held_not_guessed(reference):
     )
 
 
-def test_a_moved_history_teema_deleted_afterwards_keeps_the_cohorts_whole(reference):
+@both_histories
+def test_a_moved_history_teema_deleted_afterwards_keeps_the_cohorts_whole(reference, cohort):
     """P3-7: moved to the register, then permanently deleted: both cohorts still add up."""
-    from app.legacy_import.lovable_pilot import HISTORY_COHORT
     from app.matters.deletion import delete_matter
 
-    _history(reference, {"2026_108": {}})
+    _history(reference, {"2026_108": {}}, cohort)
     _run(reference, at=_at(0))
     reference["source"].edit("2026_108", hetkeseis="Riigikogus", operatiivne_ulatus=True)
     _run(reference, at=_at(1))
@@ -1545,7 +1602,7 @@ def test_a_moved_history_teema_deleted_afterwards_keeps_the_cohorts_whole(refere
     delete_matter(matter=_matter("2026_108"), actor=None)
     after = lovable_sync.expected_cohorts()
     assert after[REGISTER_COHORT] == sizes[REGISTER_COHORT] - 1
-    assert after[HISTORY_COHORT] == sizes[HISTORY_COHORT]
+    assert after[cohort] == sizes[cohort]
     del reference["source"].rows[_id("2026_108")]
     run = _run(reference, at=_at(2))
     assert run.status == SyncRunStatus.SUCCEEDED, run.error
@@ -1725,15 +1782,16 @@ def test_the_onenote_evidence_pilot_is_not_a_lovable_commencement(reference):
     ]
 
 
+@both_histories
 def test_standing_holds_are_counted_and_the_historical_ones_stay_in_the_archive_group(
     reference,
+    cohort,
 ):
     """P3-4: fields held while Lovable is unchanged come back every night; the
     run counts them per cohort and reason, and on a closed history Teema they
     are the archive's own (`historical_hold`), not operational work."""
-    from app.legacy_import.lovable_pilot import HISTORY_COHORT
 
-    _history(reference, {"2026_107": {}})
+    _history(reference, {"2026_107": {}}, cohort)
     _run(reference, at=_at(0))
     # Juristid says Chamber initiative with no recorded earlier track, Lovable
     # unchanged: `TRACK_NOT_STATED` every night (`_scalar`'s ``known_differs``).
@@ -1744,13 +1802,13 @@ def test_standing_holds_are_counted_and_the_historical_ones_stay_in_the_archive_
         run = _run(reference, at=_at(night))
         counts = run.counts["standing_holds"]
         assert counts.get(f"{REGISTER_COHORT}:{key}") == 1, counts
-        assert counts.get(f"{HISTORY_COHORT}:{key}") == 1, counts
+        assert counts.get(f"{cohort}:{key}") == 1, counts
     held = LovableSyncDecision.objects.filter(run=run, reason=key).select_related("state")
     by_cohort = {
         d.state.cohort: lovable_sync.historical_hold(d.state.cohort, d.reason, d.baseline, d.source)
         for d in held
     }
-    assert by_cohort == {REGISTER_COHORT: False, HISTORY_COHORT: True}
+    assert by_cohort == {REGISTER_COHORT: False, cohort: True}
     assert held.filter(lovable_sync.historical_hold_q()).count() == 1
 
 
