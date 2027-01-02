@@ -142,8 +142,15 @@ BROUGHT_BACK = frozenset(
         "V2009-0022",
         "V2010-0143",
         "V2010-0197",
+        "V2012-0153",
+        "V2014-0306",
+        "V2015-0090",
+        "V2015-0190",
+        "V2017-0043",
+        "V2017-0118",
         "V2018-0070",
         "V2019-0154",
+        "V2019-0156",
         "V2019-0278",
         "V2020-row0117",
         "V2020-row0147",
@@ -160,9 +167,9 @@ BROUGHT_BACK = frozenset(
 )
 
 
-def test_the_reviewed_list_is_the_owners_59_and_72_less_the_17_brought_back():
-    assert len(BROUGHT_BACK) == 17
-    assert len(REMOVED_KIRJA_IDS) == 59 + 72 - 17
+def test_the_reviewed_list_is_the_owners_59_and_72_less_the_24_brought_back():
+    assert len(BROUGHT_BACK) == 24
+    assert len(REMOVED_KIRJA_IDS) == 59 + 72 - 24
     assert not BROUGHT_BACK & REMOVED_KIRJA_IDS
     assert "V2015-0020" not in REMOVED_KIRJA_IDS  # an opinion that mentions ATA
     assert {"V2026-row0210", "V2026-0209", "V2026-0216", "V2026-0214"} <= REMOVED_KIRJA_IDS
