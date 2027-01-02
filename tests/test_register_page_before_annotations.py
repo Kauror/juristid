@@ -53,7 +53,8 @@ pytestmark = pytest.mark.django_db
 #: 31 since 22.12.2026: the steps scheduled on each row (P3-022), one read for the page.
 #: 32 since 26.12.2026: whether Lovable alone may set the owner of the page's ownerless
 #: rows, one read for the page and only when it shows such a row.
-REGISTER_QUERY_BUDGET = 32
+#: 33 since 2.1.2027: how many «Muud tööd» the tab beside «Teemad» says (docs/adr/0290).
+REGISTER_QUERY_BUDGET = 33
 
 #: How the row query names the page it reads: its primary keys, as literals.
 PAGE_IDS = '"matters_matter"."id" IN (\''

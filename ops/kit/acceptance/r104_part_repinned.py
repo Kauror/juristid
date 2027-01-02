@@ -36,12 +36,12 @@ DECLARED = {
             "version_update_publication",
         }
     ),
-    "public_tables": 232,
-    "readable_tables": 211,
+    "public_tables": 235,
+    "readable_tables": 214,
     "readable_views": frozenset({"accounts_user_mcp"}),
     "relations": (
-        212,
-        233,
+        215,
+        236,
     ),  # (readable, total) over relkind r, p, v, m — what the r104 query prints
 }
 

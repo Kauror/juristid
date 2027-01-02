@@ -54,6 +54,11 @@
   padding-bottom: var(--spacing-5);
 }
 
+/* An ended page has no «Muuda» to push the menu to the end. */
+.otherwork .headmenu:first-child {
+  margin-left: auto;
+}
+
 .otherwork__fact {
   color: var(--text-primary);
   font-weight: var(--typography-weight-semibold);
@@ -122,7 +127,7 @@
 /* Beside the heading and not in it: a control inside a <summary> would fold the year. */
 .otherwork__tools {
   position: absolute;
-  top: var(--spacing-15);
+  top: var(--spacing-25);
   right: var(--spacing-3);
   display: flex;
   align-items: center;
@@ -220,6 +225,28 @@
   max-width: 740px;
 }
 
+.otherwork__form .cx-drop {
+  display: flex;
+  justify-content: center;
+  padding: var(--spacing-4);
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--radius-md);
+  color: var(--text-muted);
+  text-align: center;
+  cursor: pointer;
+}
+
+.otherwork__form .cx-drop:hover,
+.otherwork__form .cx-drop:focus-within,
+.otherwork__form .cx-drop.is-dragover {
+  border-color: var(--accent-border);
+}
+
+.otherwork__form .cx-drop__text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
 .otherwork__pair {
   display: grid;
   grid-template-columns: 160px minmax(0, 1fr);
@@ -298,14 +325,18 @@
   margin-top: var(--spacing-3);
 }
 
-@media (max-width: 720px) {
-  .otherwork__main {
-    padding: var(--spacing-4);
-  }
-
+/* The rail stands under the rows from here on (`.teemagrid`). */
+@media (max-width: 1100px) {
   .otherwork__rail {
     border-left: 0;
     border-top: 1px solid var(--border-subtle);
+    padding: var(--spacing-5) var(--spacing-8);
+  }
+}
+
+@media (max-width: 720px) {
+  .otherwork__main,
+  .otherwork__rail {
     padding: var(--spacing-4);
   }
 
@@ -319,6 +350,10 @@
   .otherwork__text,
   .otherwork__files {
     grid-column: 1;
+  }
+
+  .otherwork__day:empty {
+    display: none;
   }
 
   .otherwork__row > .rowmenu {
@@ -340,4 +375,8 @@
   .otherwork__table td:nth-child(4) {
     display: none;
   }
+}
+
+.otherwork__table .badge {
+  margin-left: var(--spacing-2);
 }

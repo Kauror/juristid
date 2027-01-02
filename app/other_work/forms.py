@@ -102,6 +102,7 @@ class RowForm(forms.Form):
         widget=MultipleFileInput(attrs={"class": "visually-hidden", "id": "id_files"}),
     )
     url = provider_link_field("Link", "https://…")
+    url.widget.attrs["class"] = "field__input"
 
     def __init__(self, *args: Any, **kwargs: Any) -> None:
         super().__init__(*args, **kwargs)

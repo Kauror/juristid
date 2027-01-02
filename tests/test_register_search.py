@@ -733,7 +733,8 @@ def test_a_page_of_results_does_not_cost_a_query_per_row(signed_in, django_asser
     # each of them. Re-measured at 26, and the constancy this test is actually
     # about is unchanged — it is still the same count whatever the register
     # holds.
-    with django_assert_max_num_queries(33):
+    # 34 since 2.1.2027: the number on the «Muud tööd» tab (docs/adr/0290).
+    with django_assert_max_num_queries(34):
         response = signed_in.get(REGISTER, {"q": "pakendiseaduse", "olek": "koik"})
     assert total_of(response) == 25
 

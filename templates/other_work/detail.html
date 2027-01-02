@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load counts %}
+{% load counts people %}
 {% block title %}{{ work.title|truncatechars:60 }} — {{ application_name|lower }}{% endblock %}
 
 {% comment %}
@@ -27,7 +27,7 @@ open, no next step and no deadline.
     </div>
     <h1 class="matterhead__title"><span class="matterhead__titletext" title="{{ work.title }}">{{ work.title }}</span>{% if not work.is_open %}{% include "other_work/_ended.html" %}{% endif %}</h1>
     <div class="metaline">
-      <span class="metaline__item"><span class="metaline__label">Vastutaja</span> <span class="otherwork__fact">{{ work.owner.display_name|default:"—" }}</span></span>
+      <span class="metaline__item"><span class="metaline__label">Vastutaja</span> <span class="otherwork__fact"{% if work.owner %} title="{{ work.owner.display_name }}"{% endif %}>{{ work.owner|name_among:owners|default:"—" }}</span></span>
       <span class="metaline__item"><span class="metaline__label">Viimati</span> <span class="otherwork__fact">{{ page.last|date:"j.n.Y"|default:"—" }}</span></span>
     </div>
   </header>

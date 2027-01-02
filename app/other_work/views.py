@@ -33,6 +33,7 @@ from app.matters.deletion import (
     record_refused_deletion,
 )
 from app.matters.enums import MatterDataClass
+from app.matters.form_fields import assignable_users
 from app.matters.models import Matter, MatterSaveOnce
 from app.other_work import selectors, services
 from app.other_work.forms import (
@@ -95,6 +96,8 @@ def work_list(request: HttpRequest) -> HttpResponse:
         request,
         "other_work/list.html",
         {
+            "nav_active": "teemad",
+            "owners": list(assignable_users()),
             "lines": selectors.work_lines(request.user, query),
             "query": query,
             "other_work_count": selectors.visible_works(request.user).count(),
@@ -133,7 +136,12 @@ def work_create(request: HttpRequest) -> HttpResponse:
     return render(
         request,
         "other_work/form.html",
-        {"form": form, "related_chosen": chosen, "token": _token(request) or uuid.uuid4()},
+        {
+            "nav_active": "teemad",
+            "form": form,
+            "related_chosen": chosen,
+            "token": _token(request) or uuid.uuid4(),
+        },
         status=400 if form.errors else 200,
     )
 
@@ -198,7 +206,9 @@ def _render_page(
         request,
         "other_work/detail.html",
         {
+            "nav_active": "teemad",
             "work": work,
+            "owners": list(assignable_users()),
             "page": page,
             "filename": filename,
             "can_write": can_write,
@@ -265,7 +275,7 @@ def work_edit(request: HttpRequest, pk: Any) -> HttpResponse:
     return render(
         request,
         "other_work/form.html",
-        {"form": form, "work": work},
+        {"nav_active": "teemad", "form": form, "work": work},
         status=400 if form.errors else 200,
     )
 
@@ -326,6 +336,7 @@ def work_delete(request: HttpRequest, pk: Any) -> HttpResponse:
         request,
         "other_work/delete.html",
         {
+            "nav_active": "teemad",
             "work": work,
             "plan": plan_matter_deletion(work),
             "files": sum(section.files for section in page.sections),

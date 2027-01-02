@@ -328,7 +328,8 @@ def _store_files(
 
 
 def _row_facts(row: OtherWorkRow) -> dict[str, Any]:
-    """What an event says of a row. Its words stay on the row (`ChangeEvent.payload`)."""
+    """What an event says of a row. Its words stay on the row: an event
+    outlives a page deleted for good."""
     return {
         "year": row.year.label if row.year is not None else None,
         "date": row.happened_on.isoformat() if row.happened_on else None,
@@ -379,7 +380,6 @@ def add_row(
                 matter=locked,
                 actor=actor,
                 obj=row,
-                summary=cleaned[:200],
                 payload={**_row_facts(row), **(provenance or {})},
             )
             extra: dict[str, Any] = {}
@@ -430,7 +430,6 @@ def edit_row(
                 matter=locked,
                 actor=actor,
                 obj=row,
-                summary=cleaned[:200],
                 payload={
                     **_row_facts(row),
                     "changed": [name for name in after if after[name] != before[name]],
@@ -486,7 +485,6 @@ def remove_row(*, row: OtherWorkRow, actor: Any, provenance: dict[str, Any] | No
             matter=locked,
             actor=actor,
             obj=row,
-            summary=row.text[:200],
             payload={**_row_facts(row), **(provenance or {})},
         )
         row.delete()

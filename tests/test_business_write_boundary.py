@@ -1091,6 +1091,92 @@ WRITE_ROUTES: tuple[WriteRoute, ...] = (
         # A working document is a `Document` with a role, not its own table.
         probe=lambda w: w["matter"].documents.filter(role=DocumentRole.WORKING_DOCUMENT).count(),
     ),
+    # «Muud tööd» (docs/adr/0290): a page, its years, its rows and its related Teemad.
+    WriteRoute(
+        name="other_work:create",
+        label="Uus töö",
+        request=lambda w: ({}, {"title": "Loata töö"}),
+        probe=lambda w: Matter.with_other_work.filter(title="Loata töö").count(),
+    ),
+    WriteRoute(
+        name="other_work:edit",
+        label="Töö muutmine",
+        request=lambda w: ({"pk": w["work"].pk}, {"title": "Loata nimi"}),
+        probe=lambda w: Matter.with_other_work.get(pk=w["work"].pk).title,
+        events=(ChangeEventType.MATTER_TITLE_CHANGED,),
+    ),
+    WriteRoute(
+        name="other_work:end",
+        label="Töö lõpetamine",
+        request=lambda w: ({"pk": w["work"].pk}, {}),
+        probe=lambda w: Matter.with_other_work.get(pk=w["work"].pk).is_open,
+        events=(ChangeEventType.MATTER_CLOSED,),
+    ),
+    WriteRoute(
+        name="other_work:reopen",
+        label="Töö avamine uuesti",
+        request=lambda w: ({"pk": w["ended_work"].pk}, {}),
+        probe=lambda w: Matter.with_other_work.get(pk=w["ended_work"].pk).is_open,
+        events=(ChangeEventType.MATTER_REOPENED,),
+    ),
+    WriteRoute(
+        name="other_work:relate",
+        label="Töö seotud teema lisamine",
+        request=lambda w: (
+            {"pk": w["work"].pk},
+            {"seo_teemaga_valitud": [str(w["matter"].pk)]},
+        ),
+        probe=lambda w: MatterRelation.objects.count(),
+        events=(ChangeEventType.MATTER_RELATION_ADDED,),
+    ),
+    WriteRoute(
+        name="other_work:unrelate",
+        label="Töö seotud teema eemaldamine",
+        request=lambda w: ({"pk": w["work"].pk, "other_id": w["matter"].pk}, {}),
+        probe=lambda w: MatterRelation.objects.count(),
+        events=(ChangeEventType.MATTER_RELATION_REMOVED,),
+    ),
+    WriteRoute(
+        name="other_work:year_edit",
+        label="Töö aasta muutmine",
+        request=lambda w: (
+            {"pk": w["work"].pk, "year_id": w["work_year"].pk},
+            {"label": "2031"},
+        ),
+        probe=lambda w: list(w["work"].other_work_years.values_list("label")),
+        events=(ChangeEventType.OTHER_WORK_YEAR_CHANGED,),
+    ),
+    WriteRoute(
+        name="other_work:year_remove",
+        label="Töö aasta kustutamine",
+        request=lambda w: ({"pk": w["work"].pk, "year_id": w["work_year"].pk}, {}),
+        probe=lambda w: w["work"].other_work_years.count(),
+        events=(ChangeEventType.OTHER_WORK_YEAR_REMOVED,),
+    ),
+    WriteRoute(
+        name="other_work:row_add",
+        label="Töö rea lisamine",
+        request=lambda w: ({"pk": w["work"].pk}, {"lisa": "koik", "text": "Loata rida"}),
+        probe=lambda w: w["work"].other_work_rows.count(),
+        events=(ChangeEventType.OTHER_WORK_ROW_ADDED,),
+    ),
+    WriteRoute(
+        name="other_work:row_edit",
+        label="Töö rea muutmine",
+        request=lambda w: (
+            {"pk": w["work"].pk, "row_id": w["work_row"].pk},
+            {"text": "Loata muudetud rida"},
+        ),
+        probe=lambda w: list(w["work"].other_work_rows.values_list("text")),
+        events=(ChangeEventType.OTHER_WORK_ROW_CHANGED,),
+    ),
+    WriteRoute(
+        name="other_work:row_remove",
+        label="Töö rea kustutamine",
+        request=lambda w: ({"pk": w["work"].pk, "row_id": w["work_row"].pk}, {}),
+        probe=lambda w: w["work"].other_work_rows.count(),
+        events=(ChangeEventType.OTHER_WORK_ROW_REMOVED,),
+    ),
     # Seotud materjalid (docs/adr/0062). Six decisions, one gate.
     WriteRoute(
         name="related_materials:link",
@@ -1478,7 +1564,18 @@ def _build_world():
     reconcile_commencement_reminders()
     reminder = CommencementReminder.objects.get(effective_date=commencement)
 
+    from app.other_work.services import add_row, add_year, create_work, end_work
+
+    work = create_work(title="Tavaline muu töö", owner=author, actor=author)
+    work_row = add_row(work=work, year=None, happened_on=None, text="Rida", actor=author)
+    work_year = add_year(work=work, label="2030", actor=author)
+    ended_work = create_work(title="Lõpetatud muu töö", owner=author, actor=author)
+    end_work(work=ended_work, actor=author)
     return {
+        "work": work,
+        "work_row": work_row,
+        "work_year": work_year,
+        "ended_work": ended_work,
         "reminder": reminder,
         "matter": matter,
         "planned": planned,

@@ -34,7 +34,7 @@
                 <a href="{% url 'other_work:detail' pk=line.work.pk %}">{{ line.work.title }}</a>
                 {% if not line.work.is_open %}{% include "other_work/_ended.html" %}{% endif %}
               </td>
-              <td>{{ line.work.owner.display_name|default:"—" }}</td>
+              <td>{{ line.work.owner|name_among:owners|default:"—" }}</td>
               <td>{{ line.years|default:"—" }}</td>
               <td>{{ line.files }}</td>
               <td class="table__date">{{ line.last|date:"j.n.Y"|default:"—" }}</td>
