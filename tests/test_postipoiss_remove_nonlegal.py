@@ -136,8 +136,34 @@ def test_a_number_not_in_the_reviewed_list_stops_the_list():
     assert PostipoissLetter.objects.count() == 2
 
 
-def test_the_reviewed_list_is_the_owners_59_and_72():
-    assert len(REMOVED_KIRJA_IDS) == 59 + 72
+#: The owner had these brought back on 2.1.2027: lobbying, not administration.
+BROUGHT_BACK = frozenset(
+    {
+        "V2009-0022",
+        "V2010-0143",
+        "V2010-0197",
+        "V2018-0070",
+        "V2019-0154",
+        "V2019-0278",
+        "V2020-row0117",
+        "V2020-row0147",
+        "V2021-0171",
+        "V2022-0066",
+        "V2022-0241",
+        "V2023-0126",
+        "V2023-0129",
+        "V2024-0055",
+        "V2024-0078",
+        "V2025-0108",
+        "V2026-0061",
+    }
+)
+
+
+def test_the_reviewed_list_is_the_owners_59_and_72_less_the_17_brought_back():
+    assert len(BROUGHT_BACK) == 17
+    assert len(REMOVED_KIRJA_IDS) == 59 + 72 - 17
+    assert not BROUGHT_BACK & REMOVED_KIRJA_IDS
     assert "V2015-0020" not in REMOVED_KIRJA_IDS  # an opinion that mentions ATA
     assert {"V2026-row0210", "V2026-0209", "V2026-0216", "V2026-0214"} <= REMOVED_KIRJA_IDS
 
@@ -203,3 +229,15 @@ def test_a_later_package_skips_removed_numbers_and_new_service_letters(tmp_path)
     assert report.skipped_removed == 1
     assert [item.split()[0] for item in report.skipped_service] == ["V2026-0400"]
     assert list(PostipoissLetter.objects.values_list("kirja_id", flat=True)) == ["V2026-0401"]
+
+
+def test_a_letter_brought_back_is_loaded_again_and_can_no_longer_be_removed(tmp_path):
+    row = {"kirja_id": "V2018-0070", "title": "Arvamus", "year": 2018}
+    root, _ = _package(tmp_path, [row])
+
+    report = postipoiss.load(postipoiss.read_package(root), write=True)
+
+    assert report.skipped_removed == 0
+    assert PostipoissLetter.objects.get().kirja_id == "V2018-0070"
+    assert postipoiss.remove_letters(["V2018-0070"], write=True).not_listed == ["V2018-0070"]
+    assert PostipoissLetter.objects.count() == 1
