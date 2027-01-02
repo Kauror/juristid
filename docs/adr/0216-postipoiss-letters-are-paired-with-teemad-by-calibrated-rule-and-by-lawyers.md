@@ -109,3 +109,11 @@ Dokumendid on that Teema as well. The file stays while something else there uses
 it: another opinion or letter, a link to another record, a message that carried
 it, or a later version. The removal is the ordinary one (0120): the row leaves
 the lists, the versions, bytes and events stay.
+
+## Amended 2027-01-02: seventeen deleted letters come back
+
+Owner's decision, amending 9. Seventeen of the 72 letters deleted on 2026-12-21
+were lobbying after all: opinions, questions and reminders to ministries about
+Koda's own proposals. Their numbers leave `postipoiss_removed.py`, so `load`
+takes them from a reviewed package again. A letter off the list can no longer be
+removed with `remove-list`. The other 55 and the 59 of 2026-12-09 stay deleted.
