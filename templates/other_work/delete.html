@@ -7,11 +7,11 @@
 <div class="page page--create">
   <div class="pagehead"><h1 class="pagehead__title">Kustuta töö</h1></div>
   {% if error %}<p class="formerror" role="alert">{{ error }}</p>{% endif %}
-  <div class="dangerzone" role="alertdialog" aria-modal="false" aria-labelledby="kustuta-pealkiri" aria-describedby="kustuta-hoiatus">
+  <div class="dangerzone" role="alertdialog" aria-modal="false" aria-labelledby="kustuta-pealkiri"{% if not plan.is_blocked %} aria-describedby="kustuta-hoiatus"{% endif %}>
     <h2 class="dangerzone__title" id="kustuta-pealkiri">{% if plan.is_blocked %}Seda tööd ei saa kustutada{% else %}Kas kustutada see töö jäädavalt?{% endif %}</h2>
     <p class="dangerzone__subject">{{ work.title }}</p>
     {% if plan.is_blocked %}
-      <ul class="dangerzone__list" id="kustuta-hoiatus">
+      <ul class="dangerzone__list">
         {% for refusal in plan.refusals %}<li>{{ refusal }}</li>{% endfor %}
       </ul>
       <div class="dangerzone__actions"><a class="button button--quiet" href="{% url 'other_work:detail' pk=work.pk %}">Tagasi</a></div>

@@ -85,6 +85,9 @@ MUTUAL_PAIRS: frozenset[tuple[str, str]] = frozenset(
         ("legacy_import", "search"),
         ("legacy_import", "submissions"),
         ("matters", "notifications"),
+        # The Teemad page's second tab says how many «Muud tööd» there are, and a Teema's
+        # address leads to a page of that kind (docs/adr/0290).
+        ("matters", "other_work"),
         ("matters", "register_watch"),
         ("matters", "related_materials"),
         ("matters", "reporting"),
