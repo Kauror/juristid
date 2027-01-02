@@ -1057,7 +1057,13 @@ def apply_register_filters(
 
     ``shared_items`` is forwarded untouched to :func:`filter_by_work_state`,
     which documents what it must be. It is read only when `?too=` is present.
+
+    The closed Teemad made from OneNote pages (docs/adr/0285) are finished Teemad
+    like any other here. Only a statistic's drill-through (`?andmed=paris`) leaves
+    them out: it opens what the figure counted, and no figure counts them.
     """
+    if params.get("andmed") == selectors.DATA_CLASS_REAL:
+        queryset = queryset.without_onenote_archive()  # type: ignore[attr-defined]
     queryset = queryset.filter(status_q(params.get("olek", "avatud")))
 
     if params.get("ulatus", "koik") == "minu":

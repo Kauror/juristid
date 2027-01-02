@@ -277,7 +277,7 @@ whose addressee nobody recorded should look short, not incomplete.
       closed one says when and why and by whom. Rendered only when true, so a
       normal open Matter shows none of them (§52 of the implementation brief).
     {% endcomment %}
-    {% if matter.record_mode != "FULL" %}
+    {% if matter.shows_archive_mark %}
       <div class="railcard__row">
         <span class="railcard__key">Kirje liik</span>
         <span>{{ matter.get_record_mode_display }}</span>

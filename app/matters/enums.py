@@ -27,6 +27,13 @@ class MatterOrigin(models.TextChoices):
     OTHER = "OTHER", "Muu"
 
 
+#: The import record that marks a closed archive Teema made from a OneNote page
+#: no register Teema has (docs/adr/0285): the ``pilot`` name of its
+#: `EvidencePilotRecord` rows. The origin alone does not say it — the historical
+#: importer's OneNote-only Teemad share `LEGACY_ONENOTE` and stay counted.
+ONENOTE_ARCHIVE_IMPORT = "onenote-archive"
+
+
 #: Origins whose ``reporting_year`` may be read as a *reporting* year.
 #:
 #: ``LEGACY_ONENOTE`` is deliberately absent. The historical importer fills a

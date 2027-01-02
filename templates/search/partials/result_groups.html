@@ -24,7 +24,7 @@
               <span class="badge badge--state badge--{{ status.modifier }}"><span class="badge__dot" aria-hidden="true"></span>{{ status.label }}</span>
             {% endwith %}
             {% if g.matter.stage %}<span class="badge">{{ g.matter.stage.label_et }}</span>{% endif %}
-            {% if g.matter.record_mode == "ARCHIVE" %}<span class="badge badge--archive">Arhiiv</span>{% endif %}
+            {% if g.matter.shows_archive_mark %}<span class="badge badge--archive">Arhiiv</span>{% endif %}
             <span class="searchgroup__count">{% if g.rows %}{{ g.group.hit_count }}{% endif %}</span>
           </span>
         </span>

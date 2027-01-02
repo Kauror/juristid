@@ -205,6 +205,9 @@ class CataloguedPage:
     review_holds: int
     #: Held items on the page an administrator settled (``OneNoteHoldDecision``).
     settled: int = 0
+    #: Its text is here and none of its files is (`onenote_page_texts`): nothing on it
+    #: waits for a person.
+    text_only: bool = False
 
 
 def _catalogued() -> dict[str, CataloguedPage]:
@@ -217,6 +220,7 @@ def _catalogued() -> dict[str, CataloguedPage]:
         REVIEW_HOLDS,
     )
     from app.legacy_import.source_pages import (
+        PAGE_TEXT_BATCH_SYSTEM,
         LegacySourcePage,
         ResourceImportState,
         SourceSystem,
@@ -250,6 +254,7 @@ def _catalogued() -> dict[str, CataloguedPage]:
                 ),
                 distinct=True,
             ),
+            files=Count("resources", distinct=True),
         )
         .values_list(
             "pk",
@@ -260,10 +265,11 @@ def _catalogued() -> dict[str, CataloguedPage]:
             "live_links",
             "held",
             "held_readings",
+            "files",
         )
     )
     settled = _settled_by_page()
-    for pk, key, capture_id, section, system, links, held_rows, held_readings in rows:
+    for pk, key, capture_id, section, system, links, held_rows, held_readings, files in rows:
         held = held_rows + held_readings - settled.get(pk, 0)
         if not key.lower().startswith("p-"):
             continue
@@ -277,6 +283,7 @@ def _catalogued() -> dict[str, CataloguedPage]:
             links,
             held,
             settled.get(pk, 0),
+            text_only=system == PAGE_TEXT_BATCH_SYSTEM and not files,
         )
     return out
 
@@ -315,7 +322,7 @@ def _derived_state(page: CataloguedPage | None) -> str:
     if page.review_holds:
         return PageState.AWAITING_ASSOCIATION
     # A shared page waits for its files' association — until a person settled them.
-    if page.linked > 1 and not page.settled:
+    if page.linked > 1 and not page.settled and not page.text_only:
         return PageState.AWAITING_ASSOCIATION
     return PageState.IMPORTED
 

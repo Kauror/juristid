@@ -138,7 +138,11 @@ from django.utils import timezone
 from app.core.authorization import apply as apply_scope
 from app.core.authorization import child_scope_q, scope_for_user
 from app.core.dates import local_day_range, start_of_local_day
-from app.legacy_import.source_pages import MatterSourcePage, SourceRelationshipKind
+from app.legacy_import.source_pages import (
+    PAGE_TEXT_BATCH_SYSTEM,
+    MatterSourcePage,
+    SourceRelationshipKind,
+)
 from app.matters.enums import MatterOrigin, WebsiteOverviewStatus
 from app.matters.models import (
     Entry,
@@ -422,8 +426,12 @@ def work_sources(user: Any, today: date | None = None) -> WorkSources:
         ),
         # Source pages have no visibility of their own and are reached through
         # the Matter, which the reader already sees, so they need no scope. A
-        # `BACKGROUND` page is material about the subject, not this file's work.
-        pages=MatterSourcePage.objects.filter(relationship_kind__in=CHRONOLOGY_RELATIONSHIPS),
+        # `BACKGROUND` page is material about the subject, not this file's work. A
+        # page stored as text only was added to a file long after its work ended and
+        # moves no activity (docs/adr/0205, amendment of 2026-12-31).
+        pages=MatterSourcePage.objects.filter(
+            relationship_kind__in=CHRONOLOGY_RELATIONSHIPS
+        ).exclude(source_page__import_batch__source_system=PAGE_TEXT_BATCH_SYSTEM),
     )
 
 

@@ -97,6 +97,9 @@ docs/adr/0129 §7). All the files belong to **one** `Submission`:
 
 This amends docs/adr/0129 §1 («still exactly one file»).
 
+Amended 2026-12-31 by docs/adr/0286: the signed container of a letter already
+sent may be added after the send, when it holds that very letter.
+
 ## §6 Every form's save reads «Salvesta»
 
 A button that submits and persists a create/edit form reads «Salvesta»; where

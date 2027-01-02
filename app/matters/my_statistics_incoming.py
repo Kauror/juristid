@@ -144,7 +144,7 @@ def incoming_series(
     from app.riigikogu.bills import SWITCHED_OFF
 
     mine: Any = _EveryTeema() if everyone else _Mine(ownership, person.pk)
-    visible = Matter.objects.visible_to(person).real_data().values("pk")
+    visible = Matter.objects.visible_to(person).real_data().without_onenote_archive().values("pk")
     first, after = _bounds(start, end)
     out: dict[str, Series] = {}
 

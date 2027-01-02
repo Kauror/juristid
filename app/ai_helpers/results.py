@@ -61,7 +61,10 @@ def ledger(user: Any) -> QuerySet[KodaProposal]:
 
     rows = KodaProposal.objects.filter(
         status=ProposalStatus.ACCEPTED,
-        matter__in=Matter.objects.visible_to(user).real_data().values("pk"),
+        matter__in=Matter.objects.visible_to(user)
+        .real_data()
+        .without_onenote_archive()
+        .values("pk"),
         submission__in=Submission.objects.visible_to(user).not_deleted().values("pk"),
     )
     return rows.filter(mocked=False) if in_production() else rows

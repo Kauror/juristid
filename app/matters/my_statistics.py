@@ -404,7 +404,10 @@ def reliable_since(user: Any, recording: Mapping[str, date | None]) -> dict[str,
             event_type__in=sorted(set(RELIABLE_BY.values())),
             # Real Teemad only: a TEST record's acts establish no coverage
             # (docs/adr/0024, 0241 §5; r103).
-            matter_id__in=Matter.objects.visible_to(user).real_data().values("pk"),
+            matter_id__in=Matter.objects.visible_to(user)
+            .real_data()
+            .without_onenote_archive()
+            .values("pk"),
         )
         .values("event_type")
         .annotate(first=Min("occurred_at"))
@@ -426,7 +429,7 @@ def load_ownership(
     from app.audit.models import ChangeEvent
     from app.matters.models import Matter
 
-    population = Matter.objects.visible_to(user).real_data()
+    population = Matter.objects.visible_to(user).real_data().without_onenote_archive()
     rows = list(
         population.values(
             "pk",
@@ -953,7 +956,7 @@ def load_series(
     # and `incoming_series` already read (docs/adr/0024 «every statistic starts
     # from real_data()», 0241 §5). A TEST Teema's entries and closures counted
     # in Sissekanded and Lõpetatud teemad until r103.
-    visible = Matter.objects.visible_to(person).real_data().values("pk")
+    visible = Matter.objects.visible_to(person).real_data().without_onenote_archive().values("pk")
 
     all_facts = opinions.opinion_facts(person)
     facts = [fact for fact in all_facts if first <= fact.sent_on <= until]

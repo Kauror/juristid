@@ -571,6 +571,7 @@ def _structured_pool(profile: SubjectProfile, viewer: Any) -> list[Any]:
 
     rows = (
         Matter.objects.visible_to(viewer)
+        .without_onenote_archive()  # never suggested (docs/adr/0285)
         .filter(data_class=profile.data_class)
         .exclude(pk__in=list(profile.excluded_matter_ids))
     )
@@ -636,6 +637,7 @@ def _matter_text_pool(
         visible_documents(viewer)
         .filter(source_kind=SearchSourceKind.MATTER, matter__data_class=profile.data_class)
         .exclude(matter_id__in=list(profile.excluded_matter_ids))
+        .exclude(matter__in=Matter.objects.onenote_archive())
     )
     rows, any_match = _annotate_terms(rows, terms, title_field="title", title_vector="search_title")
     if terms:
@@ -894,6 +896,7 @@ def opinion_candidates(
         )
         .exclude(matter_id=profile.saved_id)
         .exclude(submission_id__in=list(excluded))
+        .exclude(matter__in=Matter.objects.onenote_archive())
     )
     rows, any_match = _annotate_terms(rows, terms, title_field="title", title_vector="search_title")
     condition = any_match | Q(matter_id__in=list(anchored))

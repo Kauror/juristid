@@ -7,6 +7,7 @@ window in which the system claims Koda sent an opinion it cannot produce.
 
 from __future__ import annotations
 
+import hashlib
 from collections.abc import Sequence
 from datetime import date, datetime
 from typing import Any
@@ -16,6 +17,7 @@ from django.db.models import Q
 from django.utils import timezone
 
 from app.audit.enums import ChangeEventType
+from app.audit.models import ChangeEvent
 from app.audit.operations import composer_operation
 from app.audit.services import record_change_event
 from app.core.enums import Visibility, most_restrictive, validate_visibility_override
@@ -1064,10 +1066,7 @@ def register_sent_opinion(
         final_version=version,
     ).first()
     if owning_draft is not None:
-        raise DomainError(
-            "See fail on juba koostatava arvamuse lõplik tõend. "
-            "Märgi see arvamus saadetuks selle enda juures."
-        )
+        raise DomainError(FILE_IS_A_DRAFTS_LETTER)
 
     submission = create_submission(
         matter=document.matter,
@@ -1099,6 +1098,12 @@ def register_sent_opinion(
     )
 
 
+#: A file one draft has already chosen as its letter belongs to that draft.
+FILE_IS_A_DRAFTS_LETTER = (
+    "See fail on juba koostatava arvamuse lõplik tõend. "
+    "Märgi see arvamus saadetuks selle enda juures."
+)
+
 #: The same bytes twice on one send — the letter named again as an annex.
 SENT_FILE_REPEATED = "Sama faili ei saa arvamusele kaks korda lisada."
 
@@ -1120,7 +1125,8 @@ def bind_further_sent_files(
 
     Only on a draft that already has its first file, so a send can never be
     left with further files and no `final_version`, and a sent letter cannot
-    grow files after the fact: what went out is fixed when it is recorded.
+    grow files after the fact: what went out is fixed when it is recorded. The
+    letter's own signed container is the one exception (`add_signed_original`).
     """
     matter = lock_matter_for_evidence_integrity(submission.matter_id)
     locked = lock_submission_for_evidence_integrity(submission.pk)
@@ -1136,10 +1142,7 @@ def bind_further_sent_files(
             raise DomainError(SENT_FILE_REPEATED)
         seen.add(version.pk)
         if Submission.objects.filter(status=SubmissionStatus.DRAFT, final_version=version).exists():
-            raise DomainError(
-                "See fail on juba koostatava arvamuse lõplik tõend. "
-                "Märgi see arvamus saadetuks selle enda juures."
-            )
+            raise DomainError(FILE_IS_A_DRAFTS_LETTER)
         check_evidence_is_usable(
             submission=locked,
             version=_evidence_under_document_lock(version),
@@ -1150,6 +1153,156 @@ def bind_further_sent_files(
             SubmissionSentFile.objects.create(submission=locked, version=version, position=position)
         )
     return rows
+
+
+#: What the signed original of a sent opinion may not be (docs/adr/0286).
+SIGNED_ORIGINAL_ONLY_AFTER_SENDING = (
+    "Allkirjastatud originaali saab lisada ainult saadetud arvamusele."
+)
+NOT_A_SIGNED_CONTAINER = "Fail ei ole allkirjastatud ümbrik (.asice, .bdoc või .ddoc)."
+SIGNED_CONTAINER_UNREADABLE = "Allkirjastatud ümbrikku ei õnnestunud lugeda."
+CONTAINER_HOLDS_ANOTHER_FILE = "Ümbrikus ei ole arvamuse saadetud faili."
+ALREADY_A_SENT_FILE = "See fail on juba arvamuse saadetud fail."
+NOT_ADDED_AS_SIGNED_ORIGINAL = "Seda faili ei ole lisatud allkirjastatud originaalina."
+
+
+def _hashes_inside_container(version: DocumentVersion) -> set[str]:
+    """SHA-256 of every file in a stored signed container, read from its own bytes.
+
+    The nightly reader's door and limits (`extraction.orchestrator.parse_source`):
+    the same parsers, the same ceilings, the same isolation. Nothing is written,
+    and no signature is verified. A container that cannot be read whole says
+    nothing about what is in it, so it is refused rather than half believed.
+    """
+    from app.documents.containers import is_signed_container_version, parsing_mime_type
+    from app.documents.extraction.isolation import ParserUnavailable
+    from app.documents.extraction.orchestrator import parse_source
+    from app.documents.services import evidence_storage
+
+    if not is_signed_container_version(version):
+        raise DomainError(NOT_A_SIGNED_CONTAINER)
+
+    def stored() -> bytes:
+        with evidence_storage().open(version.storage_key, "rb") as handle:
+            content: bytes = handle.read()
+        if hashlib.sha256(content).hexdigest() != version.sha256:
+            raise DomainError(SIGNED_CONTAINER_UNREADABLE)
+        return content
+
+    try:
+        outcome = parse_source(
+            filename=version.original_filename,
+            mime_type=parsing_mime_type(version),
+            load=stored,
+            reference=f"version {version.pk}",
+        )
+    except (ParserUnavailable, OSError) as error:
+        raise DomainError(SIGNED_CONTAINER_UNREADABLE) from error
+    if outcome.result is None:
+        raise DomainError(SIGNED_CONTAINER_UNREADABLE)
+    return {hashlib.sha256(part.content).hexdigest() for part in outcome.result.attachments}
+
+
+@transaction.atomic
+def add_signed_original(
+    *, submission: Submission, version: DocumentVersion, actor: Any = None
+) -> SubmissionSentFile:
+    """Keep the signed container of a letter that is already recorded as sent.
+
+    The one exception to `bind_further_sent_files`, and a narrow one
+    (docs/adr/0286). A sent letter still cannot grow files: this takes only a
+    signed container holding a file whose bytes **are** the opinion's own
+    `final_version`, so it adds the envelope the recorded letter went out in and
+    no new content. The proof is read here, from the stored container and
+    against the stored hash; a caller's word and a file's name are not asked.
+
+    Nothing else about the opinion moves: its letter, day, status, title and
+    addressees are not written, and its row is not saved. A closed Matter is not
+    refused, as for the other primitives in this module: these are records of
+    finished work.
+
+    The container is read before the locks. Its bytes cannot change
+    (`DocumentVersion` is immutable), and reading may take seconds nobody else
+    should wait for. Everything that can change is asked under the locks, in
+    `bind_further_sent_files`' order.
+    """
+    inside = _hashes_inside_container(DocumentVersion.objects.get(pk=version.pk))
+
+    matter = lock_matter_for_evidence_integrity(submission.matter_id)
+    locked = lock_submission_for_evidence_integrity(submission.pk)
+    if locked.status != SubmissionStatus.SENT or locked.final_version is None:
+        raise DomainError(SIGNED_ORIGINAL_ONLY_AFTER_SENDING)
+    version = _evidence_under_document_lock(version)
+    check_evidence_is_usable(
+        submission=locked, version=version, matter_visibility=matter.visibility
+    )
+    letter_of = Submission.objects.filter(final_version=version)
+    if letter_of.filter(status=SubmissionStatus.DRAFT).exists():
+        raise DomainError(FILE_IS_A_DRAFTS_LETTER)
+    if letter_of.exists() or SubmissionSentFile.objects.filter(version=version).exists():
+        raise DomainError(ALREADY_A_SENT_FILE)
+    if locked.final_version.sha256 not in inside:
+        raise DomainError(CONTAINER_HOLDS_ANOTHER_FILE)
+
+    last = (
+        SubmissionSentFile.objects.filter(submission=locked)
+        .order_by("-position")
+        .values_list("position", flat=True)
+        .first()
+    )
+    row = SubmissionSentFile.objects.create(
+        submission=locked, version=version, position=(last or 0) + 1
+    )
+    _record_signed_original(
+        ChangeEventType.SUBMISSION_SIGNED_ORIGINAL_ADDED, matter, locked, row, actor
+    )
+    return row
+
+
+@transaction.atomic
+def remove_signed_original(
+    *, submission: Submission, version: DocumentVersion, actor: Any = None
+) -> None:
+    """Take back what `add_signed_original` did, and nothing else (docs/adr/0286).
+
+    Only a row that service's own event names: a file recorded with the send is
+    what went out, and stays. The document is left on the Matter as an ordinary
+    file; removing it is `remove_document`'s decision.
+    """
+    matter = lock_matter_for_evidence_integrity(submission.matter_id)
+    locked = lock_submission_for_evidence_integrity(submission.pk)
+    row = SubmissionSentFile.objects.filter(submission=locked, version_id=version.pk).first()
+    if (
+        row is None
+        or not ChangeEvent.objects.filter(
+            event_type=ChangeEventType.SUBMISSION_SIGNED_ORIGINAL_ADDED,
+            object_id=locked.pk,
+            payload__sent_file=str(row.pk),
+        ).exists()
+    ):
+        raise DomainError(NOT_ADDED_AS_SIGNED_ORIGINAL)
+    _record_signed_original(
+        ChangeEventType.SUBMISSION_SIGNED_ORIGINAL_REMOVED, matter, locked, row, actor
+    )
+    row.delete()
+
+
+def _record_signed_original(
+    event_type: str, matter: Any, submission: Submission, row: SubmissionSentFile, actor: Any
+) -> None:
+    record_change_event(
+        event_type=event_type,
+        matter=matter,
+        actor=actor,
+        obj=submission,
+        summary=submission.title[:200],
+        payload={
+            "sent_file": str(row.pk),
+            "version": str(row.version_id),
+            "sha256": row.version.sha256,
+            "position": row.position,
+        },
+    )
 
 
 # ---------------------------------------------------------------------------

@@ -526,7 +526,7 @@ def work_events(
 
 def _carried_matters(user: Any, subject: Any) -> Any:
     """Where a commencement may come from: visible Matters, the subject's — or all of them."""
-    matters = Matter.objects.visible_to(user)
+    matters = Matter.objects.visible_to(user).without_onenote_archive()
     if subject is not None:
         matters = matters.filter(owner=subject)
     return matters.order_by().values("pk")
