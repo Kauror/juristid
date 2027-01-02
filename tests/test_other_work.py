@@ -143,6 +143,48 @@ def test_lists_counts_and_exports_leave_it_out(work, specialist, settings):
     assert TITLE not in str(readers.recent_activity(specialist))
 
 
+def test_no_feed_or_question_of_chatgpt_says_its_files_or_events(
+    work, client, department_head, settings
+):
+    """Read from `ChangeEvent` and `Document`, which know nothing of the kind of page."""
+    settings.JURISTID_PUBLIC_ORIGIN = "https://juristid.example"
+    from app.mcp_server import query_data, readers
+
+    services.end_work(work=work, actor=department_head)
+    for scope in ("mine", "department"):
+        told = str(readers.recent_activity(department_head, scope=scope))
+        assert TITLE not in told and FILE not in told and str(work.pk) not in told
+    for entity in query_data.catalogue():
+        answer = query_data.run(department_head, {"entity": entity, "metrics": [{"fn": "count"}]})
+        assert all(0 in row.values() for row in answer["rows"]), (entity, answer)
+    client.force_login(department_head)
+    for address in (
+        reverse("matters:department"),
+        reverse("matters:my_work"),
+        reverse("reporting:quality"),
+    ):
+        body = text_of(client.get(address, follow=True))
+        assert TITLE not in body and FILE not in body
+
+
+@pytest.mark.parametrize("name", ["add_version", "change_role", "rename", "remove"])
+def test_a_teemas_document_doors_do_not_change_its_files(work, client, specialist, name):
+    """They start from the file, and know neither its row nor whether the page has ended."""
+    client.force_login(specialist)
+    document = Document.objects.get(matter=work)
+    events = ChangeEvent.objects.count()
+    sent = {"title": "Uus nimi", "role": "WORKING_DOCUMENT", "file": upload(b"%PDF-1.4 x")}
+    url = reverse(f"documents:{name}", args=[document.pk])
+    assert client.post(url, sent).status_code == 404
+    assert client.get(reverse("documents:document_panel", args=[document.pk])).status_code == 404
+    assert ChangeEvent.objects.count() == events
+    document.refresh_from_db()
+    assert document.removed_at is None
+    # Reading it is another matter.
+    version = document.current_version
+    assert client.get(reverse("documents:download", args=[version.pk])).status_code == 200
+
+
 def test_helpers_and_watches_never_reach_it(work):
     from app.ai_helpers.news_watch import documents_since
     from app.ai_helpers.overview_watch import teemad_since

@@ -17,7 +17,7 @@ from django.core.exceptions import PermissionDenied
 from django.http import Http404, HttpRequest, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
-from django.views.decorators.http import require_GET, require_http_methods, require_POST
+from django.views.decorators.http import require_GET, require_http_methods
 
 from app.core.authorization import may_write_business_content
 from app.core.client_ip import client_ip
@@ -282,7 +282,7 @@ def work_edit(request: HttpRequest, pk: Any) -> HttpResponse:
 
 @login_required
 @business_write_required
-@require_POST
+@require_http_methods(["POST"])
 def work_end(request: HttpRequest, pk: Any) -> HttpResponse:
     work = _work(request, pk)
     try:
@@ -294,7 +294,7 @@ def work_end(request: HttpRequest, pk: Any) -> HttpResponse:
 
 @login_required
 @business_write_required
-@require_POST
+@require_http_methods(["POST"])
 def work_reopen(request: HttpRequest, pk: Any) -> HttpResponse:
     work = _work(request, pk)
     services.reopen_work(work=work, actor=request.user)
@@ -351,7 +351,7 @@ def work_delete(request: HttpRequest, pk: Any) -> HttpResponse:
 
 @login_required
 @business_write_required
-@require_POST
+@require_http_methods(["POST"])
 def relate(request: HttpRequest, pk: Any) -> HttpResponse:
     work = _work(request, pk)
     chosen = _chosen_topics(request)
@@ -366,7 +366,7 @@ def relate(request: HttpRequest, pk: Any) -> HttpResponse:
 
 @login_required
 @business_write_required
-@require_POST
+@require_http_methods(["POST"])
 def unrelate(request: HttpRequest, pk: Any, other_id: Any) -> HttpResponse:
     work = _work(request, pk)
     other = get_object_or_404(Matter.objects.visible_to(request.user), pk=other_id)
@@ -382,7 +382,7 @@ def unrelate(request: HttpRequest, pk: Any, other_id: Any) -> HttpResponse:
 
 @login_required
 @business_write_required
-@require_POST
+@require_http_methods(["POST"])
 def year_edit(request: HttpRequest, pk: Any, year_id: Any) -> HttpResponse:
     work = _work(request, pk)
     year = _year(work, year_id)
@@ -399,7 +399,7 @@ def year_edit(request: HttpRequest, pk: Any, year_id: Any) -> HttpResponse:
 
 @login_required
 @business_write_required
-@require_POST
+@require_http_methods(["POST"])
 def year_remove(request: HttpRequest, pk: Any, year_id: Any) -> HttpResponse:
     work = _work(request, pk)
     try:
@@ -414,7 +414,7 @@ def year_remove(request: HttpRequest, pk: Any, year_id: Any) -> HttpResponse:
 
 @login_required
 @business_write_required
-@require_POST
+@require_http_methods(["POST"])
 def row_add(request: HttpRequest, pk: Any) -> HttpResponse:
     work = _work(request, pk)
     adding = request.POST.get("lisa") or ALL_YEARS
@@ -447,7 +447,7 @@ def row_add(request: HttpRequest, pk: Any) -> HttpResponse:
 
 @login_required
 @business_write_required
-@require_POST
+@require_http_methods(["POST"])
 def row_edit(request: HttpRequest, pk: Any, row_id: Any) -> HttpResponse:
     work = _work(request, pk)
     row = _row(work, row_id)
@@ -488,7 +488,7 @@ def _ticked_files(request: HttpRequest, row: OtherWorkRow, ticked: list[str]) ->
 
 @login_required
 @business_write_required
-@require_POST
+@require_http_methods(["POST"])
 def row_remove(request: HttpRequest, pk: Any, row_id: Any) -> HttpResponse:
     work = _work(request, pk)
     row = _row(work, row_id)

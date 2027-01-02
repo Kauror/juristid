@@ -112,6 +112,23 @@ def test_it_names_the_files_no_line_has(run, folder):
     assert "not in the list: ununenud.pdf" in run()
 
 
+def test_a_file_a_teema_already_has_is_imported_all_the_same(
+    run, folder, capture_evidence, tmp_path
+):
+    from tests import factories
+
+    teema = factories.MatterFactory()
+    capture_evidence(teema, (folder / "2026/a.pdf").read_bytes(), "teema.pdf", "application/pdf")
+    run("--apply")
+    held = DocumentVersion.objects.get(document__matter=teema)
+    ours = DocumentVersion.objects.get(document__title="a.pdf")
+    assert ours.sha256 == held.sha256
+    assert {line["tulemus"] for line in report(tmp_path)} == {"OK"}
+    # And taking it back leaves the Teema's own.
+    run("--undo", "--apply")
+    assert Document.objects.filter(matter=teema, removed_at__isnull=True).exists()
+
+
 def test_undo_takes_back_what_nobody_has_touched(run, tmp_path, specialist):
     run("--apply")
     work = Matter.with_other_work.other_work().get()

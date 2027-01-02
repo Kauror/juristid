@@ -1106,6 +1106,15 @@ WRITE_ROUTES: tuple[WriteRoute, ...] = (
         events=(ChangeEventType.MATTER_TITLE_CHANGED,),
     ),
     WriteRoute(
+        name="other_work:delete",
+        label="Töö kustutamine",
+        request=lambda w: ({"pk": w["work"].pk}, {}),
+        probe=lambda w: Matter.all_objects.values_list("deleted_at", flat=True).get(
+            pk=w["work"].pk
+        ),
+        events=(ChangeEventType.MATTER_DELETED,),
+    ),
+    WriteRoute(
         name="other_work:end",
         label="Töö lõpetamine",
         request=lambda w: ({"pk": w["work"].pk}, {}),
